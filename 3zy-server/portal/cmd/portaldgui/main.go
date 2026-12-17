@@ -4,16 +4,14 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"flag"
-	"fmt"
 	"log"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/hajimehoshi/ebiten/v2"
 
+	"netbar-common/config"
 	"netbar-server/internal/dashboard"
 	"netbar-server/internal/gui"
 )
@@ -31,7 +29,7 @@ func main() {
 	snapshot := flag.String("snapshot", "", "截图输出路径（PNG）；指定后渲染指定帧即截图退出，用于验证渲染")
 	snapshotFrame := flag.Int("snapshot-frame", 90, "截图在第几帧执行")
 	flag.Parse()
-	loadConfig(*configPath, "portaldgui.json")
+	config.Load(*configPath, "portaldgui.json")
 
 	poller := dashboard.New(*portald, *clientmgr, *layer3, *interval, *timeout)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -74,61 +72,4 @@ func loadFontData() []byte {
 	}
 	log.Printf("未找到系统中文字体，界面文字可能无法显示")
 	return nil
-}
-
-// loadConfig reads a JSON config file and applies entries to the corresponding command-line flags.
-// Precedence: explicit command-line flags > config file > flag defaults.
-// If path is empty, defaultName next to the executable is used; a missing file is silently skipped (out-of-the-box).
-// Relative paths in the config file are resolved against the working directory at startup.
-func loadConfig(path, defaultName string) {
-	if path == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			return
-		}
-		path = filepath.Join(filepath.Dir(exe), defaultName)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			log.Printf("读取配置文件 %s 失败: %v", path, err)
-		}
-		return
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		log.Printf("配置文件 %s 格式错误（应为 JSON 对象）: %v", path, err)
-		return
-	}
-	explicit := map[string]bool{}
-	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
-	applied := 0
-	for k, v := range m {
-		if explicit[k] {
-			continue // explicitly set on the command line; do not override
-		}
-		f := flag.Lookup(k)
-		if f == nil {
-			log.Printf("配置文件包含未知配置项 %q，已忽略", k)
-			continue
-		}
-		s := ""
-		switch t := v.(type) {
-		case string:
-			s = t
-		case bool:
-			s = fmt.Sprintf("%t", t)
-		case float64:
-			s = fmt.Sprintf("%v", t)
-		default:
-			b, _ := json.Marshal(v)
-			s = string(b)
-		}
-		if err := flag.Set(k, s); err != nil {
-			log.Printf("配置项 %s 设置失败: %v", k, err)
-			continue
-		}
-		applied++
-	}
-	log.Printf("已加载配置文件 %s（生效 %d 项）", path, applied)
 }

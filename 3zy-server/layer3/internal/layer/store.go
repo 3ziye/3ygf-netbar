@@ -3,13 +3,10 @@ package layer
 import (
 	"database/sql"
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
 	"time"
 
-	_ "github.com/go-sql-driver/mysql"
-	_ "modernc.org/sqlite"
+	"netbar-common/db"
 )
 
 const schemaSQLite = `
@@ -85,48 +82,27 @@ type Store struct {
 
 // OpenStore opens the state DB: MySQL when dsn is non-empty, otherwise SQLite.
 func OpenStore(sqlitePath, dsn string) (*Store, error) {
-	var db *sql.DB
-	var err error
-	driver := "sqlite"
-	if dsn != "" {
-		db, err = sql.Open("mysql", dsn)
-		driver = "mysql"
-	} else {
-		if dir := filepath.Dir(sqlitePath); dir != "." {
-			_ = os.MkdirAll(dir, 0o755)
-		}
-		db, err = sql.Open("sqlite", sqlitePath+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
-	}
+	database, driver, err := db.Open(sqlitePath, dsn)
 	if err != nil {
-		return nil, err
-	}
-	if err := db.Ping(); err != nil {
-		db.Close()
 		return nil, err
 	}
 	schema := schemaSQLite
 	if driver == "mysql" {
 		schema = schemaMySQL
 	}
-	if _, err := db.Exec(schema); err != nil {
-		db.Close()
+	if _, err := database.Exec(schema); err != nil {
+		database.Close()
 		return nil, err
 	}
-	if err := ensureColumns(db, driver); err != nil {
-		db.Close()
-		return nil, err
-	}
-	return &Store{db: db, driver: driver}, nil
-}
-
-// ensureColumns adds newly introduced columns to old DBs.
-func ensureColumns(db *sql.DB, driver string) error {
-	stmt := "ALTER TABLE sync_progress ADD COLUMN game_code TEXT NOT NULL DEFAULT ''"
+	gameCode := map[string]string{"game_code": "TEXT NOT NULL DEFAULT ''"}
 	if driver == "mysql" {
-		stmt = "ALTER TABLE sync_progress ADD COLUMN game_code VARCHAR(64) NOT NULL DEFAULT ''"
+		gameCode["game_code"] = "VARCHAR(64) NOT NULL DEFAULT ''"
 	}
-	_, _ = db.Exec(stmt) // ignore if it already exists
-	return nil
+	if err := db.EnsureColumns(database, driver, "sync_progress", gameCode); err != nil {
+		database.Close()
+		return nil, err
+	}
+	return &Store{db: database, driver: driver}, nil
 }
 
 func (s *Store) Close() error { return s.db.Close() }
@@ -170,28 +146,11 @@ func (s *Store) SaveProgress(p Progress) error {
 	if p.UpdatedAt == "" {
 		p.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 	}
-	if s.driver == "sqlite" {
-		_, err := s.db.Exec(`INSERT INTO sync_progress
-			(game_id,server_id,game_code,game_name,version,hash,status,bytes_done,bytes_total,percent,source,chunk_done,chunk_total,error,updated_at,install_dir)
-			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-			ON CONFLICT(game_id) DO UPDATE SET server_id=excluded.server_id, game_code=excluded.game_code, game_name=excluded.game_name, version=excluded.version,
-			hash=excluded.hash, status=excluded.status, bytes_done=excluded.bytes_done, bytes_total=excluded.bytes_total,
-			percent=excluded.percent, source=excluded.source, chunk_done=excluded.chunk_done, chunk_total=excluded.chunk_total,
-			error=excluded.error, updated_at=excluded.updated_at, install_dir=excluded.install_dir`,
-			p.GameID, p.ServerID, p.GameCode, p.GameName, p.Version, p.Hash, p.Status, p.BytesDone, p.BytesTotal,
-			p.Percent, p.Source, p.ChunkDone, p.ChunkTotal, p.Error, p.UpdatedAt, p.InstallDir)
-		return err
-	}
-	_, err := s.db.Exec(`INSERT INTO sync_progress
-		(game_id,server_id,game_code,game_name,version,hash,status,bytes_done,bytes_total,percent,source,chunk_done,chunk_total,error,updated_at,install_dir)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-		ON DUPLICATE KEY UPDATE server_id=VALUES(server_id), game_code=VALUES(game_code), game_name=VALUES(game_name), version=VALUES(version),
-		hash=VALUES(hash), status=VALUES(status), bytes_done=VALUES(bytes_done), bytes_total=VALUES(bytes_total),
-		percent=VALUES(percent), source=VALUES(source), chunk_done=VALUES(chunk_done), chunk_total=VALUES(chunk_total),
-		error=VALUES(error), updated_at=VALUES(updated_at), install_dir=VALUES(install_dir)`,
-		p.GameID, p.ServerID, p.GameCode, p.GameName, p.Version, p.Hash, p.Status, p.BytesDone, p.BytesTotal,
-		p.Percent, p.Source, p.ChunkDone, p.ChunkTotal, p.Error, p.UpdatedAt, p.InstallDir)
-	return err
+	return db.Upsert(s.db, s.driver, "sync_progress", "game_id", p.GameID,
+		[]string{"server_id", "game_code", "game_name", "version", "hash", "status", "bytes_done", "bytes_total",
+			"percent", "source", "chunk_done", "chunk_total", "error", "updated_at", "install_dir"},
+		[]any{p.ServerID, p.GameCode, p.GameName, p.Version, p.Hash, p.Status, p.BytesDone, p.BytesTotal,
+			p.Percent, p.Source, p.ChunkDone, p.ChunkTotal, p.Error, p.UpdatedAt, p.InstallDir})
 }
 
 // ChunkDone reports whether a chunk is downloaded (basis for resuming).
@@ -238,16 +197,8 @@ func (s *Store) Installed(gameID, hash string) bool {
 // MarkInstalled marks a game as installed.
 func (s *Store) MarkInstalled(gameID, hash, dir string) error {
 	now := time.Now().UTC().Format(time.RFC3339)
-	if s.driver == "sqlite" {
-		_, err := s.db.Exec(`INSERT INTO installed_games(game_id,hash,install_dir,installed_at) VALUES(?,?,?,?)
-			ON CONFLICT(game_id) DO UPDATE SET hash=excluded.hash, install_dir=excluded.install_dir, installed_at=excluded.installed_at`,
-			gameID, hash, dir, now)
-		return err
-	}
-	_, err := s.db.Exec(`INSERT INTO installed_games(game_id,hash,install_dir,installed_at) VALUES(?,?,?,?)
-		ON DUPLICATE KEY UPDATE hash=VALUES(hash), install_dir=VALUES(install_dir), installed_at=VALUES(installed_at)`,
-		gameID, hash, dir, now)
-	return err
+	return db.Upsert(s.db, s.driver, "installed_games", "game_id", gameID,
+		[]string{"hash", "install_dir", "installed_at"}, []any{hash, dir, now})
 }
 
 // Ping is used for startup self-check.

@@ -4,15 +4,14 @@ package main
 import (
 	"encoding/json"
 	"flag"
-	"fmt"
 	"log"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"netbar-billing/internal/store"
+	"netbar-common/config"
+	"netbar-common/httpx"
 )
 
 var st *store.Store
@@ -23,7 +22,7 @@ func main() {
 	dsn := flag.String("dsn", "", "MySQL DSN，非空时优先（生产模式）")
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录 billingd.json；配置文件只对未在命令行显式给出的参数生效）")
 	flag.Parse()
-	loadConfig(*configPath, "billingd.json")
+	config.Load(*configPath, "billingd.json")
 
 	var err error
 	st, err = store.Open(*dbPath, *dsn)
@@ -34,17 +33,17 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]any{"ok": true, "module": "billingd", "store": st.Mode()})
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "module": "billingd", "store": st.Mode()})
 	})
 	mux.HandleFunc("POST /api/checkin", handleCheckin)
 	mux.HandleFunc("GET /api/session", handleSession)
 	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) {
 		list, err := st.ActiveSessions()
 		if err != nil {
-			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"sessions": list, "count": len(list)})
+		httpx.WriteJSON(w, 200, map[string]any{"sessions": list, "count": len(list)})
 	})
 	mux.HandleFunc("POST /api/checkout", handleCheckout)
 	mux.HandleFunc("GET /api/transactions", handleTransactions)
@@ -55,27 +54,27 @@ func main() {
 	mux.HandleFunc("GET /api/details", func(w http.ResponseWriter, r *http.Request) {
 		list, err := st.Details(r.URL.Query().Get("session_id"), r.URL.Query().Get("machine_id"))
 		if err != nil {
-			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"details": list})
+		httpx.WriteJSON(w, 200, map[string]any{"details": list})
 	})
 	mux.HandleFunc("GET /api/alerts", func(w http.ResponseWriter, r *http.Request) {
 		list, err := st.Alerts(r.URL.Query().Get("machine_id"))
 		if err != nil {
-			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"alerts": list})
+		httpx.WriteJSON(w, 200, map[string]any{"alerts": list})
 	})
 	// Manually trigger one billing tick (useful for testing and backfilling).
 	mux.HandleFunc("POST /api/tick", func(w http.ResponseWriter, r *http.Request) {
 		details, alerts, err := st.Tick()
 		if err != nil {
-			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"ok": true, "details": details, "alerts": alerts})
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "details": details, "alerts": alerts})
 	})
 
 	// Background billing tick: writes details and generates alerts every minute.
@@ -100,7 +99,7 @@ func handleCheckin(w http.ResponseWriter, r *http.Request) {
 		Balance   float64 `json:"balance"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MachineID == "" {
-		writeJSON(w, 400, map[string]any{"error": "machine_id 必填"})
+		httpx.WriteJSON(w, 400, map[string]any{"error": "machine_id 必填"})
 		return
 	}
 	if req.Account == "" {
@@ -111,28 +110,28 @@ func handleCheckin(w http.ResponseWriter, r *http.Request) {
 	}
 	sess, err := st.Checkin(req.MachineID, req.Account, req.Balance)
 	if err != nil {
-		writeJSON(w, 409, map[string]any{"error": err.Error()})
+		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"ok": true, "session": sess})
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "session": sess})
 }
 
 func handleSession(w http.ResponseWriter, r *http.Request) {
 	machineID := r.URL.Query().Get("machine_id")
 	if machineID == "" {
-		writeJSON(w, 400, map[string]any{"error": "machine_id 必填"})
+		httpx.WriteJSON(w, 400, map[string]any{"error": "machine_id 必填"})
 		return
 	}
 	sess, err := st.ActiveSession(machineID)
 	if err != nil {
-		writeJSON(w, 500, map[string]any{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 		return
 	}
 	if sess == nil {
-		writeJSON(w, 404, map[string]any{"error": "机位 " + machineID + " 无进行中的会话"})
+		httpx.WriteJSON(w, 404, map[string]any{"error": "机位 " + machineID + " 无进行中的会话"})
 		return
 	}
-	writeJSON(w, 200, sess)
+	httpx.WriteJSON(w, 200, sess)
 }
 
 func handleCheckout(w http.ResponseWriter, r *http.Request) {
@@ -141,7 +140,7 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 		MachineID string `json:"machine_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, 400, map[string]any{"error": err.Error()})
+		httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
 		return
 	}
 	if req.SessionID == "" && req.MachineID != "" {
@@ -151,28 +150,28 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if req.SessionID == "" {
-		writeJSON(w, 400, map[string]any{"error": "session_id 或 machine_id 必填"})
+		httpx.WriteJSON(w, 400, map[string]any{"error": "session_id 或 machine_id 必填"})
 		return
 	}
 	sess, err := st.Checkout(req.SessionID)
 	if err != nil {
-		writeJSON(w, 409, map[string]any{"error": err.Error()})
+		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"ok": true, "session": sess})
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "session": sess})
 }
 
 func handleTransactions(w http.ResponseWriter, r *http.Request) {
 	list, err := st.ListTransactions(r.URL.Query().Get("machine_id"))
 	if err != nil {
-		writeJSON(w, 500, map[string]any{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"transactions": list})
+	httpx.WriteJSON(w, 200, map[string]any{"transactions": list})
 }
 
 func handleRules(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, map[string]any{"rules": []map[string]any{
+	httpx.WriteJSON(w, 200, map[string]any{"rules": []map[string]any{
 		{"id": "rule-standard", "name": "标准时段", "hourly_price": 5.0, "active": 1},
 	}})
 }
@@ -184,20 +183,14 @@ func handleUpsertRule(w http.ResponseWriter, r *http.Request) {
 		HourlyPrice float64 `json:"hourly_price"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ID == "" || req.Name == "" || req.HourlyPrice <= 0 {
-		writeJSON(w, 400, map[string]any{"error": "id/name/hourly_price 必填"})
+		httpx.WriteJSON(w, 400, map[string]any{"error": "id/name/hourly_price 必填"})
 		return
 	}
 	if err := st.UpsertRule(req.ID, req.Name, req.HourlyPrice); err != nil {
-		writeJSON(w, 500, map[string]any{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"ok": true})
-}
-
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true})
 }
 
 // handleDailyStats returns billing totals for a day (?date=YYYY-MM-DD, defaults to today), for portald to report IDC operations metrics.
@@ -208,65 +201,8 @@ func handleDailyStats(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := st.DailyStats(date)
 	if err != nil {
-		writeJSON(w, 500, map[string]any{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, out)
-}
-
-// loadConfig reads a JSON config file and applies its entries to the corresponding flags.
-// Precedence: explicit CLI flags > config file > flag defaults.
-// If path is empty, defaultName in the executable's directory is used; a missing file is silently skipped (works out of the box).
-// Relative paths in the config file are resolved against the working directory at startup.
-func loadConfig(path, defaultName string) {
-	if path == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			return
-		}
-		path = filepath.Join(filepath.Dir(exe), defaultName)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			log.Printf("读取配置文件 %s 失败: %v", path, err)
-		}
-		return
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		log.Printf("配置文件 %s 格式错误（应为 JSON 对象）: %v", path, err)
-		return
-	}
-	explicit := map[string]bool{}
-	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
-	applied := 0
-	for k, v := range m {
-		if explicit[k] {
-			continue // explicitly set on the CLI; do not override
-		}
-		f := flag.Lookup(k)
-		if f == nil {
-			log.Printf("配置文件包含未知配置项 %q，已忽略", k)
-			continue
-		}
-		s := ""
-		switch t := v.(type) {
-		case string:
-			s = t
-		case bool:
-			s = fmt.Sprintf("%t", t)
-		case float64:
-			s = fmt.Sprintf("%v", t)
-		default:
-			b, _ := json.Marshal(v)
-			s = string(b)
-		}
-		if err := flag.Set(k, s); err != nil {
-			log.Printf("配置项 %s 设置失败: %v", k, err)
-			continue
-		}
-		applied++
-	}
-	log.Printf("已加载配置文件 %s（生效 %d 项）", path, applied)
+	httpx.WriteJSON(w, 200, out)
 }

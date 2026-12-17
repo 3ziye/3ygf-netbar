@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"netbar-common/httpclient"
 	"os"
 	"sort"
 	"strings"
@@ -89,7 +90,7 @@ func New(idcURL string) *Hub {
 	base["idc"] = strings.TrimRight(idcURL, "/")
 	h := &Hub{
 		base:   base,
-		client: &http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{Proxy: nil}},
+		client: httpclient.NoProxy(2 * time.Second),
 		stats:  map[string]*EndpointStatus{},
 	}
 	for name, u := range base {

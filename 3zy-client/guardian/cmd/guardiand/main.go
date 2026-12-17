@@ -18,6 +18,8 @@ import (
 	"syscall"
 	"time"
 
+	"netbar-common/config"
+	"netbar-common/httpx"
 	"netbar-guardian/internal/agent"
 	"netbar-guardian/internal/protocol"
 	"netbar-guardian/internal/watchdog"
@@ -41,7 +43,7 @@ func main() {
 	watchNetBarUI := flag.String("watch-netbarui", "", "被守护的ui路径（留空取程序同目录 NetBarUI.exe；文件不存在则不守护）")
 	watchPatchd := flag.String("watch-patchd", "", "被守护的patcher路径（留空取程序同目录 patchd.exe；文件不存在则不守护）")
 	flag.Parse()
-	loadConfig(*configPath, "guardiand.json")
+	config.Load(*configPath, "guardiand.json")
 
 	o := options{
 		addr: *addr, portal: *portal, machineID: *machineID, tokenFile: *tokenFile,
@@ -158,7 +160,7 @@ func runServer(ctx context.Context, o options, inService bool) error {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, a.Health())
+		httpx.WriteJSON(w, http.StatusOK, a.Health())
 	})
 	mux.HandleFunc("GET /api/bootstrap", withToken(token, func(w http.ResponseWriter, r *http.Request) {
 		lang := r.URL.Query().Get("lang")
@@ -185,10 +187,10 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			fail(w, http.StatusBadRequest, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, session)
+		httpx.WriteJSON(w, http.StatusOK, session)
 	}))
 	mux.HandleFunc("GET /api/session", withToken(token, func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, a.Session())
+		httpx.WriteJSON(w, http.StatusOK, a.Session())
 	}))
 	mux.HandleFunc("POST /api/session/logout", withToken(token, func(w http.ResponseWriter, r *http.Request) {
 		session, err := a.Logout()
@@ -196,14 +198,14 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			fail(w, http.StatusBadRequest, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, session)
+		httpx.WriteJSON(w, http.StatusOK, session)
 	}))
 	mux.HandleFunc("POST /api/heartbeat", withToken(token, func(w http.ResponseWriter, r *http.Request) {
 		if err := a.Heartbeat(); err != nil {
 			fail(w, http.StatusBadRequest, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}))
 	mux.HandleFunc("POST /api/games/launch", withToken(token, func(w http.ResponseWriter, r *http.Request) {
 		var req protocol.LaunchRequest
@@ -216,11 +218,11 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			fail(w, http.StatusNotFound, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, result)
+		httpx.WriteJSON(w, http.StatusOK, result)
 	}))
 	// Menu endpoints: games and common software share one entry table; an entry can be a local program or a web URL.
 	mux.HandleFunc("GET /api/menu", withToken(token, func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"menu": a.Menu()})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"menu": a.Menu()})
 	}))
 	mux.HandleFunc("POST /api/menu/launch", withToken(token, func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -240,7 +242,7 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			fail(w, http.StatusNotFound, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, result)
+		httpx.WriteJSON(w, http.StatusOK, result)
 	}))
 	// Recommended terms / ad links from the layout config: any http(s) URL is session-checked and handed to the default browser.
 	mux.HandleFunc("POST /api/open-url", withToken(token, func(w http.ResponseWriter, r *http.Request) {
@@ -256,23 +258,23 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			fail(w, http.StatusBadRequest, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": result.OK, "message": result.Message})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": result.OK, "message": result.Message})
 	}))
 	mux.HandleFunc("GET /api/processes", withToken(token, func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"processes": a.Processes()})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"processes": a.Processes()})
 	}))
 	mux.HandleFunc("GET /api/updates", withToken(token, func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"tasks": a.Updates()})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"tasks": a.Updates()})
 	}))
 	mux.HandleFunc("GET /api/commands", withToken(token, func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"commands": a.Commands()})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"commands": a.Commands()})
 	}))
 	mux.HandleFunc("POST /api/commands/{id}/ack", withToken(token, func(w http.ResponseWriter, r *http.Request) {
 		if err := a.Ack(r.PathValue("id")); err != nil {
 			fail(w, http.StatusBadRequest, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}))
 	mux.HandleFunc("POST /api/call", withToken(token, func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -283,7 +285,7 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			fail(w, http.StatusBadRequest, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}))
 	mux.HandleFunc("POST /api/orders", withToken(token, func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -298,15 +300,15 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			fail(w, http.StatusBadRequest, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"ok": true})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 	}))
 	mux.HandleFunc("GET /api/queue", withToken(token, func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]any{"events": a.Queue()})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"events": a.Queue()})
 	}))
 	// Billing alerts (low balance / low time), shown by the UI as a red banner.
 	mux.HandleFunc("GET /api/alert", withToken(token, func(w http.ResponseWriter, r *http.Request) {
 		msg := a.Alert()
-		writeJSON(w, http.StatusOK, map[string]any{"message": msg, "active": msg != ""})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"message": msg, "active": msg != ""})
 	}))
 	mux.HandleFunc("GET /api/files/{id}", withToken(token, func(w http.ResponseWriter, r *http.Request) {
 		body, contentType, err := a.File(r.PathValue("id"))
@@ -323,10 +325,10 @@ func runServer(ctx context.Context, o options, inService bool) error {
 	// Watchdog status (for debugging): each target's running state, restart count, and whether it has been given up on.
 	mux.HandleFunc("GET /api/watchdog", withToken(token, func(w http.ResponseWriter, r *http.Request) {
 		if wd == nil {
-			writeJSON(w, http.StatusOK, map[string]any{"enabled": false})
+			httpx.WriteJSON(w, http.StatusOK, map[string]any{"enabled": false})
 			return
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"enabled": true, "targets": wd.Status()})
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"enabled": true, "targets": wd.Status()})
 	}))
 
 	srv := &http.Server{Addr: o.addr, Handler: mux}
@@ -374,14 +376,8 @@ func withToken(token string, next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
 func fail(w http.ResponseWriter, code int, err error) {
-	writeJSON(w, code, protocol.APIError{Error: err.Error()})
+	httpx.WriteJSON(w, code, protocol.APIError{Error: err.Error()})
 }
 
 func defaultTokenFile() string {
@@ -415,61 +411,4 @@ func loadOrCreateToken(path string) (string, error) {
 		return "", err
 	}
 	return token, nil
-}
-
-// loadConfig reads a JSON config file and applies entries to the matching CLI flags.
-// Priority: explicit CLI args > config file > flag defaults.
-// An empty path uses defaultName next to the exe; a missing file is silently skipped (works out of the box).
-// Relative paths in the config resolve against the startup working directory.
-func loadConfig(path, defaultName string) {
-	if path == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			return
-		}
-		path = filepath.Join(filepath.Dir(exe), defaultName)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			log.Printf("读取配置文件 %s 失败: %v", path, err)
-		}
-		return
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		log.Printf("配置文件 %s 格式错误（应为 JSON 对象）: %v", path, err)
-		return
-	}
-	explicit := map[string]bool{}
-	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
-	applied := 0
-	for k, v := range m {
-		if explicit[k] {
-			continue // explicitly set on the CLI; don't override
-		}
-		f := flag.Lookup(k)
-		if f == nil {
-			log.Printf("配置文件包含未知配置项 %q，已忽略", k)
-			continue
-		}
-		s := ""
-		switch t := v.(type) {
-		case string:
-			s = t
-		case bool:
-			s = fmt.Sprintf("%t", t)
-		case float64:
-			s = fmt.Sprintf("%v", t)
-		default:
-			b, _ := json.Marshal(v)
-			s = string(b)
-		}
-		if err := flag.Set(k, s); err != nil {
-			log.Printf("配置项 %s 设置失败: %v", k, err)
-			continue
-		}
-		applied++
-	}
-	log.Printf("已加载配置文件 %s（生效 %d 项）", path, applied)
 }

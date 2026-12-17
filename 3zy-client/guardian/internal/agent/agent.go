@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"netbar-common/httpclient"
 	"netbar-guardian/internal/protocol"
 )
 
@@ -75,7 +76,7 @@ func New(portal, machineID, dataDir, gamesRoot, appsRoot string) *Agent {
 		gamesRoot: gamesRoot,
 		appsRoot:  appsRoot,
 		// Only connect to local portald: disable the system proxy so HTTP_PROXY can't intercept 127.0.0.1.
-		client:    &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil}},
+		client:    httpclient.NoProxy(3 * time.Second),
 		games:     map[string]protocol.GameItem{},
 		menu:      map[string]protocol.MenuEntry{},
 		acked:     map[string]bool{},

@@ -10,6 +10,8 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"netbar-common/httpclient"
+	"netbar-common/httpx"
 	"os"
 	"path/filepath"
 	"sort"
@@ -71,7 +73,7 @@ func New(cfg Config) (*Downloader, error) {
 	}
 	d := &Downloader{
 		cfg: cfg, store: cfg.Store,
-		client:   &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{Proxy: nil}},
+		client:   httpclient.NoProxy(20 * time.Second),
 		cacheDir: cacheDir, applyDir: applyDir,
 		started: time.Now(),
 	}
@@ -98,17 +100,17 @@ func (d *Downloader) Status() Status {
 func (d *Downloader) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, d.Status())
+		httpx.WriteJSON(w, 200, d.Status())
 	})
 	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, d.peerInfo())
+		httpx.WriteJSON(w, 200, d.peerInfo())
 	})
 	mux.HandleFunc("GET /api/patch/{id}", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		path := d.cachedPath(id)
 		data, err := os.ReadFile(path)
 		if err != nil {
-			writeJSON(w, 404, map[string]string{"error": "patch not cached"})
+			httpx.WriteJSON(w, 404, map[string]string{"error": "patch not cached"})
 			return
 		}
 		w.Header().Set("Content-Type", "application/zip")
@@ -349,12 +351,6 @@ func (d *Downloader) setErr(msg string) {
 	d.mu.Lock()
 	d.status.LastError = msg
 	d.mu.Unlock()
-}
-
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
 }
 
 func trimSlash(s string) string {

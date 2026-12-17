@@ -4,16 +4,14 @@
 package main
 
 import (
-	"encoding/json"
 	"flag"
-	"fmt"
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
+	"netbar-common/config"
 	"netbar-layer3d/internal/layer"
 )
 
@@ -33,7 +31,7 @@ func main() {
 	reportSec := flag.Int("report", 30, "上报更新进度间隔（秒）")
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录 layer3d.json；配置文件只对未在命令行显式给出的参数生效）")
 	flag.Parse()
-	loadConfig(*configPath, "layer3d.json")
+	config.Load(*configPath, "layer3d.json")
 
 	store, err := layer.OpenStore(*dbPath, *dsn)
 	if err != nil {
@@ -68,61 +66,4 @@ func main() {
 	if err := svc.Run(); err != nil {
 		log.Fatalf("[layer3d] 运行失败: %v", err)
 	}
-}
-
-// loadConfig reads a JSON config file and applies entries to the corresponding command-line flags.
-// Precedence: explicit command-line flags > config file > flag defaults.
-// If path is empty, defaultName next to the executable is used; a missing file is silently skipped (out-of-the-box).
-// Relative paths in the config file are resolved against the working directory at startup.
-func loadConfig(path, defaultName string) {
-	if path == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			return
-		}
-		path = filepath.Join(filepath.Dir(exe), defaultName)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			log.Printf("读取配置文件 %s 失败: %v", path, err)
-		}
-		return
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		log.Printf("配置文件 %s 格式错误（应为 JSON 对象）: %v", path, err)
-		return
-	}
-	explicit := map[string]bool{}
-	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
-	applied := 0
-	for k, v := range m {
-		if explicit[k] {
-			continue // explicitly set on the command line; do not override
-		}
-		f := flag.Lookup(k)
-		if f == nil {
-			log.Printf("配置文件包含未知配置项 %q，已忽略", k)
-			continue
-		}
-		s := ""
-		switch t := v.(type) {
-		case string:
-			s = t
-		case bool:
-			s = fmt.Sprintf("%t", t)
-		case float64:
-			s = fmt.Sprintf("%v", t)
-		default:
-			b, _ := json.Marshal(v)
-			s = string(b)
-		}
-		if err := flag.Set(k, s); err != nil {
-			log.Printf("配置项 %s 设置失败: %v", k, err)
-			continue
-		}
-		applied++
-	}
-	log.Printf("已加载配置文件 %s（生效 %d 项）", path, applied)
 }

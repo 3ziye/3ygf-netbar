@@ -10,13 +10,14 @@ import (
 	"log"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
 	"netbar-idc/protocol"
 
+	"netbar-common/config"
+	"netbar-common/httpclient"
+	"netbar-common/httpx"
 	"netbar-server/internal/idcreport"
 	"netbar-server/internal/portal"
 	"netbar-server/internal/store"
@@ -44,7 +45,7 @@ func main() {
 	reportInterval := flag.Duration("report-interval", 30*time.Second, "客户机状态上报 IDC 间隔")
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录 portald.json；配置文件只对未在命令行显式给出的参数生效）")
 	flag.Parse()
-	loadConfig(*configPath, "portald.json")
+	config.Load(*configPath, "portald.json")
 
 	p, err := portal.New(*idcURL, *cacheDir)
 	if err != nil {
@@ -122,27 +123,27 @@ func main() {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		stt := p.Status()
 		stt["idc_report"] = reporter.Status()
-		writeJSON(w, 200, stt)
+		httpx.WriteJSON(w, 200, stt)
 	})
 	// License status: cached result of the latest IDC check, for on-site troubleshooting of whether the shop can open.
 	mux.HandleFunc("GET /api/license", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]any{"license": reporter.License(), "report": reporter.Status()})
+		httpx.WriteJSON(w, 200, map[string]any{"license": reporter.License(), "report": reporter.Status()})
 	})
 	mux.HandleFunc("GET /api/bootstrap", func(w http.ResponseWriter, r *http.Request) {
 		l := r.URL.Query().Get("lang")
 		if l == "" {
 			l = *lang
 		}
-		writeJSON(w, 200, p.Boot(l))
+		httpx.WriteJSON(w, 200, p.Boot(l))
 	})
 	mux.HandleFunc("GET /api/modules", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, p.Modules())
+		httpx.WriteJSON(w, 200, p.Modules())
 	})
 	// Patch config proxy: client patchers fetch IDC patch config through this program (clients do not connect to IDC directly).
 	mux.HandleFunc("GET /api/patches/config", func(w http.ResponseWriter, r *http.Request) {
 		data, err := reporter.PatchConfig()
 		if err != nil {
-			writeJSON(w, 502, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, 502, map[string]any{"error": err.Error()})
 			return
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -150,7 +151,7 @@ func main() {
 	})
 	// Connection topology status: JSON API for testing, HTML page for an at-a-glance view of connections and counts.
 	mux.HandleFunc("GET /api/connections", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, p.Connections())
+		httpx.WriteJSON(w, 200, p.Connections())
 	})
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -163,12 +164,12 @@ func main() {
 			id = r.FormValue("machine_id")
 		}
 		// Demo version only validates the format; production should check billingd / the license service.
-		writeJSON(w, 200, map[string]any{"ok": true, "authorized": id != "", "machine_id": id})
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "authorized": id != "", "machine_id": id})
 	})
 	mux.HandleFunc("POST /api/sync", func(w http.ResponseWriter, r *http.Request) {
 		n, err := p.Sync()
 		if err != nil {
-			writeJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+			httpx.WriteJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
 		// After syncing, push IDC game resources to the game library.
@@ -176,14 +177,14 @@ func main() {
 		if gerr != nil {
 			log.Printf("同步游戏库失败: %v", gerr)
 		}
-		writeJSON(w, 200, map[string]any{"ok": true, "downloaded": n, "games_synced": games})
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "downloaded": n, "games_synced": games})
 	})
 
 	// Client daemon reports events: persist + forward to business modules.
 	mux.HandleFunc("POST /api/agent/events", func(w http.ResponseWriter, r *http.Request) {
 		var events []map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&events); err != nil {
-			writeJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
+			httpx.WriteJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
 		saved := 0
@@ -204,37 +205,37 @@ func main() {
 			}
 			fw.dispatch(typ, payload)
 		}
-		writeJSON(w, 200, map[string]any{"ok": true, "received": len(events), "saved": saved})
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "received": len(events), "saved": saved})
 	})
 	mux.HandleFunc("GET /api/agent/events", func(w http.ResponseWriter, r *http.Request) {
 		events, err := st.Events()
 		if err != nil {
-			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"events": events})
+		httpx.WriteJSON(w, 200, map[string]any{"events": events})
 	})
 
 	// Client daemon polls remote commands: delivered from the DB (admin UI/ops can create via POST /api/commands).
 	mux.HandleFunc("GET /api/agent/commands", func(w http.ResponseWriter, r *http.Request) {
 		machineID := r.URL.Query().Get("machine_id")
 		if machineID == "" {
-			writeJSON(w, 400, map[string]any{"error": "machine_id 必填"})
+			httpx.WriteJSON(w, 400, map[string]any{"error": "machine_id 必填"})
 			return
 		}
 		commands, err := st.PendingCommands(machineID)
 		if err != nil {
-			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"commands": commands})
+		httpx.WriteJSON(w, 200, map[string]any{"commands": commands})
 	})
 	mux.HandleFunc("POST /api/agent/commands/{id}/ack", func(w http.ResponseWriter, r *http.Request) {
 		if err := st.AckCommand(r.PathValue("id")); err != nil {
-			writeJSON(w, 404, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, 404, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"ok": true})
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
 	})
 	// Persist execution results reported by clients (also forwarded to clientmgr).
 	mux.HandleFunc("POST /api/agent/commands/{id}/result", func(w http.ResponseWriter, r *http.Request) {
@@ -243,27 +244,27 @@ func main() {
 			Success bool   `json:"success"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			writeJSON(w, 400, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
 			return
 		}
 		if err := st.CompleteCommand(r.PathValue("id"), req.Result, req.Success); err != nil {
-			writeJSON(w, 404, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, 404, map[string]any{"error": err.Error()})
 			return
 		}
 		// Sync the result to clientmgr (admin backend queries command history).
 		fw.forwardCommandResult(map[string]any{
 			"command_id": r.PathValue("id"), "result": req.Result, "success": req.Success,
 		})
-		writeJSON(w, 200, map[string]any{"ok": true})
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
 	})
 	// Command history query (by seat, includes results). Note: clients fetch pending commands via /api/agent/commands.
 	mux.HandleFunc("GET /api/commands", func(w http.ResponseWriter, r *http.Request) {
 		list, err := st.Commands(r.URL.Query().Get("machine_id"))
 		if err != nil {
-			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
-		writeJSON(w, 200, map[string]any{"commands": list})
+		httpx.WriteJSON(w, 200, map[string]any{"commands": list})
 	})
 	// Server-side creation of remote commands (lock/logoff/reboot/broadcast), queued here and pulled by the daemon.
 	mux.HandleFunc("POST /api/commands", func(w http.ResponseWriter, r *http.Request) {
@@ -275,7 +276,7 @@ func main() {
 			} `json:"payload"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MachineID == "" || req.Action == "" {
-			writeJSON(w, 400, map[string]any{"error": "machine_id 与 action 必填"})
+			httpx.WriteJSON(w, 400, map[string]any{"error": "machine_id 与 action 必填"})
 			return
 		}
 		payload := "{}"
@@ -285,7 +286,7 @@ func main() {
 		}
 		cmd, err := st.CreateCommand(req.MachineID, req.Action, payload)
 		if err != nil {
-			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
 		// Also sync a copy to clientmgr (admin backend queries history by seat; IDs match this program).
@@ -294,43 +295,43 @@ func main() {
 		}); err != nil {
 			log.Printf("clientmgr指令同步失败: %v", err)
 		}
-		writeJSON(w, 200, map[string]any{"ok": true, "command": cmd})
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "command": cmd})
 	})
 
 	// Billing proxy: client daemons query a seat's live session (balance/remaining time) through this endpoint.
 	mux.HandleFunc("GET /api/billing/session", func(w http.ResponseWriter, r *http.Request) {
 		machineID := r.URL.Query().Get("machine_id")
 		if machineID == "" {
-			writeJSON(w, 400, map[string]any{"error": "machine_id 必填"})
+			httpx.WriteJSON(w, 400, map[string]any{"error": "machine_id 必填"})
 			return
 		}
 		resp, err := http.Get(*billingURL + "/api/session?machine_id=" + machineID)
 		if err != nil {
-			writeJSON(w, 502, map[string]any{"error": "billing不可用: " + err.Error()})
+			httpx.WriteJSON(w, 502, map[string]any{"error": "billing不可用: " + err.Error()})
 			return
 		}
 		defer resp.Body.Close()
 		var out map[string]any
 		_ = json.NewDecoder(resp.Body).Decode(&out)
-		writeJSON(w, resp.StatusCode, out)
+		httpx.WriteJSON(w, resp.StatusCode, out)
 	})
 
 	// Member proxy: cashier registration/recharge and client balance queries reach shop through this program.
 	mux.HandleFunc("GET /api/member", func(w http.ResponseWriter, r *http.Request) {
 		account := r.URL.Query().Get("account")
 		if account == "" {
-			writeJSON(w, 400, map[string]any{"error": "account 必填"})
+			httpx.WriteJSON(w, 400, map[string]any{"error": "account 必填"})
 			return
 		}
 		resp, err := http.Get(*shopURL + "/api/members?account=" + url.QueryEscape(account))
 		if err != nil {
-			writeJSON(w, 502, map[string]any{"error": "shop服务不可用: " + err.Error()})
+			httpx.WriteJSON(w, 502, map[string]any{"error": "shop服务不可用: " + err.Error()})
 			return
 		}
 		defer resp.Body.Close()
 		var out map[string]any
 		_ = json.NewDecoder(resp.Body).Decode(&out)
-		writeJSON(w, resp.StatusCode, out)
+		httpx.WriteJSON(w, resp.StatusCode, out)
 	})
 	mux.HandleFunc("POST /api/member/recharge", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -339,26 +340,26 @@ func main() {
 			Memo    string  `json:"memo"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Account == "" {
-			writeJSON(w, 400, map[string]any{"error": "account 必填"})
+			httpx.WriteJSON(w, 400, map[string]any{"error": "account 必填"})
 			return
 		}
 		body, _ := json.Marshal(map[string]any{"amount": req.Amount, "memo": req.Memo})
 		resp, err := http.Post(fmt.Sprintf("%s/api/members/%s/recharge", *shopURL, url.PathEscape(req.Account)),
 			"application/json", bytes.NewReader(body))
 		if err != nil {
-			writeJSON(w, 502, map[string]any{"error": "shop服务不可用: " + err.Error()})
+			httpx.WriteJSON(w, 502, map[string]any{"error": "shop服务不可用: " + err.Error()})
 			return
 		}
 		defer resp.Body.Close()
 		var out map[string]any
 		_ = json.NewDecoder(resp.Body).Decode(&out)
-		writeJSON(w, resp.StatusCode, out)
+		httpx.WriteJSON(w, resp.StatusCode, out)
 	})
 
 	mux.HandleFunc("GET /api/files/{id}", func(w http.ResponseWriter, r *http.Request) {
 		data, ok := p.LocalFile(r.PathValue("id"))
 		if !ok {
-			writeJSON(w, 404, map[string]string{"error": "not found"})
+			httpx.WriteJSON(w, 404, map[string]string{"error": "not found"})
 			return
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
@@ -606,14 +607,8 @@ func (f *forwarder) post(url string, body any, label string) {
 	}()
 }
 
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
 // statsHTTP is the HTTP client for querying local modules (no system proxy, short timeout).
-var statsHTTP = &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil}}
+var statsHTTP = httpclient.NoProxy(3 * time.Second)
 
 // fetchJSONMap GETs an endpoint that returns a JSON object.
 func fetchJSONMap(url string) (map[string]any, error) {
@@ -677,61 +672,4 @@ func collectDailyStats(billingURL, shopURL, clientmgrURL string) *protocol.Store
 		return nil
 	}
 	return s
-}
-
-// loadConfig reads a JSON config file and applies entries to the corresponding command-line flags.
-// Precedence: explicit command-line flags > config file > flag defaults.
-// If path is empty, defaultName next to the executable is used; a missing file is silently skipped (out-of-the-box).
-// Relative paths in the config file are resolved against the working directory at startup.
-func loadConfig(path, defaultName string) {
-	if path == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			return
-		}
-		path = filepath.Join(filepath.Dir(exe), defaultName)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			log.Printf("读取配置文件 %s 失败: %v", path, err)
-		}
-		return
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		log.Printf("配置文件 %s 格式错误（应为 JSON 对象）: %v", path, err)
-		return
-	}
-	explicit := map[string]bool{}
-	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
-	applied := 0
-	for k, v := range m {
-		if explicit[k] {
-			continue // explicitly set on the command line; do not override
-		}
-		f := flag.Lookup(k)
-		if f == nil {
-			log.Printf("配置文件包含未知配置项 %q，已忽略", k)
-			continue
-		}
-		s := ""
-		switch t := v.(type) {
-		case string:
-			s = t
-		case bool:
-			s = fmt.Sprintf("%t", t)
-		case float64:
-			s = fmt.Sprintf("%v", t)
-		default:
-			b, _ := json.Marshal(v)
-			s = string(b)
-		}
-		if err := flag.Set(k, s); err != nil {
-			log.Printf("配置项 %s 设置失败: %v", k, err)
-			continue
-		}
-		applied++
-	}
-	log.Printf("已加载配置文件 %s（生效 %d 项）", path, applied)
 }

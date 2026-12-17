@@ -5,16 +5,15 @@
 package main
 
 import (
-	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
+	"netbar-common/config"
 	"netbar-patchd/internal/downloader"
 )
 
@@ -29,7 +28,7 @@ func main() {
 	dsn := flag.String("dsn", "", "MySQL DSN，非空时优先（生产模式）")
 	nodeID := flag.String("node-id", "", "本节点编号（默认自动生成）")
 	flag.Parse()
-	loadConfig(*configPath, "patchd.json")
+	config.Load(*configPath, "patchd.json")
 
 	store, err := downloader.OpenStore(*dbPath, *dsn)
 	if err != nil {
@@ -64,60 +63,4 @@ func main() {
 	}()
 
 	d.Run()
-}
-
-// loadConfig reads a JSON config file and applies entries to the matching CLI flags.
-// Priority: explicit CLI args > config file > flag defaults.
-// An empty path uses defaultName next to the exe; a missing file is silently skipped (works out of the box).
-func loadConfig(path, defaultName string) {
-	if path == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			return
-		}
-		path = filepath.Join(filepath.Dir(exe), defaultName)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			log.Printf("[patchd] 读取配置文件 %s 失败: %v", path, err)
-		}
-		return
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		log.Printf("[patchd] 配置文件 %s 格式错误（应为 JSON 对象）: %v", path, err)
-		return
-	}
-	explicit := map[string]bool{}
-	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
-	applied := 0
-	for k, v := range m {
-		if explicit[k] {
-			continue // explicitly set on the CLI; don't override
-		}
-		f := flag.Lookup(k)
-		if f == nil {
-			log.Printf("[patchd] 配置文件包含未知配置项 %q，已忽略", k)
-			continue
-		}
-		s := ""
-		switch t := v.(type) {
-		case string:
-			s = t
-		case bool:
-			s = fmt.Sprintf("%t", t)
-		case float64:
-			s = fmt.Sprintf("%v", t)
-		default:
-			b, _ := json.Marshal(v)
-			s = string(b)
-		}
-		if err := flag.Set(k, s); err != nil {
-			log.Printf("[patchd] 配置项 %s 设置失败: %v", k, err)
-			continue
-		}
-		applied++
-	}
-	log.Printf("[patchd] 已加载配置文件 %s（生效 %d 项）", path, applied)
 }

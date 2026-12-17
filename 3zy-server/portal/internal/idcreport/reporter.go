@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"netbar-common/httpclient"
 	"netbar-idc/protocol"
 )
 
@@ -43,7 +44,7 @@ func New(idcURL, serverID, name, version, secret, clientmgr string) *Reporter {
 		version:   version,
 		secret:    secret,
 		clientmgr: trimSlash(clientmgr),
-		client:    &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil}},
+		client:    httpclient.NoProxy(3 * time.Second),
 	}
 }
 

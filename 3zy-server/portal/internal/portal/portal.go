@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"netbar-common/httpclient"
 	"netbar-idc/protocol"
 	"netbar-server/internal/clients"
 )
@@ -43,7 +44,7 @@ func New(idcURL, cacheDir string) (*Portal, error) {
 		idcURL:     strings.TrimRight(idcURL, "/"),
 		cacheDir:   cacheDir,
 		i18n:       map[string]map[string]string{},
-		httpClient: &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{Proxy: nil}},
+		httpClient: httpclient.NoProxy(20 * time.Second),
 		modules:    clients.New(idcURL),
 	}
 	p.oem = protocol.OEMConfig{

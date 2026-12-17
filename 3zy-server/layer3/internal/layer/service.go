@@ -10,6 +10,8 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"netbar-common/httpclient"
+	"netbar-common/httpx"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -82,7 +84,7 @@ func New(cfg Config) (*Service, error) {
 	}
 	s := &Service{
 		cfg: cfg, store: cfg.Store,
-		client:   &http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{Proxy: nil}},
+		client:   httpclient.NoProxy(30 * time.Second),
 		cacheDir: cacheDir, partDir: partDir, gamesDir: gamesDir,
 		started: time.Now(),
 	}
@@ -97,8 +99,8 @@ func New(cfg Config) (*Service, error) {
 // Handler returns the P2P node's HTTP routes.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.Status()) })
-	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, 200, s.peerInfo()) })
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) { httpx.WriteJSON(w, 200, s.Status()) })
+	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) { httpx.WriteJSON(w, 200, s.peerInfo()) })
 	// P2P chunk service: ?chunk=chunk size, path /api/piece/{gameID}/{idx}
 	mux.HandleFunc("GET /api/piece/{gameID}/{idx}", s.handlePiece)
 	return mux
@@ -665,10 +667,4 @@ func trimSlash(s string) string {
 		s = s[:len(s)-1]
 	}
 	return s
-}
-
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
 }

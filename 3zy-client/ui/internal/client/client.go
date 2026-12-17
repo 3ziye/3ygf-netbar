@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"netbar-common/httpclient"
 	"os"
 	"path/filepath"
 	"strings"
@@ -89,7 +90,7 @@ func New(baseURL, tokenFile string) *Client {
 		tokenFile: tokenFile,
 		lang:      "zh-CN",
 		// Only connect to the local daemon: disable the system proxy so HTTP_PROXY can't proxy 127.0.0.1 requests.
-		http: &http.Client{Timeout: requestTimeout, Transport: &http.Transport{Proxy: nil}},
+		http: httpclient.NoProxy(requestTimeout),
 	}
 	c.reloadToken()
 	return c

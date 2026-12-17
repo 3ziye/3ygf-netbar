@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 
+	"netbar-common/config"
+	"netbar-common/httpx"
 	"netbar-idc/internal/store"
 	"netbar-idc/protocol"
 )
@@ -40,7 +42,7 @@ func main() {
 	secretsArg := flag.String("server-secrets", os.Getenv("NETBAR_SERVER_SECRETS"), "服务端预共享密钥，格式 serverID:secret,serverID2:secret2；演示模式留空时任意非空 secret 均放行")
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录 idcd.json；配置文件只对未在命令行显式给出的参数生效）")
 	flag.Parse()
-	loadConfig(*configPath, "idcd.json")
+	config.Load(*configPath, "idcd.json")
 
 	serverSecrets = map[string]string{}
 	for _, pair := range strings.Split(*secretsArg, ",") {
@@ -147,7 +149,7 @@ func withAdmin(next http.HandlerFunc) http.HandlerFunc {
 			token = r.URL.Query().Get("token")
 		}
 		if !st.SessionValid(token) {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "未登录或会话已过期"})
+			httpx.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": "未登录或会话已过期"})
 			return
 		}
 		next(w, r)
@@ -187,12 +189,6 @@ func handleWeb(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, index)
 }
 
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
 // atoiOr leniently parses an integer form field; invalid values become 0.
 func atoiOr(v string) int {
 	n := 0
@@ -206,7 +202,7 @@ func atoiOr(v string) int {
 }
 
 func handleHealth(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "role": "idc", "store": st.Mode()})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "role": "idc", "store": st.Mode()})
 }
 
 // ===== Menu tree API =====
@@ -215,43 +211,43 @@ func handleHealth(w http.ResponseWriter, r *http.Request) {
 func handleGetMenu(w http.ResponseWriter, r *http.Request) {
 	tree, err := st.GetMenuTree()
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
 	nodes, _ := st.ListMenuNodes()
-	writeJSON(w, http.StatusOK, map[string]any{"tree": tree, "nodes": nodes})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"tree": tree, "nodes": nodes})
 }
 
 // handleSaveMenu inserts or updates a menu node; body is a MenuNode JSON.
 func handleSaveMenu(w http.ResponseWriter, r *http.Request) {
 	var n protocol.MenuNode
 	if err := json.NewDecoder(r.Body).Decode(&n); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
 		return
 	}
 	if err := st.SaveMenuNode(n); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "node": n})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "node": n})
 }
 
 // handleDeleteMenu removes a node and its subtree.
 func handleDeleteMenu(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if id == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing id"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "missing id"})
 		return
 	}
 	if err := st.DeleteMenuNode(id); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id})
 }
 
 func handleManifest(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, st.List())
+	httpx.WriteJSON(w, http.StatusOK, st.List())
 }
 
 func handleList(w http.ResponseWriter, r *http.Request) {
@@ -266,14 +262,14 @@ func handleList(w http.ResponseWriter, r *http.Request) {
 		}
 		list.Resources = filtered
 	}
-	writeJSON(w, http.StatusOK, list)
+	httpx.WriteJSON(w, http.StatusOK, list)
 }
 
 func handleUpload(w http.ResponseWriter, r *http.Request) {
 	// Cap the request body to avoid accidental huge uploads; use object storage in production.
 	r.Body = http.MaxBytesReader(w, r.Body, 256<<20)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "multipart parse: " + err.Error()})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "multipart parse: " + err.Error()})
 		return
 	}
 	kind := protocol.ResourceKind(r.FormValue("kind"))
@@ -281,7 +277,7 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 	case protocol.KindGame, protocol.KindApp, protocol.KindMovie, protocol.KindSkin, protocol.KindI18n,
 		protocol.KindOEM, protocol.KindTheme, protocol.KindLayout:
 	default:
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid kind"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid kind"})
 		return
 	}
 	name := r.FormValue("name")
@@ -296,13 +292,13 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 	meta := store.Meta{
 		Code:     r.FormValue("code"),
 		Category: category, LaunchType: launchType, Target: target,
-		LaunchArgs:  strings.TrimSpace(r.FormValue("launch_args")),
-		Description: strings.TrimSpace(r.FormValue("description")),
-		Icon:        strings.TrimSpace(r.FormValue("icon")),
-		Developer:   strings.TrimSpace(r.FormValue("developer")),
-		Hot:         r.FormValue("hot") == "1" || strings.EqualFold(r.FormValue("hot"), "true"),
-		HotScore:    atoiOr(r.FormValue("hot_score")),
-		Sales:       atoiOr(r.FormValue("sales")),
+		LaunchArgs:   strings.TrimSpace(r.FormValue("launch_args")),
+		Description:  strings.TrimSpace(r.FormValue("description")),
+		Icon:         strings.TrimSpace(r.FormValue("icon")),
+		Developer:    strings.TrimSpace(r.FormValue("developer")),
+		Hot:          r.FormValue("hot") == "1" || strings.EqualFold(r.FormValue("hot"), "true"),
+		HotScore:     atoiOr(r.FormValue("hot_score")),
+		Sales:        atoiOr(r.FormValue("sales")),
 		Requirements: strings.TrimSpace(r.FormValue("requirements")),
 		Screenshots:  r.Form["screenshots"],
 		Tags:         r.Form["tags"],
@@ -313,16 +309,16 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 	if target != "" && launchType == protocol.LaunchURL {
 		res, err := st.AddURL(kind, name, target, version, meta)
 		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return
 		}
-		writeJSON(w, http.StatusCreated, res)
+		httpx.WriteJSON(w, http.StatusCreated, res)
 		return
 	}
 
 	file, header, err := r.FormFile("file")
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "file is required"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "file is required"})
 		return
 	}
 	defer file.Close()
@@ -349,10 +345,10 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 
 	res, err := st.Add(kind, name, lang, version, filepath.Base(header.Filename), buf, meta)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusCreated, res)
+	httpx.WriteJSON(w, http.StatusCreated, res)
 }
 
 // handleUpdateMeta updates display metadata (name/category/launch args/details) without re-uploading the file.
@@ -376,7 +372,7 @@ func handleUpdateMeta(w http.ResponseWriter, r *http.Request) {
 	}
 	defer r.Body.Close()
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
 		return
 	}
 	if err := st.UpdateMeta(id, store.Meta{
@@ -386,10 +382,10 @@ func handleUpdateMeta(w http.ResponseWriter, r *http.Request) {
 		Requirements: body.Requirements, Screenshots: body.Screenshots, Tags: body.Tags,
 		GameURL: body.GameURL, Hot: body.Hot, HotScore: body.HotScore, Sales: body.Sales,
 	}, body.Name); err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 // handleSyncRank bulk-updates hot_score/sales by resource code for leaderboard sync, leaving other fields intact.
@@ -404,7 +400,7 @@ func handleSyncRank(w http.ResponseWriter, r *http.Request) {
 	}
 	defer r.Body.Close()
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
 		return
 	}
 	updated, skipped := 0, 0
@@ -424,24 +420,24 @@ func handleSyncRank(w http.ResponseWriter, r *http.Request) {
 		}
 		updated += n
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"ok": true, "updated": updated, "skipped": skipped, "missing": missing,
 	})
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
 	if err := st.Delete(r.PathValue("id")); err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func handleFile(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	res, data, err := st.Get(id)
 	if err != nil {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "resource not found"})
+		httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error": "resource not found"})
 		return
 	}
 	w.Header().Set("Content-Type", contentType(res.Origin))
@@ -475,16 +471,16 @@ func validConfigName(name string) bool {
 func handleGetConfig(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if !validConfigName(name) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown config"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown config"})
 		return
 	}
 	data, ok, err := st.GetConfig(name)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
 	if !ok {
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not configured"})
+		httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error": "not configured"})
 		return
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -496,7 +492,7 @@ func handleGetConfig(w http.ResponseWriter, r *http.Request) {
 func handleSetConfig(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if !validConfigName(name) {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown config"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "unknown config"})
 		return
 	}
 	defer r.Body.Close()
@@ -512,19 +508,19 @@ func handleSetConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if len(data) > 1<<20 {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "config too large"})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "config too large"})
 		return
 	}
 	var probe any
 	if err := json.Unmarshal(data, &probe); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
 		return
 	}
 	if err := st.SetConfig(name, data); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "name": name, "size": len(data)})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "name": name, "size": len(data)})
 }
 
 // handleListConfigs lists configured areas and their resource IDs for the frontend overview.
@@ -536,7 +532,7 @@ func handleListConfigs(w http.ResponseWriter, r *http.Request) {
 		}
 		out[item.Name] = item.ID
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"configs": out})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"configs": out})
 }
 
 // ===== Login & auth =====
@@ -545,20 +541,20 @@ func handleLogin(w http.ResponseWriter, r *http.Request) {
 	var req protocol.AdminLoginRequest
 	defer r.Body.Close()
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
 		return
 	}
 	if req.Username != *adminUser || req.Password != *adminPass {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "账号或密码错误"})
+		httpx.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": "账号或密码错误"})
 		return
 	}
 	token := randomToken()
 	exp, err := st.CreateSession(token, req.Username, "admin", 12*time.Hour)
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, http.StatusOK, protocol.LoginResponse{
+	httpx.WriteJSON(w, http.StatusOK, protocol.LoginResponse{
 		OK: true, Token: token, Username: req.Username, Role: "admin", ExpiresAt: exp,
 	})
 }
@@ -569,11 +565,11 @@ func handleLogout(w http.ResponseWriter, r *http.Request) {
 		token = r.URL.Query().Get("token")
 	}
 	_ = st.DeleteSession(token)
-	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func handleMe(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "username": *adminUser, "role": "admin"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "username": *adminUser, "role": "admin"})
 }
 
 // randomToken generates a random session token (crypto/rand).
@@ -619,7 +615,7 @@ func handleListConfigResources(w http.ResponseWriter, r *http.Request) {
 			}(),
 		})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"resources": out})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"resources": out})
 }
 
 // ===== Theme templates (zip packages) =====
@@ -627,19 +623,19 @@ func handleListConfigResources(w http.ResponseWriter, r *http.Request) {
 func handleListThemes(w http.ResponseWriter, r *http.Request) {
 	themes, err := st.ListThemes()
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"themes": themes})
+	httpx.WriteJSON(w, 200, map[string]any{"themes": themes})
 }
 
 func handleGetTheme(w http.ResponseWriter, r *http.Request) {
 	t, err := st.GetTheme(r.PathValue("id"))
 	if err != nil || t == nil {
-		writeJSON(w, 404, map[string]string{"error": "theme not found"})
+		httpx.WriteJSON(w, 404, map[string]string{"error": "theme not found"})
 		return
 	}
-	writeJSON(w, 200, t)
+	httpx.WriteJSON(w, 200, t)
 }
 
 // zipThemePackage packs theme config JSON into a zip containing theme.json.
@@ -666,12 +662,12 @@ func zipThemePackage(configJSON string) ([]byte, error) {
 func handleSaveTheme(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 128<<20)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		writeJSON(w, 400, map[string]string{"error": "multipart: " + err.Error()})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "multipart: " + err.Error()})
 		return
 	}
 	name := strings.TrimSpace(r.FormValue("name"))
 	if name == "" {
-		writeJSON(w, 400, map[string]string{"error": "name 必填"})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "name 必填"})
 		return
 	}
 	version := r.FormValue("version")
@@ -699,18 +695,18 @@ func handleSaveTheme(w http.ResponseWriter, r *http.Request) {
 		defer file.Close()
 		buf, err = io.ReadAll(file)
 		if err != nil {
-			writeJSON(w, 400, map[string]string{"error": "读取上传文件失败: " + err.Error()})
+			httpx.WriteJSON(w, 400, map[string]string{"error": "读取上传文件失败: " + err.Error()})
 			return
 		}
 		fileName = filepath.Base(header.Filename)
 	} else {
 		if cfgText == "" {
-			writeJSON(w, 400, map[string]string{"error": "请上传 zip 文件或提供 config JSON"})
+			httpx.WriteJSON(w, 400, map[string]string{"error": "请上传 zip 文件或提供 config JSON"})
 			return
 		}
 		zipped, err := zipThemePackage(cfgText)
 		if err != nil {
-			writeJSON(w, 500, map[string]string{"error": err.Error()})
+			httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 			return
 		}
 		buf = zipped
@@ -719,7 +715,7 @@ func handleSaveTheme(w http.ResponseWriter, r *http.Request) {
 	// Zip bytes go to the resources table (kind=theme); the theme record goes to kv.
 	res, err := st.Add(protocol.KindTheme, name, "", version, fileName, buf, store.Meta{Code: r.FormValue("code"), Description: r.FormValue("description")})
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
 	t := protocol.ThemeRecord{
@@ -727,10 +723,10 @@ func handleSaveTheme(w http.ResponseWriter, r *http.Request) {
 		ZipID: res.ID, Hash: res.Hash, Active: active, Config: cfg,
 	}
 	if err := st.SaveTheme(t); err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, t)
+	httpx.WriteJSON(w, 200, t)
 }
 
 func handleDeleteTheme(w http.ResponseWriter, r *http.Request) {
@@ -740,22 +736,22 @@ func handleDeleteTheme(w http.ResponseWriter, r *http.Request) {
 		_ = st.Delete(t.ZipID)
 	}
 	if err := st.DeleteTheme(id); err != nil {
-		writeJSON(w, 404, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 404, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	httpx.WriteJSON(w, 200, map[string]bool{"ok": true})
 }
 
 func handleActivateTheme(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	t, err := st.GetTheme(id)
 	if err != nil || t == nil {
-		writeJSON(w, 404, map[string]string{"error": "theme not found"})
+		httpx.WriteJSON(w, 404, map[string]string{"error": "theme not found"})
 		return
 	}
 	t.Active = true
 	if err := st.SaveTheme(*t); err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
 	// If the theme carries a full layout config, write it to config:layout so portald can deliver it.
@@ -763,7 +759,7 @@ func handleActivateTheme(w http.ResponseWriter, r *http.Request) {
 		data, _ := json.Marshal(t.Config)
 		_ = st.SetConfig("layout", data)
 	}
-	writeJSON(w, 200, map[string]any{"ok": true, "theme": t, "applied": t.Config != nil})
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "theme": t, "applied": t.Config != nil})
 }
 
 // ===== Patches (zip packages + scheduled activation) =====
@@ -771,31 +767,31 @@ func handleActivateTheme(w http.ResponseWriter, r *http.Request) {
 func handleListPatches(w http.ResponseWriter, r *http.Request) {
 	patches, err := st.ListPatches()
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"patches": patches})
+	httpx.WriteJSON(w, 200, map[string]any{"patches": patches})
 }
 
 func handlePatchConfig(w http.ResponseWriter, r *http.Request) {
 	cfg, err := st.PatchConfig()
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, cfg)
+	httpx.WriteJSON(w, 200, cfg)
 }
 
 // handleSavePatch saves a patch: uploaded zip + scheduled effective time + activation mode.
 func handleSavePatch(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 512<<20)
 	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		writeJSON(w, 400, map[string]string{"error": "multipart: " + err.Error()})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "multipart: " + err.Error()})
 		return
 	}
 	name := strings.TrimSpace(r.FormValue("name"))
 	if name == "" {
-		writeJSON(w, 400, map[string]string{"error": "name 必填"})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "name 必填"})
 		return
 	}
 	version := r.FormValue("version")
@@ -808,19 +804,19 @@ func handleSavePatch(w http.ResponseWriter, r *http.Request) {
 	}
 	file, header, err := r.FormFile("file")
 	if err != nil {
-		writeJSON(w, 400, map[string]string{"error": "补丁 zip 文件必填"})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "补丁 zip 文件必填"})
 		return
 	}
 	defer file.Close()
 	buf, err := io.ReadAll(file)
 	if err != nil {
-		writeJSON(w, 400, map[string]string{"error": "读取上传文件失败: " + err.Error()})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "读取上传文件失败: " + err.Error()})
 		return
 	}
 
 	res, err := st.Add(protocol.ResourceKind("patch"), name, "", version, filepath.Base(header.Filename), buf, store.Meta{Code: r.FormValue("code"), Description: r.FormValue("description")})
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
 	mode := r.FormValue("mode")
@@ -836,15 +832,15 @@ func handleSavePatch(w http.ResponseWriter, r *http.Request) {
 	// Validate the scheduled time (RFC3339); reject invalid values so clients do not fail parsing.
 	if p.EffectiveAt != "" {
 		if _, err := time.Parse(time.RFC3339, p.EffectiveAt); err != nil {
-			writeJSON(w, 400, map[string]string{"error": "effective_at 需为 RFC3339 格式，如 2026-12-08T10:00:00+08:00"})
+			httpx.WriteJSON(w, 400, map[string]string{"error": "effective_at 需为 RFC3339 格式，如 2026-12-08T10:00:00+08:00"})
 			return
 		}
 	}
 	if err := st.SavePatch(p); err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, p)
+	httpx.WriteJSON(w, 200, p)
 }
 
 func handleDeletePatch(w http.ResponseWriter, r *http.Request) {
@@ -866,10 +862,10 @@ func handleDeletePatch(w http.ResponseWriter, r *http.Request) {
 		_ = st.Delete(p.ZipID)
 	}
 	if err := st.DeletePatch(id); err != nil {
-		writeJSON(w, 404, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 404, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]bool{"ok": true})
+	httpx.WriteJSON(w, 200, map[string]bool{"ok": true})
 }
 
 // ===== Server login & client machine state sync =====
@@ -878,17 +874,17 @@ func handleServerLogin(w http.ResponseWriter, r *http.Request) {
 	var req protocol.ServerLoginRequest
 	defer r.Body.Close()
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ServerID == "" || req.Secret == "" {
-		writeJSON(w, 400, map[string]string{"error": "server_id 与 secret 必填"})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "server_id 与 secret 必填"})
 		return
 	}
 	// Demo mode: with no secrets configured, any non-empty secret passes; when configured, it must match.
 	if expected, ok := serverSecrets[req.ServerID]; ok && expected != req.Secret {
-		writeJSON(w, 401, map[string]string{"error": "secret 错误"})
+		httpx.WriteJSON(w, 401, map[string]string{"error": "secret 错误"})
 		return
 	}
 	token := randomToken()
 	if err := st.SaveServerToken(req.ServerID, token); err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
 	exp := time.Now().Add(24 * time.Hour).UTC().Format(time.RFC3339)
@@ -908,26 +904,26 @@ func handleServerLogin(w http.ResponseWriter, r *http.Request) {
 		sv.MachineN = req.MachineN
 	}
 	if err := st.SaveServer(*sv); err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, protocol.ServerLoginResponse{OK: true, Token: token, ServerID: req.ServerID, ExpiresAt: exp})
+	httpx.WriteJSON(w, 200, protocol.ServerLoginResponse{OK: true, Token: token, ServerID: req.ServerID, ExpiresAt: exp})
 }
 
 func handleServerReport(w http.ResponseWriter, r *http.Request) {
 	var req protocol.ServerReport
 	defer r.Body.Close()
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ServerID == "" {
-		writeJSON(w, 400, map[string]string{"error": "server_id 必填"})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "server_id 必填"})
 		return
 	}
 	token := r.Header.Get("X-Server-Token")
 	if !st.ServerTokenValid(req.ServerID, token) {
-		writeJSON(w, 401, map[string]string{"error": "服务端 token 无效"})
+		httpx.WriteJSON(w, 401, map[string]string{"error": "服务端 token 无效"})
 		return
 	}
 	if err := st.ReplaceMachines(req.ServerID, req.Machines); err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
 	sv, _ := st.GetServer(req.ServerID)
@@ -940,25 +936,25 @@ func handleServerReport(w http.ResponseWriter, r *http.Request) {
 		sv.MachineN = len(req.Machines)
 		_ = st.SaveServer(*sv)
 	}
-	writeJSON(w, 200, map[string]any{"ok": true, "received": len(req.Machines)})
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "received": len(req.Machines)})
 }
 
 func handleListServers(w http.ResponseWriter, r *http.Request) {
 	list, err := st.ListServers()
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"servers": list})
+	httpx.WriteJSON(w, 200, map[string]any{"servers": list})
 }
 
 func handleGetServer(w http.ResponseWriter, r *http.Request) {
 	d, err := st.ServerDetail(r.PathValue("id"))
 	if err != nil || d == nil {
-		writeJSON(w, 404, map[string]string{"error": "server not found"})
+		httpx.WriteJSON(w, 404, map[string]string{"error": "server not found"})
 		return
 	}
-	writeJSON(w, 200, d)
+	httpx.WriteJSON(w, 200, d)
 }
 
 // ===== Server layer3: game package manifest + update progress =====
@@ -983,7 +979,7 @@ func handleGamePackageConfig(w http.ResponseWriter, r *http.Request) {
 			Launch: protocol.LaunchConfig{Args: res.LaunchArgs},
 		})
 	}
-	writeJSON(w, 200, cfg)
+	httpx.WriteJSON(w, 200, cfg)
 }
 
 // handleGameProgressReport receives update progress from layer3d (X-Server-Token auth).
@@ -991,23 +987,23 @@ func handleGameProgressReport(w http.ResponseWriter, r *http.Request) {
 	var batch protocol.GameProgressBatch
 	defer r.Body.Close()
 	if err := json.NewDecoder(r.Body).Decode(&batch); err != nil || batch.ServerID == "" {
-		writeJSON(w, 400, map[string]string{"error": "server_id 与 reports 必填"})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "server_id 与 reports 必填"})
 		return
 	}
 	if !st.ServerTokenValid(batch.ServerID, r.Header.Get("X-Server-Token")) {
-		writeJSON(w, 401, map[string]string{"error": "服务端 token 无效"})
+		httpx.WriteJSON(w, 401, map[string]string{"error": "服务端 token 无效"})
 		return
 	}
 	n := 0
 	for _, p := range batch.Reports {
 		p.ServerID = batch.ServerID
 		if err := st.SaveGameProgress(p); err != nil {
-			writeJSON(w, 500, map[string]string{"error": err.Error()})
+			httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 			return
 		}
 		n++
 	}
-	writeJSON(w, 200, map[string]any{"ok": true, "received": n})
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "received": n})
 }
 
 // handleListGameProgress queries game update progress; accepts a path param or ?server_id=.
@@ -1018,10 +1014,10 @@ func handleListGameProgress(w http.ResponseWriter, r *http.Request) {
 	}
 	list, err := st.ListGameProgress(serverID)
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"progress": list})
+	httpx.WriteJSON(w, 200, map[string]any{"progress": list})
 }
 
 // ===== Utility functions =====
@@ -1059,41 +1055,41 @@ func contentType(name string) string {
 func handleListLicenses(w http.ResponseWriter, r *http.Request) {
 	list, err := st.ListLicenses()
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"licenses": list})
+	httpx.WriteJSON(w, 200, map[string]any{"licenses": list})
 }
 
 func handleSaveLicense(w http.ResponseWriter, r *http.Request) {
 	var l protocol.LicenseRecord
 	defer r.Body.Close()
 	if err := json.NewDecoder(r.Body).Decode(&l); err != nil || l.ServerID == "" {
-		writeJSON(w, 400, map[string]string{"error": "server_id 必填"})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "server_id 必填"})
 		return
 	}
 	if l.ValidUntil == "" {
-		writeJSON(w, 400, map[string]string{"error": "valid_until 必填"})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "valid_until 必填"})
 		return
 	}
 	if _, err := store.ParseTimeAny(l.ValidUntil); err != nil {
-		writeJSON(w, 400, map[string]string{"error": "valid_until 格式应为 RFC3339 或 YYYY-MM-DD"})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "valid_until 格式应为 RFC3339 或 YYYY-MM-DD"})
 		return
 	}
 	if err := st.SaveLicense(l); err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
 	saved, _ := st.GetLicense(l.ServerID)
-	writeJSON(w, 200, map[string]any{"ok": true, "license": saved})
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "license": saved})
 }
 
 func handleDeleteLicense(w http.ResponseWriter, r *http.Request) {
 	if err := st.DeleteLicense(r.PathValue("serverID")); err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"ok": true})
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true})
 }
 
 // handleLicenseCheck validates store server startup/renewal (X-Server-Token auth).
@@ -1105,14 +1101,14 @@ func handleLicenseCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	defer r.Body.Close()
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ServerID == "" {
-		writeJSON(w, 400, map[string]string{"error": "server_id 必填"})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "server_id 必填"})
 		return
 	}
 	if !st.ServerTokenValid(req.ServerID, r.Header.Get("X-Server-Token")) {
-		writeJSON(w, 401, map[string]string{"error": "服务端 token 无效"})
+		httpx.WriteJSON(w, 401, map[string]string{"error": "服务端 token 无效"})
 		return
 	}
-	writeJSON(w, 200, st.LicenseCheck(req.ServerID, req.Fingerprint))
+	httpx.WriteJSON(w, 200, st.LicenseCheck(req.ServerID, req.Fingerprint))
 }
 
 // ===== Operations reports =====
@@ -1122,37 +1118,37 @@ func handleServerStats(w http.ResponseWriter, r *http.Request) {
 	var s protocol.StoreDailyStats
 	defer r.Body.Close()
 	if err := json.NewDecoder(r.Body).Decode(&s); err != nil || s.ServerID == "" || s.Date == "" {
-		writeJSON(w, 400, map[string]string{"error": "server_id 与 date 必填"})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "server_id 与 date 必填"})
 		return
 	}
 	if !st.ServerTokenValid(s.ServerID, r.Header.Get("X-Server-Token")) {
-		writeJSON(w, 401, map[string]string{"error": "服务端 token 无效"})
+		httpx.WriteJSON(w, 401, map[string]string{"error": "服务端 token 无效"})
 		return
 	}
 	if err := st.SaveStats(s); err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"ok": true})
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true})
 }
 
 func handleListStats(w http.ResponseWriter, r *http.Request) {
 	rows, err := st.ListStats(r.URL.Query().Get("server_id"), r.URL.Query().Get("from"), r.URL.Query().Get("to"))
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"stats": rows})
+	httpx.WriteJSON(w, 200, map[string]any{"stats": rows})
 }
 
 func handleReportSummary(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	sum, err := st.ReportSummary(q.Get("from"), q.Get("to"))
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, sum)
+	httpx.WriteJSON(w, 200, sum)
 }
 
 // handleReportCSV exports CSV (opens directly in Excel; includes a BOM to prevent mojibake).
@@ -1160,7 +1156,7 @@ func handleReportCSV(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	rows, err := st.ListStats(q.Get("server_id"), q.Get("from"), q.Get("to"))
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
 	var b strings.Builder
@@ -1182,91 +1178,34 @@ func handleOpsHeartbeat(w http.ResponseWriter, r *http.Request) {
 	var h protocol.OpsHeartbeat
 	defer r.Body.Close()
 	if err := json.NewDecoder(r.Body).Decode(&h); err != nil || h.ServerID == "" {
-		writeJSON(w, 400, map[string]string{"error": "server_id 必填"})
+		httpx.WriteJSON(w, 400, map[string]string{"error": "server_id 必填"})
 		return
 	}
 	if !st.ServerTokenValid(h.ServerID, r.Header.Get("X-Server-Token")) {
-		writeJSON(w, 401, map[string]string{"error": "服务端 token 无效"})
+		httpx.WriteJSON(w, 401, map[string]string{"error": "服务端 token 无效"})
 		return
 	}
 	if err := st.SaveOpsHeartbeat(h); err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"ok": true})
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true})
 }
 
 func handleOpsStatus(w http.ResponseWriter, r *http.Request) {
 	ov, err := st.OpsPage()
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, ov)
+	httpx.WriteJSON(w, 200, ov)
 }
 
 func handleOpsAlerts(w http.ResponseWriter, r *http.Request) {
 	alerts, err := st.DeriveAlerts()
 	if err != nil {
-		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSON(w, 200, map[string]any{"alerts": alerts})
-}
-
-// loadConfig reads a JSON config file and applies entries to the matching command-line flags.
-// Priority: explicit CLI flags > config file > flag defaults.
-// Empty path uses defaultName next to the executable; a missing file is silently skipped (works out of the box).
-// Relative paths in the config file resolve against the startup working directory.
-func loadConfig(path, defaultName string) {
-	if path == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			return
-		}
-		path = filepath.Join(filepath.Dir(exe), defaultName)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			log.Printf("读取配置文件 %s 失败: %v", path, err)
-		}
-		return
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		log.Printf("配置文件 %s 格式错误（应为 JSON 对象）: %v", path, err)
-		return
-	}
-	explicit := map[string]bool{}
-	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
-	applied := 0
-	for k, v := range m {
-		if explicit[k] {
-			continue // Explicitly set on the command line; do not override
-		}
-		f := flag.Lookup(k)
-		if f == nil {
-			log.Printf("配置文件包含未知配置项 %q，已忽略", k)
-			continue
-		}
-		s := ""
-		switch t := v.(type) {
-		case string:
-			s = t
-		case bool:
-			s = fmt.Sprintf("%t", t)
-		case float64:
-			s = fmt.Sprintf("%v", t)
-		default:
-			b, _ := json.Marshal(v)
-			s = string(b)
-		}
-		if err := flag.Set(k, s); err != nil {
-			log.Printf("配置项 %s 设置失败: %v", k, err)
-			continue
-		}
-		applied++
-	}
-	log.Printf("已加载配置文件 %s（生效 %d 项）", path, applied)
+	httpx.WriteJSON(w, 200, map[string]any{"alerts": alerts})
 }

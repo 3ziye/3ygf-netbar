@@ -14,4 +14,7 @@ require (
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
+	netbar-common v0.0.0
 )
+
+replace netbar-common => ../../3zy-server/common

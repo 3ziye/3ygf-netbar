@@ -10,7 +10,6 @@ package main
 // it opens normally, reports "daemon not ready", and connects automatically once the daemon starts.
 
 import (
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -21,6 +20,7 @@ import (
 	"runtime"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"netbar-common/config"
 	"netbar-ui/internal/client"
 	"netbar-ui/internal/ui"
 )
@@ -35,7 +35,7 @@ func main() {
 	detail := flag.String("detail", "", "启动时直接打开指定菜单条目的详情页（配合 -snapshot 验证详情页渲染）")
 	sidebar := flag.String("sidebar", "", "启动时直接选中指定左侧菜单 ID（配合 -snapshot 验证菜单选中与过滤）")
 	flag.Parse()
-	loadConfig(*configPath, "NetBarUI.json")
+	config.Load(*configPath, "NetBarUI.json")
 
 	setupLog(*logFile)
 
@@ -128,60 +128,4 @@ func defaultLogFile() string {
 // Tags logs with a version so build batches can be identified during troubleshooting.
 func init() {
 	log.SetPrefix(fmt.Sprintf("[NetBarUI] "))
-}
-
-// loadConfig reads a JSON config file and applies entries to the matching CLI flags.
-// Priority: explicit CLI args > config file > flag defaults.
-// An empty path uses defaultName next to the exe; a missing file is silently skipped (works out of the box).
-func loadConfig(path, defaultName string) {
-	if path == "" {
-		exe, err := os.Executable()
-		if err != nil {
-			return
-		}
-		path = filepath.Join(filepath.Dir(exe), defaultName)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		if !os.IsNotExist(err) {
-			log.Printf("[NetBarUI] 读取配置文件 %s 失败: %v", path, err)
-		}
-		return
-	}
-	var m map[string]any
-	if err := json.Unmarshal(data, &m); err != nil {
-		log.Printf("[NetBarUI] 配置文件 %s 格式错误（应为 JSON 对象）: %v", path, err)
-		return
-	}
-	explicit := map[string]bool{}
-	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
-	applied := 0
-	for k, v := range m {
-		if explicit[k] {
-			continue // explicitly set on the CLI; don't override
-		}
-		f := flag.Lookup(k)
-		if f == nil {
-			log.Printf("[NetBarUI] 配置文件包含未知配置项 %q，已忽略", k)
-			continue
-		}
-		s := ""
-		switch t := v.(type) {
-		case string:
-			s = t
-		case bool:
-			s = fmt.Sprintf("%t", t)
-		case float64:
-			s = fmt.Sprintf("%v", t)
-		default:
-			b, _ := json.Marshal(v)
-			s = string(b)
-		}
-		if err := flag.Set(k, s); err != nil {
-			log.Printf("[NetBarUI] 配置项 %s 设置失败: %v", k, err)
-			continue
-		}
-		applied++
-	}
-	log.Printf("[NetBarUI] 已加载配置文件 %s（生效 %d 项）", path, applied)
 }

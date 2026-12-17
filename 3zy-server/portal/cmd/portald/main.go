@@ -1,0 +1,737 @@
+// portald is the sole connection point for client machines, aggregating menus/skins/OEM/languages/updates.
+// Client events are persisted (SQLite/MySQL) and forwarded to billing/clientmgr/audit and other business modules.
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"netbar-idc/protocol"
+
+	"netbar-server/internal/idcreport"
+	"netbar-server/internal/portal"
+	"netbar-server/internal/store"
+	"netbar-server/internal/webui"
+)
+
+// defaultBalance is the default starting balance (in yuan) for non-member walk-ins.
+const defaultBalance = 28.5
+
+func main() {
+	addr := flag.String("addr", ":19001", "服务端监听地址")
+	idcURL := flag.String("idc", "http://127.0.0.1:19000", "IDC 地址")
+	cacheDir := flag.String("cache", "cache", "资源缓存目录")
+	lang := flag.String("lang", "zh-CN", "默认语言")
+	dbPath := flag.String("db", "data/portald.db", "SQLite 数据库路径（事件与指令落库）")
+	dsn := flag.String("dsn", "", "MySQL DSN，非空时优先（生产模式）")
+	billingURL := flag.String("billing", "http://127.0.0.1:9101", "billing地址")
+	clientmgrURL := flag.String("clientmgr", "http://127.0.0.1:9103", "clientmgr服务地址")
+	shopURL := flag.String("shop", "http://127.0.0.1:9102", "shop服务地址（会员余额与订单）")
+	// IDC server login and client status reporting (disabled when the server ID is empty).
+	serverID := flag.String("server-id", "", "本门店服务端编号（向 IDC 登录注册；留空禁用上报）")
+	serverName := flag.String("server-name", "", "门店名称")
+	serverVersion := flag.String("server-version", "1.0.0", "服务端版本号")
+	serverSecret := flag.String("server-secret", "netbar", "服务端登录密钥（与 IDC -server-secrets 对应）")
+	reportInterval := flag.Duration("report-interval", 30*time.Second, "客户机状态上报 IDC 间隔")
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录 portald.json；配置文件只对未在命令行显式给出的参数生效）")
+	flag.Parse()
+	loadConfig(*configPath, "portald.json")
+
+	p, err := portal.New(*idcURL, *cacheDir)
+	if err != nil {
+		log.Fatalf("初始化portal失败: %v", err)
+	}
+	st, err := store.Open(*dbPath, *dsn)
+	if err != nil {
+		log.Fatalf("打开事件数据库失败: %v", err)
+	}
+	defer st.Close()
+
+	// Forwarder delivers client events to business modules (best-effort; failures do not affect persistence or report acknowledgment).
+	fw := &forwarder{
+		billing: *billingURL, clientmgr: *clientmgrURL, shop: *shopURL,
+		alertSent: map[string]bool{},
+	}
+
+	// IDC server login + periodic client status reporting (degraded mode: failures do not affect the main flow).
+	reporter := idcreport.New(*idcURL, *serverID, *serverName, *serverVersion, *serverSecret, *clientmgrURL)
+	if reporter.Enabled() {
+		go reporter.Run(*reportInterval)
+		// License check + ops heartbeat (component health comes from the module connection hub).
+		go reporter.RunOps(60*time.Second, func() *protocol.OpsHeartbeat {
+			hb := &protocol.OpsHeartbeat{Components: []protocol.ComponentHealth{}}
+			for name, status := range p.Modules() {
+				// Normalize hub status to the protocol's up/degraded/down.
+				st := "down"
+				switch status {
+				case "online", "up", "ok", "connected":
+					st = "up"
+				case "degraded", "slow":
+					st = "degraded"
+				}
+				hb.Components = append(hb.Components, protocol.ComponentHealth{Name: name, Status: st})
+			}
+			return hb
+		})
+		// Daily stats: aggregate billing and shop, report every 6 hours (idempotent overwrite for the same day).
+		go reporter.RunStats(6*time.Hour, func() *protocol.StoreDailyStats {
+			return collectDailyStats(*billingURL, *shopURL, *clientmgrURL)
+		})
+	}
+
+	// Sync IDC resources once at startup.
+	n, err := p.Sync()
+	if err != nil {
+		log.Printf("首次同步 IDC 失败（将重试）: %v", err)
+	} else {
+		log.Printf("首次同步完成，新增/更新 %d 个资源", n)
+	}
+	// Push IDC game resources to the game library (IDC → game library integration).
+	if n, err := p.SyncGamesToLibrary(); err == nil && n > 0 {
+		log.Printf("已向game同步 %d 个游戏条目", n)
+	} else if err != nil {
+		log.Printf("同步游戏库失败（稍后重试）: %v", err)
+	}
+
+	// Background incremental sync every 30 seconds (via layer3 middle layer).
+	go func() {
+		t := time.NewTicker(30 * time.Second)
+		defer t.Stop()
+		for range t.C {
+			if n, err := p.Sync(); err == nil && n > 0 {
+				log.Printf("增量同步 %d 个资源", n)
+				if gn, err := p.SyncGamesToLibrary(); err == nil && gn > 0 {
+					log.Printf("已向game同步 %d 个游戏条目", gn)
+				}
+			}
+			// Push billing alerts (low balance / low time) proactively to seats.
+			pushBillingAlerts(fw, st)
+		}
+	}()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		stt := p.Status()
+		stt["idc_report"] = reporter.Status()
+		writeJSON(w, 200, stt)
+	})
+	// License status: cached result of the latest IDC check, for on-site troubleshooting of whether the shop can open.
+	mux.HandleFunc("GET /api/license", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, map[string]any{"license": reporter.License(), "report": reporter.Status()})
+	})
+	mux.HandleFunc("GET /api/bootstrap", func(w http.ResponseWriter, r *http.Request) {
+		l := r.URL.Query().Get("lang")
+		if l == "" {
+			l = *lang
+		}
+		writeJSON(w, 200, p.Boot(l))
+	})
+	mux.HandleFunc("GET /api/modules", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, p.Modules())
+	})
+	// Patch config proxy: client patchers fetch IDC patch config through this program (clients do not connect to IDC directly).
+	mux.HandleFunc("GET /api/patches/config", func(w http.ResponseWriter, r *http.Request) {
+		data, err := reporter.PatchConfig()
+		if err != nil {
+			writeJSON(w, 502, map[string]any{"error": err.Error()})
+			return
+		}
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		_, _ = w.Write(data)
+	})
+	// Connection topology status: JSON API for testing, HTML page for an at-a-glance view of connections and counts.
+	mux.HandleFunc("GET /api/connections", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, 200, p.Connections())
+	})
+	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(webui.StatusPage()))
+	})
+	// Diskless program (disklessd) calls this endpoint before boot to verify seat authorization.
+	mux.HandleFunc("POST /api/diskless/auth", func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Query().Get("machine_id")
+		if id == "" {
+			id = r.FormValue("machine_id")
+		}
+		// Demo version only validates the format; production should check billingd / the license service.
+		writeJSON(w, 200, map[string]any{"ok": true, "authorized": id != "", "machine_id": id})
+	})
+	mux.HandleFunc("POST /api/sync", func(w http.ResponseWriter, r *http.Request) {
+		n, err := p.Sync()
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		// After syncing, push IDC game resources to the game library.
+		games, gerr := p.SyncGamesToLibrary()
+		if gerr != nil {
+			log.Printf("同步游戏库失败: %v", gerr)
+		}
+		writeJSON(w, 200, map[string]any{"ok": true, "downloaded": n, "games_synced": games})
+	})
+
+	// Client daemon reports events: persist + forward to business modules.
+	mux.HandleFunc("POST /api/agent/events", func(w http.ResponseWriter, r *http.Request) {
+		var events []map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&events); err != nil {
+			writeJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		saved := 0
+		for _, e := range events {
+			id, _ := e["id"].(string)
+			typ, _ := e["type"].(string)
+			if id == "" || typ == "" {
+				continue
+			}
+			payload := map[string]any{}
+			if pm, ok := e["payload"].(map[string]any); ok {
+				payload = pm
+			}
+			machineID, _ := payload["machine_id"].(string)
+			raw, _ := json.Marshal(payload)
+			if err := st.SaveEvent(id, machineID, typ, string(raw)); err == nil {
+				saved++
+			}
+			fw.dispatch(typ, payload)
+		}
+		writeJSON(w, 200, map[string]any{"ok": true, "received": len(events), "saved": saved})
+	})
+	mux.HandleFunc("GET /api/agent/events", func(w http.ResponseWriter, r *http.Request) {
+		events, err := st.Events()
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"events": events})
+	})
+
+	// Client daemon polls remote commands: delivered from the DB (admin UI/ops can create via POST /api/commands).
+	mux.HandleFunc("GET /api/agent/commands", func(w http.ResponseWriter, r *http.Request) {
+		machineID := r.URL.Query().Get("machine_id")
+		if machineID == "" {
+			writeJSON(w, 400, map[string]any{"error": "machine_id 必填"})
+			return
+		}
+		commands, err := st.PendingCommands(machineID)
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"commands": commands})
+	})
+	mux.HandleFunc("POST /api/agent/commands/{id}/ack", func(w http.ResponseWriter, r *http.Request) {
+		if err := st.AckCommand(r.PathValue("id")); err != nil {
+			writeJSON(w, 404, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"ok": true})
+	})
+	// Persist execution results reported by clients (also forwarded to clientmgr).
+	mux.HandleFunc("POST /api/agent/commands/{id}/result", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Result  string `json:"result"`
+			Success bool   `json:"success"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			writeJSON(w, 400, map[string]any{"error": err.Error()})
+			return
+		}
+		if err := st.CompleteCommand(r.PathValue("id"), req.Result, req.Success); err != nil {
+			writeJSON(w, 404, map[string]any{"error": err.Error()})
+			return
+		}
+		// Sync the result to clientmgr (admin backend queries command history).
+		fw.forwardCommandResult(map[string]any{
+			"command_id": r.PathValue("id"), "result": req.Result, "success": req.Success,
+		})
+		writeJSON(w, 200, map[string]any{"ok": true})
+	})
+	// Command history query (by seat, includes results). Note: clients fetch pending commands via /api/agent/commands.
+	mux.HandleFunc("GET /api/commands", func(w http.ResponseWriter, r *http.Request) {
+		list, err := st.Commands(r.URL.Query().Get("machine_id"))
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		writeJSON(w, 200, map[string]any{"commands": list})
+	})
+	// Server-side creation of remote commands (lock/logoff/reboot/broadcast), queued here and pulled by the daemon.
+	mux.HandleFunc("POST /api/commands", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			MachineID string `json:"machine_id"`
+			Action    string `json:"action"`
+			Payload   struct {
+				Message string `json:"message"`
+			} `json:"payload"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MachineID == "" || req.Action == "" {
+			writeJSON(w, 400, map[string]any{"error": "machine_id 与 action 必填"})
+			return
+		}
+		payload := "{}"
+		if req.Payload.Message != "" {
+			b, _ := json.Marshal(req.Payload)
+			payload = string(b)
+		}
+		cmd, err := st.CreateCommand(req.MachineID, req.Action, payload)
+		if err != nil {
+			writeJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		// Also sync a copy to clientmgr (admin backend queries history by seat; IDs match this program).
+		if _, err := fw.postJSON(fw.clientmgr+"/api/commands", map[string]any{
+			"id": cmd["id"], "machine_id": req.MachineID, "action": req.Action, "payload": req.Payload,
+		}); err != nil {
+			log.Printf("clientmgr指令同步失败: %v", err)
+		}
+		writeJSON(w, 200, map[string]any{"ok": true, "command": cmd})
+	})
+
+	// Billing proxy: client daemons query a seat's live session (balance/remaining time) through this endpoint.
+	mux.HandleFunc("GET /api/billing/session", func(w http.ResponseWriter, r *http.Request) {
+		machineID := r.URL.Query().Get("machine_id")
+		if machineID == "" {
+			writeJSON(w, 400, map[string]any{"error": "machine_id 必填"})
+			return
+		}
+		resp, err := http.Get(*billingURL + "/api/session?machine_id=" + machineID)
+		if err != nil {
+			writeJSON(w, 502, map[string]any{"error": "billing不可用: " + err.Error()})
+			return
+		}
+		defer resp.Body.Close()
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		writeJSON(w, resp.StatusCode, out)
+	})
+
+	// Member proxy: cashier registration/recharge and client balance queries reach shop through this program.
+	mux.HandleFunc("GET /api/member", func(w http.ResponseWriter, r *http.Request) {
+		account := r.URL.Query().Get("account")
+		if account == "" {
+			writeJSON(w, 400, map[string]any{"error": "account 必填"})
+			return
+		}
+		resp, err := http.Get(*shopURL + "/api/members?account=" + url.QueryEscape(account))
+		if err != nil {
+			writeJSON(w, 502, map[string]any{"error": "shop服务不可用: " + err.Error()})
+			return
+		}
+		defer resp.Body.Close()
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		writeJSON(w, resp.StatusCode, out)
+	})
+	mux.HandleFunc("POST /api/member/recharge", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Account string  `json:"account"`
+			Amount  float64 `json:"amount"`
+			Memo    string  `json:"memo"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Account == "" {
+			writeJSON(w, 400, map[string]any{"error": "account 必填"})
+			return
+		}
+		body, _ := json.Marshal(map[string]any{"amount": req.Amount, "memo": req.Memo})
+		resp, err := http.Post(fmt.Sprintf("%s/api/members/%s/recharge", *shopURL, url.PathEscape(req.Account)),
+			"application/json", bytes.NewReader(body))
+		if err != nil {
+			writeJSON(w, 502, map[string]any{"error": "shop服务不可用: " + err.Error()})
+			return
+		}
+		defer resp.Body.Close()
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		writeJSON(w, resp.StatusCode, out)
+	})
+
+	mux.HandleFunc("GET /api/files/{id}", func(w http.ResponseWriter, r *http.Request) {
+		data, ok := p.LocalFile(r.PathValue("id"))
+		if !ok {
+			writeJSON(w, 404, map[string]string{"error": "not found"})
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		_, _ = w.Write(data)
+	})
+
+	log.Printf("portal已启动 %s，IDC=%s，事件库=%s，计费=%s", *addr, *idcURL, st.Mode(), *billingURL)
+	log.Fatal(http.ListenAndServe(*addr, mux))
+}
+
+// forwarder forwards client events to business modules.
+type forwarder struct {
+	billing   string
+	clientmgr string
+	shop      string
+	client    http.Client
+	alertMu   sync.Mutex
+	alertSent map[string]bool // billing alerts already sent, to avoid duplicate pushes
+}
+
+// dispatch routes events by type. checkin/checkout need the return value for cross-module coordination,
+// so they run synchronously; other events are dispatched asynchronously (not blocking the client's report response).
+func (f *forwarder) dispatch(eventType string, payload map[string]any) {
+	machineID, _ := payload["machine_id"].(string)
+	switch eventType {
+	case "checkin":
+		account, _ := payload["account"].(string)
+		f.checkin(machineID, account)
+		f.markHeartbeat(machineID)
+	case "checkout":
+		f.checkout(machineID)
+		f.markHeartbeat(machineID)
+	case "order":
+		f.forwardOrder(machineID, payload)
+	case "command_result":
+		f.forwardCommandResult(payload)
+	case "call":
+		f.markHeartbeat(machineID)
+	case "heartbeat", "game_launch", "game_exit", "launch_failed", "session_restored":
+		f.markHeartbeat(machineID)
+	}
+}
+
+// forwardCommandResult writes client-reported command results to clientmgr.
+func (f *forwarder) forwardCommandResult(payload map[string]any) {
+	commandID, _ := payload["command_id"].(string)
+	if commandID == "" {
+		return
+	}
+	result, _ := payload["result"].(string)
+	success, _ := payload["success"].(bool)
+	if _, err := f.postJSON(fmt.Sprintf("%s/api/commands/%s/result", f.clientmgr, url.PathEscape(commandID)),
+		map[string]any{"result": result, "success": success}); err != nil {
+		log.Printf("回写指令执行结果失败（command=%s）: %v", commandID, err)
+	}
+}
+
+// pushBillingAlerts fetches billing alerts and delivers them to the target seats (each alert pushed once).
+func pushBillingAlerts(fw *forwarder, st *store.Store) {
+	resp, err := fw.getJSON(fw.billing + "/api/alerts")
+	if err != nil {
+		return
+	}
+	alerts, _ := resp["alerts"].([]any)
+	for _, item := range alerts {
+		a, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		id, _ := a["id"].(string)
+		machineID, _ := a["machine_id"].(string)
+		message, _ := a["message"].(string)
+		if id == "" || machineID == "" {
+			continue
+		}
+		key := machineID + "|" + id
+		fw.alertMu.Lock()
+		if fw.alertSent[key] {
+			fw.alertMu.Unlock()
+			continue
+		}
+		fw.alertSent[key] = true
+		fw.alertMu.Unlock()
+		// Deliver via this program's command queue (guardiand polls to fetch).
+		if _, err := st.CreateCommand(machineID, "billing_alert",
+			fmt.Sprintf(`{"message":%q}`, message)); err != nil {
+			log.Printf("下发计费预警失败: %v", err)
+		}
+	}
+}
+
+// checkin (start session): look up the member balance first (use it if the member exists), then create a billing session.
+func (f *forwarder) checkin(machineID, account string) {
+	if machineID == "" {
+		return
+	}
+	balance := 0.0
+	memberFound := false
+	if account != "" {
+		if m, err := f.memberBalance(account); err == nil {
+			balance = m
+			memberFound = true
+		}
+	}
+	if !memberFound {
+		balance = defaultBalance
+	}
+	_, err := f.postJSON(f.billing+"/api/checkin", map[string]any{
+		"machine_id": machineID, "account": account, "balance": balance,
+	})
+	if err != nil {
+		log.Printf("转发计费上机失败: %v", err)
+		return
+	}
+}
+
+// checkout (end session): settle the billing session and deduct the actual charge from the member balance.
+func (f *forwarder) checkout(machineID string) {
+	if machineID == "" {
+		return
+	}
+	resp, err := f.postJSON(f.billing+"/api/checkout", map[string]any{"machine_id": machineID})
+	if err != nil {
+		log.Printf("转发计费下机失败: %v", err)
+		return
+	}
+	sess, _ := resp["session"].(map[string]any)
+	if sess == nil {
+		return
+	}
+	account, _ := sess["account"].(string)
+	charged, _ := sess["charged"].(float64)
+	if account == "" || charged <= 0 {
+		return
+	}
+	// Member deduction: log an error on insufficient balance (does not block checkout; reconciliation is authoritative).
+	if _, err := f.postJSON(fmt.Sprintf("%s/api/members/%s/consume", f.shop, account), map[string]any{
+		"amount": charged,
+		"memo":   fmt.Sprintf("机位 %s 上机消费", machineID),
+	}); err != nil {
+		log.Printf("会员余额扣款失败（account=%s, charged=%.2f）: %v", account, charged, err)
+	}
+}
+
+// forwardOrder forwards client orders to shop to create the order.
+func (f *forwarder) forwardOrder(machineID string, payload map[string]any) {
+	productID, _ := payload["product_id"].(string)
+	quantity := 1
+	if q, ok := payload["quantity"].(float64); ok && q > 0 {
+		quantity = int(q)
+	}
+	account, _ := payload["account"].(string)
+	if productID == "" {
+		return
+	}
+	if _, err := f.postJSON(f.shop+"/api/orders", map[string]any{
+		"product_id": productID, "machine_id": machineID,
+		"quantity": quantity, "account": account,
+	}); err != nil {
+		log.Printf("转发商品下单失败: %v", err)
+	}
+}
+
+// memberBalance queries a member's balance; returns an error if the member does not exist.
+func (f *forwarder) memberBalance(account string) (float64, error) {
+	resp, err := f.getJSON(fmt.Sprintf("%s/api/members?account=%s", f.shop, url.QueryEscape(account)))
+	if err != nil {
+		return 0, err
+	}
+	m, _ := resp["member"].(map[string]any)
+	if m == nil {
+		return 0, fmt.Errorf("会员 %s 不存在", account)
+	}
+	balance, _ := m["balance"].(float64)
+	return balance, nil
+}
+
+func (f *forwarder) markHeartbeat(machineID string) {
+	if machineID != "" {
+		f.post(f.clientmgr+"/api/machines/heartbeat", map[string]any{
+			"machine_id": machineID,
+		}, "客户机心跳")
+	}
+}
+
+// postJSON performs a synchronous POST and decodes the JSON response.
+func (f *forwarder) postJSON(url string, body any) (map[string]any, error) {
+	b, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(b))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := f.client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	out := map[string]any{}
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	if resp.StatusCode != http.StatusOK {
+		return out, fmt.Errorf("HTTP %d: %v", resp.StatusCode, out["error"])
+	}
+	return out, nil
+}
+
+// getJSON performs a synchronous GET and decodes the JSON response.
+func (f *forwarder) getJSON(url string) (map[string]any, error) {
+	resp, err := f.client.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	out := map[string]any{}
+	_ = json.NewDecoder(resp.Body).Decode(&out)
+	if resp.StatusCode != http.StatusOK {
+		return out, fmt.Errorf("HTTP %d: %v", resp.StatusCode, out["error"])
+	}
+	return out, nil
+}
+
+func (f *forwarder) post(url string, body any, label string) {
+	go func() {
+		b, err := json.Marshal(body)
+		if err != nil {
+			return
+		}
+		req, err := http.NewRequest(http.MethodPost, url, bytes.NewReader(b))
+		if err != nil {
+			return
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := f.client.Do(req)
+		if err != nil {
+			log.Printf("转发%s失败: %v", label, err)
+			return
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			log.Printf("转发%s返回 HTTP %d", label, resp.StatusCode)
+		}
+	}()
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// statsHTTP is the HTTP client for querying local modules (no system proxy, short timeout).
+var statsHTTP = &http.Client{Timeout: 3 * time.Second, Transport: &http.Transport{Proxy: nil}}
+
+// fetchJSONMap GETs an endpoint that returns a JSON object.
+func fetchJSONMap(url string) (map[string]any, error) {
+	resp, err := statsHTTP.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%s HTTP %d", url, resp.StatusCode)
+	}
+	var out map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func anyFloat(m map[string]any, key string) float64 {
+	if v, ok := m[key].(float64); ok {
+		return v
+	}
+	return 0
+}
+
+func anyInt(m map[string]any, key string) int {
+	if v, ok := m[key].(float64); ok {
+		return int(v)
+	}
+	return 0
+}
+
+// collectDailyStats aggregates today's operational data: billing (billingd) + shop (shopd) + seat count (clientmgr).
+// Any unavailable module degrades to 0 without blocking the report.
+func collectDailyStats(billingURL, shopURL, clientmgrURL string) *protocol.StoreDailyStats {
+	date := time.Now().Format("2006-01-02")
+	s := &protocol.StoreDailyStats{Date: date}
+	if m, err := fetchJSONMap(billingURL + "/api/stats/daily?date=" + date); err == nil {
+		s.Sessions = anyInt(m, "sessions")
+		s.Revenue = anyFloat(m, "revenue")
+		s.SeatHours = anyFloat(m, "seat_hours")
+	} else {
+		log.Printf("[stats] 计费日报不可用: %v", err)
+	}
+	if m, err := fetchJSONMap(shopURL + "/api/stats/daily?date=" + date); err == nil {
+		s.ShopRevenue = anyFloat(m, "shop_revenue")
+		s.NewMembers = anyInt(m, "new_members")
+		s.ActiveMembers = anyInt(m, "active_members")
+	} else {
+		log.Printf("[stats] shop日报不可用: %v", err)
+	}
+	if machines, err := statsHTTP.Get(clientmgrURL + "/api/machines"); err == nil {
+		var list []map[string]any
+		if json.NewDecoder(machines.Body).Decode(&list) == nil {
+			s.Seats = len(list)
+		}
+		machines.Body.Close()
+	}
+	// Skip reporting for shops with no data all day (avoid flooding with empty data).
+	if s.Sessions == 0 && s.Revenue == 0 && s.ShopRevenue == 0 && s.NewMembers == 0 && s.ActiveMembers == 0 {
+		return nil
+	}
+	return s
+}
+
+// loadConfig reads a JSON config file and applies entries to the corresponding command-line flags.
+// Precedence: explicit command-line flags > config file > flag defaults.
+// If path is empty, defaultName next to the executable is used; a missing file is silently skipped (out-of-the-box).
+// Relative paths in the config file are resolved against the working directory at startup.
+func loadConfig(path, defaultName string) {
+	if path == "" {
+		exe, err := os.Executable()
+		if err != nil {
+			return
+		}
+		path = filepath.Join(filepath.Dir(exe), defaultName)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			log.Printf("读取配置文件 %s 失败: %v", path, err)
+		}
+		return
+	}
+	var m map[string]any
+	if err := json.Unmarshal(data, &m); err != nil {
+		log.Printf("配置文件 %s 格式错误（应为 JSON 对象）: %v", path, err)
+		return
+	}
+	explicit := map[string]bool{}
+	flag.Visit(func(f *flag.Flag) { explicit[f.Name] = true })
+	applied := 0
+	for k, v := range m {
+		if explicit[k] {
+			continue // explicitly set on the command line; do not override
+		}
+		f := flag.Lookup(k)
+		if f == nil {
+			log.Printf("配置文件包含未知配置项 %q，已忽略", k)
+			continue
+		}
+		s := ""
+		switch t := v.(type) {
+		case string:
+			s = t
+		case bool:
+			s = fmt.Sprintf("%t", t)
+		case float64:
+			s = fmt.Sprintf("%v", t)
+		default:
+			b, _ := json.Marshal(v)
+			s = string(b)
+		}
+		if err := flag.Set(k, s); err != nil {
+			log.Printf("配置项 %s 设置失败: %v", k, err)
+			continue
+		}
+		applied++
+	}
+	log.Printf("已加载配置文件 %s（生效 %d 项）", path, applied)
+}

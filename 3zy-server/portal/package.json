@@ -1,0 +1,14 @@
+{
+  "name": "netbar-dashboard",
+  "version": "1.0.0",
+  "description": "3zy-server看板（Electron 版），聚合 portald / clientmgrd / layer3d 状态",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "snapshot": "node tools/snapshot.js"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}

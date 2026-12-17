@@ -1,0 +1,367 @@
+package portal
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"netbar-idc/protocol"
+	"netbar-server/internal/clients"
+)
+
+// Portal is the core of portal: local cache + sync with IDC + aggregated delivery.
+type Portal struct {
+	mu         sync.RWMutex
+	idcURL     string
+	cacheDir   string
+	manifest   *protocol.Manifest
+	oem        protocol.OEMConfig
+	i18n       map[string]map[string]string // lang -> entries
+	skins      []protocol.Skin
+	layout     *protocol.LayoutConfig // UI layout config delivered by IDC
+	lastSync   time.Time
+	httpClient *http.Client
+	modules    *clients.Hub
+}
+
+// New creates a Portal.
+func New(idcURL, cacheDir string) (*Portal, error) {
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		return nil, err
+	}
+	p := &Portal{
+		idcURL:     strings.TrimRight(idcURL, "/"),
+		cacheDir:   cacheDir,
+		i18n:       map[string]map[string]string{},
+		httpClient: &http.Client{Timeout: 20 * time.Second, Transport: &http.Transport{Proxy: nil}},
+		modules:    clients.New(idcURL),
+	}
+	p.oem = protocol.OEMConfig{
+		AppName: "NetBar", IconFile: "", DefaultLang: "zh-CN",
+		DefaultSkin: "neon", SplashText: "欢迎光临", SupportEmail: "",
+	}
+	return p, nil
+}
+
+// Sync fetches the manifest from IDC and downloads changed resources (via the layer3 middle layer).
+func (p *Portal) Sync() (int, error) {
+	resp, err := p.httpClient.Get(p.idcURL + "/api/manifest")
+	if err != nil {
+		return 0, fmt.Errorf("拉取 IDC 清单失败: %w", err)
+	}
+	defer resp.Body.Close()
+	var m protocol.Manifest
+	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
+		return 0, err
+	}
+
+	downloaded := 0
+	for _, res := range m.Resources {
+		// URL entries have no file content (they only register a web address) and are excluded from download and hash checks.
+		if res.LaunchType == protocol.LaunchURL {
+			continue
+		}
+		local := filepath.Join(p.cacheDir, res.ID)
+		if fileHash(local) == res.Hash {
+			continue // hash matches, skip (incremental update)
+		}
+		data, err := p.download(res.ID)
+		if err != nil {
+			return downloaded, fmt.Errorf("下载 %s 失败: %w", res.ID, err)
+		}
+		sum := sha256.Sum256(data)
+		if hex.EncodeToString(sum[:]) != res.Hash {
+			return downloaded, fmt.Errorf("资源 %s 校验失败", res.ID)
+		}
+		if err := os.WriteFile(local, data, 0o644); err != nil {
+			return downloaded, err
+		}
+		downloaded++
+	}
+
+	p.rebuild(&m)
+	p.mu.Lock()
+	p.lastSync = time.Now()
+	p.mu.Unlock()
+	return downloaded, nil
+}
+
+func (p *Portal) download(id string) ([]byte, error) {
+	resp, err := p.httpClient.Get(p.idcURL + "/api/files/" + id)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return io.ReadAll(resp.Body)
+}
+
+// rebuild reconstructs OEM, language packs, and skins from cached files.
+func (p *Portal) rebuild(m *protocol.Manifest) {
+	oem := protocol.OEMConfig{AppName: "NetBar", DefaultLang: "zh-CN", DefaultSkin: "neon", SplashText: "欢迎光临"}
+	i18n := map[string]map[string]string{}
+	skins := []protocol.Skin{}
+	var layout *protocol.LayoutConfig
+
+	// configFrom tracks whether a config area was provided by a config singleton (higher priority than legacy kind resources).
+	configFrom := map[string]bool{}
+	for _, res := range m.Resources {
+		data, err := os.ReadFile(filepath.Join(p.cacheDir, res.ID))
+		if err != nil {
+			continue
+		}
+		// New-style area config: kind=config, name selects the area, singleton overrides.
+		if res.Kind == "config" {
+			switch res.Name {
+			case "layout":
+				var cfg protocol.LayoutConfig
+				if json.Unmarshal(data, &cfg) == nil {
+					layout = &cfg
+					configFrom["layout"] = true
+				}
+			case "oem":
+				var cfg protocol.OEMConfig
+				if json.Unmarshal(data, &cfg) == nil {
+					oem = cfg
+					configFrom["oem"] = true
+				}
+			case "i18n":
+				dict := map[string]string{}
+				if json.Unmarshal(data, &dict) == nil {
+					lang := res.Lang
+					if lang == "" {
+						lang = p.oem.DefaultLang
+					}
+					if lang == "" {
+						lang = "zh-CN"
+					}
+					i18n[lang] = dict
+					configFrom["i18n"] = true
+				}
+			}
+			continue
+		}
+		switch res.Kind {
+		case protocol.KindOEM:
+			if configFrom["oem"] {
+				continue
+			}
+			var cfg protocol.OEMConfig
+			if json.Unmarshal(data, &cfg) == nil {
+				oem = cfg
+			}
+		case protocol.KindI18n:
+			if configFrom["i18n"] {
+				continue
+			}
+			dict := map[string]string{}
+			if json.Unmarshal(data, &dict) == nil {
+				lang := res.Lang
+				if lang == "" {
+					lang = "zh-CN"
+				}
+				i18n[lang] = dict
+			}
+		case protocol.KindSkin, protocol.KindTheme:
+			var skin protocol.Skin
+			if json.Unmarshal(data, &skin) == nil {
+				if skin.ID == "" {
+					skin.ID = res.ID
+				}
+				skins = append(skins, skin)
+			}
+		case protocol.KindLayout:
+			if configFrom["layout"] {
+				continue
+			}
+			// Layout config is a JSON resource; a parse failure does not overwrite the old config (keeps the last valid layout).
+			var cfg protocol.LayoutConfig
+			if json.Unmarshal(data, &cfg) == nil {
+				layout = &cfg
+			}
+		}
+	}
+	sort.Slice(skins, func(i, j int) bool { return skins[i].ID < skins[j].ID })
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.manifest = m
+	p.oem = oem
+	p.i18n = i18n
+	p.skins = skins
+	// Keep the last valid config when this round delivers no layout (incremental-sync tolerance).
+	if layout != nil || p.layout == nil {
+		p.layout = layout
+	}
+}
+
+// toEntry converts an IDC resource into a menu entry delivered to clients.
+// Game and common-software packages use the file launch mode; URL entries jump directly per launch_type.
+func toEntry(res protocol.Resource) MenuEntry {
+	launchType := res.LaunchType
+	if launchType == "" {
+		launchType = protocol.LaunchFile
+	}
+	category := res.Category
+	if category == "" {
+		switch res.Kind {
+		case protocol.KindApp:
+			category = "常用软件"
+		case protocol.KindMovie:
+			category = "影视"
+		default:
+			category = "网吧游戏"
+		}
+	}
+	return MenuEntry{
+		ID: res.ID, Code: res.Code, Name: res.Name, Version: res.Version,
+		Category: category, LaunchType: launchType, Target: res.Target,
+		Hash: res.Hash, Size: res.Size, URL: "/api/files/" + res.ID,
+		Source:     res.Kind,
+		LaunchArgs: res.LaunchArgs, Description: res.Description,
+		Icon: res.Icon, Developer: res.Developer, Hot: res.Hot,
+		HotScore: res.HotScore, Sales: res.Sales,
+		Requirements: res.Requirements, Screenshots: res.Screenshots,
+		Tags: res.Tags, GameURL: res.GameURL,
+	}
+}
+
+// Boot builds the aggregate data for client startup.
+func (p *Portal) Boot(lang string) BootResponse {
+	// Fetch backend snapshots concurrently first, without holding the cache lock, so slow calls do not block sync.
+	snapshot := p.modules.Snapshot()
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+
+	dict := map[string]string{}
+	if d, ok := p.i18n[lang]; ok {
+		dict = d
+	} else if d, ok := p.i18n[p.oem.DefaultLang]; ok {
+		dict = d
+	}
+	menu := []MenuEntry{}
+	games := []MenuEntry{}
+	list := []MenuEntry{}
+	categories := map[string][]MenuEntry{}
+	if p.manifest != nil {
+		for _, res := range p.manifest.Resources {
+			// Games, common software, and movies go into the menu; skins/language packs/OEM use their own fields.
+			if res.Kind != protocol.KindGame && res.Kind != protocol.KindApp && res.Kind != protocol.KindMovie {
+				continue
+			}
+			item := toEntry(res)
+			menu = append(menu, item)
+			categories[item.Category] = append(categories[item.Category], item)
+			if res.Kind == protocol.KindGame {
+				games = append(games, item)
+			}
+			list = append(list, item)
+		}
+	}
+	revision := ""
+	var menuTree []protocol.MenuNode
+	if p.manifest != nil {
+		revision = p.manifest.GeneratedAt
+		menuTree = p.manifest.MenuTree
+	}
+	return BootResponse{
+		OEM: p.oem, I18n: dict, Skins: p.skins,
+		Games: games, Menu: menu, Categories: categories,
+		UpdateList: list, Layout: p.layout, MenuTree: menuTree, IDCRevision: revision,
+		Modules: snapshot,
+	}
+}
+
+// Modules returns the connection status of each backend program for ops troubleshooting.
+func (p *Portal) Modules() map[string]string {
+	return p.modules.Snapshot().Status
+}
+
+// SyncGamesToLibrary pushes cached game and common-software resources to the game library
+// (IDC → game library integration). Software packages are registered too, for unified querying and stats.
+// Returns the number of entries pushed.
+func (p *Portal) SyncGamesToLibrary() (int, error) {
+	p.mu.RLock()
+	var items []map[string]any
+	if p.manifest != nil {
+		for _, res := range p.manifest.Resources {
+			if res.Kind != protocol.KindGame && res.Kind != protocol.KindApp {
+				continue
+			}
+			category := res.Category
+			if category == "" {
+				category = "IDC 同步"
+			}
+			items = append(items, map[string]any{
+				"id": res.ID, "code": res.Code, "name": res.Name, "version": res.Version,
+				"hash": res.Hash, "size": res.Size, "category": category,
+			})
+		}
+	}
+	p.mu.RUnlock()
+	if len(items) == 0 {
+		return 0, nil
+	}
+	body, err := json.Marshal(map[string]any{"games": items})
+	if err != nil {
+		return 0, err
+	}
+	// Go through the unified module connection hub (supports NETBAR_GAMED_URL override).
+	var out struct {
+		Synced int `json:"synced"`
+	}
+	err = p.modules.Post("gamed", "/api/games/batch", bytes.NewReader(body), &out)
+	if err != nil {
+		return 0, err
+	}
+	return out.Synced, nil
+}
+
+// Connections actively probes all HTTP connections and returns topology status and count summary.
+func (p *Portal) Connections() clients.ConnectionReport {
+	return p.modules.Probe()
+}
+
+// LocalFile returns the bytes of a locally cached resource.
+func (p *Portal) LocalFile(id string) ([]byte, bool) {
+	data, err := os.ReadFile(filepath.Join(p.cacheDir, id))
+	if err != nil {
+		return nil, false
+	}
+	return data, true
+}
+
+// Status returns the sync status.
+func (p *Portal) Status() map[string]any {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	count := 0
+	if p.manifest != nil {
+		count = len(p.manifest.Resources)
+	}
+	return map[string]any{
+		"ok": true, "role": "server", "resource_count": count,
+		"last_sync": p.lastSync.Format(time.RFC3339), "languages": len(p.i18n),
+	}
+}
+
+func fileHash(path string) string {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}

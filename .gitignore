@@ -1,0 +1,43 @@
+# Binaries and build output
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+**/bin/
+**/output/
+!**/output/README.md
+!**/output/.gitkeep
+
+# Go build cache / coverage
+*.test
+*.out
+coverage.txt
+
+# Node.js
+**/node_modules/
+**/dist/
+npm-debug.log*
+
+# Runtime data and caches (never commit state)
+**/data/
+**/cache/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# WorkBuddy local state (logs, screenshots, test assets)
+.workbuddy/
+
+# Temp files
+boot.tmp.json
+boot2.json
+*.tmp
+*.bak

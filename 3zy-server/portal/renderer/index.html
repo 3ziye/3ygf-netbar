@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>3zy-server看板</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="titlebar">
+      <div class="brand"><span class="mark"></span>3zy-server看板</div>
+      <div class="title-center" id="updatedAt">--</div>
+      <div class="win-controls">
+        <button class="win-btn min" data-win="minimize" title="最小化"></button>
+        <button class="win-btn max" data-win="maximize" title="最大化/还原"></button>
+        <button class="win-btn close" data-win="close" title="关闭"></button>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-view="0">连接拓扑</button>
+      <button class="tab" data-view="1">客户机列表</button>
+      <button class="tab" data-view="2">layer3 P2P</button>
+      <button class="tab" data-view="3">服务状态</button>
+      <button class="refresh-btn" id="refreshBtn" title="立即刷新">↻ 刷新</button>
+    </nav>
+
+    <main class="main">
+      <!-- Connection topology -->
+      <section class="view active" id="view0">
+        <div class="cards" id="topoCards"></div>
+        <div class="topo-wrap">
+          <svg id="topoSvg" viewBox="0 0 1160 560" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+      </section>
+
+      <!-- Client list -->
+      <section class="view" id="view1">
+        <div class="cards" id="machineCards"></div>
+        <div class="table-wrap">
+          <table class="data-table" id="machineTable">
+            <thead><tr><th>客户机</th><th>IP 地址</th><th>状态</th><th>最近心跳</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- layer3 P2P -->
+      <section class="view" id="view2">
+        <div class="cards" id="layerCards"></div>
+        <div class="table-wrap">
+          <table class="data-table" id="layerTable">
+            <thead><tr><th>游戏</th><th>版本</th><th>状态</th><th>进度</th><th>来源</th><th>分块</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Service status -->
+      <section class="view" id="view3">
+        <div class="table-wrap">
+          <table class="data-table" id="serviceTable">
+            <thead><tr><th>服务</th><th>状态</th><th>延迟</th><th>请求</th><th>失败</th><th>最近检查</th><th>错误</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="statusbar" id="statusbar">就绪</footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

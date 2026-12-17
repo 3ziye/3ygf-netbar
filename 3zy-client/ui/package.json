@@ -1,0 +1,14 @@
+{
+  "name": "netbar-ui",
+  "version": "1.0.0",
+  "description": "网吧顾客机界面（Electron 版），只连接本机 guardiand :19100",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "snapshot": "node tools/snapshot.js"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}

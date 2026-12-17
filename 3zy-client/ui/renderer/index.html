@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>游戏菜单</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- 自绘游戏风格标题栏 -->
+    <header class="titlebar" id="titlebar">
+      <div class="titlebar-brand">
+        <span class="brand-mark"></span>
+        <span class="brand-name" id="brandName">云海电竞</span>
+      </div>
+      <div class="titlebar-center" id="titleStatus">正在连接守护服务…</div>
+      <div class="win-controls" id="winControls">
+        <button class="win-btn min" data-win="minimize" title="最小化" aria-label="最小化"></button>
+        <button class="win-btn max" data-win="maximize" title="最大化/还原" aria-label="最大化"></button>
+        <button class="win-btn close" data-win="close" title="关闭（最小化到托盘）" aria-label="关闭"></button>
+      </div>
+    </header>
+
+    <!-- 顶部菜单 / 用户区 / 搜索 -->
+    <section class="topbar" id="topbar">
+      <div class="logo" id="logo">游戏菜单</div>
+      <div class="welcome" id="welcome">欢迎来到云海！请</div>
+      <div class="top-actions">
+        <div class="search-wrap">
+          <input class="search-input" id="searchInput" type="text" autocomplete="off" placeholder="搜索游戏 / 软件" />
+          <button class="search-btn" id="searchBtn">搜 索</button>
+        </div>
+        <button class="icon-btn" id="settingsBtn" title="配置" aria-label="配置">⚙</button>
+      </div>
+    </section>
+
+    <!-- 主体：左侧菜单 + 内容区 -->
+    <main class="body-layout">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-title">导航菜单</div>
+        <nav class="sidebar-nav" id="sidebarNav"></nav>
+        <div class="sidebar-foot" id="sidebarFoot">
+          <button class="side-action" id="callStaffBtn" title="呼叫网管">呼叫网管</button>
+        </div>
+      </aside>
+
+      <section class="content" id="content">
+        <div class="submenu-bar" id="submenuBar"></div>
+        <div class="content-scroll" id="contentScroll">
+          <div class="games-grid" id="gamesGrid"></div>
+          <div class="empty-state" id="emptyState" hidden>
+            <div class="empty-icon"></div>
+            <div class="empty-text">暂无内容</div>
+          </div>
+        </div>
+        <div class="status-line" id="statusLine"></div>
+      </section>
+    </main>
+
+    <!-- 底部：广告位（缩小）+ 右下角计费状态栏 -->
+    <footer class="footer" id="footer">
+      <div class="footer-ad" id="footerAd">
+        <span class="footer-tag">推荐</span>
+        <span class="footer-text" id="footerText"></span>
+      </div>
+      <div class="foot-billing" id="footBilling">
+        <div class="meta-chip" id="balanceChip" title="会员余额">
+          <span class="meta-label">余额</span>
+          <span class="meta-value" id="balanceVal">¥0.00</span>
+        </div>
+        <div class="meta-chip" id="timeChip" title="剩余上机时间">
+          <span class="meta-label">剩余</span>
+          <span class="meta-value" id="timeVal">--:--</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- 游戏详情浮层 -->
+    <div class="modal-mask" id="detailMask" hidden>
+      <div class="detail-dialog" id="detailDialog" role="dialog" aria-modal="true">
+        <button class="detail-close" id="detailClose" aria-label="关闭">×</button>
+        <div class="detail-hero">
+          <img class="detail-cover" id="detailCover" alt="封面" />
+          <div class="detail-hero-shade"></div>
+          <div class="detail-hero-info">
+            <div class="detail-name" id="detailName"></div>
+            <div class="detail-badges" id="detailBadges"></div>
+          </div>
+        </div>
+        <div class="detail-body">
+          <div class="detail-section">
+            <h3>游戏简介</h3>
+            <p class="detail-desc" id="detailDesc"></p>
+          </div>
+          <div class="detail-cols">
+            <div class="detail-section">
+              <h3>配置要求</h3>
+              <p class="detail-req" id="detailReq"></p>
+            </div>
+            <div class="detail-section">
+              <h3>标签</h3>
+              <div class="detail-tags" id="detailTags"></div>
+            </div>
+          </div>
+          <div class="detail-section" id="detailGamesSection">
+            <h3>游戏地址</h3>
+            <div class="detail-url" id="detailUrl"></div>
+          </div>
+          <div class="detail-section" id="detailShotsSection" hidden>
+            <h3>游戏截图</h3>
+            <div class="detail-shots" id="detailShots"></div>
+          </div>
+        </div>
+        <div class="detail-actions">
+          <button class="primary-btn" id="detailLaunch">启动游戏</button>
+          <button class="ghost-btn" id="detailWeb">打开网页</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 配置面板：语言 / 皮肤 / 触屏模式 / 会员信息 -->
+    <div class="modal-mask" id="settingsMask" hidden>
+      <div class="settings-dialog" role="dialog" aria-modal="true" aria-label="配置">
+        <button class="detail-close" id="settingsClose" aria-label="关闭">×</button>
+        <h2 class="settings-title">配置</h2>
+        <div class="settings-body">
+          <div class="setting-row">
+            <label for="setLang">语言</label>
+            <select id="setLang">
+              <option value="zh-CN">简体中文</option>
+              <option value="en-US">English</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="setSkin">皮肤 / 主题</label>
+            <select id="setSkin">
+              <option value="server">跟随服务端</option>
+              <option value="deepsea">深空青蓝</option>
+              <option value="violet">紫罗兰</option>
+              <option value="emerald">翡翠绿</option>
+              <option value="ember">赤焰红</option>
+              <option value="amber">琥珀金</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="setTouch">触屏 / 大按钮模式</label>
+            <label class="switch"><input type="checkbox" id="setTouch" /><span class="slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <label for="setBigFont">大字体模式</label>
+            <label class="switch"><input type="checkbox" id="setBigFont" /><span class="slider"></span></label>
+          </div>
+
+          <h3 class="settings-sub">会员信息</h3>
+          <div class="member-card" id="memberCard">
+            <div class="member-row"><span>机位</span><b id="memberMachine">--</b></div>
+            <div class="member-row"><span>账号</span><b id="memberAccount">--</b></div>
+            <div class="member-row"><span>余额</span><b id="memberBalance">--</b></div>
+            <div class="member-row"><span>剩余时长</span><b id="memberTime">--</b></div>
+            <div class="member-row"><span>状态</span><b id="memberStatus">--</b></div>
+          </div>
+        </div>
+        <div class="settings-actions">
+          <button class="primary-btn" id="settingsDone">完成</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 消息提示 -->
+    <div class="toast-stack" id="toastStack"></div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

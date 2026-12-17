@@ -79,6 +79,14 @@ func main() {
 		}
 		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "event": event})
 	})
+	mux.HandleFunc("GET /api/network", func(w http.ResponseWriter, r *http.Request) {
+		list, err := st.NetworkEvents(r.URL.Query().Get("machine_id"))
+		if err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"events": list})
+	})
 
 	log.Printf("opsd 已启动 %s，存储=%s", *addr, st.Mode())
 	log.Fatal(http.ListenAndServe(*addr, mux))

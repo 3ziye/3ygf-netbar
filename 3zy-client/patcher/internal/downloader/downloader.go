@@ -276,9 +276,29 @@ func (d *Downloader) applyPatch(p PatchRecord, peerCache map[string]string) erro
 	if err := unzip(data, target); err != nil {
 		return fmt.Errorf("解压失败: %v", err)
 	}
-	return d.store.MarkApplied(AppliedPatch{
+	if err := d.store.MarkApplied(AppliedPatch{
 		ID: p.ID, Code: p.Code, Hash: p.Hash, ZipID: p.ZipID, AppliedAt: time.Now().UTC().Format(time.RFC3339), ExtractTo: target,
+	}); err != nil {
+		return err
+	}
+	d.reportApplied(p, src)
+	return nil
+}
+
+// reportApplied pushes the apply result to portald so the workbench can track version distribution (best-effort).
+func (d *Downloader) reportApplied(p PatchRecord, src string) {
+	body, _ := json.Marshal(map[string]any{
+		"id": p.ID, "code": p.Code, "hash": p.Hash, "zip_id": p.ZipID,
+		"node_id": d.cfg.NodeID, "source": src, "applied_at": time.Now().UTC().Format(time.RFC3339), "ok": true,
 	})
+	resp, err := d.client.Post(d.cfg.PortalURL+"/api/patches/apply-result", "application/json", bytes.NewReader(body))
+	if err != nil {
+		return
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		log.Printf("[patchd] 上报应用结果失败: HTTP %d (patch %s)", resp.StatusCode, p.ID)
+	}
 }
 
 // cachedPath returns the cached zip path for a patch.

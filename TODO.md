@@ -17,8 +17,8 @@
 - [x] clientmgr: client machine list, heartbeats, remote command channel (machines auto-registration on heartbeat, command state machine with result write-back, offline queueing)
 - [x] Ebitengine game menu prototype (connects to portal via the local guardian service; lock screen and real login still to come)
 - [x] Cashier: card issuance / top-up / checkout / machine switch and ID verification (`3zy-cashier/cmd/cashierd`)
-- [ ] ops: allow network access on check-in, cut it on check-out (opsd persists allow/deny via `POST /api/network`; portald checkin/checkout does not call opsd yet)
-- [ ] Audit integration: report real-name verification results (auditd worker done) and internet-use records (portald forwarder does not push to auditd yet)
+- [x] ops: allow network access on check-in, cut it on check-out (portald checkin/checkout + cashier proxy now call opsd allow/deny; real gateway API integration remains)
+- [ ] Audit integration: report real-name verification results and internet-use records (both now archived in auditd via portald; the real regulator API integration remains)
 
 ### Phase 2: Content Distribution
 
@@ -398,13 +398,13 @@
 - [ ] Integrate the startup authorization chain with the diskless program `disklessd` (currently only a C++ skeleton calls portald)
 - [x] Local decrement of remaining session time: the UI display doesn't depend on the server between heartbeats; thresholds trigger pre-reminder events
 - [ ] Report balance-deduction events: game process runtime as the billing basis reported to portald (reconciled with billingd)
-- [ ] Relay call-staff / order events: portald forwards `call` / `order` events to clientmgrd / shopd to close the loop
+- [x] Relay call-staff / order events: portald forwards `call` / `order` events to clientmgrd / shopd to close the loop (call → call_staff command via clientmgr, verified in e2e)
 - [ ] Report retry backoff: exponential backoff on repeated failures to avoid high-frequency useless requests
 
 ## 3zy-client/patcher
 
 - [ ] Verify the real chain proxied through `portald` (the current test points directly at IDC; the `portald` proxy endpoints are ready)
-- [ ] Report apply results to IDC / portald (success rate, failure reasons, version distribution by patch `code`)
+- [x] Report apply results to IDC / portald (success rate, failure reasons, version distribution by patch `code`) (basic apply-result reporting to portald implemented; success-rate aggregation remains)
 - [ ] Query / filter patch apply status by `code` and define local cleanup policy
 - [ ] Make patch application transactional: roll back / clean up half-extracted directories on failure
 - [ ] Scheduled application for future `effective_at` (wait rather than poll again when the time hasn't arrived)
@@ -528,5 +528,5 @@
 
 - [x] ~~layer3d 进度上报持续 401「服务端 token 无效」（e2e 调试发现）~~ 已修复：portald 与 layer3d 共用 server-01，IDC 每次 login 只保留最新 token，后者登录把前者顶掉。修复：layer3d 改用独立身份 `layer3-01`（scripts/e2e.sh、scripts/start.sh）。长期方案见「layer3 Share server ID/secret config」条目。
 - [ ] portald 授权校验未通过「未授权：请联系运营开通门店授权」（e2e 调试发现）：e2e 环境 idcd 数据无门店授权记录，确认 e2e 是否需要先发授权（当前校验失败仅日志不阻断）。
-- [ ] guardian `call` 事件未转发 clientmgrd：portald 已转发 order→shopd（main.go:472），`call` 仅 markHeartbeat（main.go:476），闭环未完成。
+- [x] ~~guardian `call` 事件未转发 clientmgrd~~ 已修复：portald dispatch `call` → 创建 call_staff 指令并同步 clientmgrd，e2e [6] 验证通过。
 - [ ] IDC 演示游戏资源整包 hash 校验失败（e2e 调试发现，12 个演示游戏中 3 个同步失败）：`IDC/data/files` 为空，manifest 声明的 hash 与实际可下载内容不一致，疑似历史运行切换存储模式（file→SQLite）导致 blob 与 manifest 脱节；需重新上传演示资源或清理重建演示数据。

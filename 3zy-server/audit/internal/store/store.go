@@ -28,6 +28,15 @@ CREATE TABLE IF NOT EXISTS report_queue (
   status     VARCHAR(16) NOT NULL DEFAULT 'pending',
   created_at VARCHAR(40) NOT NULL
 );
+CREATE TABLE IF NOT EXISTS session_logs (
+  id         VARCHAR(64) PRIMARY KEY,
+  machine_id VARCHAR(64) NOT NULL,
+  account    VARCHAR(128) NOT NULL DEFAULT '',
+  action     VARCHAR(16) NOT NULL,
+  charged    REAL        NOT NULL DEFAULT 0,
+  created_at VARCHAR(40) NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_session_machine ON session_logs(machine_id);
 CREATE INDEX IF NOT EXISTS idx_report_status ON report_queue(status, created_at);
 `
 
@@ -101,6 +110,54 @@ func (s *Store) Logs(machineID string) ([]map[string]any, error) {
 		out = append(out, map[string]any{
 			"id": id, "machine_id": mid, "account": account, "real_name": realName,
 			"id_masked": masked, "verified": verified == 1, "source": source, "created_at": createdAt,
+		})
+	}
+	return out, rows.Err()
+}
+
+// SaveSessionLog archives a check-in/check-out usage record reported by portald.
+func (s *Store) SaveSessionLog(machineID, account, action string, charged float64) (map[string]any, error) {
+	if action != "checkin" && action != "checkout" {
+		return nil, fmt.Errorf("action 仅支持 checkin/checkout")
+	}
+	now := time.Now()
+	entry := map[string]any{
+		"id": fmt.Sprintf("S-%d-%s", now.UnixMilli(), machineID), "machine_id": machineID,
+		"account": account, "action": action, "charged": charged,
+		"created_at": now.Format(time.RFC3339),
+	}
+	if _, err := s.db.Exec(`INSERT INTO session_logs (id, machine_id, account, action, charged, created_at)
+		VALUES(?,?,?,?,?,?)`,
+		entry["id"], machineID, account, action, charged, entry["created_at"]); err != nil {
+		return nil, err
+	}
+	return entry, nil
+}
+
+// SessionLogs lists usage records, filterable by machine, up to 100 records.
+func (s *Store) SessionLogs(machineID string) ([]map[string]any, error) {
+	query := `SELECT id, machine_id, account, action, charged, created_at FROM session_logs`
+	args := []any{}
+	if machineID != "" {
+		query += ` WHERE machine_id=?`
+		args = append(args, machineID)
+	}
+	query += ` ORDER BY created_at DESC LIMIT 100`
+	rows, err := s.db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []map[string]any{}
+	for rows.Next() {
+		var id, mid, account, action, createdAt string
+		var charged float64
+		if err := rows.Scan(&id, &mid, &account, &action, &charged, &createdAt); err != nil {
+			return nil, err
+		}
+		out = append(out, map[string]any{
+			"id": id, "machine_id": mid, "account": account, "action": action,
+			"charged": charged, "created_at": createdAt,
 		})
 	}
 	return out, rows.Err()

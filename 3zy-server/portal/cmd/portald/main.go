@@ -38,6 +38,7 @@ func main() {
 	billingURL := flag.String("billing", "http://127.0.0.1:9101", "billing地址")
 	clientmgrURL := flag.String("clientmgr", "http://127.0.0.1:9103", "clientmgr服务地址")
 	shopURL := flag.String("shop", "http://127.0.0.1:9102", "shop服务地址（会员余额与订单）")
+	opsURL := flag.String("ops", "http://127.0.0.1:9106", "ops服务地址（开台放网/下机断网联动）")
 	auditURL := flag.String("audit", "http://127.0.0.1:9107", "audit服务地址（实名核验上报）")
 	cashierSecret := flag.String("cashier-secret", "", "收银端共享密钥；非空时 /api/cashier/* 要求 X-Cashier-Token")
 	// IDC server login and client status reporting (disabled when the server ID is empty).
@@ -61,7 +62,7 @@ func main() {
 	defer st.Close()
 
 	// Forwarder delivers client events to business modules (best-effort; failures do not affect persistence or report acknowledgment).
-	fw := &forwarder{billing: *billingURL, clientmgr: *clientmgrURL, shop: *shopURL}
+	fw := &forwarder{billing: *billingURL, clientmgr: *clientmgrURL, shop: *shopURL, ops: *opsURL, audit: *auditURL, st: st}
 
 	// IDC server login + periodic client status reporting (degraded mode: failures do not affect the main flow).
 	reporter := idcreport.New(*idcURL, *serverID, *serverName, *serverVersion, *serverSecret, *clientmgrURL)
@@ -148,6 +149,29 @@ func main() {
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		_, _ = w.Write(data)
+	})
+	// Patch apply results from client patchers (recorded in the events table for version distribution tracking).
+	mux.HandleFunc("POST /api/patches/apply-result", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			ID        string `json:"id"`
+			Code      string `json:"code"`
+			Hash      string `json:"hash"`
+			ZipID     string `json:"zip_id"`
+			NodeID    string `json:"node_id"`
+			Source    string `json:"source"`
+			AppliedAt string `json:"applied_at"`
+			OK        bool   `json:"ok"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.ID == "" || req.NodeID == "" {
+			httpx.WriteJSON(w, 400, map[string]any{"ok": false, "error": "id 与 node_id 必填"})
+			return
+		}
+		raw, _ := json.Marshal(req)
+		if err := st.SaveEvent("PATCHAPPLY-"+req.ID+"-"+req.Hash, req.NodeID, "patch_applied", string(raw)); err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
 	})
 	// Connection topology status: JSON API for testing, HTML page for an at-a-glance view of connections and counts.
 	mux.HandleFunc("GET /api/connections", func(w http.ResponseWriter, r *http.Request) {
@@ -396,8 +420,31 @@ func main() {
 	mux.HandleFunc("GET /api/cashier/machines", proxy(*clientmgrURL+"/api/machines"))
 	mux.HandleFunc("GET /api/cashier/sessions", proxy(*billingURL+"/api/sessions"))
 	mux.HandleFunc("GET /api/cashier/session", proxy(*billingURL+"/api/session"))
-	mux.HandleFunc("POST /api/cashier/checkin", proxy(*billingURL+"/api/checkin"))
-	mux.HandleFunc("POST /api/cashier/checkout", proxy(*billingURL+"/api/checkout"))
+	mux.HandleFunc("POST /api/cashier/checkin", gate(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		proxyRequest(w, r, *billingURL+"/api/checkin", cashierHTTP)
+		// Front-desk check-in also triggers network allow + usage archiving (same orchestration as client events).
+		var req struct {
+			MachineID string `json:"machine_id"`
+			Account   string `json:"account"`
+		}
+		_ = json.Unmarshal(body, &req)
+		fw.network(req.MachineID, "allow")
+		fw.sessionLog(req.MachineID, req.Account, "checkin", 0)
+	}))
+	mux.HandleFunc("POST /api/cashier/checkout", gate(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		proxyRequest(w, r, *billingURL+"/api/checkout", cashierHTTP)
+		var req struct {
+			MachineID string `json:"machine_id"`
+			Account   string `json:"account"`
+		}
+		_ = json.Unmarshal(body, &req)
+		fw.network(req.MachineID, "deny")
+		fw.sessionLog(req.MachineID, req.Account, "checkout", 0)
+	}))
 	mux.HandleFunc("POST /api/cashier/switch", gate(func(w http.ResponseWriter, r *http.Request) {
 		id := r.URL.Query().Get("session_id")
 		if id == "" {
@@ -454,6 +501,9 @@ type forwarder struct {
 	billing   string
 	clientmgr string
 	shop      string
+	ops       string
+	audit     string
+	st        *store.Store
 	client    http.Client
 }
 
@@ -465,6 +515,8 @@ func (f *forwarder) dispatch(eventType string, payload map[string]any) {
 	case "checkin":
 		account, _ := payload["account"].(string)
 		f.checkin(machineID, account)
+		f.network(machineID, "allow")
+		f.sessionLog(machineID, account, "checkin", 0)
 		f.markHeartbeat(machineID)
 	case "checkout":
 		f.checkout(machineID)
@@ -474,6 +526,8 @@ func (f *forwarder) dispatch(eventType string, payload map[string]any) {
 	case "command_result":
 		f.forwardCommandResult(payload)
 	case "call":
+		message, _ := payload["message"].(string)
+		f.callStaff(machineID, message)
 		f.markHeartbeat(machineID)
 	case "heartbeat", "game_launch", "game_exit", "launch_failed", "session_restored":
 		f.markHeartbeat(machineID)
@@ -566,12 +620,14 @@ func (f *forwarder) checkout(machineID string) {
 		log.Printf("转发计费下机失败: %v", err)
 		return
 	}
+	f.network(machineID, "deny")
 	sess, _ := resp["session"].(map[string]any)
 	if sess == nil {
 		return
 	}
 	account, _ := sess["account"].(string)
 	charged, _ := sess["charged"].(float64)
+	f.sessionLog(machineID, account, "checkout", charged)
 	if account == "" || charged <= 0 {
 		return
 	}
@@ -631,6 +687,41 @@ func (f *forwarder) markHeartbeat(machineID string) {
 		f.post(f.clientmgr+"/api/machines/heartbeat", map[string]any{
 			"machine_id": machineID,
 		}, "客户机心跳")
+	}
+}
+
+// network lets opsd allow/deny a machine's network access on check-in/check-out (production applies the real gateway change).
+func (f *forwarder) network(machineID, action string) {
+	if machineID == "" {
+		return
+	}
+	f.post(f.ops+"/api/network", map[string]any{"machine_id": machineID, "action": action}, "网络联动")
+}
+
+// sessionLog archives a check-in/check-out usage record to auditd for regulatory reporting.
+func (f *forwarder) sessionLog(machineID, account, action string, charged float64) {
+	if machineID == "" {
+		return
+	}
+	f.post(f.audit+"/api/session-log", map[string]any{
+		"machine_id": machineID, "account": account, "action": action, "charged": charged,
+	}, "审计上机记录")
+}
+
+// callStaff turns a customer call event into a workbench command so the network-staff side can see and close the loop.
+func (f *forwarder) callStaff(machineID, message string) {
+	if machineID == "" || message == "" {
+		return
+	}
+	cmd, err := f.st.CreateCommand(machineID, "call_staff", fmt.Sprintf(`{"message":%q}`, message))
+	if err != nil {
+		log.Printf("呼叫指令落库失败: %v", err)
+		return
+	}
+	if _, err := f.postJSON(f.clientmgr+"/api/commands", map[string]any{
+		"id": cmd["id"], "machine_id": machineID, "action": "call_staff", "payload": map[string]any{"message": message},
+	}); err != nil {
+		log.Printf("呼叫指令同步clientmgr失败: %v", err)
 	}
 }
 

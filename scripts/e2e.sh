@@ -16,7 +16,7 @@ cleanup() {
     name="${name//\"/}"
     case "$name" in
       idcd.exe|portald.exe|guardiand.exe|billingd.exe|shopd.exe|clientmgrd.exe|\
-      gamed.exe|opsd.exe|auditd.exe|layer3d.exe|cashierd.exe|NetBarUI.exe)
+      gamed.exe|opsd.exe|auditd.exe|layer3d.exe|cashierd.exe|patchd.exe|NetBarUI.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -63,6 +63,11 @@ sleep 4
 mkdir -p "$ROOT/3zy-cashier/bin/data"
 (cd "$ROOT/3zy-cashier" && ./bin/cashierd.exe -addr :19300 -portal http://127.0.0.1:19001 \
   -secret "$SECRET" -db data/cashierd.db > "$LOG/cashierd.log" 2>&1 &)
+if [ -x "$ROOT/3zy-client/patcher/bin/patchd.exe" ]; then
+  mkdir -p "$ROOT/3zy-client/patcher/data"
+  (cd "$ROOT/3zy-client/patcher" && ./bin/patchd.exe -portal http://127.0.0.1:19001 \
+    -poll 2s -db data/patchd.db > "$LOG/patchd.log" 2>&1 &)
+fi
 sleep 4
 
 echo
@@ -155,6 +160,31 @@ echo "==> [5] 守护服务与收银台页面"
 check "守护服务健康" "$($CURL http://127.0.0.1:19100/health | json_get "1 if d.get('ok') else 0")"
 PAGE_CODE=$($CURL -o /dev/null -w '%{http_code}' http://127.0.0.1:19300/)
 check "收银台页面可访问" "$([ "$PAGE_CODE" = "200" ] && echo 1 || echo 0)"
+
+echo
+echo "==> [6] 各端联通（放网断网 / 审计存档 / 呼叫闭环 / 补丁上报）"
+NET=$($CURL "http://127.0.0.1:9106/api/network?machine_id=E01")
+check "开台放网联动（opsd allow）" "$([[ "$NET" == *'"action":"allow"'* ]] && echo 1 || echo 0)"
+NET=$($CURL "http://127.0.0.1:9106/api/network?machine_id=E02")
+check "下机断网联动（opsd deny）" "$([[ "$NET" == *'"action":"deny"'* ]] && echo 1 || echo 0)"
+LOGS1=$($CURL "http://127.0.0.1:9107/api/session-logs?machine_id=E01")
+check "上机记录入审计（checkin）" "$([[ "$LOGS1" == *'"action":"checkin"'* ]] && echo 1 || echo 0)"
+LOGS2=$($CURL "http://127.0.0.1:9107/api/session-logs?machine_id=E02")
+check "下机记录入审计（checkout）" "$([[ "$LOGS2" == *'"action":"checkout"'* ]] && echo 1 || echo 0)"
+
+[ -n "$GTOKEN" ] && $CURL -X POST -H "X-NetBar-Token: $GTOKEN" -H 'Content-Type: application/json' \
+  -d '{"message":"e2e 联通呼叫网管"}' http://127.0.0.1:19100/api/call > /dev/null
+sleep 7
+CMDS=$($CURL "http://127.0.0.1:9103/api/commands?machine_id=A01")
+check "呼叫事件生成网管指令（call_staff）" "$([[ "$CMDS" == *call_staff* ]] && echo 1 || echo 0)"
+
+PATCH_ZIP="3zy-client/patcher/data/e2e-patch.zip"
+python -c "import zipfile; z=zipfile.ZipFile(r'$PATCH_ZIP','w'); z.writestr('e2e-patch/readme.txt','connectivity test'); z.close()"
+$CURL -H "X-Admin-Token: $ADMIN_TOKEN" -F "name=e2e 联通补丁" -F "version=$(date +%s)" -F "enabled=1" \
+  -F "file=@$PATCH_ZIP" http://127.0.0.1:19000/api/patches > /dev/null
+sleep 6
+EVENTS=$($CURL "http://127.0.0.1:19001/api/agent/events")
+check "patchd 应用结果上报落库（patch_applied）" "$([[ "$EVENTS" == *patch_applied* ]] && echo 1 || echo 0)"
 
 echo
 echo "==> 结果: $([ $FAIL -eq 0 ] && echo 全部通过 || echo "$FAIL 项失败")，日志: $LOG/"

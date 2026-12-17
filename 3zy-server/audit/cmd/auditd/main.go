@@ -85,6 +85,33 @@ func main() {
 		}
 		httpx.WriteJSON(w, 200, map[string]any{"logs": list})
 	})
+	// Usage records (check-in/check-out) forwarded by portald.
+	mux.HandleFunc("POST /api/session-log", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			MachineID string  `json:"machine_id"`
+			Account   string  `json:"account"`
+			Action    string  `json:"action"`
+			Charged   float64 `json:"charged"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MachineID == "" {
+			httpx.WriteJSON(w, 400, map[string]any{"error": "machine_id 必填"})
+			return
+		}
+		entry, err := st.SaveSessionLog(req.MachineID, req.Account, req.Action, req.Charged)
+		if err != nil {
+			httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "log": entry})
+	})
+	mux.HandleFunc("GET /api/session-logs", func(w http.ResponseWriter, r *http.Request) {
+		list, err := st.SessionLogs(r.URL.Query().Get("machine_id"))
+		if err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"logs": list})
+	})
 	mux.HandleFunc("GET /api/reports/pending", func(w http.ResponseWriter, r *http.Request) {
 		list, err := st.PendingReports()
 		if err != nil {

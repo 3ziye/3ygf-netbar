@@ -118,3 +118,28 @@ func (s *Store) RecordNetwork(machineID, action string) (map[string]any, error) 
 	}
 	return event, nil
 }
+
+// NetworkEvents lists allow/deny events, filterable by machine, up to 100 records.
+func (s *Store) NetworkEvents(machineID string) ([]map[string]any, error) {
+	query := `SELECT id, machine_id, action, created_at FROM network_events`
+	args := []any{}
+	if machineID != "" {
+		query += ` WHERE machine_id=?`
+		args = append(args, machineID)
+	}
+	query += ` ORDER BY created_at DESC LIMIT 100`
+	rows, err := s.db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []map[string]any{}
+	for rows.Next() {
+		var id, mid, action, createdAt string
+		if err := rows.Scan(&id, &mid, &action, &createdAt); err != nil {
+			return nil, err
+		}
+		out = append(out, map[string]any{"id": id, "machine_id": mid, "action": action, "created_at": createdAt})
+	}
+	return out, rows.Err()
+}

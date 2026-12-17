@@ -32,15 +32,4 @@ Endpoints: `GET /health`, `GET /api/status` (real-name requirement and reporting
 
 ## TODO
 
-- [ ] Confirm the system and API spec designated by the local public security / culture and tourism authorities
-- [x] Receive ID verification results (POST /api/identity; number masked before storage and queued for reporting)
-- [ ] Validate verification result format and block blacklisted entries
-- [x] Reporting worker (periodic queue consumption + 3 retries + status stats, dual HTTP / file targets)
-- [ ] Integrate with the real regulator API (signature, encryption, retransmission policy)
-- [x] `audit_logs` table and `report_queue` (GET /api/logs, GET /api/reports/pending)
-- [ ] Automatic retention cleanup and archiving
-- [ ] Reporting reconciliation (receipt checks, failure alerts)
-- [ ] Dead-letter view for the report queue (failed entry queries)
-- [ ] Minor-protection and blacklist rules
-- [ ] Abnormal-behavior alerts
-- [ ] Periodic export and support for regulatory inspections
+统一待办见 [TODO.md](../../TODO.md)；模块 README 不再保留 TODO 区块（2026-12-17 起）。

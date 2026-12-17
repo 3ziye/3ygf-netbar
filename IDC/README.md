@@ -25,6 +25,13 @@ All code lives in this directory: `go.mod` (module `netbar-idc`), `cmd/idcd/` (e
 - Auth: admin `POST /api/login` + `X-Admin-Token`; store servers `POST /api/server/login` (pre-shared secret) + `X-Server-Token`.
 - Admin UI top-level menus (13): Overview / UI Theme / OEM Config / Internet-Cafe Marketing / Game Resources / Menu List / Patch Manager / 3zy-server / layer3 / **License Manager** / **Operations Reports** / **Remote Ops** / System & Tools.
 
+## Resource code APIs (implemented)
+
+- `GET /api/resources/by-code?code=` — all versions sharing a stable readable code (case-insensitive).
+- `POST /api/resources/bulk-import` (admin) — register URL-based resources in one batch with explicit codes; file-backed resources must still use `POST /api/resources`. Set `overwrite: true` to update an existing code's entry; conflicts and invalid rows are reported per item without aborting the batch.
+- `GET /api/resources/code-audits?code=` (admin) — creation/import/update history (newest first, capped at 500 entries, stored in the shared KV table so it works in MySQL/SQLite/file modes).
+- Uploads and metadata edits automatically record an audit entry. Legacy rows without a code are backfilled on startup; the generator derives its alphabet length from the character table to avoid index errors.
+
 ## Licensing (merged, implemented)
 
 - Data: `LicenseRecord` (KV `lic:<serverID>`) — store name, seat count, feature modules (billing/shop/game/diskless/ops/audit), start/end dates, offline grace days, machine fingerprint binding, and status.
@@ -87,35 +94,4 @@ A top-level menu can be "group → submenu → game list", "direct game list", o
 
 ## TODO
 
-### Resources and distribution
-- [ ] Verify against a real MySQL environment (local 3306 handshake failed; currently verified in SQLite/file mode)
-- [ ] Chunk-level splitting (currently compares at whole-file granularity, not chunk level)
-- [ ] Incremental package (diff) generation and old-version cleanup
-- [ ] Push update tasks to store nodes (currently stores poll)
-- [ ] Popular-game pre-cache strategy configuration
-- [ ] Staged rollout and version rollback for layout config across stores
-- [ ] Ad slot asset upload and rotation scheduling; popup ad slot client implementation
-- [ ] Real image delivery/rendering for game icons and detail screenshots (`screenshots` already reaches the client detail page, currently shown as placeholders)
-- [ ] Complete detail-page fields in the admin resource edit form (`requirements`/`screenshots` are supported in the API but not yet in the frontend form)
-- [ ] Launch-argument templates and a dangerous-argument whitelist
-- [ ] Config operation audit (operator/time/change diff/rollback) and multi-level permissions (top-level menus authorized by role)
-- [ ] Drag-and-drop menu tree ordering and visual preview (currently numeric ordering + text list)
-- [ ] Per-store/per-role staged delivery of menu nodes (`menu_tree` is currently uniform across stores)
-
-### Licensing
-- [ ] License credential signing and automatic machine fingerprint collection (the binding field exists; collection is not implemented)
-- [ ] Notify stores on license changes (push proactively on disable/expansion)
-- [ ] License unit tests: expired / forged / concurrent checks
-- [ ] Server admission check limiting concurrency by seat count (currently only delivers the `seats` value)
-
-### Operations reports
-- [ ] Daily / weekly / monthly report templates and scheduled generation
-- [ ] Peak-hour and occupancy trend charts (the frontend currently shows tables + summary cards)
-- [ ] Data permission isolation between HQ and stores
-- [ ] Pagination and archiving for large datasets; read-only archive of audit logs
-
-### Remote ops
-- [ ] Config templates and version management, staged rollout and rollback
-- [ ] Alert notification channels (WeCom / email webhook)
-- [ ] Config caching while a store is offline
-- [ ] Audit trail for ops operations
+统一待办见 [TODO.md](../TODO.md)；模块 README 不再保留 TODO 区块（2026-12-17 起）。

@@ -43,13 +43,4 @@ Unified deployment artifacts are under `output/`: the exes of 8 Go programs + th
 
 ## TODO
 
-- [ ] Prepare the local server environment (Go runtime, MySQL, backups)
-- [ ] Standardize startup / configuration / logging across all 8 programs
-- [ ] MySQL initialization script and backup strategy
-- [ ] Authenticate inter-process APIs (HTTP/JSON currently has no authentication; add a fixed token or mTLS later)
-- [x] Provide a unified connection point for customer machines via portal
-- [x] Skeletons for 7 Go programs and the C++ diskless service are in place; `portald` connection code is complete and verified
-- [x] Added `layer3/layer3d`: chunked download of IDC game zips, resumable transfers, node-to-node P2P, launch config `launch.json`, and progress reporting (verified on two nodes)
-- [ ] Integrate IDC authorization checks and data reporting
-- [ ] Power-loss recovery and billing continuation after network loss
-- [ ] System logging standards and alerting
+统一待办见 [TODO.md](../TODO.md)；模块 README 不再保留 TODO 区块（2026-12-17 起）。

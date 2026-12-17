@@ -57,14 +57,4 @@ Upstream server / IDC interfaces:
 
 ## TODO
 
-- [ ] Verify the real chain proxied through `portald` (the current test points directly at IDC; the `portald` proxy endpoints are ready)
-- [ ] Report apply results to IDC / portald (success rate, failure reasons, version distribution by patch `code`)
-- [ ] Query / filter patch apply status by `code` and define local cleanup policy
-- [ ] Make patch application transactional: roll back / clean up half-extracted directories on failure
-- [ ] Scheduled application for future `effective_at` (wait rather than poll again when the time hasn't arrived)
-- [ ] Patch execution hooks (run install.bat / registry changes / service restarts after apply)
-- [ ] Differential patches (file/block diffs) to reduce full-zip traffic
-- [ ] P2P chunking and resumable transfers (currently the whole zip is transferred)
-- [ ] Report apply results to IDC / portald (success rate, failure reasons, version distribution)
-- [ ] Patch signature verification (guard against tampered zips; currently only the hash is checked)
-- [ ] Integrate with `guardiand`: notify the daemon to restart at a suitable time before applying patches that require a restart
+统一待办见 [TODO.md](../../TODO.md)；模块 README 不再保留 TODO 区块（2026-12-17 起）。

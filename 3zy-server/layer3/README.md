@@ -59,12 +59,4 @@ IDC APIs depended on:
 
 ## TODO
 
-- [ ] Share server ID/secret config with `portald` to avoid two programs logging in repeatedly under the same store identity
-- [ ] Query/filter update progress by `game_code`; let the P2P chunk API locate chunks by code
-- [ ] Chunk-level hashes (currently only whole-package SHA-256; a bad chunk requires re-downloading the whole package)
-- [ ] Download rate limiting, disk-space estimation, and automatic cleanup of old version caches
-- [ ] Concurrent multi-source P2P chunk fetching (currently one package is pinned to a single peer)
-- [ ] IDC policies for "intranet peers only / no fallback to origin" and version canary releases
-- [ ] Launch config support for multiple exes, runtime detection, and registry scripts
-- [ ] Self-healing when resume records or `.part` files are corrupted
-- [ ] IDC page showing node online status, last report time, and rate curves
+统一待办见 [TODO.md](../../TODO.md)；模块 README 不再保留 TODO 区块（2026-12-17 起）。

@@ -106,7 +106,7 @@ active --lock command--> locked --unlock command--> active
 
 - The daemon keeps the game whitelist parsed from `bootstrap.games` (ID → name/version).
 - `POST /api/games/launch` only accepts a `game_id` in the whitelist; otherwise it returns `404`.
-- In the current skeleton phase it returns a launch plan (`planned: true`) without really spawning a process; real process launch, PID return and crash restart are on the TODO list.
+- Real process launch is implemented: `POST /api/games/launch` spawns the whitelisted exe, returns the PID, reports `game_exit` with the exit code, and blocks a second instance; crash auto-restart is still on the TODO list.
 - Before launching, the daemon checks session state: anything other than `active` is rejected outright to prevent unpaid usage.
 
 ## 7. Relationship to the gRPC plan

@@ -35,19 +35,4 @@ Endpoints: `GET /health`, `GET /api/games` (returns visible games by default, `?
 
 ## TODO
 
-- [x] `games` and `game_versions` table design (`game_categories`, `game_menu` pending)
-- [x] Game ingestion / editing endpoint (POST /api/games upsert)
-- [ ] Delete / unpublish endpoints (the `visible` field is already in place)
-- [x] Launch validation (exists + visible + ready, 404 with reason)
-- [ ] Category, tag, featured, and VIP visibility rules
-- [ ] Version release and rollback
-- [ ] Menu ordering and personalized grouping
-- [ ] Fetch and verify manifests from the source
-- [ ] File chunking and HTTP Range serving
-- [ ] SHA-256 verification and re-download on failure
-- [ ] P2P tracker (peer / chunk index)
-- [ ] LAN peer sharing and rate-limiting policies
-- [ ] Resumable downloads and incremental updates
-- [ ] Pre-caching of popular games
-- [x] Provide menu and ready status to portal (IDC → game library → bootstrap flow wired up)
-- [ ] Usage stats (launch counts, popularity ranking)
+统一待办见 [TODO.md](../../TODO.md)；模块 README 不再保留 TODO 区块（2026-12-17 起）。

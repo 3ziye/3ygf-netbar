@@ -28,23 +28,10 @@ Endpoints:
 - Products: `GET /api/products`, `POST /api/products` (add / update a product).
 - Orders: `POST /api/orders` (place an order: validate and decrement stock, total rounded to cents from unit price × quantity), `GET /api/orders?machine_id=`.
 - Payment flow: `POST /api/orders/{id}/pay` (payment callback, **idempotent**: duplicate callbacks never charge twice; channel supports cash/wechat/alipay/balance, with balance deducting the member balance), `POST /api/orders/{id}/deliver` (delivery).
-- Members: `GET /api/members?account=` (look up a member; without `account`, returns the list), `POST /api/members` (create / update a member), `POST /api/members/{account}/recharge` (recharge), `POST /api/members/{account}/consume` (charge, rejected if the balance is insufficient), `GET /api/members/{account}/transactions` (balance transactions).
+- Members: `GET /api/members?account=` (look up a member; without `account`, returns the list), `POST /api/members` (create / update a member), `POST /api/members/{account}/recharge` (recharge; the response includes `reference`, the member transaction ID used by portald/billingd for idempotent session renewal), `POST /api/members/{account}/consume` (charge, rejected if the balance is insufficient), `GET /api/members/{account}/transactions` (balance transactions).
 
 Client orders flow through the daemon event queue → portald → this service; fetching the member balance at check-in and charging at check-out are orchestrated by portald (see the portal README).
 
 ## TODO
 
-- [x] Members table (`members`: account / name / tier / balance) and create / update endpoints
-- [x] Recharge / consumption transactions (`member_transactions`, with balance snapshots)
-- [ ] Member tier discounts, points rules, balance expiry
-- [ ] Refund / bonus transactions and operation logs
-- [x] Products and orders tables with lightweight inventory (stock decrement on order + reject when out of stock)
-- [ ] Product categories, images, listing status
-- [x] Payment callback endpoint with idempotency (`POST /api/orders/{id}/pay`, duplicate callbacks never charge twice; the balance channel ties into the member balance)
-- [ ] Real WeChat / Alipay callback integration (signature and amount verification, refund callbacks)
-- [ ] Auto-close timed-out payments and roll back stock
-- [ ] QR-code ordering and counter orders
-- [ ] Shift-change reconciliation and receipt printing
-- [ ] Reconcile member consumption with billing transactions (cross-module)
-- [ ] Refund approval and operation logs
-- [ ] Daily summary SQL
+统一待办见 [TODO.md](../../TODO.md)；模块 README 不再保留 TODO 区块（2026-12-17 起）。

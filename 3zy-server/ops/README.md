@@ -32,16 +32,4 @@ Endpoints: `GET /health`, `GET /api/status` (aggregated gateway / NVR online sta
 
 ## TODO
 
-- [ ] Router selection (iKuai / ROS / OpenWrt) and API enablement
-- [ ] Per-machine MAC/IP binding table
-- [x] Persist check-in allow / check-out deny actions (POST /api/network allow/deny)
-- [ ] Integrate with the real gateway API (iKuai / ROS)
-- [ ] Rate-limiting and traffic-splitting policy templates
-- [ ] Multi-WAN and failover
-- [ ] NVR and camera placement (cashier, entrances/exits, game floor)
-- [ ] RTSP streaming and video retrieval endpoints
-- [ ] Clip snapshots and download
-- [ ] Video retention period configuration
-- [ ] Locate footage by alert event timestamp
-- [ ] External device offline alerts
-- [ ] Video access permissions and privacy protection
+统一待办见 [TODO.md](../../TODO.md)；模块 README 不再保留 TODO 区块（2026-12-17 起）。

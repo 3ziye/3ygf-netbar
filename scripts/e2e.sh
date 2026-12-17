@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
-# 一键启动整条链路（IDC → 服务端 7 程序 → 顾客机守护服务），并做端到端验证。
-# 用法：bash scripts/e2e.sh
-# 注意：所有后台进程必须在同一条命令内启动并验证，shell 退出时会被回收。
+# Full end-to-end check: IDC + 8 server programs + guardian + cashier.
+# Usage: bash scripts/e2e.sh
+# All services are started in this one shell invocation so they are reaped on exit.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CURL="curl -s -m 10 --noproxy '*'"
-LOG=/tmp/netbar
+LOG="${NETBAR_LOG:-/tmp/netbar}"
+FAIL=0
+SECRET="e2e-cashier-secret"
 
 mkdir -p "$LOG"
-# 清理旧进程：按 PID 精确 kill，且只匹配本项目的 exe 名。
-# 注意不要用 taskkill /IM（名称匹配过宽，可能命中宿主进程）。
 cleanup() {
   tasklist //NH //FO CSV 2>/dev/null | while IFS=, read -r name pid rest; do
     name="${name//\"/}"
     case "$name" in
-      idcd.exe|portald.exe|guardiand.exe|billingd.exe|shopd.exe|clientmgrd.exe|gamed.exe|opsd.exe|auditd.exe|NetBarUI.exe)
+      idcd.exe|portald.exe|guardiand.exe|billingd.exe|shopd.exe|clientmgrd.exe|\
+      gamed.exe|opsd.exe|auditd.exe|layer3d.exe|cashierd.exe|NetBarUI.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -24,86 +25,137 @@ cleanup() {
 cleanup
 sleep 1
 
-echo "==> 启动 IDC (19000)"
+check() {
+  local label="$1" condition="$2"
+  if [ "$condition" = "1" ]; then
+    echo "  PASS $label"
+  else
+    echo "  FAIL $label"
+    FAIL=$((FAIL+1))
+  fi
+}
+json_get() {
+  python -c "import sys,json; d=json.load(sys.stdin); print($1)" 2>/dev/null
+}
+
+echo "==> 启动 IDC (:19000)"
 (cd "$ROOT/IDC" && ./bin/idcd.exe -addr :19000 -db data/idcd.db > "$LOG/idcd.log" 2>&1 &)
 sleep 3
 
-echo "==> 启动服务端 6 个业务模块"
+echo "==> 启动服务端 6 个业务模块 + layer3 (:19220)"
 for spec in "billing|billingd" "shop|shopd" "clientmgr|clientmgrd" \
-            "game|gamed" "ops|opsd" "审计|auditd"; do
+            "game|gamed" "ops|opsd" "audit|auditd"; do
   dir="${spec%%|*}"; bin="${spec##*|}"
   (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe -db "data/$bin.db" > "$LOG/$bin.log" 2>&1 &)
 done
+(cd "$ROOT/3zy-server/layer3" && ./bin/layer3d.exe -addr :19220 -idc http://127.0.0.1:19000 \
+  -server-id layer3-01 -secret netbar-secret -data data -db data/layer3d.db -chunk 4 > "$LOG/layer3d.log" 2>&1 &)
 sleep 4
 
-echo "==> 启动 portald portal (19001)"
+echo "==> 启动 portald (:19001) + guardiand (:19100) + cashierd (:19300)"
 (cd "$ROOT/3zy-server/portal" && ./bin/portald.exe -addr :19001 -idc http://127.0.0.1:19000 \
-   -cache cache -lang zh-CN -db data/portald.db > "$LOG/portald.log" 2>&1 &)
-sleep 5
-
-echo "==> 启动顾客机守护服务 (19100)"
-(cd "$ROOT/3zy-client/guardian" && ./bin/guardiand.exe -addr 127.0.0.1:19100 \
-   -portal http://127.0.0.1:19001 -machine-id A01 -data data -games-root games -apps-root apps \
-   > "$LOG/guardiand.log" 2>&1 &)
+  -cache cache -lang zh-CN -db data/portald.db -server-id server-01 \
+  -server-secret netbar-secret -cashier-secret "$SECRET" > "$LOG/portald.log" 2>&1 &)
 sleep 4
+(cd "$ROOT/3zy-client/guardian" && ./bin/guardiand.exe -addr 127.0.0.1:19100 \
+  -portal http://127.0.0.1:19001 -machine-id A01 -data data -games-root games -apps-root apps \
+  > "$LOG/guardiand.log" 2>&1 &)
+mkdir -p "$ROOT/3zy-cashier/bin/data"
+(cd "$ROOT/3zy-cashier" && ./bin/cashierd.exe -addr :19300 -portal http://127.0.0.1:19001 \
+  -secret "$SECRET" -db data/cashierd.db > "$LOG/cashierd.log" 2>&1 &)
+sleep 4
+
+echo
+echo "==> [1] 各端健康状态"
+for spec in "IDC:19000" "billing:9101" "shop:9102" "clientmgr:9103" "game:9104" \
+            "ops:9106" "audit:9107" "layer3:19220" "portal:19001" "guardian:19100" "cashier:19300"; do
+  name="${spec%%:*}"; port="${spec##*:}"
+  case "$name" in
+    IDC) path=/health ;; portal) path=/health ;; guardian) path=/health ;; cashier) path=/health ;;
+    layer3) path=/health ;; *) path=/health ;;
+  esac
+  code=$($CURL -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path")
+  check "$name :$port" "$([ "$code" = "200" ] && echo 1 || echo 0)"
+done
+
+echo
+echo "==> [2] 计费费率规则 + 收银闭环"
+# Clear seats left over from earlier runs so the check is repeatable.
+$CURL -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E01"}' http://127.0.0.1:9101/api/checkout > /dev/null
+$CURL -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E02"}' http://127.0.0.1:9101/api/checkout > /dev/null
+$CURL -X POST -H 'Content-Type: application/json' \
+  -d '{"id":"e2e-vip","name":"VIP 测试价","scope":"member","match":"vip","hourly_price":2,"daily_cap":100,"priority":9}' \
+  http://127.0.0.1:9101/api/pricing-rules > /dev/null
 
 TOKEN_FILE="$APPDATA/netbar/guardian.token"
-if [ ! -f "$TOKEN_FILE" ]; then
-  TOKEN_FILE="/c/Users/jacky/AppData/Roaming/netbar/guardian.token"
-fi
-TOKEN=$(cat "$TOKEN_FILE" 2>/dev/null)
-echo "==> token: ${TOKEN:0:12}…"
+[ -f "$TOKEN_FILE" ] || TOKEN_FILE="/c/Users/jacky/AppData/Roaming/netbar/guardian.token"
+GTOKEN=$(cat "$TOKEN_FILE" 2>/dev/null || true)
+
+VERIFY=$($CURL -X POST -H 'Content-Type: application/json' \
+  -d '{"machine_id":"E01","account":"e2e-user","real_name":"测试用户","id_number":"110101199001011234"}' \
+  http://127.0.0.1:19300/api/verify)
+VTOKEN=$(echo "$VERIFY" | json_get "d.get('verification_token','')")
+check "实名核验返回一次性凭证" "$([ -n "$VTOKEN" ] && echo 1 || echo 0)"
+
+CARD=$($CURL -X POST -H 'Content-Type: application/json' \
+  -d "{\"account\":\"e2e-user\",\"name\":\"测试用户\",\"level\":\"vip\",\"initial_balance\":50,\"verification_token\":\"$VTOKEN\"}" \
+  http://127.0.0.1:19300/api/cards)
+check "开卡成功" "$(echo "$CARD" | json_get "1 if d.get('ok') else 0")"
+
+CHECKIN=$($CURL -X POST -H 'Content-Type: application/json' \
+  -d '{"machine_id":"E01","account":"e2e-user","room_type":"hall"}' \
+  http://127.0.0.1:19300/api/checkin)
+PRICE=$(echo "$CHECKIN" | json_get "d.get('session',{}).get('hourly_price',0)")
+SID=$(echo "$CHECKIN" | json_get "d.get('session',{}).get('session_id','')")
+check "按会员等级锁定 2 元/小时" "$([ "$PRICE" = "2" ] && echo 1 || echo 0)"
+check "上机会话已创建" "$([ -n "$SID" ] && echo 1 || echo 0)"
+
+SESSION=$($CURL "http://127.0.0.1:19001/api/billing/session?machine_id=E01")
+check "portald 计费代理可见会话" "$(echo "$SESSION" | json_get "1 if d.get('session_id') else 0")"
+
+RENEW=$($CURL -X POST -H 'Content-Type: application/json' \
+  -d "{\"account\":\"e2e-user\",\"amount\":20,\"reference\":\"MT-E2E-$(date +%s)-$RANDOM\"}" http://127.0.0.1:9101/api/session/renew)
+check "充值续费扩展进行中会话" "$(echo "$RENEW" | json_get "1 if d.get('extended',0)>=1 else 0")"
+
+SWITCH=$($CURL -X POST -H 'Content-Type: application/json' \
+  -d "{\"session_id\":\"$SID\",\"new_machine_id\":\"E02\"}" http://127.0.0.1:19300/api/switch)
+check "换机到 E02" "$(echo "$SWITCH" | json_get "1 if d.get('session',{}).get('machine_id')=='E02' else 0")"
+
+$CURL -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E02"}' \
+  http://127.0.0.1:19300/api/checkout > /dev/null
+SESSION_CODE=$($CURL -o /dev/null -w '%{http_code}' 'http://127.0.0.1:9101/api/session?machine_id=E02')
+check "下机结算完成" "$([ "$SESSION_CODE" = "404" ] && echo 1 || echo 0)"
 
 echo
-echo "==> [1] 服务端模块连接状态"
-$CURL http://127.0.0.1:19001/api/modules
-echo
+echo "==> [3] IDC 资源编号 API"
+ADMIN_TOKEN=$($CURL -X POST -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin123"}' http://127.0.0.1:19000/api/login | json_get "d.get('token','')")
+IMPORT=$($CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"overwrite":true,"resources":[{"code":"WEB-E2E01","kind":"game","name":"端到端活动页","version":"1.0","category":"网吧游戏","target":"https://example.com","launch_type":"url"}]}' \
+  http://127.0.0.1:19000/api/resources/bulk-import)
+check "按编号批量导入" "$(echo "$IMPORT" | json_get "1 if d.get('created',0)==1 else 0")"
+BY_CODE=$($CURL "http://127.0.0.1:19000/api/resources/by-code?code=WEB-E2E01")
+check "按编号查询" "$(echo "$BY_CODE" | json_get "1 if d.get('count',0)==1 else 0")"
+AUDIT=$($CURL -H "X-Admin-Token: $ADMIN_TOKEN" \
+  "http://127.0.0.1:19000/api/resources/code-audits?code=WEB-E2E01")
+check "编号变更审计" "$(echo "$AUDIT" | json_get "1 if d.get('count',0)>=1 else 0")"
 
-echo "==> [2] portald 触发 IDC 同步"
-$CURL -X POST http://127.0.0.1:19001/api/sync
 echo
+echo "==> [4] portald 聚合与指令统计"
+$CURL -X POST http://127.0.0.1:19001/api/sync > /dev/null
+MODULES=$($CURL http://127.0.0.1:19001/api/modules)
+check "模块连接状态可读" "$(echo "$MODULES" | json_get "1 if isinstance(d,dict) and len(d)>=6 else 0")"
+STATS=$($CURL http://127.0.0.1:19001/api/commands/stats)
+check "指令分类统计可读" "$(echo "$STATS" | json_get "1 if 'by_status' in d else 0")"
+BOOT=$($CURL "http://127.0.0.1:19001/api/bootstrap?lang=zh-CN")
+check "bootstrap 聚合可用" "$(echo "$BOOT" | json_get "1 if 'menu' in d else 0")"
 
-echo "==> [3] portald 下发的统一菜单（游戏 + 常用软件 + 网页）"
-$CURL "http://127.0.0.1:19001/api/bootstrap?lang=zh-CN" | python -c "
-import sys, json
-d = json.load(sys.stdin)
-for m in d.get('menu', []):
-    print(f\"  [{m.get('source','?'):6}] {m.get('category','?'):8} {m.get('name','?'):12} launch={m.get('launch_type','?'):5} target={m.get('target') or '-'}\")
-print('  共', len(d.get('menu', [])), '条')
-print('  分组:', {k: [x['name'] for x in v] for k, v in (d.get('categories') or {}).items()})
-"
 echo
+echo "==> [5] 守护服务与收银台页面"
+check "守护服务健康" "$($CURL http://127.0.0.1:19100/health | json_get "1 if d.get('ok') else 0")"
+PAGE_CODE=$($CURL -o /dev/null -w '%{http_code}' http://127.0.0.1:19300/)
+check "收银台页面可访问" "$([ "$PAGE_CODE" = "200" ] && echo 1 || echo 0)"
 
-echo "==> [4] 顾客机守护服务菜单（白名单）"
-$CURL -H "X-NetBar-Token: $TOKEN" http://127.0.0.1:19100/api/menu | python -c "
-import sys, json
-d = json.load(sys.stdin)
-print('  共', len(d.get('menu', [])), '条')
-for m in d.get('menu', []):
-    print(f\"  [{m.get('source','?'):6}] {m.get('name','?'):12} launch={m.get('launch_type','?')}\")
-"
 echo
-
-echo "==> [5] 上机登录"
-$CURL -X POST -H "X-NetBar-Token: $TOKEN" -H "Content-Type: application/json" \
-  -d '{"machine_id":"A01","account":"guest"}' http://127.0.0.1:19100/api/session/login | head -c 160
-echo
-echo
-echo "==> [6] 打开网页条目（菜单 launch=url）"
-URL_ID=$($CURL -H "X-NetBar-Token: $TOKEN" http://127.0.0.1:19100/api/menu | tr -d '\r\n' | python -c "
-import sys, json
-d = json.load(sys.stdin)
-for m in d.get('menu', []):
-    if m.get('launch_type') == 'url':
-        print(m['id'], end=''); break
-")
-if [ -n "$URL_ID" ]; then
-  echo "  条目 $URL_ID"
-  $CURL -X POST -H "X-NetBar-Token: $TOKEN" -H "Content-Type: application/json" \
-    -d "{\"entry_id\":\"$URL_ID\"}" http://127.0.0.1:19100/api/menu/launch
-  echo
-else
-  echo "  （暂无 url 条目）"
-fi
-echo
-echo "==> 完成。日志在 $LOG/"
+echo "==> 结果: $([ $FAIL -eq 0 ] && echo 全部通过 || echo "$FAIL 项失败")，日志: $LOG/"
+exit $FAIL

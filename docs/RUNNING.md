@@ -7,7 +7,7 @@ Vertical slice already implemented: IDC (Go + MySQL backend / Node.js frontend) 
 ```bash
 bash scripts/start.sh            # start IDC + 7 server programs + guardian + UI
 bash scripts/stop.sh             # stop everything
-bash scripts/e2e.sh              # start and run end-to-end API checks
+bash scripts/e2e.sh              # start all 11 programs and run 24 end-to-end checks
 bash scripts/snapshot.sh         # capture UI PNGs (verify rendering)
 ```
 
@@ -28,6 +28,26 @@ done
 cd ../../3zy-client/guardian && go build -o "../output/guardiand.exe" ./cmd/guardiand
 cd ../patcher && go build -o "../output/patchd.exe" ./cmd/patchd
 cd ../ui && go build -o "../output/NetBarUI.exe" ./cmd/netbarui
+cd ../../3zy-cashier && go build -o bin/cashierd.exe ./cmd/cashierd
+```
+
+The recommended local build writes each binary into its own module `bin/` directory (what `scripts/start.sh` uses):
+
+```bash
+go work sync
+(cd IDC && go build -o bin/idcd.exe ./cmd/idcd)
+for spec in "portal|portald" "billing|billingd" "shop|shopd" "clientmgr|clientmgrd" \
+            "game|gamed" "ops|opsd" "audit|auditd" "layer3|layer3d"; do
+  dir="${spec%%|*}"; bin="${spec##*|}"
+  (cd "3zy-server/$dir" && go build -o "bin/$bin.exe" "./cmd/$bin")
+done
+for spec in "guardian|guardiand" "patcher|patchd" "ui|NetBarUI"; do
+  dir="${spec%%|*}"; bin="${spec##*|}"; cmd=guardiand
+  [ "$bin" = "patchd" ] && cmd=patchd
+  [ "$bin" = "NetBarUI" ] && cmd=netbarui
+  (cd "3zy-client/$dir" && go build -o "bin/$bin.exe" "./cmd/$cmd")
+done
+(cd 3zy-cashier && go build -o bin/cashierd.exe ./cmd/cashierd)
 ```
 
 - The IDC main program outputs to `IDC/output/` (`idcd.exe` + `idcd.json` config file + docs).
@@ -91,6 +111,8 @@ APIs:
 - `GET /api/game-packages/config` / `POST /api/server/game-progress` / `GET /api/server/game-progress`: layer3 game package manifest and progress
 
 `kind` supports: `game` (internet cafe games), `app` (common software), `movie` (media resources), `skin`, `i18n` (with `lang=zh-CN`), `oem`, `theme`, `layout` (UI layout config), `patch` (patch zip), `config` (admin area-config singleton).
+
+Code-based operations (see `IDC/README.md`): `GET /api/resources/by-code?code=` lists every version of a code; `POST /api/resources/bulk-import` (admin) registers URL entries in bulk with explicit codes (`overwrite: true` updates an existing entry); `GET /api/resources/code-audits?code=` (admin) returns the code change history. Uploads and PATCH edits record audit entries automatically.
 
 ### Resource Codes
 
@@ -189,6 +211,30 @@ portald acts as the business orchestration hub:
 - order → forward to shopd to create an order; heartbeat-type requests → clientmgrd (the seat automatically comes online);
 - billing alerts (balance < 5 yuan or < 5 minutes remaining) → converted to `billing_alert` commands and delivered to the seat;
 - after syncing IDC → batch-push `kind=game` resources to the gamed game library.
+
+## 4.1 Cashier Console (`cashierd`, :19300)
+
+The front-desk program lives in `3zy-cashier/` and is started by `scripts/start.sh` / `scripts/e2e.sh`:
+
+```bash
+cd 3zy-cashier
+./bin/cashierd.exe -addr :19300 -portal http://127.0.0.1:19001 \
+  -secret "same-as-portald-cashier-secret" -db data/cashierd.db
+# portald must be started with the same -cashier-secret:
+#   portald ... -cashier-secret "same-as-portald-cashier-secret"
+```
+
+Open `http://127.0.0.1:19300/` for the console (verification → card issuance → top-up → check-in/out → switch → product sale → state). It only calls `portald` `/api/cashier/*` proxies and never connects to a business database. Its local SQLite stores only cashier operation logs — ID numbers and payment details stay on the server side (auditd masks the ID before storage).
+
+Billing rate rules can be configured directly:
+
+```bash
+curl -X POST http://127.0.0.1:9101/api/pricing-rules -H 'Content-Type: application/json' \
+  -d '{"id":"vip","name":"会员价","scope":"member","match":"vip","hourly_price":2,"daily_cap":100,"priority":9}'
+# scopes: time (match "HH:MM-HH:MM", wraps midnight), member (tier), room (e.g. private)
+```
+
+The chosen rate is locked into the session at check-in (and on machine switch); checkout and switch use transactions with row locks on MySQL. Member top-ups call `billingd /api/session/renew` with the shop transaction ID, so an active session is extended once per recharge.
 
 ## 5. Licensing / Operations Reports / Remote O&M (Built into IDC)
 
@@ -357,6 +403,12 @@ The original implementation marked a command `sent` as soon as it was fetched; i
 - `layer3d` node B points to node A via `-peers`; all three game packages finish with `source=peer` and `downloads_from.peer=5`; the IDC admin "layer3" page / `GET /api/server/game-progress` shows full progress for server-01 and server-02 (version, percentage, source, chunks, install directory).
 - IDC uploads a zip patch and schedules its effective time → `patchd` node A fetches the config at startup, verifies the hash, extracts and applies the patch, and records it in SQLite; node B obtains the same zip via peer P2P and applies it successfully (`downloads_from.peer=1`), with `/health` showing applied patches and source stats.
 - Both programs support `-dsn` to switch to MySQL; the current end-to-end verification uses SQLite.
+
+### Cashier, rate rules and code APIs (verified in this round)
+
+`bash scripts/e2e.sh` starts IDC + 8 server programs + guardian + cashier and runs 24 checks, all passing: 11 health endpoints; real-name verification → one-time token → card issuance → VIP rate locked at 2 CNY/hour → check-in → portald balance proxy → idempotent renewal → machine switch E01→E02 → checkout; bulk import / lookup / audit of resource code `WEB-E2E01`; module status, command stats, bootstrap, guardian health and cashier page.
+
+Two legacy-database defects were found and fixed during the run: IDC's `CREATE INDEX ... (code)` ran before the old schema was upgraded, and the code generator used modulo 32 against a 31-character alphabet (panic while backfilling legacy rows). Both have regression tests.
 
 ## 7. Gap vs. the Target Architecture
 

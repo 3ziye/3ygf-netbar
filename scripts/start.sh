@@ -2,7 +2,8 @@
 # 一键启动整条网吧链路（仅本机开发/演示用）。
 #
 #   IDC :19000
-#     └─ 服务端 7 个 Go 程序（billingd/shopd/clientmgrd/gamed/opsd/auditd + portald :19001）
+#     └─ 服务端 8 个 Go 程序（billingd/shopd/clientmgrd/gamed/opsd/auditd/layer3d + portald :19001）
+#          ├─ 收银端 cashierd :19300（经 portald 代理访问各业务模块）
 #          └─ 顾客机 Go 守护服务 guardiand :19100
 #               └─ 顾客机ui NetBarUI（Ebitengine）
 #
@@ -32,7 +33,7 @@ stop_all() {
     name="${name//\"/}"
     case "$name" in
       idcd.exe|portald.exe|guardiand.exe|billingd.exe|shopd.exe|clientmgrd.exe|\
-      gamed.exe|opsd.exe|auditd.exe|NetBarUI.exe)
+      gamed.exe|opsd.exe|auditd.exe|layer3d.exe|cashierd.exe|NetBarUI.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -58,12 +59,31 @@ for spec in "billing|billingd" "shop|shopd" "clientmgr|clientmgrd" \
   (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe -db "data/$bin.db" > "$LOG/$bin.log" 2>&1 &)
 done
 sleep 4
+if [ -x "$ROOT/3zy-server/layer3/bin/layer3d.exe" ]; then
+  echo "==> 启动 layer3d (:19220)"
+  (cd "$ROOT/3zy-server/layer3" && ./bin/layer3d.exe -addr :19220 -idc http://127.0.0.1:19000 \
+     -server-id layer3-01 -secret netbar-secret -data data -db data/layer3d.db -chunk 4 \
+     > "$LOG/layer3d.log" 2>&1 &)
+else
+  echo "    跳过 layer3d（未编译）"
+fi
+sleep 2
 
 echo "==> 启动 portald portal (:19001)"
 (cd "$ROOT/3zy-server/portal" && ./bin/portald.exe -addr :19001 \
    -idc http://127.0.0.1:19000 -cache cache -lang zh-CN -db data/portald.db \
-   > "$LOG/portald.log" 2>&1 &)
+   -cashier-secret "${NETBAR_CASHIER_SECRET:-}" > "$LOG/portald.log" 2>&1 &)
 sleep 5
+
+if [ -x "$ROOT/3zy-cashier/bin/cashierd.exe" ]; then
+  echo "==> 启动收银端 cashierd (:19300)"
+  mkdir -p "$ROOT/3zy-cashier/bin/data"
+  (cd "$ROOT/3zy-cashier" && ./bin/cashierd.exe -addr :19300 \
+     -portal http://127.0.0.1:19001 -secret "${NETBAR_CASHIER_SECRET:-}" \
+     -db data/cashierd.db > "$LOG/cashierd.log" 2>&1 &)
+else
+  echo "    跳过 cashierd（未编译）"
+fi
 
 echo "==> 启动顾客机守护服务 guardiand (:19100)"
 (cd "$ROOT/3zy-client/guardian" && ./bin/guardiand.exe -addr 127.0.0.1:19100 \

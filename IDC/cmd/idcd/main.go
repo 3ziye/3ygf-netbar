@@ -70,6 +70,9 @@ func main() {
 	mux.HandleFunc("GET /api/manifest", handleManifest)
 	mux.HandleFunc("POST /api/resources", handleUpload)
 	mux.HandleFunc("GET /api/resources", handleList)
+	mux.HandleFunc("GET /api/resources/by-code", handleResourcesByCode)
+	mux.HandleFunc("GET /api/resources/code-audits", withAdmin(handleCodeAudits))
+	mux.HandleFunc("POST /api/resources/bulk-import", withAdmin(handleBulkImport))
 	mux.HandleFunc("DELETE /api/resources/{id}", handleDelete)
 	mux.HandleFunc("PATCH /api/resources/{id}", handleUpdateMeta)
 	mux.HandleFunc("POST /api/rank", handleSyncRank) // Leaderboard sync: bulk-update hot score/sales by code
@@ -312,6 +315,7 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 			httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 			return
 		}
+		recordCodeAudit(res, "upload", r.Header.Get("X-Operator"))
 		httpx.WriteJSON(w, http.StatusCreated, res)
 		return
 	}
@@ -348,6 +352,7 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	recordCodeAudit(res, "upload", r.Header.Get("X-Operator"))
 	httpx.WriteJSON(w, http.StatusCreated, res)
 }
 
@@ -385,7 +390,27 @@ func handleUpdateMeta(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
+	for _, item := range st.List().Resources {
+		if item.ID == id {
+			recordCodeAudit(&item, "update", r.Header.Get("X-Operator"))
+			break
+		}
+	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+// recordCodeAudit writes a best-effort audit entry for a resource carrying a code.
+func recordCodeAudit(res *protocol.Resource, action, operator string) {
+	if res == nil || res.Code == "" {
+		return
+	}
+	if operator == "" {
+		operator = "admin"
+	}
+	_ = st.RecordCodeAudit(store.CodeAudit{
+		Code: res.Code, Action: action, ResourceID: res.ID,
+		Name: res.Name, Operator: operator,
+	})
 }
 
 // handleSyncRank bulk-updates hot_score/sales by resource code for leaderboard sync, leaving other fields intact.

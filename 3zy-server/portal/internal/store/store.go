@@ -31,6 +31,12 @@ CREATE TABLE IF NOT EXISTS commands (
   acked_at   VARCHAR(40) NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_commands_machine ON commands(machine_id, status);
+CREATE TABLE IF NOT EXISTS alert_dispatches (
+  machine_id VARCHAR(64) NOT NULL,
+  alert_id   VARCHAR(64) NOT NULL,
+  created_at VARCHAR(40) NOT NULL,
+  PRIMARY KEY (machine_id, alert_id)
+);
 `
 
 type Store struct {
@@ -205,6 +211,95 @@ func (s *Store) Commands(machineID string) ([]map[string]any, error) {
 		})
 	}
 	return out, rows.Err()
+}
+
+// MarkAlertDispatched records a billing alert push. It returns true only for the
+// first delivery of (machine, alert), so dedup survives a portald restart.
+func (s *Store) MarkAlertDispatched(machineID, alertID string) (bool, error) {
+	var res sql.Result
+	var err error
+	if s.driver == "sqlite" {
+		res, err = s.db.Exec(`INSERT INTO alert_dispatches (machine_id, alert_id, created_at)
+			VALUES(?,?,?) ON CONFLICT(machine_id, alert_id) DO NOTHING`, machineID, alertID, time.Now().Format(time.RFC3339))
+	} else {
+		res, err = s.db.Exec(`INSERT IGNORE INTO alert_dispatches (machine_id, alert_id, created_at)
+			VALUES(?,?,?)`, machineID, alertID, time.Now().Format(time.RFC3339))
+	}
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// CommandStats returns command counts by status/action and the recent failures,
+// for categorized monitoring of remote-command results.
+func (s *Store) CommandStats() (map[string]any, error) {
+	stats := map[string]any{
+		"by_status": map[string]int{}, "by_action": map[string]int{},
+		"failed": 0, "total": 0, "recent_failures": []map[string]any{},
+	}
+	rows, err := s.db.Query(`SELECT status, COUNT(*) FROM commands GROUP BY status`)
+	if err != nil {
+		return nil, err
+	}
+	byStatus := map[string]int{}
+	total := 0
+	for rows.Next() {
+		var status string
+		var n int
+		if err := rows.Scan(&status, &n); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		byStatus[status] = n
+		total += n
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows, err = s.db.Query(`SELECT action, COUNT(*) FROM commands GROUP BY action`)
+	if err != nil {
+		return nil, err
+	}
+	byAction := map[string]int{}
+	for rows.Next() {
+		var action string
+		var n int
+		if err := rows.Scan(&action, &n); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		byAction[action] = n
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows, err = s.db.Query(`SELECT id, machine_id, action, result, created_at FROM commands
+		WHERE status='failed' ORDER BY created_at DESC LIMIT 20`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	failures := []map[string]any{}
+	for rows.Next() {
+		var id, mid, action, result, created string
+		if err := rows.Scan(&id, &mid, &action, &result, &created); err != nil {
+			return nil, err
+		}
+		failures = append(failures, map[string]any{
+			"id": id, "machine_id": mid, "action": action,
+			"result": result, "created_at": created,
+		})
+	}
+	stats["by_status"] = byStatus
+	stats["by_action"] = byAction
+	stats["total"] = total
+	stats["failed"] = byStatus["failed"]
+	stats["recent_failures"] = failures
+	return stats, rows.Err()
 }
 
 func rawJSON(s string) any {

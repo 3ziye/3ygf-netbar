@@ -49,16 +49,19 @@ func ResourceCodePrefix(kind ResourceKind, launchType LaunchType) string {
 // NewCode generates `<prefix>-<8 readable chars>`; stableKey keeps the code stable across versions of the same resource.
 func NewCode(prefix, stableKey string) string {
 	sum := sha256.Sum256([]byte(strings.ToUpper(strings.TrimSpace(stableKey))))
-	// Drop confusing characters (0/O/I/1/L), keeping 32 readable ones.
+	// Drop confusing characters (0/O/I/1/L), keeping 31 readable ones.
+	// Derive the base from the alphabet so adding/removing a character cannot
+	// reintroduce an index-out-of-range panic when backfilling legacy rows.
 	abc := "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+	base := uint64(len(abc))
 	var b strings.Builder
 	v := uint64(0)
 	for _, x := range sum[:8] {
 		v = v<<8 | uint64(x)
 	}
 	for i := 0; i < 8; i++ {
-		b.WriteByte(abc[v%32])
-		v /= 32
+		b.WriteByte(abc[v%base])
+		v /= base
 	}
 	return prefix + "-" + b.String()
 }

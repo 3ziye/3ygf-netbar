@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"netbar-billing/internal/pricing"
 	"netbar-billing/internal/store"
 	"netbar-common/config"
 	"netbar-common/httpx"
@@ -46,9 +47,20 @@ func main() {
 		httpx.WriteJSON(w, 200, map[string]any{"sessions": list, "count": len(list)})
 	})
 	mux.HandleFunc("POST /api/checkout", handleCheckout)
+	mux.HandleFunc("POST /api/sessions/{id}/switch", handleSwitch)
+	mux.HandleFunc("POST /api/session/renew", handleRenew)
 	mux.HandleFunc("GET /api/transactions", handleTransactions)
 	mux.HandleFunc("GET /api/rules", handleRules)
 	mux.HandleFunc("POST /api/rules", handleUpsertRule)
+	mux.HandleFunc("GET /api/pricing-rules", handlePricingRules)
+	mux.HandleFunc("POST /api/pricing-rules", handleUpsertPricingRule)
+	mux.HandleFunc("DELETE /api/pricing-rules/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if err := st.DeletePricingRule(r.PathValue("id")); err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
+	})
 	// Billing details (persisted per minute) and alerts (low balance / low time).
 	mux.HandleFunc("GET /api/stats/daily", handleDailyStats)
 	mux.HandleFunc("GET /api/details", func(w http.ResponseWriter, r *http.Request) {
@@ -94,9 +106,12 @@ func main() {
 
 func handleCheckin(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		MachineID string  `json:"machine_id"`
-		Account   string  `json:"account"`
-		Balance   float64 `json:"balance"`
+		MachineID   string  `json:"machine_id"`
+		Account     string  `json:"account"`
+		Balance     float64 `json:"balance"`
+		MemberLevel string  `json:"member_level"`
+		RoomType    string  `json:"room_type"`
+		At          string  `json:"at"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MachineID == "" {
 		httpx.WriteJSON(w, 400, map[string]any{"error": "machine_id 必填"})
@@ -108,7 +123,15 @@ func handleCheckin(w http.ResponseWriter, r *http.Request) {
 	if req.Balance <= 0 {
 		req.Balance = 28.5 // demo balance; production queries the member balance from shopd.
 	}
-	sess, err := st.Checkin(req.MachineID, req.Account, req.Balance)
+	at := time.Now()
+	if req.At != "" {
+		if t, err := time.Parse(time.RFC3339, req.At); err == nil {
+			at = t
+		}
+	}
+	sess, err := st.CheckinWithOptions(req.MachineID, req.Account, req.Balance, pricing.Input{
+		MemberLevel: req.MemberLevel, RoomType: req.RoomType, At: at,
+	})
 	if err != nil {
 		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
 		return
@@ -161,6 +184,43 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "session": sess})
 }
 
+// handleSwitch moves an active session to another seat (cashier machine-switch flow).
+func handleSwitch(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		NewMachineID string `json:"new_machine_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.NewMachineID == "" {
+		httpx.WriteJSON(w, 400, map[string]any{"error": "new_machine_id 必填"})
+		return
+	}
+	sess, err := st.Switch(r.PathValue("id"), req.NewMachineID)
+	if err != nil {
+		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "session": sess})
+}
+
+// handleRenew extends active sessions after a member top-up. Reference is the
+// shop member transaction ID and makes repeated notifications idempotent.
+func handleRenew(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Account   string  `json:"account"`
+		Amount    float64 `json:"amount"`
+		Reference string  `json:"reference"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	out, err := st.Renew(req.Account, req.Amount, req.Reference)
+	if err != nil {
+		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, out)
+}
+
 func handleTransactions(w http.ResponseWriter, r *http.Request) {
 	list, err := st.ListTransactions(r.URL.Query().Get("machine_id"))
 	if err != nil {
@@ -171,9 +231,71 @@ func handleTransactions(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleRules(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteJSON(w, 200, map[string]any{"rules": []map[string]any{
-		{"id": "rule-standard", "name": "标准时段", "hourly_price": 5.0, "active": 1},
-	}})
+	rules, err := st.PricingRules()
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{
+		"rules":         []map[string]any{{"id": "rule-standard", "name": "标准时段", "hourly_price": 5.0, "active": 1}},
+		"pricing_rules": rules,
+	})
+}
+
+func handlePricingRules(w http.ResponseWriter, r *http.Request) {
+	rules, err := st.PricingRules()
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"rules": rules})
+}
+
+func handleUpsertPricingRule(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ID          string  `json:"id"`
+		Name        string  `json:"name"`
+		Scope       string  `json:"scope"`
+		Match       string  `json:"match"`
+		HourlyPrice float64 `json:"hourly_price"`
+		DailyCap    float64 `json:"daily_cap"`
+		Priority    int     `json:"priority"`
+		Active      *bool   `json:"active"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	if req.ID == "" || req.Name == "" || req.HourlyPrice <= 0 {
+		httpx.WriteJSON(w, 400, map[string]any{"error": "id/name/hourly_price 必填"})
+		return
+	}
+	if req.Scope != "time" && req.Scope != "member" && req.Scope != "room" {
+		httpx.WriteJSON(w, 400, map[string]any{"error": "scope 必须是 time/member/room"})
+		return
+	}
+	if req.Scope == "time" && !validWindow(req.Match) {
+		httpx.WriteJSON(w, 400, map[string]any{"error": "match 必须是 HH:MM-HH:MM"})
+		return
+	}
+	active := true
+	if req.Active != nil {
+		active = *req.Active
+	}
+	rule := pricing.Rule{ID: req.ID, Name: req.Name, Scope: req.Scope, Match: req.Match,
+		HourlyPrice: req.HourlyPrice, DailyCap: req.DailyCap, Priority: req.Priority, Active: active}
+	if err := st.UpsertPricingRule(rule); err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true})
+}
+
+// validWindow is the HTTP-layer guard; pricing.Select ignores malformed rules as a fallback.
+func validWindow(s string) bool {
+	parts := strings.Split(s, "-")
+	return len(parts) == 2 && len(parts[0]) == 5 && len(parts[1]) == 5 &&
+		parts[0][2] == ':' && parts[1][2] == ':'
 }
 
 func handleUpsertRule(w http.ResponseWriter, r *http.Request) {

@@ -68,12 +68,12 @@ func Open(sqlitePath, mysqlDSN string) (*Store, error) {
 	s := &Store{db: d, driver: driver}
 	// Upgrade older databases: add order payment columns and the members table (skipped if already present on first start).
 	if err := db.EnsureColumns(d, driver, "orders", map[string]string{
-		"account":       "VARCHAR(128) NOT NULL DEFAULT ''",
-		"pay_method":    "VARCHAR(32) NOT NULL DEFAULT 'cash'",
-		"channel":       "VARCHAR(32) NOT NULL DEFAULT ''",
+		"account":        "VARCHAR(128) NOT NULL DEFAULT ''",
+		"pay_method":     "VARCHAR(32) NOT NULL DEFAULT 'cash'",
+		"channel":        "VARCHAR(32) NOT NULL DEFAULT ''",
 		"transaction_id": "VARCHAR(64) NOT NULL DEFAULT ''",
-		"paid_at":       "VARCHAR(40) NOT NULL DEFAULT ''",
-		"delivered_at":  "VARCHAR(40) NOT NULL DEFAULT ''",
+		"paid_at":        "VARCHAR(40) NOT NULL DEFAULT ''",
+		"delivered_at":   "VARCHAR(40) NOT NULL DEFAULT ''",
 	}); err != nil {
 		d.Close()
 		return nil, err
@@ -292,10 +292,17 @@ func (s *Store) Recharge(account string, amount float64, memo string) (map[strin
 	if err := s.setBalance(account, balance); err != nil {
 		return nil, err
 	}
-	if err := s.writeMemberTx(account, m["id"].(string), "recharge", amount, balance, memo); err != nil {
+	reference, err := s.writeMemberTx(account, m["id"].(string), "recharge", amount, balance, memo)
+	if err != nil {
 		return nil, err
 	}
-	return s.Member(account)
+	out, err := s.Member(account)
+	if err != nil {
+		return nil, err
+	}
+	// The transaction ID is the idempotency key used by billingd to extend active sessions exactly once.
+	out["reference"] = reference
+	return out, nil
 }
 
 // Consume charges a member, rejecting the request if the balance is insufficient.
@@ -315,7 +322,7 @@ func (s *Store) Consume(account string, amount float64, memo string) (map[string
 	if err := s.setBalance(account, after); err != nil {
 		return nil, err
 	}
-	if err := s.writeMemberTx(account, m["id"].(string), "consume", -amount, after, memo); err != nil {
+	if _, err := s.writeMemberTx(account, m["id"].(string), "consume", -amount, after, memo); err != nil {
 		return nil, err
 	}
 	return s.Member(account)
@@ -329,14 +336,14 @@ func (s *Store) setBalance(account string, balance float64) error {
 }
 
 // writeMemberTx writes a member balance transaction.
-func (s *Store) writeMemberTx(account, memberID, kind string, amount, balanceAfter float64, memo string) error {
+func (s *Store) writeMemberTx(account, memberID, kind string, amount, balanceAfter float64, memo string) (string, error) {
 	now := time.Now()
+	id := fmt.Sprintf("MT-%d-%s-%s", now.UnixMilli(), account, kind)
 	_, err := s.db.Exec(`INSERT INTO member_transactions
 		(id, member_id, account, kind, amount, balance_after, memo, created_at)
 		VALUES(?,?,?,?,?,?,?,?)`,
-		fmt.Sprintf("MT-%d-%s", now.UnixMilli(), account), memberID, account, kind,
-		amount, balanceAfter, memo, now.Format(time.RFC3339))
-	return err
+		id, memberID, account, kind, amount, balanceAfter, memo, now.Format(time.RFC3339))
+	return id, err
 }
 
 // MemberTransactions lists a member's balance transactions, up to 100 records.

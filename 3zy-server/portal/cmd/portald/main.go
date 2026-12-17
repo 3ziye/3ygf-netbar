@@ -7,10 +7,11 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
-	"sync"
+	"strings"
 	"time"
 
 	"netbar-idc/protocol"
@@ -37,6 +38,8 @@ func main() {
 	billingURL := flag.String("billing", "http://127.0.0.1:9101", "billing地址")
 	clientmgrURL := flag.String("clientmgr", "http://127.0.0.1:9103", "clientmgr服务地址")
 	shopURL := flag.String("shop", "http://127.0.0.1:9102", "shop服务地址（会员余额与订单）")
+	auditURL := flag.String("audit", "http://127.0.0.1:9107", "audit服务地址（实名核验上报）")
+	cashierSecret := flag.String("cashier-secret", "", "收银端共享密钥；非空时 /api/cashier/* 要求 X-Cashier-Token")
 	// IDC server login and client status reporting (disabled when the server ID is empty).
 	serverID := flag.String("server-id", "", "本门店服务端编号（向 IDC 登录注册；留空禁用上报）")
 	serverName := flag.String("server-name", "", "门店名称")
@@ -58,10 +61,7 @@ func main() {
 	defer st.Close()
 
 	// Forwarder delivers client events to business modules (best-effort; failures do not affect persistence or report acknowledgment).
-	fw := &forwarder{
-		billing: *billingURL, clientmgr: *clientmgrURL, shop: *shopURL,
-		alertSent: map[string]bool{},
-	}
+	fw := &forwarder{billing: *billingURL, clientmgr: *clientmgrURL, shop: *shopURL}
 
 	// IDC server login + periodic client status reporting (degraded mode: failures do not affect the main flow).
 	reporter := idcreport.New(*idcURL, *serverID, *serverName, *serverVersion, *serverSecret, *clientmgrURL)
@@ -266,6 +266,14 @@ func main() {
 		}
 		httpx.WriteJSON(w, 200, map[string]any{"commands": list})
 	})
+	mux.HandleFunc("GET /api/commands/stats", func(w http.ResponseWriter, r *http.Request) {
+		stats, err := st.CommandStats()
+		if err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, stats)
+	})
 	// Server-side creation of remote commands (lock/logoff/reboot/broadcast), queued here and pulled by the daemon.
 	mux.HandleFunc("POST /api/commands", func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -353,8 +361,79 @@ func main() {
 		defer resp.Body.Close()
 		var out map[string]any
 		_ = json.NewDecoder(resp.Body).Decode(&out)
+		// Renewal: extend an in-progress session by the topped-up amount. The shop
+		// transaction ID makes repeated notifications idempotent in billingd.
+		if resp.StatusCode == http.StatusOK {
+			m, _ := out["member"].(map[string]any)
+			reference, _ := m["reference"].(string)
+			renewBody, _ := json.Marshal(map[string]any{
+				"account": req.Account, "amount": req.Amount, "reference": reference,
+			})
+			if rr, err := statsHTTP.Post(*billingURL+"/api/session/renew", "application/json", bytes.NewReader(renewBody)); err == nil {
+				var renew map[string]any
+				_ = json.NewDecoder(rr.Body).Decode(&renew)
+				rr.Body.Close()
+				if rr.StatusCode == http.StatusOK {
+					out["renewal"] = renew
+				} else {
+					log.Printf("会员充值后续费失败: HTTP %d %v", rr.StatusCode, renew["error"])
+				}
+			} else {
+				log.Printf("会员充值后续费失败: %v", err)
+			}
+		}
 		httpx.WriteJSON(w, resp.StatusCode, out)
 	})
+
+	// ---------------------------------------------------------------- Cashier proxy
+	// The cashier console never connects to MySQL or individual modules; it talks
+	// only to portald. A shared secret can be required for these endpoints.
+	cashierHTTP := httpclient.NoProxy(5 * time.Second)
+	gate := func(h http.HandlerFunc) http.HandlerFunc { return cashierGate(*cashierSecret, h) }
+	proxy := func(target string) http.HandlerFunc {
+		return gate(func(w http.ResponseWriter, r *http.Request) { proxyRequest(w, r, target, cashierHTTP) })
+	}
+	mux.HandleFunc("GET /api/cashier/machines", proxy(*clientmgrURL+"/api/machines"))
+	mux.HandleFunc("GET /api/cashier/sessions", proxy(*billingURL+"/api/sessions"))
+	mux.HandleFunc("GET /api/cashier/session", proxy(*billingURL+"/api/session"))
+	mux.HandleFunc("POST /api/cashier/checkin", proxy(*billingURL+"/api/checkin"))
+	mux.HandleFunc("POST /api/cashier/checkout", proxy(*billingURL+"/api/checkout"))
+	mux.HandleFunc("POST /api/cashier/switch", gate(func(w http.ResponseWriter, r *http.Request) {
+		id := r.URL.Query().Get("session_id")
+		if id == "" {
+			httpx.WriteJSON(w, 400, map[string]any{"error": "session_id 必填"})
+			return
+		}
+		proxyRequest(w, r, *billingURL+"/api/sessions/"+url.PathEscape(id)+"/switch", cashierHTTP)
+	}))
+	mux.HandleFunc("POST /api/cashier/member", proxy(*shopURL+"/api/members"))
+	mux.HandleFunc("POST /api/cashier/recharge", gate(func(w http.ResponseWriter, r *http.Request) {
+		account := r.URL.Query().Get("account")
+		if account == "" {
+			httpx.WriteJSON(w, 400, map[string]any{"error": "account 必填"})
+			return
+		}
+		proxyRequest(w, r, *shopURL+"/api/members/"+url.PathEscape(account)+"/recharge", cashierHTTP)
+	}))
+	mux.HandleFunc("GET /api/cashier/member-transactions", gate(func(w http.ResponseWriter, r *http.Request) {
+		account := r.URL.Query().Get("account")
+		if account == "" {
+			httpx.WriteJSON(w, 400, map[string]any{"error": "account 必填"})
+			return
+		}
+		proxyRequest(w, r, *shopURL+"/api/members/"+url.PathEscape(account)+"/transactions", cashierHTTP)
+	}))
+	mux.HandleFunc("POST /api/cashier/identity", proxy(*auditURL+"/api/identity"))
+	mux.HandleFunc("GET /api/cashier/audit-logs", proxy(*auditURL+"/api/logs"))
+	mux.HandleFunc("GET /api/cashier/products", proxy(*shopURL+"/api/products"))
+	mux.HandleFunc("POST /api/cashier/orders", proxy(*shopURL+"/api/orders"))
+	mux.HandleFunc("GET /api/cashier/orders", proxy(*shopURL+"/api/orders"))
+	mux.HandleFunc("POST /api/cashier/orders/{id}/pay", gate(func(w http.ResponseWriter, r *http.Request) {
+		proxyRequest(w, r, *shopURL+"/api/orders/"+url.PathEscape(r.PathValue("id"))+"/pay", cashierHTTP)
+	}))
+	mux.HandleFunc("POST /api/cashier/orders/{id}/deliver", gate(func(w http.ResponseWriter, r *http.Request) {
+		proxyRequest(w, r, *shopURL+"/api/orders/"+url.PathEscape(r.PathValue("id"))+"/deliver", cashierHTTP)
+	}))
 
 	mux.HandleFunc("GET /api/files/{id}", func(w http.ResponseWriter, r *http.Request) {
 		data, ok := p.LocalFile(r.PathValue("id"))
@@ -376,8 +455,6 @@ type forwarder struct {
 	clientmgr string
 	shop      string
 	client    http.Client
-	alertMu   sync.Mutex
-	alertSent map[string]bool // billing alerts already sent, to avoid duplicate pushes
 }
 
 // dispatch routes events by type. checkin/checkout need the return value for cross-module coordination,
@@ -435,14 +512,15 @@ func pushBillingAlerts(fw *forwarder, st *store.Store) {
 		if id == "" || machineID == "" {
 			continue
 		}
-		key := machineID + "|" + id
-		fw.alertMu.Lock()
-		if fw.alertSent[key] {
-			fw.alertMu.Unlock()
+		// Deduplication is persisted in the event DB, so a restart never re-pushes an old alert.
+		first, err := st.MarkAlertDispatched(machineID, id)
+		if err != nil {
+			log.Printf("记录计费预警去重失败: %v", err)
 			continue
 		}
-		fw.alertSent[key] = true
-		fw.alertMu.Unlock()
+		if !first {
+			continue
+		}
 		// Deliver via this program's command queue (guardiand polls to fetch).
 		if _, err := st.CreateCommand(machineID, "billing_alert",
 			fmt.Sprintf(`{"message":%q}`, message)); err != nil {
@@ -457,10 +535,12 @@ func (f *forwarder) checkin(machineID, account string) {
 		return
 	}
 	balance := 0.0
+	level := ""
 	memberFound := false
 	if account != "" {
-		if m, err := f.memberBalance(account); err == nil {
-			balance = m
+		if m, err := f.member(account); err == nil {
+			balance, _ = m["balance"].(float64)
+			level, _ = m["level"].(string)
 			memberFound = true
 		}
 	}
@@ -468,7 +548,7 @@ func (f *forwarder) checkin(machineID, account string) {
 		balance = defaultBalance
 	}
 	_, err := f.postJSON(f.billing+"/api/checkin", map[string]any{
-		"machine_id": machineID, "account": account, "balance": balance,
+		"machine_id": machineID, "account": account, "balance": balance, "member_level": level,
 	})
 	if err != nil {
 		log.Printf("转发计费上机失败: %v", err)
@@ -523,15 +603,24 @@ func (f *forwarder) forwardOrder(machineID string, payload map[string]any) {
 	}
 }
 
-// memberBalance queries a member's balance; returns an error if the member does not exist.
-func (f *forwarder) memberBalance(account string) (float64, error) {
+// member queries a member's balance and tier; returns an error if the member does not exist.
+func (f *forwarder) member(account string) (map[string]any, error) {
 	resp, err := f.getJSON(fmt.Sprintf("%s/api/members?account=%s", f.shop, url.QueryEscape(account)))
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	m, _ := resp["member"].(map[string]any)
 	if m == nil {
-		return 0, fmt.Errorf("会员 %s 不存在", account)
+		return nil, fmt.Errorf("会员 %s 不存在", account)
+	}
+	return m, nil
+}
+
+// memberBalance is kept for callers that only need the balance.
+func (f *forwarder) memberBalance(account string) (float64, error) {
+	m, err := f.member(account)
+	if err != nil {
+		return 0, err
 	}
 	balance, _ := m["balance"].(float64)
 	return balance, nil
@@ -582,6 +671,49 @@ func (f *forwarder) getJSON(url string) (map[string]any, error) {
 		return out, fmt.Errorf("HTTP %d: %v", resp.StatusCode, out["error"])
 	}
 	return out, nil
+}
+
+// cashierGate enforces the optional shared secret on cashier proxy endpoints.
+func cashierGate(secret string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if secret != "" && r.Header.Get("X-Cashier-Token") != secret {
+			httpx.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": "收银端令牌无效"})
+			return
+		}
+		next(w, r)
+	}
+}
+
+// proxyRequest forwards a cashier request to a local module, preserving method,
+// query string and JSON body. All local HTTP clients disable the system proxy.
+func proxyRequest(w http.ResponseWriter, r *http.Request, target string, client *http.Client) {
+	if r.URL.RawQuery != "" {
+		if strings.Contains(target, "?") {
+			target += "&" + r.URL.RawQuery
+		} else {
+			target += "?" + r.URL.RawQuery
+		}
+	}
+	req, err := http.NewRequestWithContext(r.Context(), r.Method, target, r.Body)
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+		return
+	}
+	if ct := r.Header.Get("Content-Type"); ct != "" {
+		req.Header.Set("Content-Type", ct)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
+		return
+	}
+	defer resp.Body.Close()
+	ct := resp.Header.Get("Content-Type")
+	if ct != "" {
+		w.Header().Set("Content-Type", ct)
+	}
+	w.WriteHeader(resp.StatusCode)
+	_, _ = io.Copy(w, resp.Body)
 }
 
 func (f *forwarder) post(url string, body any, label string) {

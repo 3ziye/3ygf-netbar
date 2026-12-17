@@ -245,6 +245,70 @@ func (s *Store) Commands(machineID, status string) ([]map[string]any, error) {
 	return out, rows.Err()
 }
 
+// CommandStats categorizes command outcomes for monitoring (counts by status and
+// action, plus the latest failures).
+func (s *Store) CommandStats() (map[string]any, error) {
+	stats := map[string]any{
+		"by_status": map[string]int{}, "by_action": map[string]int{},
+		"failed": 0, "total": 0, "recent_failures": []map[string]any{},
+	}
+	rows, err := s.db.Query(`SELECT status, COUNT(*) FROM commands GROUP BY status`)
+	if err != nil {
+		return nil, err
+	}
+	byStatus := map[string]int{}
+	total := 0
+	for rows.Next() {
+		var status string
+		var n int
+		if err := rows.Scan(&status, &n); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		byStatus[status] = n
+		total += n
+	}
+	rows.Close()
+	rows, err = s.db.Query(`SELECT action, COUNT(*) FROM commands GROUP BY action`)
+	if err != nil {
+		return nil, err
+	}
+	byAction := map[string]int{}
+	for rows.Next() {
+		var action string
+		var n int
+		if err := rows.Scan(&action, &n); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		byAction[action] = n
+	}
+	rows.Close()
+	rows, err = s.db.Query(`SELECT id, machine_id, action, result, created_at FROM commands
+		WHERE status='failed' ORDER BY created_at DESC LIMIT 20`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	failures := []map[string]any{}
+	for rows.Next() {
+		var id, mid, action, result, created string
+		if err := rows.Scan(&id, &mid, &action, &result, &created); err != nil {
+			return nil, err
+		}
+		failures = append(failures, map[string]any{
+			"id": id, "machine_id": mid, "action": action,
+			"result": result, "created_at": created,
+		})
+	}
+	stats["by_status"] = byStatus
+	stats["by_action"] = byAction
+	stats["total"] = total
+	stats["failed"] = byStatus["failed"]
+	stats["recent_failures"] = failures
+	return stats, rows.Err()
+}
+
 func jsonRaw(s string) any {
 	var v any = map[string]any{}
 	if err := json.Unmarshal([]byte(s), &v); err != nil {

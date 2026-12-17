@@ -94,6 +94,14 @@ func main() {
 		}
 		httpx.WriteJSON(w, 200, map[string]any{"commands": list})
 	})
+	mux.HandleFunc("GET /api/commands/stats", func(w http.ResponseWriter, r *http.Request) {
+		stats, err := st.CommandStats()
+		if err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, stats)
+	})
 	mux.HandleFunc("POST /api/commands/{id}/ack", func(w http.ResponseWriter, r *http.Request) {
 		if err := st.AckCommand(r.PathValue("id")); err != nil {
 			httpx.WriteJSON(w, 404, map[string]any{"error": err.Error()})

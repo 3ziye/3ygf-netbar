@@ -84,6 +84,11 @@ CREATE TABLE IF NOT EXISTS resources (
   sales      INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+`
+
+// sqliteIndexes must be created AFTER ensureColumns: an old database may not
+// have the code column yet, and CREATE INDEX ... (code) would fail at startup.
+const sqliteIndexes = `
 CREATE INDEX IF NOT EXISTS idx_kind ON resources(kind);
 CREATE INDEX IF NOT EXISTS idx_code ON resources(code);
 CREATE INDEX IF NOT EXISTS idx_created ON resources(created_at);
@@ -174,6 +179,10 @@ func Open(root, dbPath, dsn string) (*Store, error) {
 			return nil, err
 		}
 		if err := ensureColumns(db, "sqlite"); err != nil {
+			db.Close()
+			return nil, err
+		}
+		if _, err := db.Exec(sqliteIndexes); err != nil {
 			db.Close()
 			return nil, err
 		}

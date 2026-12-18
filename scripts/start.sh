@@ -19,6 +19,10 @@
 #   3) curl 访问本机需 --noproxy '*'，否则会被环境里的 HTTP_PROXY 拦截。
 set -u
 
+# 宿主环境可能是 Electron 应用，会泄漏 ELECTRON_RUN_AS_NODE=1，
+# 导致 electron.exe 被当作纯 Node 运行、主进程 app 未定义。启动前必须清掉。
+unset ELECTRON_RUN_AS_NODE
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG="${NETBAR_LOG:-/tmp/netbar}"
 NO_UI=0
@@ -95,6 +99,11 @@ if [ -x "$ROOT/3zy-client/patcher/bin/patchd.exe" ]; then
   echo "==> 启动补丁服务 patchd"
   (cd "$ROOT/3zy-client/patcher" && ./bin/patchd.exe -portal http://127.0.0.1:19001 \
      -poll 2s -db data/patchd.db > "$LOG/patchd.log" 2>&1 &)
+fi
+
+if [ -f "$ROOT/3zy-server/portal/node_modules/electron/dist/electron.exe" ]; then
+  echo "==> 启动服务端看板（Electron）"
+  (cd "$ROOT/3zy-server/portal" && ./node_modules/electron/dist/electron.exe . > "$LOG/dashboard.log" 2>&1 &)
 fi
 
 if [ "$NO_UI" = "0" ]; then

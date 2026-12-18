@@ -6,6 +6,9 @@
 # 前置：guardiand 已启动（bash scripts/start.sh）。
 set -u
 
+# 同 start.sh：清掉宿主泄漏的 ELECTRON_RUN_AS_NODE，否则 electron.exe 被当纯 Node
+unset ELECTRON_RUN_AS_NODE
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${1:-$ROOT/.workbuddy/ui_snapshot.png}"
 

@@ -4,7 +4,6 @@ use (
 	./3zy-cashier
 	./3zy-client/guardian
 	./3zy-client/patcher
-	./3zy-client/ui
 	./3zy-server/audit
 	./3zy-server/billing
 	./3zy-server/clientmgr

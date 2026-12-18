@@ -3,7 +3,7 @@
 ## 1. Connection boundary
 
 ```text
-ui (Ebitengine)  --127.0.0.1:19100/X-NetBar-Token-->  Go daemon  --HTTP/JSON-->  store portal portald(:19001)
+ui (Electron)  --127.0.0.1:19100/X-NetBar-Token-->  Go daemon  --HTTP/JSON-->  store portal portald(:19001)
 ```
 
 - The UI connects **only to the local daemon** — never directly to `portald`, IDC, or any business module.

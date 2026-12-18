@@ -18,7 +18,6 @@ Everything the customer sees — the "look and feel". Built with **Electron** (v
 - `preload.js`: contextBridge exposes the `netbar` bridge (`api` / `win` / `openExternal` / `snapshotReady` / `config`).
 - `renderer/index.html` + `styles.css` + `app.js`: tech-style UI — top bar (title bar, balance/time, language, search), left menu tree, secondary menu bar, content area (card grid / category rankings), detail overlay, bottom ad.
 - `package.json`: `npm start` to launch; `electron@45.6.1` as a devDependency.
-- The legacy Go UI code remains in `cmd/` and `internal/` but is no longer maintained.
 
 ## Responsibilities
 

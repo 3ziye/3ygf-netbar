@@ -15,7 +15,7 @@
 - [x] Billing: check-in / check-out / machine switch, transactional row locks, ticker-based periodic charging
 - [x] Member top-ups, product orders, payment callbacks (reconciliation reports still to come)
 - [x] clientmgr: client machine list, heartbeats, remote command channel (machines auto-registration on heartbeat, command state machine with result write-back, offline queueing)
-- [x] Ebitengine game menu prototype (connects to portal via the local guardian service; lock screen and real login still to come)
+- [x] Game menu prototype (connects to portal via the local guardian service; lock screen and real login still to come)
 - [x] Cashier: card issuance / top-up / checkout / machine switch and ID verification (`3zy-cashier/cmd/cashierd`)
 - [x] ops: allow network access on check-in, cut it on check-out (portald checkin/checkout + cashier proxy now call opsd allow/deny; real gateway API integration remains)
 - [ ] Audit integration: report real-name verification results and internet-use records (both now archived in auditd via portald; the real regulator API integration remains)
@@ -59,9 +59,9 @@
 - [x] 6 Go business module skeletons + C++ diskless authorization skeleton
 - [x] Customer-machine local protocol defined (login / heartbeat / balance / commands / update progress + token auth)
 - [x] Go guardian service skeleton: `guardiand` local API + session state machine + event queue + offline catch-up
-- [x] Ebitengine UI integrated with the local guardian service: login, balance countdown, heartbeat, game launch validation, broadcast acknowledgments
+- [x] UI integrated with the local guardian service: login, balance countdown, heartbeat, game launch validation, broadcast acknowledgments
 - [x] `portald` connection status page `/status` and API `/api/connections`: topology, online count, latency, errors, cumulative request count
-- [x] Client Ebitengine game menu + skinning + themes + OEM + i18n
+- [x] Client game menu + skinning + themes + OEM + i18n
 - [x] IDC admin login, theme library / patch management / 3zy-server management / layer3 top-level menus, and overview preview
 - [x] `portald` logs in to IDC and periodically reports store info and the client machine list
 - [x] IDC consolidated into a single main program in the root: licensing (issuance / grace validation), operations reports (billingd/shopd daily report upload + aggregation / CSV), and remote O&M (portald heartbeat + component health + alert derivation) verified end to end
@@ -154,7 +154,6 @@
 - [ ] Canary client upgrades: different configs by machine type/group
 - [ ] Push of layout config hot updates (currently takes effect with the 30-second incremental sync, no active client notification)
 - [ ] Offline fallback: keep serving from local cache when IDC is unavailable
-- [ ] portaldgui: embed a Chinese font via go:embed (avoid missing glyphs on machines without system fonts)
 
 
 ## 3zy-server/billing
@@ -308,7 +307,7 @@
 - [ ] Error-code notice and limited retry on game launch failure
 - [ ] Minimize to tray / hide while a game runs, restore when the process exits
 - [ ] Favorites and recently played (pagination / filter controls)
-- [ ] Drag-to-reorder menu tree and custom secondary-menu icons (the IDC editor currently uses numeric ordering; the Ebitengine UI has no iframe concept — the web entry card + browser is the final form)
+- [ ] Drag-to-reorder menu tree and custom secondary-menu icons (the IDC editor currently uses numeric ordering; the UI (Electron) embeds web entries via iframe/BrowserWindow when needed)
 
 ### Visuals and adaptation
 
@@ -320,7 +319,7 @@
 - [ ] Skin preview thumbnails (currently only the skin name is shown)
 - [ ] Fullscreen kiosk mode: client machines locked fullscreen by default (`kiosk` / fullscreen flag)
 - [ ] Accessible large-font mode
-- [ ] Packaging and distribution: single-file exe is produced by `go build` (bin/NetBarUI.exe); exe icon and version info injection remain
+- [ ] Packaging and distribution: electron-builder installer (icon, version info, bundled node_modules)
 
 ### Communication reliability
 
@@ -347,7 +346,7 @@
 
 ### Basic operation
 
-- [x] Windows Service registration (`-service install`, auto-start + SCM failure recovery) and watchdog guarding NetBarUI/patchd (local lock on too many restarts)
+- [x] Windows Service registration (`-service install`, auto-start + SCM failure recovery) and watchdog guarding the UI/patchd (local lock on too many restarts)
 - [x] Local API (HTTP/JSON over `127.0.0.1`, used by the UI; gRPC upgrade below)
 - [x] Local API auth: token file + `X-NetBar-Token` header (caller process whitelist pending)
 - [x] Heartbeat reporting and server command receiving
@@ -444,15 +443,10 @@
 ### 3. Branding and Visuals (P1)
 
 - [ ] Actually load OEM icons (the backend already sends `icon_file`; the UI does not use it yet)
-- [ ] **Inject exe icon and version info** (rsrc / goversioninfo, replacing the icon at compile time for Ebitengine programs)
-- [ ] **Bundle a Chinese font** (embed Source Han Sans via go:embed, with no dependency on the target machine's system fonts)
-- [x] **Build a set of custom-drawn UI widgets** (techstyle 切角面板 / window 标题栏按钮 / pages 滚动条 / 自绘输入框+光标+详情弹层已实现；ebitenui 评估跳过)
 - [ ] Persist language and skin selections locally
 - [ ] Skin preview thumbnails (currently only the skin name is shown)
 - [ ] Game-themed cover images / video backgrounds (IDC theme resources)
-- [ ] kage shader / particles / animated visuals
 - [ ] Multi-resolution and multi-monitor support (logical resolution fixed at 1280x720; pending real-device verification with multiple DPIs)
-- [ ] Full-screen kiosk mode (`ebiten.SetFullscreen`)
 - [ ] Accessible large-font mode
 
 ### 4. Operations and Security (P2)
@@ -467,13 +461,9 @@
 - [ ] Hardware information collection and reporting (CPU / GPU / memory / temperature)
 - [ ] Remote screenshots and assistance (for network-staff troubleshooting)
 - [ ] Process whitelist and anti-cheat
-- [ ] Crash dumps and automatic session recovery (Ebitengine has no built-in crash handler; requires panic capture + automatic restart)
 
 ## Newly Identified Feature Ideas
 
-- **Input method support**: Ebitengine text input requires custom IME handling (e.g., member search and top-up notes).
-- **Gamepad / touch input**: Ebitengine's built-in gamepad API can be reused on touchscreen all-in-one machines.
-- **Power-saving mode**: lower the TPS when a customer machine stays idle for a long time to save power.
 - **Single-instance enforcement**: prevent the UI from being opened twice.
 - **Advance low-balance warning**: notify the customer before the countdown ends, to avoid an abrupt logoff.
 - **Game launch failure handling**: show error codes + limited automatic retries, rather than just changing a status label.

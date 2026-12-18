@@ -73,14 +73,14 @@ Clients: diskless boot -> billing client lock screen -> game menu/desktop -> cus
 
 ## 9. Technology Choices (Finalized)
 
-- Overall: both desktop clients and the server are primarily built with **Go**; the client's rich UI uses **Ebitengine** (a Go game engine, chosen on 2026-12-04 to replace Godot: single-file exe, no extra engine runtime, same stack as the daemon services); data uses **MySQL** only, with no other databases such as Redis/MongoDB/ES; game updates (three-tier distribution / P2P) use **Go**; the diskless system uses **C++**; gateways, surveillance, and auditing use mature off-the-shelf products with integration.
+- Overall: both desktop clients and the server are primarily built with **Go**; the client's rich UI uses **Electron** (chosen 2026-12-18, replacing the earlier Ebitengine approach: mature UI stack, HTML/CSS/JS renderer, no custom drawing code); data uses **MySQL** only, with no other databases such as Redis/MongoDB/ES; game updates (three-tier distribution / P2P) use **Go**; the diskless system uses **C++**; gateways, surveillance, and auditing use mature off-the-shelf products with integration.
 
-### 9.1 Client: How the Ebitengine UI and Go Daemon Services Work Together
+### 9.1 Client: How the Electron UI and Go Daemon Services Work Together
 
-- **Finalized approach**: the Ebitengine UI and the Go daemon services are two separate processes communicating over HTTP/JSON on `127.0.0.1` (2-second timeout + token authentication). The UI handles the full-screen display, animations, and game menu; the daemon services handle heartbeats, billing state, process protection, and remote commands. Even if the UI is closed, the daemon can still lock or log off the machine, making fare-evasion prevention more reliable.
-- Historical approaches (abandoned): a standalone Godot UI process (requires 1.28 GB export templates and an extra engine runtime) and GDExtension mixed-language builds (complex cgo, signing, and crash isolation) were evaluated; the pure-Go Ebitengine approach avoids these issues.
-- UI logic is written with Ebitengine and compiled into a single Windows exe; kage shaders / particles are used for visual effects; a full-screen kiosk serves as the lock screen; text rendering needs a bundled Chinese font (text/v2).
-- Note: Ebitengine is not a traditional UI framework either; form-heavy admin screens are less efficient than Web/Qt. The admin backend is still recommended to use Go HTTP + front-end pages.
+- **Finalized approach**: the Electron UI and the Go daemon services are two separate processes communicating over HTTP/JSON on `127.0.0.1` (2-second timeout + token authentication). The UI handles the full-screen display, animations, and game menu; the daemon services handle heartbeats, billing state, process protection, and remote commands. Even if the UI is closed, the daemon can still lock or log off the machine, making fare-evasion prevention more reliable.
+- Historical approaches (abandoned): a standalone Godot UI process (requires 1.28 GB export templates and an extra engine runtime), GDExtension mixed-language builds, and a pure-Go Ebitengine UI (2026-12-04 to 2026-12-18, removed in favor of Electron) were all evaluated or tried.
+- UI logic is HTML/CSS/JS in the Electron renderer; the main process (Node.js) handles windows, tray, and HTTP proxying to guardiand; packaging uses electron-builder (pending).
+- Note: form-heavy admin screens stay on Go HTTP + front-end pages (the IDC web admin); the Electron UI is only for the customer machine.
 
 ### 9.2 Server: Go
 
@@ -120,6 +120,6 @@ Clients: diskless boot -> billing client lock screen -> game menu/desktop -> cus
 
 ### 9.7 Risks and Trade-offs
 
-- The diskless driver has the longest development cycle; it is recommended to first complete the loop of "local disk + Go billing + Ebitengine client", then integrate diskless.
-- When Ebitengine handles the lock screen, tamper resistance depends on the Go service and system privileges, not on the UI alone.
+- The diskless driver has the longest development cycle; it is recommended to first complete the loop of "local disk + Go billing + Electron client", then integrate diskless.
+- The Electron UI holds no security logic; tamper resistance depends on the Go service and system privileges, not on the UI.
 - Not using Redis limits horizontal scaling across multiple nodes; a single store / single node is fully sufficient.

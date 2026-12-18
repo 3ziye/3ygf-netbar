@@ -16,7 +16,7 @@ cleanup() {
     name="${name//\"/}"
     case "$name" in
       idcd.exe|portald.exe|guardiand.exe|billingd.exe|shopd.exe|clientmgrd.exe|\
-      gamed.exe|opsd.exe|auditd.exe|layer3d.exe|cashierd.exe|patchd.exe|NetBarUI.exe)
+      gamed.exe|opsd.exe|auditd.exe|layer3d.exe|cashierd.exe|patchd.exe|electron.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac

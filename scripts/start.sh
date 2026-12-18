@@ -5,7 +5,7 @@
 #     └─ 服务端 8 个 Go 程序（billingd/shopd/clientmgrd/gamed/opsd/auditd/layer3d + portald :19001）
 #          ├─ 收银端 cashierd :19300（经 portald 代理访问各业务模块）
 #          └─ 顾客机 Go 守护服务 guardiand :19100
-#               └─ 顾客机ui NetBarUI（Ebitengine）
+#               └─ 顾客机ui NetBarUI（Electron）
 #
 # 用法：
 #   bash scripts/start.sh          # 启动全部
@@ -33,7 +33,7 @@ stop_all() {
     name="${name//\"/}"
     case "$name" in
       idcd.exe|portald.exe|guardiand.exe|billingd.exe|shopd.exe|clientmgrd.exe|\
-      gamed.exe|opsd.exe|auditd.exe|layer3d.exe|cashierd.exe|NetBarUI.exe)
+      gamed.exe|opsd.exe|auditd.exe|layer3d.exe|cashierd.exe|electron.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -98,8 +98,8 @@ if [ -x "$ROOT/3zy-client/patcher/bin/patchd.exe" ]; then
 fi
 
 if [ "$NO_UI" = "0" ]; then
-  echo "==> 启动顾客机ui NetBarUI"
-  (cd "$ROOT/3zy-client/ui/bin" && ./NetBarUI.exe > "$LOG/ui.log" 2>&1 &)
+  echo "==> 启动顾客机ui NetBarUI（Electron）"
+  (cd "$ROOT/3zy-client/ui" && ./node_modules/electron/dist/electron.exe . > "$LOG/ui.log" 2>&1 &)
   sleep 3
 fi
 

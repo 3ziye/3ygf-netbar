@@ -40,7 +40,8 @@ func main() {
 	watchInterval := flag.Duration("watch-interval", 5*time.Second, "看门狗检查间隔")
 	watchMaxRestarts := flag.Int("watch-max-restarts", 5, "看门狗时间窗内最大重启次数，超过触发本地锁机并停止守护该程序")
 	watchWindow := flag.Duration("watch-window", 10*time.Minute, "看门狗重启计数时间窗")
-	watchNetBarUI := flag.String("watch-netbarui", "", "被守护的ui路径（留空取程序同目录 NetBarUI.exe；文件不存在则不守护）")
+	watchNetBarUI := flag.String("watch-netbarui", "", "被守护的ui路径（Electron 版指向 electron.exe；留空取程序同目录 NetBarUI.exe/electron.exe；文件不存在则不守护）")
+	watchUIDir := flag.String("watch-ui-dir", "", "ui 目标的工作目录（Electron 版必须指向包含 main.js 的 ui 目录，否则找不到入口）")
 	watchPatchd := flag.String("watch-patchd", "", "被守护的patcher路径（留空取程序同目录 patchd.exe；文件不存在则不守护）")
 	flag.Parse()
 	config.Load(*configPath, "guardiand.json")
@@ -50,7 +51,7 @@ func main() {
 		dataDir: *dataDir, gamesRoot: *gamesRoot, appsRoot: *appsRoot,
 		watchdogOn: *watchdogOn, watchInterval: *watchInterval,
 		watchMaxRestarts: *watchMaxRestarts, watchWindow: *watchWindow,
-		watchNetBarUI: *watchNetBarUI, watchPatchd: *watchPatchd,
+		watchNetBarUI: *watchNetBarUI, watchPatchd: *watchPatchd, watchUIDir: *watchUIDir,
 	}
 
 	exeDir := ""
@@ -112,6 +113,7 @@ type options struct {
 	watchMaxRestarts                   int
 	watchWindow                        time.Duration
 	watchNetBarUI, watchPatchd         string
+	watchUIDir                         string
 }
 
 // runServer assembles and runs the daemon: local API + event loop + watchdog.
@@ -140,11 +142,22 @@ func runServer(ctx context.Context, o options, inService bool) error {
 		if exe, err := os.Executable(); err == nil {
 			dir := filepath.Dir(exe)
 			uiPath := o.watchNetBarUI
+			uiDir := o.watchUIDir
 			if uiPath == "" {
 				uiPath = filepath.Join(dir, "NetBarUI.exe")
+				if _, err := os.Stat(uiPath); err != nil {
+					// Electron UI（legacy NetBarUI.exe 不存在时）：找同目录约定位置 ../ui/node_modules/electron/dist/electron.exe
+					uiPath = filepath.Join(dir, "..", "ui", "node_modules", "electron", "dist", "electron.exe")
+					if uiDir == "" {
+						uiDir = filepath.Join(dir, "..", "ui")
+					}
+				}
 			}
 			if _, err := os.Stat(uiPath); err == nil {
-				wd.Add(watchdog.Target{Name: "NetBarUI", Exe: uiPath, Dir: dir, GUI: true})
+				if uiDir == "" {
+					uiDir = dir
+				}
+				wd.Add(watchdog.Target{Name: "NetBarUI", Exe: uiPath, Dir: uiDir, GUI: true})
 			}
 			patchPath := o.watchPatchd
 			if patchPath == "" {

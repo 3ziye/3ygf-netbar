@@ -27,7 +27,6 @@ for spec in "portal|portald" "billing|billingd" "shop|shopd" \
 done
 cd ../../3zy-client/guardian && go build -o "../output/guardiand.exe" ./cmd/guardiand
 cd ../patcher && go build -o "../output/patchd.exe" ./cmd/patchd
-cd ../ui && go build -o "../output/NetBarUI.exe" ./cmd/netbarui
 cd ../../3zy-cashier && go build -o bin/cashierd.exe ./cmd/cashierd
 ```
 
@@ -41,12 +40,12 @@ for spec in "portal|portald" "billing|billingd" "shop|shopd" "clientmgr|clientmg
   dir="${spec%%|*}"; bin="${spec##*|}"
   (cd "3zy-server/$dir" && go build -o "bin/$bin.exe" "./cmd/$bin")
 done
-for spec in "guardian|guardiand" "patcher|patchd" "ui|NetBarUI"; do
+for spec in "guardian|guardiand" "patcher|patchd"; do
   dir="${spec%%|*}"; bin="${spec##*|}"; cmd=guardiand
   [ "$bin" = "patchd" ] && cmd=patchd
-  [ "$bin" = "NetBarUI" ] && cmd=netbarui
   (cd "3zy-client/$dir" && go build -o "bin/$bin.exe" "./cmd/$cmd")
 done
+# The UI is Electron (no Go build): it runs from 3zy-client/ui via electron.exe (see section 5).
 (cd 3zy-cashier && go build -o bin/cashierd.exe ./cmd/cashierd)
 ```
 
@@ -304,22 +303,22 @@ Connection status overview: open `http://127.0.0.1:19001/status` in a browser. T
 
 ## 5. Start the Customer-Machine Client
 
-All three client programs output to **`3zy-client/output/`** (`guardiand.exe`, `NetBarUI.exe`, `patchd.exe`), each with a matching JSON config file (`guardiand.json`, `NetBarUI.json`, `patchd.json`); config keys are documented in `3zy-client/output/README.md`.
+The Go client programs output to **`3zy-client/output/`** (`guardiand.exe`, `patchd.exe`), each with a matching JSON config file (`guardiand.json`, `patchd.json`); config keys are documented in `3zy-client/output/README.md`. The UI is **Electron**, launched from the `3zy-client/ui` directory (needs `node_modules`, see below).
 
 **Config precedence: explicit CLI args > config file > program defaults.** The config file defaults to the same-named `.json` next to the executable, or you can specify one with `-config <path>`; if the file does not exist, all defaults are used. The whole directory can be copied to a customer machine and launched by double-clicking.
 
 ```bash
 cd 3zy-client/output
 ./guardiand.exe    # guardian service, starts per guardiand.json
-./NetBarUI.exe     # UI (Electron-shell launch script; see 3zy-client/ui/README)
-./patchd.exe       # patcher (optional), starts per patchd.json
+cd ../ui && ./node_modules/electron/dist/electron.exe .   # UI (Electron; or `npm start`; see 3zy-client/ui/README)
+cd ../../output && ./patchd.exe    # patcher (optional), starts per patchd.json
 ```
 
 **Tamper-resistant deployment (recommended for production)**: guardiand has a built-in Windows service mode and watchdog. On each customer machine, run the following once from an administrator command prompt:
 
 ```bat
 guardiand.exe -service install   :: register an auto-start system service, "NetBar Guardian", with auto-restart on failure (5s/5s/30s)
-guardiand.exe -service start     :: start the service (NetBarUI/patchd are then relaunched automatically by the watchdog)
+guardiand.exe -service start     :: start the service (the Electron UI / patchd are then relaunched automatically by the watchdog; point -watch-netbarui at electron.exe and -watch-ui-dir at the ui directory)
 ```
 
 Once running as a service: guardiand runs with SYSTEM privileges (ordinary users cannot kill it); it watches over `NetBarUI.exe` in the same directory (if killed, it is relaunched on the current logged-in user's desktop and appears automatically after login) and `patchd.exe` (restarted automatically if killed, with logs in `logs/patchd.log`); if guardiand itself exits abnormally, the system restarts it; restarting any target more than 5 times within 10 minutes triggers an immediate local machine lock. Service-mode logs: `logs/guardiand-service.log`; watchdog status: `GET :19100/api/watchdog` (requires a token). To uninstall: `-service stop && -service uninstall`. Running in the foreground (for debugging) also enables the watchdog.

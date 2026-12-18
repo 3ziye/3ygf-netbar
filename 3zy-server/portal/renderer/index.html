@@ -3,14 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
-  <title>3zy-server看板</title>
+  <title>3ziye 三子叶科技 · 服务端看板</title>
+  <link rel="icon" type="image/x-icon" href="../icons/favicon.ico" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app">
     <header class="titlebar">
-      <div class="brand"><span class="mark"></span>3zy-server看板</div>
+      <div class="brand"><img class="brand-icon" src="../icons/favicon-32x32.png" alt="" />3ziye 三子叶科技 · 服务端看板</div>
       <div class="title-center" id="updatedAt">--</div>
+      <button class="title-btn info" id="infoBtn" title="关于 / 产品说明">ⓘ 关于</button>
       <div class="win-controls">
         <button class="win-btn min" data-win="minimize" title="最小化"></button>
         <button class="win-btn max" data-win="maximize" title="最大化/还原"></button>
@@ -69,6 +72,46 @@
     </main>
 
     <footer class="statusbar" id="statusbar">就绪</footer>
+  </div>
+
+  <!-- 关于 / 产品说明 -->
+  <div class="modal-overlay" id="aboutModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+      <div class="modal-head">
+        <div class="modal-title"><img src="../icons/favicon-32x32.png" alt="" /><span id="aboutTitle">关于 / 产品说明</span></div>
+        <button class="modal-close" id="aboutClose" title="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="about-hero">
+          <img class="about-logo" src="../icons/icon-source.png" alt="3ziye" />
+          <div>
+            <div class="about-product">网咖服务端管理看板</div>
+            <div class="about-product-en">3ziye Server Dashboard</div>
+            <div class="about-version">版本 1.0.0</div>
+          </div>
+        </div>
+        <dl class="about-list">
+          <div><dt>公司全称</dt><dd>杭州三子叶科技有限公司</dd></div>
+          <div><dt>英文标识</dt><dd>3ziye</dd></div>
+          <div><dt>官网</dt><dd><a id="siteLink" href="https://3ziye.com">https://3ziye.com</a></dd></div>
+        </dl>
+        <div class="about-section">
+          <h3>产品说明</h3>
+          <p>本看板是网咖服务端的可视化管理面板，实时聚合 portald、clientmgrd、layer3d 三个数据源，集中展示连接拓扑、客户机、layer3 P2P 进度与各服务状态。数据每 2 秒自动刷新，任一数据源异常单独标注，不影响其余视图。</p>
+          <ul>
+            <li><b>连接拓扑</b>：上游 IDC、disklessd、guardiand 与 portald 及各业务模块之间的链路状态与延迟。</li>
+            <li><b>客户机列表</b>：在线/离线客户机、IP 地址、状态与最近心跳。</li>
+            <li><b>layer3 P2P</b>：游戏更新任务的下载进度、来源与分块完成情况。</li>
+            <li><b>服务状态</b>：portald / clientmgrd / layer3d 等端点的延迟、请求数、失败数与最近检查时间。</li>
+            <li><b>刷新机制</b>：每 2 秒自动刷新，聚合 portald / clientmgrd / layer3d。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <span>© 2026 杭州三子叶科技有限公司</span>
+        <button class="modal-ok" id="aboutOk">知道了</button>
+      </div>
+    </div>
   </div>
   <script src="app.js"></script>
 </body>

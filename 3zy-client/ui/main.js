@@ -200,7 +200,10 @@ function refreshTray() {
 
 function createTray() {
   try {
-    const iconPath = path.join(APP_DIR, 'assets', 'tray.png');
+    // 品牌图标优先（已复制到 ui/icons），缺失时回退旧托盘图，避免托盘失效。
+    const brandPath = path.join(APP_DIR, 'icons', 'favicon-32x32.png');
+    const legacyPath = path.join(APP_DIR, 'assets', 'tray.png');
+    const iconPath = fs.existsSync(brandPath) ? brandPath : legacyPath;
     const img = fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
     tray = new Tray(img.isEmpty() ? nativeImage.createEmpty() : img);
     tray.on('double-click', () => showWindow());
@@ -216,6 +219,14 @@ function createTray() {
 
 let win = null;
 let snapshotDone = false;
+
+// 应用窗口图标：优先 ico，缺失时回退 png；仅用于窗口/任务栏，不影响截图内容。
+function appIcon() {
+  const dir = path.join(APP_DIR, 'icons');
+  let img = nativeImage.createFromPath(path.join(dir, 'favicon.ico'));
+  if (img.isEmpty()) img = nativeImage.createFromPath(path.join(dir, 'favicon-128x128.png'));
+  return img.isEmpty() ? undefined : img;
+}
 
 function showWindow() {
   if (!win) { createWindow(); return; }
@@ -234,6 +245,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 540,
     frame: false, // custom game-style title bar; maximize/minimize use native Electron APIs
+    icon: appIcon(),
     backgroundColor: '#070b16',
     show: false,
     webPreferences: {

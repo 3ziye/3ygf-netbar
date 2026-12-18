@@ -597,6 +597,10 @@ function openSettings() {
 }
 function closeSettings() { $('settingsMask').hidden = true; }
 
+// ---------- 关于 / 产品说明 ----------
+function openAbout() { $('aboutMask').hidden = false; }
+function closeAbout() { $('aboutMask').hidden = true; }
+
 // ---------- 事件绑定 ----------
 function bindEvents() {
   document.querySelectorAll('[data-win]').forEach((b) => {
@@ -638,6 +642,16 @@ function bindEvents() {
   $('setTouch').addEventListener('change', (e) => saveUi({ touchMode: e.target.checked }));
   $('setBigFont').addEventListener('change', (e) => saveUi({ bigFont: e.target.checked }));
 
+  // 关于 / 产品说明
+  $('infoBtn').addEventListener('click', openAbout);
+  $('aboutClose').addEventListener('click', closeAbout);
+  $('aboutDone').addEventListener('click', closeAbout);
+  $('aboutMask').addEventListener('click', (e) => { if (e.target === $('aboutMask')) closeAbout(); });
+  $('aboutSite').addEventListener('click', (e) => {
+    e.preventDefault();
+    NET.openExternal('https://3ziye.com');
+  });
+
   $('callStaffBtn').addEventListener('click', async () => {
     const r = await apiPost('/api/call', { message: '顾客呼叫网管' });
     toast(r.ok ? '已呼叫网管' : ('呼叫失败：' + r.error), !r.ok);
@@ -660,7 +674,8 @@ function bindEvents() {
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!$('settingsMask').hidden) closeSettings();
+      if (!$('aboutMask').hidden) closeAbout();
+      else if (!$('settingsMask').hidden) closeSettings();
       else if (!$('detailMask').hidden) closeDetail();
     }
   });

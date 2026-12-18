@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('dash', {
   refresh: () => ipcRenderer.invoke('refresh'),
   win: (action) => ipcRenderer.invoke('win', action),
   snapshotReady: (path) => ipcRenderer.invoke('snapshot-ready', path),
+  openExternal: (url) => ipcRenderer.invoke('open-external', url),
   // 主进程定时推送聚合快照
   onSnapshot: (cb) => ipcRenderer.on('snapshot', (_e, snap) => cb(snap)),
   platform: process.platform,

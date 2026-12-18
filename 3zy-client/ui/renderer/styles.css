@@ -74,6 +74,13 @@ button { cursor: pointer; }
 .win-btn.max::before { width: 10px; height: 10px; border: 1px solid currentColor; background: transparent; transform: translate(-50%, -50%); }
 .win-btn.close::before, .win-btn.close::after { width: 11px; height: 1px; transform: translate(-50%, -50%) rotate(45deg); }
 .win-btn.close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.titlebar-tools { display: flex; align-items: center; height: 100%; -webkit-app-region: no-drag; }
+.titlebar-info-btn {
+  width: 42px; height: 100%; border: 0; background: transparent;
+  color: var(--sub); font-size: 18px; line-height: 1;
+  transition: background .12s, color .12s;
+}
+.titlebar-info-btn:hover { background: color-mix(in srgb, var(--primary) 22%, transparent); color: var(--primary); }
 
 /* ---------- 顶部栏 ---------- */
 .topbar {
@@ -396,6 +403,32 @@ button { cursor: pointer; }
 .member-row span { color: var(--sub); }
 .member-row b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .settings-actions { display: flex; justify-content: flex-end; padding: 12px 24px 18px; }
+
+/* ---------- 关于 / 产品说明 ---------- */
+.about-dialog {
+  position: relative; width: min(520px, 92vw); max-height: 86vh; overflow-y: auto;
+  border: 1px solid var(--primary); border-radius: 8px;
+  background: var(--surface); box-shadow: 0 24px 80px rgba(0,0,0,.7), 0 0 40px color-mix(in srgb, var(--primary) 15%, transparent);
+}
+.about-head {
+  display: flex; align-items: center; gap: 14px; padding: 24px 26px 18px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 12%, var(--surface)), transparent);
+}
+.about-logo { width: 56px; height: 56px; flex: none; object-fit: contain; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--primary) 40%, transparent)); }
+.about-product { font-size: 20px; font-weight: 800; letter-spacing: 1px; color: var(--text); }
+.about-product-en { margin-top: 3px; font-size: 12px; letter-spacing: 3px; color: var(--primary); text-transform: uppercase; }
+.about-body { padding: 6px 26px 12px; }
+.about-row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 50%, transparent); font-size: 13px; }
+.about-row > span { color: var(--sub); flex: none; }
+.about-row > b { color: var(--text); font-weight: 600; text-align: right; }
+.about-link { color: var(--primary); text-decoration: none; border-bottom: 1px dashed color-mix(in srgb, var(--primary) 55%, transparent); }
+.about-link:hover { filter: brightness(1.2); }
+.about-section { margin: 18px 0 8px; }
+.about-section h3 { margin: 0 0 8px; font-size: 13px; color: var(--primary); letter-spacing: 1px; }
+.about-section h3::before { content: "▸ "; }
+.about-section p { margin: 0; color: var(--sub); line-height: 1.8; font-size: 13px; }
+.about-actions { display: flex; justify-content: flex-end; padding: 12px 26px 20px; border-top: 1px solid var(--border); }
 
 /* 开关 */
 .switch { position: relative; display: inline-block; width: 42px; height: 22px; flex: none; }

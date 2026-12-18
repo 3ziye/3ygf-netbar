@@ -26,7 +26,7 @@ import (
 	"netbar-common/httpx"
 )
 
-//go:embed web/index.html
+//go:embed web
 var webFiles embed.FS
 
 var (
@@ -119,6 +119,29 @@ func newMux() http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write(data)
+	})
+	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
+		data, err := webFiles.ReadFile("web/icons/favicon.ico")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "image/x-icon")
+		_, _ = w.Write(data)
+	})
+	mux.HandleFunc("GET /icons/{name}", func(w http.ResponseWriter, r *http.Request) {
+		name := r.PathValue("name")
+		data, err := webFiles.ReadFile("web/icons/" + name)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		if strings.HasSuffix(name, ".png") {
+			w.Header().Set("Content-Type", "image/png")
+		} else if strings.HasSuffix(name, ".ico") {
+			w.Header().Set("Content-Type", "image/x-icon")
+		}
 		_, _ = w.Write(data)
 	})
 	mux.HandleFunc("POST /api/verify", handleVerify)

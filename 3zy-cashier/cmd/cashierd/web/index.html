@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>3zy 收银台</title>
+<meta name="description" content="杭州三子叶科技有限公司（3ziye）网咖收银台 · https://3ziye.com">
+<meta name="theme-color" content="#2563eb">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<title>3ziye 三子叶科技 · 收银台</title>
 <style>
   :root { color-scheme: light; --primary:#2563eb; --bg:#f5f7fb; --card:#fff; --text:#1f2937; --muted:#6b7280; --line:#e5e7eb; }
   * { box-sizing:border-box; }
@@ -11,6 +17,9 @@
   header { background:var(--primary); color:#fff; padding:14px 22px; display:flex; justify-content:space-between; align-items:center; }
   header h1 { font-size:18px; margin:0; }
   header span { font-size:13px; opacity:.85; }
+  .hdr-right { display:flex; align-items:center; gap:14px; }
+  button.about-btn { background:rgba(255,255,255,.18); color:#fff; border:1px solid rgba(255,255,255,.45); border-radius:6px; padding:6px 12px; cursor:pointer; font-size:13px; }
+  button.about-btn:hover { background:rgba(255,255,255,.3); }
   main { max-width:1100px; margin:20px auto; padding:0 16px; }
   .grid { display:grid; grid-template-columns:190px 1fr; gap:16px; }
   nav { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:8px; height:max-content; }
@@ -29,10 +38,19 @@
   .hint { font-size:12px; color:var(--muted); margin:6px 0 14px; line-height:1.6; }
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th,td { text-align:left; padding:7px 9px; border-bottom:1px solid var(--line); }
+  .modal-mask { display:none; position:fixed; inset:0; background:rgba(15,23,42,.55); align-items:center; justify-content:center; padding:16px; z-index:50; }
+  .modal-mask.show { display:flex; }
+  .modal { background:var(--card); border-radius:12px; padding:22px 24px; max-width:520px; width:100%; box-shadow:0 12px 40px rgba(0,0,0,.25); }
+  .modal h2 { margin-bottom:12px; }
+  .modal dl { display:grid; grid-template-columns:72px 1fr; gap:8px 12px; font-size:14px; margin:0 0 14px; }
+  .modal dt { color:var(--muted); }
+  .modal dd { margin:0; }
+  .modal a { color:var(--primary); }
+  .modal .desc { font-size:13px; line-height:1.7; background:var(--bg); border-radius:8px; padding:12px; margin:0 0 16px; }
 </style>
 </head>
 <body>
-<header><h1>3zy 收银台</h1><span id="status">服务状态检查中…</span></header>
+<header><h1>3ziye 三子叶科技 · 收银台</h1><div class="hdr-right"><span id="status">服务状态检查中…</span><button id="about-btn" class="about-btn">关于 / 产品说明</button></div></header>
 <main>
 <div class="grid">
   <nav id="nav">
@@ -97,6 +115,19 @@
   </div>
 </div>
 </main>
+<div class="modal-mask" id="about-modal" role="dialog" aria-modal="true" aria-label="关于与产品说明">
+  <div class="modal">
+    <h2>关于 / 产品说明</h2>
+    <dl>
+      <dt>产品</dt><dd>网咖收银台（Cashier Console）/ 3ziye</dd>
+      <dt>版本</dt><dd>1.0.0</dd>
+      <dt>公司</dt><dd>杭州三子叶科技有限公司（3ziye）</dd>
+      <dt>官网</dt><dd><a href="https://3ziye.com" target="_blank" rel="noopener">https://3ziye.com</a></dd>
+    </dl>
+    <p class="desc">产品说明：实名核验、开卡/充值、上机/下机/换机、商品销售、会员与交易查询等。</p>
+    <div style="text-align:right"><button class="submit" id="about-close">关闭</button></div>
+  </div>
+</div>
 <script>
 const val = id => document.getElementById(id).value.trim();
 document.getElementById('nav').addEventListener('click', e => {
@@ -126,6 +157,11 @@ async function loadState() {
   } catch (err) { out.textContent = '请求失败: ' + err; }
 }
 fetch('/health').then(r => r.json()).then(d => document.getElementById('status').textContent = '服务正常 · portal=' + d.portal).catch(() => document.getElementById('status').textContent = '服务不可用');
+const aboutModal = document.getElementById('about-modal');
+document.getElementById('about-btn').addEventListener('click', () => aboutModal.classList.add('show'));
+document.getElementById('about-close').addEventListener('click', () => aboutModal.classList.remove('show'));
+aboutModal.addEventListener('click', e => { if (e.target === aboutModal) aboutModal.classList.remove('show'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') aboutModal.classList.remove('show'); });
 </script>
 </body>
 </html>

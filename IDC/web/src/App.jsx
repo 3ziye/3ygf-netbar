@@ -15,6 +15,7 @@ import LicenseManager from './modules/LicenseManager.jsx'
 import ReportsPanel from './modules/ReportsPanel.jsx'
 import OpsMonitor from './modules/OpsMonitor.jsx'
 import SystemPanel from './modules/SystemPanel.jsx'
+import About from './components/About.jsx'
 
 function ModIcon({ name }) {
   const map = {
@@ -30,6 +31,7 @@ export default function App() {
   const [active, setActive] = useState('dashboard')
   const [health, setHealth] = useState(null)
   const [username, setUsername] = useState('admin')
+  const [showAbout, setShowAbout] = useState(false)
 
   const loadHealth = useCallback(() => {
     getHealth().then(setHealth).catch(() => setHealth(null))
@@ -95,10 +97,10 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar-nav">
         <div className="brand">
-          <div className="brand-logo">IDC</div>
+          <div className="brand-logo"><img src="/icons/favicon-32x32.png" alt="3ziye" /></div>
           <div>
-            <div className="brand-name">网吧资源管理</div>
-            <div className="brand-sub">配置中心</div>
+            <div className="brand-name">三子叶科技</div>
+            <div className="brand-sub">3ziye · IDC Console</div>
           </div>
         </div>
         <nav>
@@ -108,6 +110,10 @@ export default function App() {
               <span>{m.label}</span>
             </button>
           ))}
+          <button className="nav-item" onClick={() => setShowAbout(true)} title="关于 3ziye 三子叶科技">
+            <span className="nav-icon">ⓘ</span>
+            <span>关于</span>
+          </button>
         </nav>
         <div className="nav-foot">
           <span className={'status-dot ' + (health ? 'on' : 'off')} />
@@ -128,6 +134,7 @@ export default function App() {
         </header>
         <div className="content">{content}</div>
       </main>
+      {showAbout && <About onClose={() => setShowAbout(false)} />}
     </div>
   )
 }

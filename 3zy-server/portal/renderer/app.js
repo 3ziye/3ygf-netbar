@@ -177,7 +177,27 @@ async function maybeSnapshot() {
   await DASH.snapshotReady(state.cfg.snapshot);
 }
 
+// ---------- About / product info modal ----------
+function bindAbout() {
+  const modal = $('aboutModal');
+  const open = () => { modal.hidden = false; $('aboutClose').focus(); };
+  const close = () => { modal.hidden = true; $('infoBtn').focus(); };
+  $('infoBtn').addEventListener('click', open);
+  $('aboutClose').addEventListener('click', close);
+  $('aboutOk').addEventListener('click', close);
+  modal.addEventListener('click', (e) => { if (e.target === modal) close(); });
+  const site = $('siteLink');
+  if (site) site.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (DASH.openExternal) DASH.openExternal(site.href);
+  });
+}
+
 function bindEvents() {
+  bindAbout();
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !$('aboutModal').hidden) $('aboutClose').click();
+  });
   document.querySelectorAll('[data-win]').forEach((b) => b.addEventListener('click', () => {
     DASH.win(b.dataset.win).then((r) => {
       if (b.dataset.win === 'maximize' && r && r.maximized !== undefined) b.title = r.maximized ? '还原' : '最大化';

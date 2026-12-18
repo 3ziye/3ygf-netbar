@@ -179,8 +179,12 @@ CMDS=$($CURL "http://127.0.0.1:9103/api/commands?machine_id=A01")
 check "呼叫事件生成网管指令（call_staff）" "$([[ "$CMDS" == *call_staff* ]] && echo 1 || echo 0)"
 
 PATCH_ZIP="3zy-client/patcher/data/e2e-patch.zip"
-python -c "import zipfile; z=zipfile.ZipFile(r'$PATCH_ZIP','w'); z.writestr('e2e-patch/readme.txt','connectivity test'); z.close()"
-$CURL -H "X-Admin-Token: $ADMIN_TOKEN" -F "name=e2e 联通补丁" -F "version=$(date +%s)" -F "enabled=1" \
+PATCH_VER="e2e-$(date +%s)-$RANDOM"
+# 内容里嵌入唯一 version：保证每次 zip 的 hash 不同，否则 IDC 按 name+version+日期 派生同一 ID/hash，
+# patchd 的 IsApplied(id,hash) 会命中旧记录而跳过应用，patch_applied 事件永远不再产生（e2e 幂等缺陷）。
+python -c "import zipfile,sys; z=zipfile.ZipFile(r'$PATCH_ZIP','w'); z.writestr('e2e-patch/readme.txt','connectivity test '+sys.argv[1]); z.close()" "$PATCH_VER"
+# name 必须唯一：IDC 按 name 生成稳定资源 code，同名补丁重复上传会因 code 冲突被拒（400）。
+$CURL -H "X-Admin-Token: $ADMIN_TOKEN" -F "name=e2e 联通补丁 $PATCH_VER" -F "version=$PATCH_VER" -F "enabled=1" \
   -F "file=@$PATCH_ZIP" http://127.0.0.1:19000/api/patches > /dev/null
 sleep 6
 EVENTS=$($CURL "http://127.0.0.1:19001/api/agent/events")

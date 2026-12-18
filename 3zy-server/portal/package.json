@@ -1,7 +1,7 @@
 {
   "name": "netbar-dashboard",
   "version": "1.0.0",
-  "description": "3zy-server看板（Electron 版），聚合 portald / clientmgrd / layer3d 状态",
+  "description": "3ziye 三子叶科技 · 网咖服务端管理看板（Electron 版），聚合 portald / clientmgrd / layer3d 状态",
   "main": "main.js",
   "private": true,
   "scripts": {

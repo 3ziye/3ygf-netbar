@@ -2,13 +2,14 @@
 // Three data sources: portald /api/connections (connection topology), clientmgrd /api/machines (clients), layer3d /health (layer3).
 // The main process handles concurrent HTTP fetching and snapshot aggregation; the renderer only displays. Any failed source only records an error without blocking the others.
 
-const { app, BrowserWindow, ipcMain, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, shell, nativeImage } = require('electron');
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
 
 const APP_DIR = __dirname;
+const ICON_PATH = path.join(APP_DIR, 'icons', 'favicon.ico');
 const DEFAULT = {
   portald: 'http://127.0.0.1:19001',
   clientmgr: 'http://127.0.0.1:9103',
@@ -49,6 +50,15 @@ function loadConfig() {
 const CFG = loadConfig();
 
 function log(msg) { console.log('[' + new Date().toISOString() + '] [Dashboard] ' + msg); }
+
+// http/https 白名单，防止 file/javascript 等协议被当作外链打开。
+function openExternalSafe(url) {
+  let u;
+  try { u = new URL(url); } catch (e) { return { ok: false, error: 'URL 无效' }; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, error: '仅允许 http/https 链接' };
+  shell.openExternal(u.href).catch((e) => log('打开外链失败: ' + e.message));
+  return { ok: true };
+}
 
 function fetchJSON(url, timeoutMs) {
   return new Promise((resolve) => {
@@ -112,6 +122,7 @@ function createWindow() {
     minWidth: 900, minHeight: 560,
     frame: false,
     backgroundColor: '#0b1120',
+    icon: nativeImage.createFromPath(ICON_PATH),
     show: false,
     webPreferences: {
       preload: path.join(APP_DIR, 'preload.js'),
@@ -121,6 +132,11 @@ function createWindow() {
     },
   });
   win.loadFile(path.join(APP_DIR, 'renderer', 'index.html'));
+  // 外链统一交给系统浏览器，仅放行 http/https（白名单）。
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    openExternalSafe(url);
+    return { action: 'deny' };
+  });
   win.once('ready-to-show', () => win.show());
   win.on('closed', () => { win = null; });
   if (CFG.debug) win.webContents.openDevTools({ mode: 'detach' });
@@ -150,6 +166,7 @@ ipcMain.handle('config', () => ({
   endpoints: { portald: CFG.portald, clientmgr: CFG.clientmgr, layer3d: CFG.layer3d },
 }));
 ipcMain.handle('refresh', () => pollOnce());
+ipcMain.handle('open-external', (_e, url) => openExternalSafe(url));
 ipcMain.handle('win', (_e, action) => {
   if (!win) return { ok: false };
   switch (action) {

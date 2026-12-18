@@ -22,9 +22,11 @@ button { cursor: pointer; font-family: inherit; }
   background: linear-gradient(180deg, #12203a, #0d1526); border-bottom: 1px solid var(--border);
   user-select: none; -webkit-app-region: drag;
 }
-.brand { display: flex; align-items: center; gap: 10px; padding: 0 16px; min-width: 240px; font-weight: 700; font-size: 13px; letter-spacing: 1px; }
-.mark { width: 14px; height: 14px; background: var(--cyan); clip-path: polygon(50% 0,100% 26%,100% 74%,50% 100%,0 74%,0 26%); box-shadow: 0 0 12px var(--cyan); }
+.brand { display: flex; align-items: center; gap: 10px; padding: 0 16px; min-width: 240px; font-weight: 700; font-size: 13px; letter-spacing: 1px; white-space: nowrap; }
+.brand-icon { width: 20px; height: 20px; image-rendering: auto; filter: drop-shadow(0 0 6px rgba(34,211,238,.45)); }
 .title-center { flex: 1; text-align: center; color: var(--sub); font-size: 12px; }
+.title-btn { height: 100%; padding: 0 14px; border: 0; background: transparent; color: var(--sub); font-size: 12px; -webkit-app-region: no-drag; }
+.title-btn.info:hover { color: var(--cyan); background: rgba(34,211,238,.12); }
 .win-controls { display: flex; height: 100%; -webkit-app-region: no-drag; }
 .win-btn { width: 46px; height: 100%; border: 0; background: transparent; position: relative; }
 .win-btn:hover { background: rgba(34,211,238,.2); }
@@ -89,3 +91,33 @@ button { cursor: pointer; font-family: inherit; }
 .topo-line.dashed { stroke-dasharray: 5 4; }
 .latency { fill: var(--sub); font-size: 11px; font-family: inherit; }
 .section-title { fill: var(--sub); font-size: 12px; font-family: inherit; letter-spacing: 1px; }
+
+/* 关于 / 产品说明 */
+.modal-overlay { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(3,7,18,.72); backdrop-filter: blur(2px); }
+.modal { width: min(620px, calc(100vw - 60px)); max-height: calc(100vh - 80px); display: flex; flex-direction: column; border: 1px solid #2a3b57; border-radius: 8px; background: var(--panel); box-shadow: 0 20px 60px rgba(0,0,0,.55); }
+.modal-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 46px; padding: 0 16px; border-bottom: 1px solid var(--border); background: linear-gradient(180deg, #16233a, #111b2e); }
+.modal-title { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; color: var(--text); letter-spacing: .5px; }
+.modal-title img { width: 20px; height: 20px; }
+.modal-close { width: 28px; height: 28px; border: 0; background: transparent; color: var(--sub); font-size: 21px; line-height: 1; border-radius: 4px; }
+.modal-close:hover { background: rgba(239,68,68,.18); color: var(--red); }
+.modal-body { padding: 18px 22px; overflow-y: auto; }
+.modal-body::-webkit-scrollbar { width: 8px; }
+.modal-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+.about-hero { display: flex; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+.about-logo { width: 64px; height: 64px; object-fit: contain; border-radius: 10px; background: var(--panel-hi); }
+.about-product { font-size: 19px; font-weight: 800; color: var(--text); letter-spacing: .5px; }
+.about-product-en { margin-top: 3px; font-size: 13px; color: var(--cyan); letter-spacing: .5px; }
+.about-version { margin-top: 6px; font-size: 11px; color: var(--sub); }
+.about-list { margin: 16px 0; display: grid; gap: 8px; }
+.about-list > div { display: flex; gap: 12px; font-size: 13px; }
+.about-list dt { width: 74px; flex: 0 0 74px; color: var(--sub); }
+.about-list dd { margin: 0; color: var(--text); }
+.about-list a { color: var(--cyan); text-decoration: none; border-bottom: 1px dashed rgba(34,211,238,.5); }
+.about-list a:hover { color: #67e8f9; }
+.about-section h3 { margin: 0 0 8px; font-size: 14px; color: var(--text); }
+.about-section p { margin: 0 0 10px; font-size: 12px; line-height: 1.8; color: var(--sub); }
+.about-section ul { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.9; color: var(--sub); }
+.about-section b { color: var(--text); font-weight: 600; }
+.modal-foot { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 12px 22px; border-top: 1px solid var(--border); color: var(--sub); font-size: 11px; }
+.modal-ok { padding: 7px 20px; border: 1px solid var(--cyan); border-radius: 3px; background: rgba(34,211,238,.1); color: var(--cyan); font-size: 12px; }
+.modal-ok:hover { background: rgba(34,211,238,.2); }

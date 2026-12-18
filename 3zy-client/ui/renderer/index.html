@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
   <title>游戏菜单</title>
+  <link rel="icon" type="image/x-icon" href="../icons/favicon.ico" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -13,9 +15,12 @@
     <header class="titlebar" id="titlebar">
       <div class="titlebar-brand">
         <span class="brand-mark"></span>
-        <span class="brand-name" id="brandName">云海电竞</span>
+        <span class="brand-name" id="brandName">3ziye 三子叶科技</span>
       </div>
       <div class="titlebar-center" id="titleStatus">正在连接守护服务…</div>
+      <div class="titlebar-tools">
+        <button class="titlebar-info-btn" id="infoBtn" title="关于 / 产品说明" aria-label="关于 / 产品说明">ⓘ</button>
+      </div>
       <div class="win-controls" id="winControls">
         <button class="win-btn min" data-win="minimize" title="最小化" aria-label="最小化"></button>
         <button class="win-btn max" data-win="maximize" title="最大化/还原" aria-label="最大化"></button>
@@ -164,6 +169,33 @@
         </div>
         <div class="settings-actions">
           <button class="primary-btn" id="settingsDone">完成</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 关于 / 产品说明 -->
+    <div class="modal-mask" id="aboutMask" hidden>
+      <div class="about-dialog" role="dialog" aria-modal="true" aria-label="关于 / 产品说明">
+        <button class="detail-close" id="aboutClose" aria-label="关闭">×</button>
+        <div class="about-head">
+          <img class="about-logo" src="../icons/icon-source.png" alt="3ziye" />
+          <div class="about-head-text">
+            <div class="about-product">网咖顾客机客户端</div>
+            <div class="about-product-en">NetBar UI</div>
+          </div>
+        </div>
+        <div class="about-body">
+          <div class="about-row"><span>版本</span><b>1.0.0</b></div>
+          <div class="about-row"><span>公司</span><b>杭州三子叶科技有限公司</b></div>
+          <div class="about-row"><span>英文标识</span><b>3ziye</b></div>
+          <div class="about-row"><span>官网</span><b><a class="about-link" id="aboutSite" href="https://3ziye.com">https://3ziye.com</a></b></div>
+          <div class="about-section">
+            <h3>产品说明</h3>
+            <p>网咖顾客机客户端面向网吧上网顾客，提供游戏菜单浏览与一键启动、上机计时、余额与倒计时提醒、更新进度提示、呼叫网管与下单等服务，帮助顾客快速找到并启动游戏，实时掌握上机状态与账户信息。</p>
+          </div>
+        </div>
+        <div class="about-actions">
+          <button class="primary-btn" id="aboutDone">知道了</button>
         </div>
       </div>
     </div>

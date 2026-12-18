@@ -55,13 +55,14 @@ func Open(sqlitePath, mysqlDSN string) (*Store, error) {
 		d.Close()
 		return nil, err
 	}
-	// Seed demo machines on first start (skipped if any already exist).
-	if n := s.countMachines(); n == 0 {
-		for _, m := range []struct{ id, ip string }{{"A01", "10.0.0.11"}, {"A02", "10.0.0.12"}} {
-			_ = s.upsertMachine(m.id, m.ip)
-		}
-	}
+	// 客户机以机器名作为唯一 id，由心跳自动注册；清理历史演示机位号。
+	_ = s.removeDemoMachines()
 	return s, nil
+}
+
+func (s *Store) removeDemoMachines() error {
+	_, err := s.db.Exec(`DELETE FROM machines WHERE id IN ('A01','A02')`)
+	return err
 }
 
 func (s *Store) Mode() string { return s.driver }

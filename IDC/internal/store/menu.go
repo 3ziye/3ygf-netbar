@@ -108,8 +108,13 @@ func (s *Store) DeleteMenuNode(id string) error {
 	return nil
 }
 
-// EnsureDefaultMenu seeds demo data (one of each kind) when the menu tree is empty,
-// so the IDC frontend and clients work out of the box. It never overwrites data after the first save in production.
+// EnsureDefaultMenu seeds the 17yoo-style left menu when the menu tree is empty,
+// so the IDC frontend and clients work out of the box. It never overwrites data after the first save in production:
+// an existing database keeps its current menu until it is edited or reset manually (see docs/MENU-FORMAT.md).
+//
+// Shape: four fixed top-level entries (home / recent / hot / all). The first three are list nodes whose
+// ID carries the built-in view semantics; "all" is a group whose children drill down by game category.
+// No protocol changes are needed: every behavior is expressed with existing MenuNode fields.
 func (s *Store) EnsureDefaultMenu() error {
 	nodes, err := s.ListMenuNodes()
 	if err != nil {
@@ -118,16 +123,39 @@ func (s *Store) EnsureDefaultMenu() error {
 	if len(nodes) > 0 {
 		return nil
 	}
+	// The first four categories exist in the crawled games; role/strategy/sports are
+	// reserved for future crawled data and render empty until games use those categories.
+	cats := []struct{ id, label, icon string }{
+		{"all_action", "动作", "fire"},
+		{"all_shooter", "射击", "fire"},
+		{"all_puzzle", "益智", "star"},
+		{"all_casual", "休闲", "game"},
+		{"all_role", "角色", "game"},
+		{"all_strategy", "策略", "tool"},
+		{"all_sports", "体育", "star"},
+	}
 	defaults := []protocol.MenuNode{
-		// Kind 1: top-level group → submenu → game list (rank = per-category leaderboard)
-		{ID: "hot_games", Type: protocol.MenuGroup, Label: "热门游戏", Icon: "fire", SortOrder: 1, Enabled: true, Display: "rank"},
-		{ID: "hot_action", ParentID: "hot_games", Type: protocol.MenuList, Label: "动作", SortOrder: 1, Enabled: true, FilterCats: []string{"动作"}, Display: "rank"},
-		{ID: "hot_shooter", ParentID: "hot_games", Type: protocol.MenuList, Label: "射击", SortOrder: 2, Enabled: true, FilterCats: []string{"射击"}, Display: "rank"},
-		{ID: "hot_puzzle", ParentID: "hot_games", Type: protocol.MenuList, Label: "益智", SortOrder: 3, Enabled: true, FilterCats: []string{"益智"}, Display: "rank"},
-		// Kind 2: top-level game list (rank = per-category leaderboard)
-		{ID: "game_rank", Type: protocol.MenuList, Label: "游戏排行", Icon: "game", SortOrder: 2, Enabled: true, FilterCats: []string{"动作", "射击", "益智", "休闲"}, Display: "rank"},
-		// Kind 3: top-level web page
-		{ID: "web_games", Type: protocol.MenuWeb, Label: "网页游戏", Icon: "globe", SortOrder: 3, Enabled: true, Target: "https://www.4399.com", DisplayMode: "iframe"},
+		// 一级 1：首页 - 精选游戏（客户端按 id=home 取各分类头部游戏）
+		{ID: "home", Type: protocol.MenuList, Label: "首页", Icon: "home", SortOrder: 1, Enabled: true, Display: "grid"},
+		// 一级 2：最近玩过 - 本机点击历史（客户端按 id=recent 取 clicks 中 >0 的游戏）
+		{ID: "recent", Type: protocol.MenuList, Label: "最近玩过", Icon: "history", SortOrder: 2, Enabled: true, Display: "grid"},
+		// 一级 3：热门游戏 - 分类排行榜（filter_cats 限定为已有数据的分类，display=rank）
+		{ID: "hot", Type: protocol.MenuList, Label: "热门游戏", Icon: "fire", SortOrder: 3, Enabled: true, Display: "rank", FilterCats: []string{"动作", "射击", "益智", "休闲"}},
+		// 一级 4：游戏大全 - 分类下钻（children 为分类 list 节点，下方 submenu 展示）
+		{ID: "all", Type: protocol.MenuGroup, Label: "游戏大全", Icon: "grid", SortOrder: 4, Enabled: true, Display: "grid"},
+	}
+	for i, cat := range cats {
+		defaults = append(defaults, protocol.MenuNode{
+			ID:         cat.id,
+			ParentID:   "all",
+			Type:       protocol.MenuList,
+			Label:      cat.label,
+			Icon:       cat.icon,
+			SortOrder:  i + 1,
+			Enabled:    true,
+			FilterCats: []string{cat.label},
+			Display:    "grid",
+		})
 	}
 	for _, n := range defaults {
 		if err := s.SaveMenuNode(n); err != nil {

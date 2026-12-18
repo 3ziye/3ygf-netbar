@@ -92,6 +92,4 @@ A top-level menu can be "group → submenu → game list", "direct game list", o
 - Delivery chain: `GET /api/manifest` carries `menu_tree` → portald caches and merges into `bootstrap.menu_tree` → guardiand passes it through unchanged → the client renders by type.
 - The IDC admin UI's "Menu List" page supports graphical CRUD for all three kinds; demo menus are seeded on first startup (one of each kind), never overwriting existing data.
 
-## TODO
 
-统一待办见 [TODO.md](../TODO.md)；模块 README 不再保留 TODO 区块（2026-12-17 起）。

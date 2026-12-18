@@ -6,19 +6,26 @@ const $ = (id) => document.getElementById(id);
 const NET = window.netbar;
 const POLL_MS = 5000;
 
+// 默认 17yoo 明亮风：浅色背景 + 白卡片 + 橙红强调色。
 const DEFAULT_THEME = {
-  primary: '#22d3ee', accent: '#a855f7', background: '#070b16', surface: '#101a2e',
-  header: '#0d1526', sidebar: '#0b1220', text: '#e6f1ff', sub_text: '#8ba3c7',
-  border: '#1e3a5f', hot: '#f472b6',
+  primary: '#ff5a36', accent: '#ff9f2e', background: '#f5f6fa', surface: '#ffffff',
+  header: '#ffffff', sidebar: '#ffffff', text: '#2b2f38', sub_text: '#8a909c',
+  border: '#eceff4', hot: '#ff3b30',
 };
 
-// 皮肤预设：server=跟随服务端下发色值，其余覆盖 CSS 变量；选择持久化到本机 ui-config。
+// 服务端 layout.theme 只允许覆盖强调色类变量，背景/表面等结构色保持明亮不被改回深色。
+const ACCENT_KEYS = ['primary', 'accent', 'hot'];
+
+// 皮肤预设：server=跟随服务端下发色值，yiyoo=默认明亮风，其余为可选的深色皮肤。
+// 选择持久化到本机 ui-config。
 const SKINS = {
-  deepsea: { primary: '#22d3ee', accent: '#a855f7', background: '#070b16', surface: '#101a2e', header: '#0d1526', sidebar: '#0b1220', border: '#1e3a5f', hot: '#f472b6' },
-  violet: { primary: '#a855f7', accent: '#22d3ee', background: '#0b0716', surface: '#171029', header: '#120c22', sidebar: '#0e0a1c', border: '#3b2170', hot: '#f472b6' },
-  emerald: { primary: '#34d399', accent: '#22d3ee', background: '#04120e', surface: '#0c221b', header: '#081a14', sidebar: '#061610', border: '#17493a', hot: '#fbbf24' },
-  ember: { primary: '#fb7185', accent: '#fbbf24', background: '#140708', surface: '#241012', header: '#1b0a0c', sidebar: '#150809', border: '#5c2229', hot: '#f97316' },
-  amber: { primary: '#fbbf24', accent: '#f472b6', background: '#120d04', surface: '#221a0c', header: '#191206', sidebar: '#140e05', border: '#5c4713', hot: '#fb7185' },
+  yiyoo: { primary: '#ff5a36', accent: '#ff9f2e', background: '#f5f6fa', surface: '#ffffff', header: '#ffffff', sidebar: '#ffffff', text: '#2b2f38', sub_text: '#8a909c', border: '#eceff4', hot: '#ff3b30' },
+  server: { primary: '#ff5a36', accent: '#ff9f2e', background: '#f5f6fa', surface: '#ffffff', header: '#ffffff', sidebar: '#ffffff', text: '#2b2f38', sub_text: '#8a909c', border: '#eceff4', hot: '#ff3b30' },
+  deepsea: { primary: '#22d3ee', accent: '#a855f7', background: '#070b16', surface: '#101a2e', header: '#0d1526', sidebar: '#0b1220', text: '#e6f1ff', sub_text: '#8ba3c7', border: '#1e3a5f', hot: '#f472b6' },
+  violet: { primary: '#a855f7', accent: '#22d3ee', background: '#0b0716', surface: '#171029', header: '#120c22', sidebar: '#0e0a1c', text: '#e6f1ff', sub_text: '#8ba3c7', border: '#3b2170', hot: '#f472b6' },
+  emerald: { primary: '#34d399', accent: '#22d3ee', background: '#04120e', surface: '#0c221b', header: '#081a14', sidebar: '#061610', text: '#e6f1ff', sub_text: '#8ba3c7', border: '#17493a', hot: '#fbbf24' },
+  ember: { primary: '#fb7185', accent: '#fbbf24', background: '#140708', surface: '#241012', header: '#1b0a0c', sidebar: '#150809', text: '#e6f1ff', sub_text: '#8ba3c7', border: '#5c2229', hot: '#f97316' },
+  amber: { primary: '#fbbf24', accent: '#f472b6', background: '#120d04', surface: '#221a0c', header: '#191206', sidebar: '#140e05', text: '#e6f1ff', sub_text: '#8ba3c7', border: '#5c4713', hot: '#fb7185' },
 };
 
 const state = {
@@ -34,6 +41,7 @@ const state = {
   alert: '',
   lastCmd: '',
   activeNodeID: '',   // 左侧唯一选中节点 ID
+  viewMode: '',       // 一级入口内建视图：home=精选 / recent=点击历史 / ''=按 filter_cats 正常过滤
   activeFilters: [],
   activeGameIDs: [],
   activeSubID: '',
@@ -46,8 +54,8 @@ const state = {
   lastStatus: '',
   snapshotPath: '',
   // 本机持久化配置（主进程 ui-config.json）：语言/皮肤/触屏/大字体/点击统计
-  uiConfig: { skin: 'server', touchMode: false, bigFont: false, clicks: {} },
-  session: null,      // 最近一次会话信息（配置面板/托盘展示）
+  uiConfig: { skin: 'yiyoo', touchMode: false, bigFont: false, clicks: {} },
+  session: null,      // 最近一次会话信息（仅托盘展示，界面不显示计费数据）
 };
 
 // ---------- 工具 ----------
@@ -57,6 +65,28 @@ function escapeHtml(s) {
 }
 function val(o, k, def) { return o && o[k] !== undefined && o[k] !== null && o[k] !== '' ? o[k] : def; }
 function arr(v) { return Array.isArray(v) ? v : []; }
+
+// 图片地址判定：本地代理 http(s) 与 data: 都算图片；glyph 名（fire/game/globe 等）不算。
+function isImageURL(s) {
+  return typeof s === 'string' && /^(https?:\/\/|data:)/i.test(s.trim());
+}
+
+// 渲染前统一游戏字段：图标保留原值，封面取图片图标或 screenshots[0]，其余字段规整后原样保留。
+function normalizeGame(item) {
+  const g = item || {};
+  const out = Object.assign({}, g);
+  const icon = val(g, 'icon', '');
+  const shots = arr(g.screenshots).filter(isImageURL);
+  out.icon = icon;
+  out.cover = isImageURL(icon) ? icon : (shots[0] || '');
+  out.screenshots = shots;
+  out.name = val(g, 'name', '');
+  out.category = val(g, 'category', '网吧游戏');
+  out.tags = arr(g.tags);
+  out.description = val(g, 'description', '');
+  out.launch_args = val(g, 'launch_args', '');
+  return out;
+}
 
 function toast(msg, isErr) {
   const stack = $('toastStack');
@@ -77,11 +107,25 @@ function setStatus(msg, warn) {
 }
 
 // ---------- 主题 ----------
+const WELCOME_DEFAULT = '欢迎光临，游戏愉快';
+
+// 欢迎语不展示任何计费/上下机信息，服务端若下发相关内容则回退到中性文案。
+function safeWelcome(text) {
+  const s = String(text == null ? '' : text).trim();
+  if (!s) return WELCOME_DEFAULT;
+  if (/(余额|剩余|时长|上机|下机|计费|充值|会员|账户|¥|元)/.test(s)) return WELCOME_DEFAULT;
+  return s;
+}
+
 function applyTheme(layout) {
-  const t = Object.assign({}, DEFAULT_THEME, (layout && layout.theme) || {});
-  // 皮肤预设覆盖服务端色值（server=跟随服务端）
+  // 基础为 17yoo 明亮风；皮肤预设可整体覆盖，服务端只覆盖强调色。
+  const t = Object.assign({}, DEFAULT_THEME);
   const skin = SKINS[state.uiConfig.skin];
   if (skin) Object.assign(t, skin);
+  const server = (layout && layout.theme) || {};
+  for (const k of ACCENT_KEYS) {
+    if (server[k] !== undefined && server[k] !== null && server[k] !== '') t[k] = server[k];
+  }
   const root = document.documentElement.style;
   root.setProperty('--primary', val(t, 'primary', DEFAULT_THEME.primary));
   root.setProperty('--accent', val(t, 'accent', DEFAULT_THEME.accent));
@@ -97,7 +141,7 @@ function applyTheme(layout) {
   const s = (layout && layout.search) || {};
   const f = (layout && layout.footer) || {};
   $('logo').textContent = val(h, 'logo', '游戏菜单');
-  $('welcome').textContent = val(h, 'welcome', '欢迎来到云海！请');
+  $('welcome').textContent = safeWelcome(val(h, 'welcome', WELCOME_DEFAULT));
   $('searchInput').placeholder = val(s, 'placeholder', '搜索游戏 / 软件');
   $('searchBtn').textContent = val(s, 'button', '搜 索');
   document.title = val(h, 'logo', '游戏菜单');
@@ -152,7 +196,7 @@ function buildItems(boot) {
     for (const k of Object.keys(m)) if (m[k] !== '' && m[k] != null) merged[k] = m[k];
     map.set(m.id, merged);
   }
-  return Array.from(map.values());
+  return Array.from(map.values()).map(normalizeGame);
 }
 
 function sortNodes(nodes) {
@@ -179,7 +223,7 @@ function renderSidebar() {
     const btn = document.createElement('button');
     btn.className = 'side-item' + (state.activeNodeID === link.id ? ' active' : '');
     btn.dataset.id = link.id;
-    btn.innerHTML = '<span class="side-icon">' + iconOf(link.icon) + '</span>' +
+    btn.innerHTML = '<span class="side-icon">' + sideIconHTML(link.icon) + '</span>' +
       '<span class="side-label">' + escapeHtml(link.label) + '</span>';
     btn.addEventListener('click', () => {
       if (link.node) onMenuNode(link.node);
@@ -199,14 +243,28 @@ const ICONS = {
   office: '<svg viewBox="0 0 16 16"><path d="M3.5 2h6l3 3v9h-9V2Z"/><path d="M9.5 2v3h3M5.5 8h5M5.5 10.5h5"/></svg>',
   media: '<svg viewBox="0 0 16 16"><rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M7 6.2 10.2 8 7 9.8V6.2Z"/></svg>',
   rank: '<svg viewBox="0 0 16 16"><path d="M5 2.5h6v3a3 3 0 0 1-6 0v-3Z"/><path d="M5 3.5H3a1.5 1.5 0 0 0 1.8 2.2M11 3.5h2a1.5 1.5 0 0 1-1.8 2.2M8 8.5v2.5M6 13.5h4"/></svg>',
+  home: '<svg viewBox="0 0 16 16"><path d="M2.2 7.4 8 2.4l5.8 5"/><path d="M4 7v6.2h8V7"/><path d="M6.4 13.2V9.4h3.2v3.8"/></svg>',
+  history: '<svg viewBox="0 0 16 16"><path d="M8 2.6a5.4 5.4 0 1 1-5.2 6.9"/><path d="M2.2 3.4v3.5h3.5"/><path d="M8 5v3.1l2.3 1.4"/></svg>',
+  grid: '<svg viewBox="0 0 16 16"><rect x="2.3" y="2.3" width="4.6" height="4.6" rx="1"/><rect x="9.1" y="2.3" width="4.6" height="4.6" rx="1"/><rect x="2.3" y="9.1" width="4.6" height="4.6" rx="1"/><rect x="9.1" y="9.1" width="4.6" height="4.6" rx="1"/></svg>',
 };
 function iconOf(name) {
   return ICONS[name] || ICONS.game;
 }
 
+// 菜单图标：图片地址走 <img>，加载失败回退内置 glyph；其余沿用 SVG glyph。
+function sideIconHTML(icon) {
+  if (isImageURL(icon)) {
+    return '<img class="side-icon-img" src="' + escapeHtml(icon) + '" alt="" ' +
+      'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'inline-flex\'" />' +
+      '<span class="side-icon-glyph" style="display:none">' + iconOf('game') + '</span>';
+  }
+  return iconOf(icon);
+}
+
 function onLegacyLink(link) {
   if (link.target) { openTarget(link.target); return; }
   state.activeNodeID = link.id;
+  state.viewMode = '';
   state.activeFilters = arr(link.filters);
   state.activeGameIDs = [];
   state.activeCategory = link.category || '';
@@ -219,6 +277,7 @@ function onLegacyLink(link) {
 // 三种形态：group（二级菜单+列表）/ list（直接列表）/ web（网页入口）
 function onMenuNode(node) {
   state.activeNodeID = node.id;
+  state.viewMode = '';
   state.activeFilters = [];
   state.activeGameIDs = [];
   state.activeSubID = '';
@@ -251,6 +310,10 @@ function onMenuNode(node) {
     default: // list
       state.activeFilters = arr(node.filter_cats);
       state.activeGameIDs = arr(node.game_ids);
+      // 一级入口的内建视图由固定 id 约定，无需新增协议字段：
+      // home=精选（按分类抽取头部游戏），recent=本机点击历史。
+      if (node.id === 'home') state.viewMode = 'home';
+      else if (node.id === 'recent') state.viewMode = 'recent';
       break;
   }
   renderSidebar(); renderSubmenu(); renderGrid();
@@ -258,17 +321,18 @@ function onMenuNode(node) {
 
 function onSubNode(node) {
   state.activeSubID = node.id;
+  state.viewMode = '';
   state.activeFilters = arr(node.filter_cats);
   state.activeGameIDs = arr(node.game_ids);
   if (node.display) state.display = node.display === 'rank' ? 'rank' : 'grid';
-  renderSubmenu(); renderGrid();
+  renderSidebar(); renderSubmenu(); renderGrid();
 }
 
 function renderSubmenu() {
   const bar = $('submenuBar');
   bar.innerHTML = '';
   if (!state.subLinks.length) return;
-  // 排行榜形态下提供“全部”入口，回到全部分类排行。
+  // 排行榜形态下提供 "全部" 入口，回到全部分类排行。
   if (state.display === 'rank' && state.subLinks.length > 1) {
     const all = document.createElement('button');
     all.className = 'sub-pill' + (state.activeSubID === '' ? ' active' : '');
@@ -293,9 +357,34 @@ function renderSubmenu() {
 }
 
 // ---------- 内容区 ----------
+// 首页精选（id=home）：按分类各取头部若干款，保证分类分布；跳过空名称的残缺抓取数据。
+const FEATURED_PER_CAT = 3;
+const FEATURED_LIMIT = 12;
+const RECENT_LIMIT = 12;
+
+function pickFeatured(list) {
+  const cats = [];
+  for (const e of list) {
+    if (e && e.name && !cats.includes(e.category)) cats.push(e.category);
+  }
+  const out = [];
+  for (const cat of cats) {
+    out.push(...rankSort(list.filter((e) => e && e.name && e.category === cat)).slice(0, FEATURED_PER_CAT));
+  }
+  return out.slice(0, FEATURED_LIMIT);
+}
+
+// 最近玩过（id=recent）：只取本机点击历史中 >0 的游戏，按次数降序。
+function pickRecent(list) {
+  const clicks = state.uiConfig.clicks || {};
+  return list.filter((e) => e && e.name && (clicks[e.id] || 0) > 0)
+    .sort((a, b) => (clicks[b.id] || 0) - (clicks[a.id] || 0))
+    .slice(0, RECENT_LIMIT);
+}
+
 function visibleItems() {
   const q = (state.query || state.activeKeyword || '').trim().toLowerCase();
-  return state.items.filter((e) => {
+  const list = state.items.filter((e) => {
     const cat = e.category || '网吧游戏';
     if (state.activeGameIDs.length) {
       if (!state.activeGameIDs.includes(e.id)) return false;
@@ -307,12 +396,15 @@ function visibleItems() {
     if (q && !String(e.name || '').toLowerCase().includes(q)) return false;
     return true;
   });
+  if (state.viewMode === 'home') return pickFeatured(list);
+  if (state.viewMode === 'recent') return pickRecent(list);
+  return list;
 }
 
 function coverHTML(item) {
-  const icon = item.icon || (arr(item.screenshots)[0]);
-  if (icon && /^https?:\/\//i.test(icon)) {
-    return '<img class="game-cover" src="' + escapeHtml(icon) + '" alt="" loading="lazy" ' +
+  const src = item.cover || (isImageURL(item.icon) ? item.icon : '') || (arr(item.screenshots)[0]);
+  if (isImageURL(src)) {
+    return '<img class="game-cover" src="' + escapeHtml(src) + '" alt="" loading="lazy" ' +
       'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'" />' +
       '<div class="game-cover-fallback" style="display:none">' + escapeHtml(String(item.name || '?')[0]) + '</div>';
   }
@@ -390,10 +482,14 @@ function renderRank(grid, list) {
       const row = document.createElement('div');
       row.className = 'rank-row' + (i < 3 ? ' top' : '');
       const tags = arr(item.tags).slice(0, 2).map((t) => '<span class="game-tag">' + escapeHtml(t) + '</span>').join('');
-      const icon = item.icon || (arr(item.screenshots)[0]);
-      const cover = (icon && /^https?:\/\//i.test(icon))
-        ? '<img class="rank-cover" src="' + escapeHtml(icon) + '" loading="lazy" onerror="this.style.visibility=\'hidden\'" />'
-        : '<div class="rank-cover rank-cover-fb">' + escapeHtml(String(item.name || '?')[0]) + '</div>';
+      const src = item.cover || (isImageURL(item.icon) ? item.icon : '') || (arr(item.screenshots)[0]);
+      const letter = escapeHtml(String(item.name || '?')[0]);
+      const cover = isImageURL(src)
+        ? '<span class="rank-cover-wrap">' +
+          '<span class="rank-cover rank-cover-fb">' + letter + '</span>' +
+          '<img class="rank-cover rank-cover-img" src="' + escapeHtml(src) + '" loading="lazy" ' +
+          'onerror="this.style.display=\'none\'" /></span>'
+        : '<div class="rank-cover rank-cover-fb">' + letter + '</div>';
       row.innerHTML = '<div class="rank-no r' + Math.min(i + 1, 4) + '">' + (i + 1) + '</div>' + cover +
         '<div class="rank-info"><div class="rank-name" title="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</div>' +
         (tags ? '<div class="game-tags">' + tags + '</div>' : '') + '</div>' +
@@ -422,14 +518,16 @@ function openDetail(item) {
   const tags = arr(item.tags).map((t) => '<span class="detail-tag">' + escapeHtml(t) + '</span>').join('');
   $('detailTags').innerHTML = tags || '<span style="color:var(--sub)">无</span>';
 
-  const shots = arr(item.screenshots).filter((s) => /^https?:\/\//i.test(s));
+  const shots = arr(item.screenshots).filter(isImageURL);
   $('detailShotsSection').hidden = shots.length === 0;
   $('detailShots').innerHTML = shots.map((s) =>
-    '<img class="detail-shot" src="' + escapeHtml(s) + '" alt="截图" loading="lazy" />').join('');
+    '<img class="detail-shot" src="' + escapeHtml(s) + '" alt="截图" loading="lazy" ' +
+    'onerror="this.style.display=\'none\'" />').join('');
 
-  const cover = item.icon || shots[0];
+  const cover = item.cover || (isImageURL(item.icon) ? item.icon : '') || shots[0];
   const coverEl = $('detailCover');
-  if (cover && /^https?:\/\//i.test(cover)) { coverEl.src = cover; coverEl.style.display = 'block'; }
+  coverEl.onerror = function () { this.style.display = 'none'; };
+  if (isImageURL(cover)) { coverEl.style.display = 'block'; coverEl.src = cover; }
   else coverEl.style.display = 'none';
 
   $('detailMask').hidden = false;
@@ -441,6 +539,7 @@ function closeDetail() { state.detailItem = null; $('detailMask').hidden = true;
 async function launchCurrent() {
   const item = state.detailItem;
   if (!item) return;
+  bumpClick(item.id); // 真正启动游戏时累加，供最近玩过视图与排行榜排序使用
   const isGame = item.source === 'game' || String(item.id).startsWith('game_');
   const path = isGame ? '/api/games/launch' : '/api/menu/launch';
   const body = isGame ? { game_id: item.id } : { entry_id: item.id };
@@ -508,7 +607,13 @@ async function poll() {
 }
 
 async function login() {
-  const r = await apiPost('/api/session/login', { machine_id: 'A01', account: 'guest' });
+  // 客户机唯一标识取守护进程的机器名，避免 UI 硬编码机位号导致身份不一致。
+  let machineID = '';
+  try {
+    const h = await apiGet('/health');
+    if (h && h.ok && h.data && h.data.machine_id) machineID = String(h.data.machine_id);
+  } catch (e) { logDebug('读取机器名失败，使用守护进程默认值'); }
+  const r = await apiPost('/api/session/login', { machine_id: machineID, account: 'guest' });
   if (r.ok) state.loggedIn = true;
   else logDebug('登录失败: ' + r.error);
 }
@@ -524,18 +629,8 @@ async function pollSession() {
   const timeText = s.status === 'active'
     ? String(Math.floor(remain / 60)).padStart(2, '0') + ':' + String(remain % 60).padStart(2, '0')
     : '--:--';
-  $('balanceVal').textContent = balanceText;
-  $('timeVal').textContent = timeText;
   const low = balance < 5 || (s.status === 'active' && remain < 300);
-  $('balanceChip').classList.toggle('warn', low);
-  $('timeChip').classList.toggle('warn', low);
-  // 配置面板会员信息
-  $('memberMachine').textContent = val(s, 'machine_id', '--');
-  $('memberAccount').textContent = val(s, 'account', '--');
-  $('memberBalance').textContent = balanceText;
-  $('memberTime').textContent = timeText;
-  $('memberStatus').textContent = s.status === 'active' ? '上机中' : (val(s, 'status', '--'));
-  // 系统托盘右键菜单同步计费与时长
+  // 系统托盘右键菜单仍需要计费与时长数据；界面本身不再展示这些信息。
   NET.trayUpdate && NET.trayUpdate({ balance: balanceText, time: timeText, low, account: val(s, 'account', '') });
 }
 
@@ -559,8 +654,7 @@ async function pollAlert() {
   const msg = (r.data && r.data.message) || '';
   if (msg && msg !== state.alert) { toast(msg, true); }
   state.alert = msg;
-  // 预警只在顶部余额/时间芯片上标红，不占用内容区
-  if (msg) { $('balanceChip').classList.add('warn'); $('timeChip').classList.add('warn'); }
+  // 预警仅以浮动提示呈现，不占用内容区，也不展示计费信息。
 }
 
 async function pollUpdates() {
@@ -577,22 +671,17 @@ function logDebug(msg) {
 // ---------- 截图模式 ----------
 async function maybeSnapshot() {
   if (!state.snapshotPath) return;
-  await new Promise((r) => setTimeout(r, 400));
+  // 快照需等异步封面图加载完（lazy loading），否则截到占位符。
+  await new Promise((r) => setTimeout(r, 2500));
   await NET.snapshotReady(state.snapshotPath);
 }
 
 // ---------- 配置面板 ----------
 function openSettings() {
   $('setLang').value = state.lang;
-  $('setSkin').value = state.uiConfig.skin || 'server';
+  $('setSkin').value = state.uiConfig.skin || 'yiyoo';
   $('setTouch').checked = !!state.uiConfig.touchMode;
   $('setBigFont').checked = !!state.uiConfig.bigFont;
-  if (state.session) {
-    $('memberMachine').textContent = val(state.session, 'machine_id', '--');
-    $('memberAccount').textContent = val(state.session, 'account', '--');
-    $('memberBalance').textContent = '¥' + Number(state.session.balance || 0).toFixed(2);
-    $('memberStatus').textContent = state.session.status === 'active' ? '上机中' : val(state.session, 'status', '--');
-  }
   $('settingsMask').hidden = false;
 }
 function closeSettings() { $('settingsMask').hidden = true; }
@@ -666,7 +755,7 @@ function bindEvents() {
     openTarget(val(item, 'game_url', val(item, 'target', '')));
   });
 
-  // 底部广告位点击（不含右侧计费区）
+  // 底部广告位点击
   $('footerAd').addEventListener('click', () => {
     const f = (state.layout && state.layout.footer) || {};
     if (f.target) openTarget(f.target);
@@ -687,7 +776,7 @@ async function main() {
   // 语言优先级：本机持久化 > 启动配置
   const ui = state.cfg.uiConfig || {};
   state.uiConfig = {
-    skin: ui.skin || 'server',
+    skin: ui.skin || 'yiyoo',
     touchMode: ui.touchMode !== undefined ? !!ui.touchMode : (navigator.maxTouchPoints > 0),
     bigFont: !!ui.bigFont,
     clicks: ui.clicks || {},

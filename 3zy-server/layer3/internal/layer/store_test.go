@@ -61,6 +61,46 @@ func TestProgressUpsertAndRead(t *testing.T) {
 	}
 }
 
+// TestResetFailed verifies failed progress rows return to pending with the error
+// cleared, either for one game or for all games.
+func TestResetFailed(t *testing.T) {
+	s := openTestStore(t)
+	old := "2000-01-01T00:00:00Z"
+	for _, p := range []Progress{
+		{GameID: "g1", Status: "failed", Error: "boom1", UpdatedAt: old},
+		{GameID: "g2", Status: "failed", Error: "boom2", UpdatedAt: old},
+		{GameID: "g3", Status: "done", UpdatedAt: old},
+	} {
+		if err := s.SaveProgress(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if n, err := s.ResetFailed("g1"); err != nil || n != 1 {
+		t.Fatalf("reset g1 = %d, %v", n, err)
+	}
+	g1, err := s.GetProgress("g1")
+	if err != nil || g1.Status != "pending" || g1.Error != "" || g1.UpdatedAt == old {
+		t.Fatalf("g1 was not reset: %+v %v", g1, err)
+	}
+	if g2, _ := s.GetProgress("g2"); g2.Status != "failed" || g2.Error != "boom2" {
+		t.Fatalf("other failed game must be untouched: %+v", g2)
+	}
+	if n, _ := s.ResetFailed("g3"); n != 0 {
+		t.Fatalf("resetting a non-failed game must be a no-op: %d", n)
+	}
+
+	if n, err := s.ResetFailed(""); err != nil || n != 1 {
+		t.Fatalf("reset all = %d, %v", n, err)
+	}
+	if g2, _ := s.GetProgress("g2"); g2.Status != "pending" || g2.Error != "" || g2.UpdatedAt == old {
+		t.Fatalf("g2 was not reset by reset-all: %+v", g2)
+	}
+	if n, _ := s.ResetFailed(""); n != 0 {
+		t.Fatalf("second reset-all must be a no-op: %d", n)
+	}
+}
+
 // TestChunkAndInstalledState verifies the hand-written composite-key chunk
 // upsert and the shared single-key installed upsert still behave as before.
 func TestChunkAndInstalledState(t *testing.T) {

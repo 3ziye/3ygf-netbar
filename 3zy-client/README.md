@@ -30,6 +30,4 @@ The front-desk cashier program is deployed separately and is not in this directo
 - **Config files (2026-12-07)**: all three programs support JSON config files (by default the same-named `.json` in the program's own directory, overridable with `-config`), with precedence: explicit command-line arguments > config file > defaults; `output/` includes a full set of config samples and a `README.md` describing each field, and all three programs have been verified to load them correctly.
 - End-to-end verification: auth 401 / bootstrap pass-through / login and heartbeat / whitelist allowed and non-whitelist 404 / real process launch and multi-instance blocking / `game_exit` event reaching portald / session recovery after daemon restart / event backlog and replay / patch application via two-node P2P / end-to-end pass-through and card display of resource codes.
 
-## TODO
 
-统一待办见 [TODO.md](../TODO.md)；模块 README 不再保留 TODO 区块（2026-12-17 起）。

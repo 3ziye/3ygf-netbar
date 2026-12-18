@@ -24,6 +24,12 @@ The IDC frontend and backend (Go + MySQL / Node.js) handle resource upload and m
 - Client: `3zy-client/ui` (Electron, launched via `npm start` or `electron.exe .`) only connects to `guardiand` in `guardian/` (`127.0.0.1:19100` + token); see `guardian/protocol.md` for the local protocol. The Go client programs output to `3zy-client/output/`, each with a matching JSON config file (config precedence: command line > config file > defaults).
 - Verified: the IDC frontend pages and static assets are served by the Go backend → 7 resource types uploaded → 7 synced on the first run → bootstrap aggregation and delivery → Chinese/English switching → file download → incremental update (0 downloads when nothing changed; 1 new item downloads only 1) → all 6 modules online with correctly aggregated data → stopping one module only degrades its own data to empty → guardian authentication / login / heartbeat / whitelist / commands / event reporting and offline catch-up.
 
+## Game Resource Crawler, Client Groups and Per-End Tests
+
+- **Crawler** `IDC/cmd/idcspider` fetches game resources from **4399** and **17yoo.cn** into the repo-root `data/` directory: `data/spider/<source>/games.json`, downloaded covers/icons under `data/spider/<source>/assets/`, and an `index.json` summary. Run `cd IDC && go run ./cmd/idcspider -source 4399,17yoo` to crawl (default: write to `data/` only). `./scripts/import-spider-data.sh` copies assets into IDC's `output/spider-assets/` and imports the games into `idcd` (idempotent by `code`). The game-resource schema (icon, name, tags, screenshots, description, launch args, etc.) is documented in `docs/GAME-RESOURCE-FORMAT.md`.
+- **Client groups** (portald + dashboard): each group owns a diskless system image and an ordered game list; a machine joins at most one group. The dashboard's "客户机分组" tab supports create/join/leave, drag-and-drop game ordering, and game search. On startup the customer UI requests `/api/bootstrap?machine_id=...` and receives only its group's games plus the diskless image; `/api/diskless/auth` returns the same image for the diskless boot. Program names are shown in Chinese/English from `docs/translations.json` (toggle in the topology header) — display only.
+- **Per-end tests** live in `tests/<endpoint>/{unit,e2e}.sh` for all 14 endpoints; `bash tests/run-all.sh` runs them all (CI-friendly: `ONLY=<name>`, `SKIP_UNREACHABLE=0`, `*_URL` env overrides). The dashboard topology is now a computer-style live view with per-end icons.
+
 ## Four Parts and Modules
 
 | Part | Directory | Role |

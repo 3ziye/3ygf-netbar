@@ -25,7 +25,7 @@ ui (Electron)  --127.0.0.1:19100/X-NetBar-Token-->  Go daemon  --HTTP/JSON-->  s
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/health` | Health check (no token required); returns version, session status, upstream connection status |
-| GET | `/api/bootstrap?lang=` | Resource bundle fetched and cached from `portald` (OEM / language / skins / game menu / update list / module status / **UI layout**), passed through unchanged with exactly the same structure as `portald` |
+| GET | `/api/bootstrap?lang=&machine_id=` | Resource bundle fetched and cached from `portald` (OEM / language / skins / game menu / update list / module status / **UI layout**), passed through unchanged with exactly the same structure as `portald`. `machine_id` is appended from the daemon's `-machine-id` flag; a machine in a client-machine group receives only that group's games/menu/categories plus a top-level `group` (`id`, `name`, `disk_image`), while an ungrouped machine receives the full catalog. The machine ID is part of the bootstrap cache key. |
 | POST | `/api/session/login` | Session login; params `machine_id`, `account`, `ticket` |
 | GET | `/api/session` | Current session: balance, remaining seconds, status, session ID |
 | POST | `/api/session/logout` | Logout and settle the session |

@@ -29,4 +29,6 @@ type BootResponse struct {
 	// IDCRevision is the manifest revision.
 	IDCRevision string           `json:"idc_revision"`
 	Modules     clients.Snapshot `json:"modules"`
+	// Group is the client machine's group (id/name/disk_image), set only for a grouped bootstrap.
+	Group map[string]any `json:"group,omitempty"`
 }

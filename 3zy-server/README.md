@@ -41,6 +41,4 @@ Unified deployment artifacts are under `output/`: the exes of 8 Go programs + th
 - All resources carry a stable `code` (e.g., `GAME-...`, `PATCH-...`), which is passed through by `portald`, `gamed`, and `layer3d` to ease cross-end communication; the internal `id` is still used for file/version addressing.
 - Single-machine status changes must go through a transaction to avoid duplicate sessions.
 
-## TODO
 
-统一待办见 [TODO.md](../TODO.md)；模块 README 不再保留 TODO 区块（2026-12-17 起）。

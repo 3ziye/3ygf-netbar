@@ -30,7 +30,7 @@ func main() {
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录 guardiand.json；配置文件只对未在命令行显式给出的参数生效）")
 	addr := flag.String("addr", "127.0.0.1:19100", "本地监听地址（必须为本机回环）")
 	portal := flag.String("portal", "http://127.0.0.1:19001", "门店portal地址")
-	machineID := flag.String("machine-id", "A01", "本机机位号")
+	machineID := flag.String("machine-id", "", "本机机位号（留空使用操作系统机器名）")
 	tokenFile := flag.String("token-file", defaultTokenFile(), "本地 token 文件路径")
 	dataDir := flag.String("data", "", "状态持久化目录（会话与事件队列落盘；留空则不持久化）")
 	gamesRoot := flag.String("games-root", "", "游戏本机安装根目录（留空则只做白名单校验，不拉起进程）")
@@ -46,8 +46,18 @@ func main() {
 	flag.Parse()
 	config.Load(*configPath, "guardiand.json")
 
+	// 客户机以机器名为唯一 id；仅当命令行/配置显式指定机位号时覆盖。
+	mid := strings.TrimSpace(*machineID)
+	if mid == "" {
+		if h, err := os.Hostname(); err == nil && strings.TrimSpace(h) != "" {
+			mid = strings.TrimSpace(h)
+		} else {
+			mid = "A01"
+		}
+	}
+
 	o := options{
-		addr: *addr, portal: *portal, machineID: *machineID, tokenFile: *tokenFile,
+		addr: *addr, portal: *portal, machineID: mid, tokenFile: *tokenFile,
 		dataDir: *dataDir, gamesRoot: *gamesRoot, appsRoot: *appsRoot,
 		watchdogOn: *watchdogOn, watchInterval: *watchInterval,
 		watchMaxRestarts: *watchMaxRestarts, watchWindow: *watchWindow,

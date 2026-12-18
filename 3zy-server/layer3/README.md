@@ -35,6 +35,7 @@ This node's HTTP service:
 - `GET /health`: running status + all local game progress.
 - `GET /api/ping`: P2P self-description, returning `packages: ["<gameID>@<hash>", ...]`.
 - `GET /api/piece/{gameID}/{idx}?chunk=N`: slice chunk `idx` from this node's cached zip.
+- `POST /api/retry`: reset `failed` progress to `pending` and trigger an immediate async poll. No body / `{}` retries all failed games; `{"game_id":"<id>"}` retries just that game. Returns `{"ok":true,"retried":N}`.
 
 IDC APIs depended on:
 

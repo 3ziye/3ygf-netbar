@@ -6,10 +6,18 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"netbar-common/db"
 )
+
+// groupSeq guarantees unique group IDs even on platforms with coarse clocks.
+var groupSeq atomic.Int64
+
+// allGroupID is the fixed ID of the built-in "all games" group. Unlike groups
+// made by CreateGroup, it never changes, so bootstrap code can rely on it.
+const allGroupID = "all"
 
 const schema = `
 CREATE TABLE IF NOT EXISTS events (
@@ -36,6 +44,28 @@ CREATE TABLE IF NOT EXISTS alert_dispatches (
   alert_id   VARCHAR(64) NOT NULL,
   created_at VARCHAR(40) NOT NULL,
   PRIMARY KEY (machine_id, alert_id)
+);
+CREATE TABLE IF NOT EXISTS groups (
+  id          VARCHAR(64) PRIMARY KEY,
+  name        VARCHAR(128) NOT NULL,
+  disk_image  VARCHAR(255) NOT NULL DEFAULT '',
+  description VARCHAR(512) NOT NULL DEFAULT '',
+  created_at  VARCHAR(40) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS group_games (
+  group_id   VARCHAR(64) NOT NULL,
+  game_id    VARCHAR(64) NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (group_id, game_id)
+);
+CREATE TABLE IF NOT EXISTS group_members (
+  machine_id VARCHAR(64) PRIMARY KEY,
+  group_id   VARCHAR(64) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS games (
+  id       VARCHAR(64) PRIMARY KEY,
+  name     VARCHAR(255) NOT NULL DEFAULT '',
+  category VARCHAR(128) NOT NULL DEFAULT ''
 );
 `
 
@@ -300,6 +330,325 @@ func (s *Store) CommandStats() (map[string]any, error) {
 	stats["failed"] = byStatus["failed"]
 	stats["recent_failures"] = failures
 	return stats, rows.Err()
+}
+
+// GameInfo is an entry in the group game pool (mirrored from the IDC manifest).
+type GameInfo struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+}
+
+// UpsertGames refreshes the game pool used by GroupGamesForSearch. Both dialects
+// are supported through the shared upsert helper in netbar-common/db.
+func (s *Store) UpsertGames(games []GameInfo) error {
+	for _, g := range games {
+		if g.ID == "" {
+			continue
+		}
+		err := db.Upsert(s.db, s.driver, "games", "id", g.ID,
+			[]string{"name", "category"}, []any{g.Name, g.Category})
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// GroupGamesForSearch searches the game pool by id, name or category (up to 100 hits).
+// An empty query returns the first page of the whole pool.
+func (s *Store) GroupGamesForSearch(query string) ([]map[string]any, error) {
+	like := "%" + query + "%"
+	rows, err := s.db.Query(`SELECT id, name, category FROM games
+		WHERE name LIKE ? OR id LIKE ? OR category LIKE ? ORDER BY name, id LIMIT 100`, like, like, like)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []map[string]any{}
+	for rows.Next() {
+		var id, name, category string
+		if err := rows.Scan(&id, &name, &category); err != nil {
+			return nil, err
+		}
+		out = append(out, map[string]any{"id": id, "name": name, "category": category})
+	}
+	return out, rows.Err()
+}
+
+// CreateGroup creates a client-machine group and returns its row.
+func (s *Store) CreateGroup(name, diskImage, description string) (map[string]any, error) {
+	id := fmt.Sprintf("GRP-%d-%d", time.Now().UnixMilli(), groupSeq.Add(1))
+	createdAt := time.Now().Format(time.RFC3339)
+	_, err := s.db.Exec(`INSERT INTO groups (id, name, disk_image, description, created_at)
+		VALUES(?,?,?,?,?)`, id, name, diskImage, description, createdAt)
+	if err != nil {
+		return nil, err
+	}
+	return groupRow(id, name, diskImage, description, createdAt, 0, 0), nil
+}
+
+// EnsureDefaultGroup creates the built-in "all" group (every game + the default
+// diskless image) if it is missing, and seeds its game list. It is idempotent:
+// an existing group's metadata is left untouched so admin edits are preserved.
+func (s *Store) EnsureDefaultGroup(gameIDs []string) error {
+	createdAt := time.Now().Format(time.RFC3339)
+	var res sql.Result
+	var err error
+	if s.driver == "sqlite" {
+		res, err = s.db.Exec(`INSERT INTO groups (id, name, disk_image, description, created_at)
+			VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING`,
+			allGroupID, "全部游戏", "default", "默认分组，包含全部游戏", createdAt)
+	} else {
+		res, err = s.db.Exec(`INSERT IGNORE INTO groups (id, name, disk_image, description, created_at)
+			VALUES(?,?,?,?,?)`,
+			allGroupID, "全部游戏", "default", "默认分组，包含全部游戏", createdAt)
+	}
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return nil // group already exists: do not overwrite admin edits
+	}
+	return s.SetGroupGames(allGroupID, gameIDs)
+}
+
+// SyncAllGroupGames keeps the "all" group's game list equal to the full game
+// pool. The all group is system-managed (semantics: every game), so a full
+// refresh here is intentional; manual trimming of its games is not preserved.
+func (s *Store) SyncAllGroupGames(gameIDs []string) error {
+	var exists int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM groups WHERE id=?`, allGroupID).Scan(&exists); err != nil {
+		return err
+	}
+	if exists == 0 {
+		return nil // not created yet; EnsureDefaultGroup will create it
+	}
+	return s.SetGroupGames(allGroupID, gameIDs)
+}
+
+// UpdateGroup edits a group's name, diskless image and description.
+func (s *Store) UpdateGroup(id, name, diskImage, description string) error {
+	res, err := s.db.Exec(`UPDATE groups SET name=?, disk_image=?, description=? WHERE id=?`,
+		name, diskImage, description, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return fmt.Errorf("分组 %s 不存在", id)
+	}
+	return nil
+}
+
+// DeleteGroup removes a group together with its game assignments and members.
+// Child rows are deleted in one transaction because foreign-key cascades are not
+// guaranteed to be enabled on every deployment.
+func (s *Store) DeleteGroup(id string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var exists int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM groups WHERE id=?`, id).Scan(&exists); err != nil {
+		return err
+	}
+	if exists == 0 {
+		return fmt.Errorf("分组 %s 不存在", id)
+	}
+	if _, err := tx.Exec(`DELETE FROM group_games WHERE group_id=?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM group_members WHERE group_id=?`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM groups WHERE id=?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// Groups lists all groups with their game and member counts.
+func (s *Store) Groups() ([]map[string]any, error) {
+	rows, err := s.db.Query(`SELECT g.id, g.name, g.disk_image, g.description, g.created_at,
+		(SELECT COUNT(*) FROM group_games gg WHERE gg.group_id=g.id),
+		(SELECT COUNT(*) FROM group_members gm WHERE gm.group_id=g.id)
+		FROM groups g ORDER BY g.created_at, g.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []map[string]any{}
+	for rows.Next() {
+		var id, name, image, desc, created string
+		var gameCount, memberCount int
+		if err := rows.Scan(&id, &name, &image, &desc, &created, &gameCount, &memberCount); err != nil {
+			return nil, err
+		}
+		out = append(out, groupRow(id, name, image, desc, created, gameCount, memberCount))
+	}
+	return out, rows.Err()
+}
+
+// Group returns one group with its games (in display order) and member machine IDs.
+// It returns (nil, nil) when the group does not exist.
+func (s *Store) Group(id string) (map[string]any, error) {
+	return s.groupBy(`g.id=?`, id)
+}
+
+// MachineGroup returns the group a machine currently belongs to, including its
+// games. group_members.machine_id is a primary key, so a machine is in at most
+// one group. It returns (nil, nil) when the machine is not in any group.
+func (s *Store) MachineGroup(machineID string) (map[string]any, error) {
+	if machineID == "" {
+		return nil, nil
+	}
+	return s.groupBy(`gm.machine_id=?`, machineID)
+}
+
+// groupBy loads a group using either a group-id or a machine-id predicate, then
+// fills in the game and member lists.
+func (s *Store) groupBy(predicate string, arg string) (map[string]any, error) {
+	row := s.db.QueryRow(`SELECT g.id, g.name, g.disk_image, g.description, g.created_at,
+		(SELECT COUNT(*) FROM group_games gg WHERE gg.group_id=g.id),
+		(SELECT COUNT(*) FROM group_members gm WHERE gm.group_id=g.id)
+		FROM groups g LEFT JOIN group_members gm ON gm.group_id=g.id WHERE `+predicate, arg)
+	var id, name, image, desc, created string
+	var gameCount, memberCount int
+	if err := row.Scan(&id, &name, &image, &desc, &created, &gameCount, &memberCount); err != nil {
+		if err == sql.ErrNoRows {
+			return nil, nil
+		}
+		return nil, err
+	}
+	out := groupRow(id, name, image, desc, created, gameCount, memberCount)
+	games, err := s.groupGames(id)
+	if err != nil {
+		return nil, err
+	}
+	members, err := s.groupMembers(id)
+	if err != nil {
+		return nil, err
+	}
+	out["games"] = games
+	out["members"] = members
+	return out, nil
+}
+
+func (s *Store) groupGames(groupID string) ([]map[string]any, error) {
+	rows, err := s.db.Query(`SELECT gg.game_id, COALESCE(g.name,''), COALESCE(g.category,''), gg.sort_order
+		FROM group_games gg LEFT JOIN games g ON g.id=gg.game_id
+		WHERE gg.group_id=? ORDER BY gg.sort_order, gg.game_id`, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []map[string]any{}
+	for rows.Next() {
+		var id, name, category string
+		var order int
+		if err := rows.Scan(&id, &name, &category, &order); err != nil {
+			return nil, err
+		}
+		out = append(out, map[string]any{
+			"id": id, "name": name, "category": category, "sort_order": order,
+		})
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) groupMembers(groupID string) ([]string, error) {
+	rows, err := s.db.Query(`SELECT machine_id FROM group_members WHERE group_id=? ORDER BY machine_id`, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var machineID string
+		if err := rows.Scan(&machineID); err != nil {
+			return nil, err
+		}
+		out = append(out, machineID)
+	}
+	return out, rows.Err()
+}
+
+// SetGroupGames replaces a group's game list in the given order (duplicates and
+// empty IDs are ignored). The swap is atomic.
+func (s *Store) SetGroupGames(groupID string, gameIDs []string) error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var exists int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM groups WHERE id=?`, groupID).Scan(&exists); err != nil {
+		return err
+	}
+	if exists == 0 {
+		return fmt.Errorf("分组 %s 不存在", groupID)
+	}
+	if _, err := tx.Exec(`DELETE FROM group_games WHERE group_id=?`, groupID); err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	order := 0
+	for _, id := range gameIDs {
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		if _, err := tx.Exec(`INSERT INTO group_games (group_id, game_id, sort_order) VALUES(?,?,?)`,
+			groupID, id, order); err != nil {
+			return err
+		}
+		order++
+	}
+	return tx.Commit()
+}
+
+// JoinGroup moves a machine into a group: the old membership is removed first,
+// so the machine_id primary key enforces "one machine, one group".
+func (s *Store) JoinGroup(machineID, groupID string) error {
+	if machineID == "" || groupID == "" {
+		return fmt.Errorf("machine_id 与 group_id 必填")
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var exists int
+	if err := tx.QueryRow(`SELECT COUNT(*) FROM groups WHERE id=?`, groupID).Scan(&exists); err != nil {
+		return err
+	}
+	if exists == 0 {
+		return fmt.Errorf("分组 %s 不存在", groupID)
+	}
+	if _, err := tx.Exec(`DELETE FROM group_members WHERE machine_id=?`, machineID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`INSERT INTO group_members (machine_id, group_id) VALUES(?,?)`,
+		machineID, groupID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// LeaveGroup removes a machine from whichever group it belongs to. It is
+// idempotent: leaving a machine that is not in a group is not an error.
+func (s *Store) LeaveGroup(machineID string) error {
+	_, err := s.db.Exec(`DELETE FROM group_members WHERE machine_id=?`, machineID)
+	return err
+}
+
+func groupRow(id, name, image, desc, created string, gameCount, memberCount int) map[string]any {
+	return map[string]any{
+		"id": id, "name": name, "disk_image": image, "description": desc,
+		"created_at": created, "game_count": gameCount, "member_count": memberCount,
+	}
 }
 
 func rawJSON(s string) any {

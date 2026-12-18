@@ -2,7 +2,7 @@
 // Three data sources: portald /api/connections (connection topology), clientmgrd /api/machines (clients), layer3d /health (layer3).
 // The main process handles concurrent HTTP fetching and snapshot aggregation; the renderer only displays. Any failed source only records an error without blocking the others.
 
-const { app, BrowserWindow, ipcMain, screen, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, shell, nativeImage, Tray, Menu, dialog } = require('electron');
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
@@ -42,6 +42,8 @@ function loadConfig() {
     width: Number(pick('width', f.width || 1200)),
     height: Number(pick('height', f.height || 760)),
     view: Number(pick('view', f.view || 0)),
+    bigscreen: Boolean(args.bigscreen || f.bigscreen || false),
+    gamesAll: Boolean(args['games-all'] || f.gamesAll || false),
     snapshot: args.snapshot || '',
     debug: Boolean(args.debug || f.debug || false),
   };
@@ -60,33 +62,75 @@ function openExternalSafe(url) {
   return { ok: true };
 }
 
-function fetchJSON(url, timeoutMs) {
+// 通用请求：支持 method / body，返回 {ok,status,data,error}。仅放行 http/https（白名单）。
+function requestJSON(method, url, body, timeoutMs) {
   return new Promise((resolve) => {
     let target;
-    try { target = new URL(url); } catch (e) { resolve({ ok: false, error: 'URL 无效: ' + e.message }); return; }
+    try { target = new URL(url); } catch (e) { resolve({ ok: false, status: 0, error: 'URL 无效: ' + e.message }); return; }
+    if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+      resolve({ ok: false, status: 0, error: '仅允许 http/https 请求' }); return;
+    }
     const mod = target.protocol === 'https:' ? https : http;
+    let payload = null;
+    if (body !== undefined && body !== null) {
+      try { payload = JSON.stringify(body); }
+      catch (e) { resolve({ ok: false, status: 0, error: '请求体序列化失败: ' + e.message }); return; }
+    }
+    const headers = {};
+    if (payload !== null) {
+      headers['Content-Type'] = 'application/json';
+      headers['Content-Length'] = Buffer.byteLength(payload);
+    }
     const req = mod.request({
       hostname: target.hostname,
       port: target.port || (target.protocol === 'https:' ? 443 : 80),
       path: target.pathname + target.search,
-      method: 'GET',
+      method: method || 'GET',
       timeout: timeoutMs || CFG.timeout,
+      headers,
       agent: false,
     }, (res) => {
       const chunks = [];
       res.on('data', (c) => chunks.push(c));
       res.on('end', () => {
         const raw = Buffer.concat(chunks).toString('utf8');
-        if (res.statusCode !== 200) { resolve({ ok: false, error: 'HTTP ' + res.statusCode }); return; }
-        try { resolve({ ok: true, data: JSON.parse(raw) }); }
-        catch (e) { resolve({ ok: false, error: '解析失败: ' + e.message }); }
+        const status = res.statusCode || 0;
+        let data = null;
+        try { data = raw ? JSON.parse(raw) : null; }
+        catch (e) { resolve({ ok: false, status, error: '解析失败: ' + e.message }); return; }
+        if (status < 200 || status >= 300) { resolve({ ok: false, status, data, error: 'HTTP ' + status }); return; }
+        resolve({ ok: true, status, data, error: '' });
       });
     });
     req.on('timeout', () => req.destroy(new Error('请求超时')));
-    req.on('error', (e) => resolve({ ok: false, error: e.message }));
+    req.on('error', (e) => resolve({ ok: false, status: 0, error: e.message }));
+    if (payload !== null) req.write(payload);
     req.end();
   });
 }
+
+// 轮询用的便捷封装（保持原有行为）。
+function fetchJSON(url, timeoutMs) {
+  return requestJSON('GET', url, null, timeoutMs);
+}
+
+// 程序名中英文显示的内置回退副本；唯一来源为 docs/translations.json。
+const BUILTIN_TRANSLATIONS = {
+  idc: { zh: '数据中心', en: 'IDC' },
+  disklessd: { zh: '无盘服务', en: 'disklessd' },
+  guardiand: { zh: '顾客机守护', en: 'guardiand' },
+  portald: { zh: '门户中心', en: 'portald' },
+  billingd: { zh: '计费服务', en: 'billingd' },
+  shopd: { zh: '商城服务', en: 'shopd' },
+  clientmgrd: { zh: '客户机管理', en: 'clientmgrd' },
+  gamed: { zh: '游戏服务', en: 'gamed' },
+  opsd: { zh: '运维服务', en: 'opsd' },
+  auditd: { zh: '审计服务', en: 'auditd' },
+  layer3d: { zh: '游戏分发', en: 'Game Distribution' },
+  patchd: { zh: '补丁服务', en: 'patchd' },
+  cashierd: { zh: '收银服务', en: 'cashierd' },
+  netbarui: { zh: '网咖客户端', en: 'NetBarUI' },
+};
 
 async function pollOnce() {
   const [conns, machines, layer] = await Promise.all([
@@ -113,6 +157,72 @@ async function pollOnce() {
 let win = null;
 let snapshotDone = false;
 let pollTimer = null;
+let tray = null;
+let lastSnapshot = null;
+let quitting = false;
+
+// 托盘整体状态：复用主进程已聚合的快照，不额外请求数据源。
+function statusText() {
+  const s = lastSnapshot || {};
+  const conns = s.conns || {};
+  const sum = conns.summary || {};
+  const eps = conns.endpoints || [];
+  const machines = s.machines || [];
+  const online = machines.filter((m) => m && m.status === 'online').length;
+  const progress = ((s.layer && s.layer.progress) || []);
+  const done = progress.filter((p) => p.status === 'done').length;
+  const failed = progress.filter((p) => p.status === 'failed').length;
+  const badEps = eps.filter((e) => e.status && e.status !== 'up');
+  const errs = [s.conns_err && ('portald: ' + s.conns_err), s.machines_err && ('clientmgrd: ' + s.machines_err), s.layer_err && ('layer3d: ' + s.layer_err)].filter(Boolean);
+  const stamp = s.updated_at ? new Date(s.updated_at).toLocaleString('zh-CN', { hour12: false }) : '-';
+  return [
+    '3ziye 服务端整体状态',
+    '更新时间：' + stamp,
+    '数据源：' + (errs.length ? ('异常 - ' + errs.join(' | ')) : '正常'),
+    '连接：' + (sum.online || 0) + ' / ' + (sum.total || 0) + '，请求 ' + (sum.requests || 0) + '，失败 ' + (sum.failures || 0),
+    '端点：' + (eps.length - badEps.length) + ' / ' + eps.length + ' 正常',
+    '客户机：' + online + ' / ' + machines.length + ' 在线',
+    '游戏分发：' + done + ' / ' + progress.length + ' 完成，' + failed + ' 失败',
+    '分发节点：' + ((s.layer && s.layer.node_id) || '-'),
+  ].join('\n');
+}
+
+function refreshTray() {
+  if (!tray) return;
+  // 菜单内容固定、状态实时读取；仅更新 tooltip，避免每 2 秒重建菜单导致闪烁。
+  tray.setToolTip(statusText().split('\n').slice(0, 7).join(' | '));
+}
+
+function buildTrayMenu() {
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: '显示 / 隐藏看板', click: () => { if (win && !win.isDestroyed()) win.isVisible() ? win.hide() : win.show(); } },
+    { label: '查看整体状态', click: () => {
+      dialog.showMessageBox({ type: 'info', title: '整体状态', message: statusText(), buttons: ['知道了'], noLink: true }).catch((e) => log('状态弹窗失败: ' + e.message));
+    } },
+    { label: '立即刷新', click: async () => { applySnapshot(await pollOnce()); } },
+    { type: 'separator' },
+    { label: '退出', click: () => { quitting = true; app.quit(); } },
+  ]));
+}
+
+function createTray() {
+  try {
+    tray = new Tray(nativeImage.createFromPath(ICON_PATH));
+    buildTrayMenu();
+    refreshTray();
+    tray.on('double-click', () => { if (win && !win.isDestroyed()) win.isVisible() ? win.hide() : win.show(); });
+    log('系统托盘已创建');
+  } catch (e) {
+    tray = null;
+    log('系统托盘不可用: ' + e.message);
+  }
+}
+
+function applySnapshot(s) {
+  lastSnapshot = s;
+  if (win && !win.isDestroyed()) win.webContents.send('snapshot', s);
+  refreshTray();
+}
 
 function createWindow() {
   const area = screen.getPrimaryDisplay().workAreaSize;
@@ -138,6 +248,8 @@ function createWindow() {
     return { action: 'deny' };
   });
   win.once('ready-to-show', () => win.show());
+  // 有托盘时关闭按钮仅隐藏窗口，托盘可再次唤出；快照模式仍由 snapshot-ready 强制退出。
+  win.on('close', (e) => { if (tray && !quitting) { e.preventDefault(); win.hide(); } });
   win.on('closed', () => { win = null; });
   if (CFG.debug) win.webContents.openDevTools({ mode: 'detach' });
   log('窗口已创建，数据源 portald=' + CFG.portald + ' clientmgr=' + CFG.clientmgr + ' layer3d=' + CFG.layer3d);
@@ -145,33 +257,78 @@ function createWindow() {
 
 app.whenReady().then(() => {
   createWindow();
-  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+  createTray();
+  app.on('activate', () => {
+    if (win && !win.isDestroyed()) win.show();
+    else if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
   pollOnce().then((snap) => {
-    pollTimer = setInterval(async () => {
-      const s = await pollOnce();
-      if (win && !win.isDestroyed()) win.webContents.send('snapshot', s);
-    }, Math.max(500, CFG.interval));
-    if (win && !win.isDestroyed()) win.webContents.send('snapshot', snap);
+    applySnapshot(snap);
+    pollTimer = setInterval(async () => applySnapshot(await pollOnce()), Math.max(500, CFG.interval));
   });
 });
 
 app.on('window-all-closed', () => {
   if (pollTimer) clearInterval(pollTimer);
-  if (process.platform !== 'darwin') app.quit();
+  if (tray || process.platform === 'darwin') return;
+  app.quit();
 });
+app.on('before-quit', () => { quitting = true; });
 
 ipcMain.handle('config', () => ({
   view: CFG.view,
+  bigscreen: CFG.bigscreen,
+  gamesAll: CFG.gamesAll,
   snapshot: CFG.snapshot,
   endpoints: { portald: CFG.portald, clientmgr: CFG.clientmgr, layer3d: CFG.layer3d },
 }));
-ipcMain.handle('refresh', () => pollOnce());
+ipcMain.handle('refresh', async () => { const s = await pollOnce(); applySnapshot(s); return s; });
+// 游戏分发重试：无 gameID 重试全部失败任务，有 gameID 仅重试该游戏。
+// 走 layer3d（默认 127.0.0.1:19220），与 config 暴露的 layer3d 地址保持一致。
+ipcMain.handle('layer-retry', async (_e, gameID) => {
+  const base = String(CFG.layer3d || DEFAULT.layer3d).replace(/\/$/, '');
+  const body = gameID ? { game_id: gameID } : {};
+  const r = await requestJSON('POST', base + '/api/retry', body, CFG.timeout);
+  if (r && r.ok) {
+    const data = r.data || {};
+    return { ok: true, retried: Number(data.retried || 0), error: '' };
+  }
+  return { ok: false, retried: 0, error: (r && r.error) || '重试请求失败' };
+});
+// 打开游戏目录：仅允许当前快照中 layer3d 回报的 install_dir，避免任意路径访问。
+ipcMain.handle('open-path', async (_e, target) => {
+  const p = String(target || '');
+  const allowed = (((lastSnapshot && lastSnapshot.layer && lastSnapshot.layer.progress) || []).some((x) => x.install_dir === p));
+  if (!p || !allowed) return { ok: false, error: '路径不在白名单内' };
+  try { await shell.showItemInFolder(p); return { ok: true }; }
+  catch (e) { return { ok: false, error: e.message }; }
+});
+// 渲染层通过 DASH.api(method, path, body) 调用 portald 上的分组等 API。
+ipcMain.handle('api', (_e, method, apiPath, body) => {
+  const p = String(apiPath == null ? '' : apiPath);
+  if (!p.startsWith('/') || p.includes('..')) return { ok: false, status: 0, error: '非法 API 路径' };
+  const url = CFG.portald.replace(/\/$/, '') + p;
+  return requestJSON(String(method || 'GET').toUpperCase(), url, body, CFG.timeout);
+});
+// 程序名中英文显示：优先读取 docs/translations.json，失败回退内置副本。
+ipcMain.handle('translations', () => {
+  const file = path.join(APP_DIR, '..', '..', 'docs', 'translations.json');
+  try {
+    if (fs.existsSync(file)) {
+      const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (data && typeof data === 'object' && !Array.isArray(data)) return data;
+    }
+  } catch (e) { log('翻译文件读取失败，使用内置副本: ' + e.message); }
+  return BUILTIN_TRANSLATIONS;
+});
 ipcMain.handle('open-external', (_e, url) => openExternalSafe(url));
 ipcMain.handle('win', (_e, action) => {
   if (!win) return { ok: false };
   switch (action) {
     case 'minimize': win.minimize(); return { ok: true };
     case 'maximize': win.isMaximized() ? win.restore() : win.maximize(); return { ok: true, maximized: win.isMaximized() };
+    case 'fullscreen': win.setFullScreen(true); return { ok: true };
+    case 'restore': win.setFullScreen(false); if (win.isMaximized()) win.restore(); return { ok: true };
     case 'close': win.close(); return { ok: true };
     case 'state': return { ok: true, maximized: win.isMaximized() };
     default: return { ok: false, error: '未知窗口操作: ' + action };

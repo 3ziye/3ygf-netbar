@@ -239,8 +239,69 @@ func toEntry(res protocol.Resource) MenuEntry {
 	}
 }
 
-// Boot builds the aggregate data for client startup.
+// GameRef describes a game available from IDC; it feeds portald's group game pool.
+type GameRef struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+}
+
+// GameCatalog returns all game packages delivered by IDC (the source of the group game pool).
+func (p *Portal) GameCatalog() []GameRef {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	out := []GameRef{}
+	if p.manifest == nil {
+		return out
+	}
+	for _, res := range p.manifest.Resources {
+		if res.Kind != protocol.KindGame {
+			continue
+		}
+		out = append(out, GameRef{ID: res.ID, Name: res.Name, Category: toEntry(res).Category})
+	}
+	return out
+}
+
+// Boot builds the aggregate data for client startup (full catalog, no group filter).
 func (p *Portal) Boot(lang string) BootResponse {
+	return p.buildBoot(lang)
+}
+
+// BootForGroup builds startup data restricted to a group's game IDs. The game,
+// menu and category lists follow the order of gameIDs (the group's sort order).
+func (p *Portal) BootForGroup(lang string, gameIDs []string, group map[string]any) BootResponse {
+	resp := p.buildBoot(lang)
+	order := make(map[string]int, len(gameIDs))
+	for i, id := range gameIDs {
+		if _, ok := order[id]; !ok {
+			order[id] = i
+		}
+	}
+	resp.Games = filterByOrder(resp.Games, order)
+	resp.Menu = filterByOrder(resp.Menu, order)
+	categories := map[string][]MenuEntry{}
+	for _, item := range resp.Menu {
+		categories[item.Category] = append(categories[item.Category], item)
+	}
+	resp.Categories = categories
+	resp.Group = group
+	return resp
+}
+
+func filterByOrder(entries []MenuEntry, order map[string]int) []MenuEntry {
+	out := make([]MenuEntry, 0, len(order))
+	for _, item := range entries {
+		if _, ok := order[item.ID]; ok {
+			out = append(out, item)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return order[out[i].ID] < order[out[j].ID] })
+	return out
+}
+
+// buildBoot does the actual aggregation; Boot and BootForGroup wrap it.
+func (p *Portal) buildBoot(lang string) BootResponse {
 	// Fetch backend snapshots concurrently first, without holding the cache lock, so slow calls do not block sync.
 	snapshot := p.modules.Snapshot()
 	p.mu.RLock()

@@ -12,8 +12,10 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"mime"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -129,6 +131,10 @@ func main() {
 	mux.HandleFunc("GET /api/ops/status", withAdmin(handleOpsStatus))
 	mux.HandleFunc("GET /api/ops/alerts", withAdmin(handleOpsAlerts))
 
+	// Locally downloaded spider images. Must be registered before the SPA
+	// fallback ("GET /") or it would swallow every /assets/... request.
+	mux.HandleFunc("GET /assets/{path...}", handleSpiderAsset)
+
 	// The Node.js frontend build is served by this process; a hint page is shown when it is not built.
 	mux.HandleFunc("GET /", handleWeb)
 
@@ -172,6 +178,33 @@ func withCORS(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// handleSpiderAsset serves the locally downloaded spider images from
+// output/spider-assets. Resource refs are "spider-assets/<source>/assets/...",
+// so /assets/spider-assets/17yoo/assets/... maps to
+// output/spider-assets/17yoo/assets/... (the leading ref prefix is dropped).
+// The wildcard is cleaned as an absolute path before joining so ".." cannot
+// escape the assets root, and Content-Type comes from the real file extension.
+func handleSpiderAsset(w http.ResponseWriter, r *http.Request) {
+	raw := strings.ReplaceAll(r.PathValue("path"), "\\", "/")
+	clean := path.Clean("/" + raw)
+	rel := strings.TrimPrefix(clean, "/")
+	rel = strings.TrimPrefix(rel, "spider-assets/")
+	if rel == "" || rel == "." {
+		http.NotFound(w, r)
+		return
+	}
+	full := filepath.Join("output", "spider-assets", filepath.FromSlash(rel))
+	info, err := os.Stat(full)
+	if err != nil || info.IsDir() {
+		http.NotFound(w, r)
+		return
+	}
+	if ct := mime.TypeByExtension(strings.ToLower(filepath.Ext(full))); ct != "" {
+		w.Header().Set("Content-Type", ct)
+	}
+	http.ServeFile(w, r, full)
 }
 
 // handleWeb serves the Node.js frontend build: static assets directly, all other paths fall back to index.html.

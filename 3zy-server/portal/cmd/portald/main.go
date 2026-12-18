@@ -28,6 +28,31 @@ import (
 // defaultBalance is the default starting balance (in yuan) for non-member walk-ins.
 const defaultBalance = 28.5
 
+// cacheGamePool mirrors IDC game resources into portald's store so the group
+// game-pool query stays available even when the IDC is temporarily unreachable.
+func cacheGamePool(st *store.Store, p *portal.Portal) {
+	refs := p.GameCatalog()
+	games := make([]store.GameInfo, 0, len(refs))
+	ids := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		games = append(games, store.GameInfo{ID: ref.ID, Name: ref.Name, Category: ref.Category})
+		ids = append(ids, ref.ID)
+	}
+	if err := st.UpsertGames(games); err != nil {
+		log.Printf("缓存分组游戏池失败: %v", err)
+		return
+	}
+	// After the first successful cache, create the built-in "all" group. On every
+	// later cache its game list is refreshed to the full pool: the all group is
+	// system-managed and always means "every game".
+	if err := st.EnsureDefaultGroup(ids); err != nil {
+		log.Printf("创建默认全部游戏分组失败: %v", err)
+	}
+	if err := st.SyncAllGroupGames(ids); err != nil {
+		log.Printf("刷新全部游戏分组失败: %v", err)
+	}
+}
+
 func main() {
 	addr := flag.String("addr", ":19001", "服务端监听地址")
 	idcURL := flag.String("idc", "http://127.0.0.1:19000", "IDC 地址")
@@ -97,6 +122,7 @@ func main() {
 	} else {
 		log.Printf("首次同步完成，新增/更新 %d 个资源", n)
 	}
+	cacheGamePool(st, p)
 	// Push IDC game resources to the game library (IDC → game library integration).
 	if n, err := p.SyncGamesToLibrary(); err == nil && n > 0 {
 		log.Printf("已向game同步 %d 个游戏条目", n)
@@ -109,8 +135,13 @@ func main() {
 		t := time.NewTicker(30 * time.Second)
 		defer t.Stop()
 		for range t.C {
-			if n, err := p.Sync(); err == nil && n > 0 {
-				log.Printf("增量同步 %d 个资源", n)
+			if n, err := p.Sync(); err == nil {
+				if n > 0 {
+					log.Printf("增量同步 %d 个资源", n)
+				}
+				// Refresh the group game pool on every successful sync, even when the
+				// manifest changed without new downloads (resources already cached).
+				cacheGamePool(st, p)
 				if gn, err := p.SyncGamesToLibrary(); err == nil && gn > 0 {
 					log.Printf("已向game同步 %d 个游戏条目", gn)
 				}
@@ -135,7 +166,193 @@ func main() {
 		if l == "" {
 			l = *lang
 		}
-		httpx.WriteJSON(w, 200, p.Boot(l))
+		// Rewrite relative image paths into absolute URLs under this portald host
+		// so browsers can fetch them through /api/assets. Launch fields (Target,
+		// GameURL) and the group filter logic are untouched.
+		writeBoot := func(resp portal.BootResponse) {
+			portal.RewriteBootAssets(&resp, r.Host)
+			httpx.WriteJSON(w, 200, resp)
+		}
+		machineID := r.URL.Query().Get("machine_id")
+		if machineID == "" {
+			writeBoot(p.Boot(l))
+			return
+		}
+		g, err := st.MachineGroup(machineID)
+		if err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		if g == nil {
+			// Not in any group: full catalog (backwards compatible).
+			writeBoot(p.Boot(l))
+			return
+		}
+		gameIDs := []string{}
+		if games, ok := g["games"].([]map[string]any); ok {
+			for _, item := range games {
+				if id, ok := item["id"].(string); ok {
+					gameIDs = append(gameIDs, id)
+				}
+			}
+		}
+		group := map[string]any{
+			"id": g["id"], "name": g["name"], "disk_image": g["disk_image"],
+		}
+		writeBoot(p.BootForGroup(l, gameIDs, group))
+	})
+	// Image proxy: /api/assets/<path> -> <idc>/assets/<path>. The browser cannot
+	// reach idcd directly, and <img> cannot carry auth headers, so portald fetches
+	// the image with the shared HTTP client and streams it back with the original
+	// Content-Type. A short Cache-Control keeps repeated icons cheap without a
+	// bounded in-memory cache.
+	mux.HandleFunc("GET /api/assets/", func(w http.ResponseWriter, r *http.Request) {
+		// EscapedPath preserves the browser's %XX encoding (e.g. Chinese dirs),
+		// so the upstream idcd request keeps the exact same escaped path.
+		rel := strings.TrimPrefix(r.URL.EscapedPath(), "/api/assets/")
+		if rel == "" {
+			http.NotFound(w, r)
+			return
+		}
+		upstream := strings.TrimRight(*idcURL, "/") + "/assets/" + rel
+		req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, upstream, nil)
+		if err != nil {
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
+			return
+		}
+		resp, err := p.HTTPClient().Do(req)
+		if err != nil {
+			httpx.WriteJSON(w, http.StatusBadGateway, map[string]any{"error": err.Error()})
+			return
+		}
+		defer resp.Body.Close()
+		if ct := resp.Header.Get("Content-Type"); ct != "" {
+			w.Header().Set("Content-Type", ct)
+		}
+		w.Header().Set("Cache-Control", "public, max-age=300")
+		w.WriteHeader(resp.StatusCode)
+		_, _ = io.Copy(w, resp.Body)
+	})
+	// Client-machine groups: one machine belongs to at most one group; the group
+	// decides which games are shown and which diskless image is booted.
+	mux.HandleFunc("GET /api/groups", func(w http.ResponseWriter, r *http.Request) {
+		groups, err := st.Groups()
+		if err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"groups": groups})
+	})
+	mux.HandleFunc("POST /api/groups", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Name        string `json:"name"`
+			DiskImage   string `json:"disk_image"`
+			Description string `json:"description"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" {
+			httpx.WriteJSON(w, 400, map[string]any{"ok": false, "error": "name 必填"})
+			return
+		}
+		g, err := st.CreateGroup(req.Name, req.DiskImage, req.Description)
+		if err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "group": g})
+	})
+	// Literal paths win over /api/groups/{id} in the Go 1.22 ServeMux.
+	mux.HandleFunc("GET /api/groups/games", func(w http.ResponseWriter, r *http.Request) {
+		games, err := st.GroupGamesForSearch(r.URL.Query().Get("query"))
+		if err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"games": games})
+	})
+	mux.HandleFunc("GET /api/groups/machine", func(w http.ResponseWriter, r *http.Request) {
+		g, err := st.MachineGroup(r.URL.Query().Get("machine_id"))
+		if err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"group": g})
+	})
+	mux.HandleFunc("GET /api/groups/{id}", func(w http.ResponseWriter, r *http.Request) {
+		g, err := st.Group(r.PathValue("id"))
+		if err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		if g == nil {
+			httpx.WriteJSON(w, 404, map[string]any{"error": "分组不存在"})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"group": g})
+	})
+	mux.HandleFunc("PUT /api/groups/{id}", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Name        string `json:"name"`
+			DiskImage   string `json:"disk_image"`
+			Description string `json:"description"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" {
+			httpx.WriteJSON(w, 400, map[string]any{"ok": false, "error": "name 必填"})
+			return
+		}
+		if err := st.UpdateGroup(r.PathValue("id"), req.Name, req.DiskImage, req.Description); err != nil {
+			httpx.WriteJSON(w, 404, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("DELETE /api/groups/{id}", func(w http.ResponseWriter, r *http.Request) {
+		if err := st.DeleteGroup(r.PathValue("id")); err != nil {
+			httpx.WriteJSON(w, 404, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("POST /api/groups/{id}/games", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			GameIDs []string `json:"game_ids"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			httpx.WriteJSON(w, 400, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		if err := st.SetGroupGames(r.PathValue("id"), req.GameIDs); err != nil {
+			httpx.WriteJSON(w, 404, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("POST /api/groups/{id}/join", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			MachineID string `json:"machine_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MachineID == "" {
+			httpx.WriteJSON(w, 400, map[string]any{"ok": false, "error": "machine_id 必填"})
+			return
+		}
+		if err := st.JoinGroup(req.MachineID, r.PathValue("id")); err != nil {
+			httpx.WriteJSON(w, 404, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
+	})
+	mux.HandleFunc("POST /api/groups/{id}/leave", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			MachineID string `json:"machine_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MachineID == "" {
+			httpx.WriteJSON(w, 400, map[string]any{"ok": false, "error": "machine_id 必填"})
+			return
+		}
+		if err := st.LeaveGroup(req.MachineID); err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
 	})
 	mux.HandleFunc("GET /api/modules", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 200, p.Modules())
@@ -188,7 +405,21 @@ func main() {
 			id = r.FormValue("machine_id")
 		}
 		// Demo version only validates the format; production should check billingd / the license service.
-		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "authorized": id != "", "machine_id": id})
+		out := map[string]any{"ok": true, "authorized": id != "", "machine_id": id}
+		if id != "" {
+			g, err := st.MachineGroup(id)
+			if err != nil {
+				httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+				return
+			}
+			if g != nil {
+				out["disk_image"] = g["disk_image"]
+				out["group"] = map[string]any{
+					"id": g["id"], "name": g["name"], "disk_image": g["disk_image"],
+				}
+			}
+		}
+		httpx.WriteJSON(w, 200, out)
 	})
 	mux.HandleFunc("POST /api/sync", func(w http.ResponseWriter, r *http.Request) {
 		n, err := p.Sync()
@@ -196,7 +427,8 @@ func main() {
 			httpx.WriteJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
-		// After syncing, push IDC game resources to the game library.
+		// Refresh the group game pool and push IDC resources to the game library.
+		cacheGamePool(st, p)
 		games, gerr := p.SyncGamesToLibrary()
 		if gerr != nil {
 			log.Printf("同步游戏库失败: %v", gerr)

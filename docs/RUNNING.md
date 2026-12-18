@@ -200,7 +200,7 @@ cd ../portal            && npm start              # Electron server dashboard: t
 
 For multiple stores/nodes, start another `layer3d`, change `-server-id`, `-addr`, `-data`, and `-db`, and point them at each other with `-peers http://其它节点:19220`; a node fetches game chunks from its peer first and falls back to IDC on failure.
 
-**Server dashboard (Electron, optional)**: in `3zy-server/portal/`, run `npm install --save-dev electron@45.6.1` once, then `npm start`. It aggregates the connection topology (IDC / diskless / customer-machine guardian / 6 modules, green for online and red for offline, with latency on the edges), the client machine list (seat / IP / online / heartbeat), layer3 P2P progress (chunk source IDC/P2P, progress bars), and a table of all service statuses. Data sources: portald `/api/connections` + clientmgrd `/api/machines` + layer3d `/health`, refreshed every 2 seconds, with four views switched by tabs at the top; `--snapshot x.png` takes a screenshot for verification and `--debug` opens DevTools.
+**Server dashboard (Electron, optional)**: in `3zy-server/portal/`, run `npm install --save-dev electron@45.6.1` once, then `npm start`. It aggregates the connection topology (IDC / diskless / customer-machine guardian / 6 modules, green for online and red for offline, with latency on the edges), the client machine list (seat / IP / online / heartbeat), game distribution progress (layer3d P2P, chunk source IDC/P2P, progress bars), client groups, and a table of all service statuses. The topology view also shows game update status and a big-screen mode that summarizes all five views. Data sources: portald `/api/connections` + clientmgrd `/api/machines` + layer3d `/health`, refreshed every 2 seconds, with five views switched by tabs at the top; `--snapshot x.png` takes a screenshot for verification and `--debug` opens DevTools. The system tray shows overall status on demand.
 
 All server programs and IDC store data in **SQLite** by default (`-db` sets the path; tables and demo data are created automatically on first start and survive restarts); passing `-dsn` (or IDC's `NETBAR_MYSQL_DSN`) switches seamlessly to **MySQL** (production mode). When an upgrade adds fields, the program automatically runs `ALTER TABLE ADD COLUMN`, so old databases do not need to be rebuilt.
 
@@ -330,10 +330,10 @@ To change the machine ID, games root, etc., just edit the corresponding JSON, fo
 ```
 
 - `guardiand.json`: `addr`/`portal`/`machine-id`/`token-file`/`data` (state persistence)/`games-root` (game install root)/`apps-root`/`watchdog` (watchdog toggle, on by default)/`watch-interval`/`watch-max-restarts`/`watch-window`/`watch-netbarui`/`watch-patchd`.
-- `NetBarUI.json`: `base` (guardian service address)/`token-file` (must match guardiand)/`log-file`.
+- `NetBarUI.json`: `base` (guardian service address)/`token-file` (must match guardiand)/`log-file` for the Electron customer UI (`3zy-client/ui/`).
 - `patchd.json`: `peer-addr`/`portal`/`peers` (P2P nodes on the same subnet)/`poll`/`data`/`db`/`dsn`/`node-id`.
 
-The UI only connects to the local guardian service, reads the same token file and sends the `X-NetBar-Token` header, and handles login, bootstrap fetch, balance and countdown (including alert turn-red), heartbeat, menu launches (game / common software / web page), update progress, calling the attendant / placing orders, and remote command polling; after a disconnection it automatically reconnects every 5 seconds. See `3zy-client/guardian/protocol.md` for the local protocol.
+The Electron UI only connects to the local guardian service, reads the same token file and sends the `X-NetBar-Token` header, and handles login, bootstrap fetch, heartbeat, menu launches (game / common software / web page), update progress, calling the attendant / placing orders, and remote command polling; after a disconnection it automatically reconnects every 5 seconds. Billing balance and remaining time are no longer shown in the UI — they live in the system tray, which is updated from the same session data. See `3zy-client/guardian/protocol.md` for the local protocol.
 
 `patchd` polls the patch config at the configured interval; for zip patches that are already effective but not yet applied, it downloads from a peer first and falls back to `portald` on failure (`/api/patches/config` and `/api/files/{zipID}` are proxied), verifies the SHA-256 hash, then extracts to `data/applied/<patchID>/`. `GET :19210/health` shows applied records and download-source stats.
 
@@ -349,7 +349,7 @@ cd 3zy-client/guardian && go build -o "../output/guardiand.exe" ./cmd/guardiand
 cd ../patcher && go build -o "../output/patchd.exe" ./cmd/patchd
 ```
 
-All outputs go to `3zy-client/output/` (single Go binaries: NetBarUI ~22MB, guardiand ~10MB, patchd ~17MB, with no external engine dependency).
+The Go daemon binaries (guardiand, patchd) go to `3zy-client/output/`. The customer UI is an Electron app in `3zy-client/ui/` (HTML/CSS/JS renderer, no Go/Ebitengine binary).
 
 > Font note: the UI loads from system fonts (preferring `simhei.ttf` / SimHei). SimHei does not include the half-width `¥` (U+00A5) or `⚠` (U+26A0), so the UI uses the full-width `￥` throughout and draws the warning and web icons as **custom vector graphics** to avoid rendering them as tofu boxes. For cross-platform distribution, an open-source Chinese font needs to be bundled, as noted in the TODO.
 

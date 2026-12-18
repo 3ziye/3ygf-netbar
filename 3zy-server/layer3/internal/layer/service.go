@@ -48,6 +48,7 @@ type Service struct {
 	gamesDir string // extraction/install directory
 	status   Status
 	started  time.Time
+	polling  bool // a PollOnce run (ticker or manual retry) is in flight
 }
 
 // New creates a layer3 node.
@@ -103,6 +104,24 @@ func (s *Service) Handler() http.Handler {
 	mux.HandleFunc("GET /api/ping", func(w http.ResponseWriter, r *http.Request) { httpx.WriteJSON(w, 200, s.peerInfo()) })
 	// P2P chunk service: ?chunk=chunk size, path /api/piece/{gameID}/{idx}
 	mux.HandleFunc("GET /api/piece/{gameID}/{idx}", s.handlePiece)
+	// Retry failed packages: reset them to pending and kick off an immediate poll.
+	// No body / {} retries every failed game; {"game_id":"xxx"} retries only that game.
+	mux.HandleFunc("POST /api/retry", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			GameID string `json:"game_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
+			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid JSON body"})
+			return
+		}
+		n, err := s.store.ResetFailed(req.GameID)
+		if err != nil {
+			httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		s.pollOnceGuarded(true) // never block the response on a poll
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "retried": n})
+	})
 	return mux
 }
 
@@ -195,9 +214,7 @@ func (s *Service) Run() error {
 	for {
 		select {
 		case <-pollT.C:
-			if err := s.PollOnce(); err != nil {
-				s.setErr(err.Error())
-			}
+			s.pollOnceGuarded(false)
 		case <-reportT.C:
 			if err := s.ReportOnce(); err != nil {
 				log.Printf("[layer3d] 上报进度失败: %v", err)
@@ -273,6 +290,35 @@ func (s *Service) PollOnce() error {
 		log.Printf("[layer3d] 游戏 %s v%s 同步完成", p.Name, p.Version)
 	}
 	return nil
+}
+
+// pollOnceGuarded starts PollOnce only when no other poll is in flight, so a
+// manual retry cannot overlap the periodic ticker. When async is true the poll
+// runs in a goroutine and the caller returns immediately.
+func (s *Service) pollOnceGuarded(async bool) bool {
+	s.mu.Lock()
+	if s.polling {
+		s.mu.Unlock()
+		return false
+	}
+	s.polling = true
+	s.mu.Unlock()
+	run := func() {
+		defer func() {
+			s.mu.Lock()
+			s.polling = false
+			s.mu.Unlock()
+		}()
+		if err := s.PollOnce(); err != nil {
+			s.setErr(err.Error())
+		}
+	}
+	if async {
+		go run()
+	} else {
+		run()
+	}
+	return true
 }
 
 // fetchConfig fetches the game package config manifest from IDC.

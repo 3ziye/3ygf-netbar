@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' http://127.0.0.1:* http://localhost:* https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
   <title>游戏菜单</title>
   <link rel="icon" type="image/x-icon" href="../icons/favicon.ico" />
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
@@ -31,7 +31,7 @@
     <!-- 顶部菜单 / 用户区 / 搜索 -->
     <section class="topbar" id="topbar">
       <div class="logo" id="logo">游戏菜单</div>
-      <div class="welcome" id="welcome">欢迎来到云海！请</div>
+      <div class="welcome" id="welcome">欢迎光临，游戏愉快</div>
       <div class="top-actions">
         <div class="search-wrap">
           <input class="search-input" id="searchInput" type="text" autocomplete="off" placeholder="搜索游戏 / 软件" />
@@ -64,21 +64,11 @@
       </section>
     </main>
 
-    <!-- 底部：广告位（缩小）+ 右下角计费状态栏 -->
+    <!-- 底部：广告位 -->
     <footer class="footer" id="footer">
       <div class="footer-ad" id="footerAd">
         <span class="footer-tag">推荐</span>
         <span class="footer-text" id="footerText"></span>
-      </div>
-      <div class="foot-billing" id="footBilling">
-        <div class="meta-chip" id="balanceChip" title="会员余额">
-          <span class="meta-label">余额</span>
-          <span class="meta-value" id="balanceVal">¥0.00</span>
-        </div>
-        <div class="meta-chip" id="timeChip" title="剩余上机时间">
-          <span class="meta-label">剩余</span>
-          <span class="meta-value" id="timeVal">--:--</span>
-        </div>
       </div>
     </footer>
 
@@ -125,7 +115,7 @@
       </div>
     </div>
 
-    <!-- 配置面板：语言 / 皮肤 / 触屏模式 / 会员信息 -->
+    <!-- 配置面板：语言 / 皮肤 / 触屏模式 / 大字体 -->
     <div class="modal-mask" id="settingsMask" hidden>
       <div class="settings-dialog" role="dialog" aria-modal="true" aria-label="配置">
         <button class="detail-close" id="settingsClose" aria-label="关闭">×</button>
@@ -141,6 +131,7 @@
           <div class="setting-row">
             <label for="setSkin">皮肤 / 主题</label>
             <select id="setSkin">
+              <option value="yiyoo" selected>易起游明亮风</option>
               <option value="server">跟随服务端</option>
               <option value="deepsea">深空青蓝</option>
               <option value="violet">紫罗兰</option>
@@ -156,15 +147,6 @@
           <div class="setting-row">
             <label for="setBigFont">大字体模式</label>
             <label class="switch"><input type="checkbox" id="setBigFont" /><span class="slider"></span></label>
-          </div>
-
-          <h3 class="settings-sub">会员信息</h3>
-          <div class="member-card" id="memberCard">
-            <div class="member-row"><span>机位</span><b id="memberMachine">--</b></div>
-            <div class="member-row"><span>账号</span><b id="memberAccount">--</b></div>
-            <div class="member-row"><span>余额</span><b id="memberBalance">--</b></div>
-            <div class="member-row"><span>剩余时长</span><b id="memberTime">--</b></div>
-            <div class="member-row"><span>状态</span><b id="memberStatus">--</b></div>
           </div>
         </div>
         <div class="settings-actions">
@@ -191,7 +173,7 @@
           <div class="about-row"><span>官网</span><b><a class="about-link" id="aboutSite" href="https://3ziye.com">https://3ziye.com</a></b></div>
           <div class="about-section">
             <h3>产品说明</h3>
-            <p>网咖顾客机客户端面向网吧上网顾客，提供游戏菜单浏览与一键启动、上机计时、余额与倒计时提醒、更新进度提示、呼叫网管与下单等服务，帮助顾客快速找到并启动游戏，实时掌握上机状态与账户信息。</p>
+            <p>网咖顾客机客户端面向上网顾客，提供游戏菜单浏览与一键启动、分类导航与排行榜、游戏详情与截图预览、更新进度提示、呼叫网管等服务，帮助顾客快速找到并启动喜欢的游戏。</p>
           </div>
         </div>
         <div class="about-actions">

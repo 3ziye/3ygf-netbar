@@ -153,6 +153,27 @@ func (s *Store) SaveProgress(p Progress) error {
 			p.Percent, p.Source, p.ChunkDone, p.ChunkTotal, p.Error, p.UpdatedAt, p.InstallDir})
 }
 
+// ResetFailed flips failed progress rows back to pending so the next poll retries
+// them, clearing the error. An empty gameID resets every failed row; otherwise
+// only that game is reset. It returns the number of rows changed.
+func (s *Store) ResetFailed(gameID string) (int, error) {
+	now := time.Now().UTC().Format(time.RFC3339)
+	var res sql.Result
+	var err error
+	if gameID == "" {
+		res, err = s.db.Exec(`UPDATE sync_progress SET status='pending', error='', updated_at=?
+			WHERE status='failed'`, now)
+	} else {
+		res, err = s.db.Exec(`UPDATE sync_progress SET status='pending', error='', updated_at=?
+			WHERE status='failed' AND game_id=?`, now, gameID)
+	}
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
+}
+
 // ChunkDone reports whether a chunk is downloaded (basis for resuming).
 func (s *Store) ChunkDone(gameID string, idx int) bool {
 	var done int

@@ -51,9 +51,10 @@ type Agent struct {
 	session   protocol.Session
 	games     map[string]protocol.GameItem
 	menu      map[string]protocol.MenuEntry
-	bootCache []byte
-	bootLang  string
-	lastBoot  time.Time
+	bootCache   []byte
+	bootLang    string
+	bootMachine string
+	lastBoot    time.Time
 	updates   []protocol.UpdateTask
 	commands  []protocol.Command
 	acked     map[string]bool
@@ -161,14 +162,17 @@ func (a *Agent) persistLocked() {
 // Bootstrap fetches the resource bundle from portald and refreshes the game whitelist; reuses the cache for 30 seconds.
 func (a *Agent) Bootstrap(lang string) ([]byte, error) {
 	a.mu.RLock()
-	if a.bootCache != nil && a.bootLang == lang && time.Since(a.lastBoot) < 30*time.Second {
+	if a.bootCache != nil && a.bootLang == lang && a.bootMachine == a.machineID && time.Since(a.lastBoot) < 30*time.Second {
 		cached := append([]byte(nil), a.bootCache...)
 		a.mu.RUnlock()
 		return cached, nil
 	}
 	a.mu.RUnlock()
 
-	target := fmt.Sprintf("%s/api/bootstrap?lang=%s", a.portal, url.QueryEscape(lang))
+	// The group (and therefore the game list) is keyed by machine_id, so include it
+	// in both the request and the cache identity.
+	target := fmt.Sprintf("%s/api/bootstrap?lang=%s&machine_id=%s",
+		a.portal, url.QueryEscape(lang), url.QueryEscape(a.machineID))
 	resp, err := a.client.Get(target)
 	if err != nil {
 		a.setPortalOK(false)
@@ -253,6 +257,7 @@ func (a *Agent) Bootstrap(lang string) ([]byte, error) {
 	a.updates = updates
 	a.bootCache = body
 	a.bootLang = lang
+	a.bootMachine = a.machineID
 	a.lastBoot = time.Now()
 	a.portalOK = true
 	a.mu.Unlock()

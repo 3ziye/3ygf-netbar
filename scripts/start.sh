@@ -5,7 +5,7 @@
 #     └─ 服务端 8 个 Go 程序（billingd/shopd/clientmgrd/gamed/opsd/auditd/layer3d + portald :19001）
 #          ├─ 收银端 cashierd :19300（经 portald 代理访问各业务模块）
 #          └─ 顾客机 Go 守护服务 guardiand :19100
-#               └─ 顾客机ui NetBarUI（Electron）
+#               └─ 顾客机 Electron UI（3zy-client/ui）
 #
 # 用法：
 #   bash scripts/start.sh          # 启动全部
@@ -49,6 +49,10 @@ stop_all
 sleep 1
 
 echo "==> 启动 IDC (:19000)"
+if [ ! -x "$ROOT/IDC/bin/idcd.exe" ]; then
+  echo "    idcd 未编译，自动构建..."
+  (cd "$ROOT/IDC" && go build -o bin/idcd.exe ./cmd/idcd) || { echo "    idcd 构建失败，终止"; exit 1; }
+fi
 (cd "$ROOT/IDC" && ./bin/idcd.exe -addr :19000 -db data/idcd.db > "$LOG/idcd.log" 2>&1 &)
 sleep 3
 
@@ -91,7 +95,7 @@ fi
 
 echo "==> 启动顾客机守护服务 guardiand (:19100)"
 (cd "$ROOT/3zy-client/guardian" && ./bin/guardiand.exe -addr 127.0.0.1:19100 \
-   -portal http://127.0.0.1:19001 -machine-id A01 -data data -games-root games -apps-root apps \
+   -portal http://127.0.0.1:19001 -data data -games-root games -apps-root apps \
    > "$LOG/guardiand.log" 2>&1 &)
 sleep 4
 
@@ -107,7 +111,7 @@ if [ -f "$ROOT/3zy-server/portal/node_modules/electron/dist/electron.exe" ]; the
 fi
 
 if [ "$NO_UI" = "0" ]; then
-  echo "==> 启动顾客机ui NetBarUI（Electron）"
+  echo "==> 启动顾客机 Electron UI（3zy-client/ui）"
   (cd "$ROOT/3zy-client/ui" && ./node_modules/electron/dist/electron.exe . > "$LOG/ui.log" 2>&1 &)
   sleep 3
 fi

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The single server entry point for client-machine UIs (the Ebitengine game menu). It is not a simple forwarding gateway but a client-facing "main UI service": it aggregates the game menu, balance, products, update progress, call-staff requests, and remote command acknowledgments into one interface layer.
+The single server entry point for client-machine UIs (the game menu). It is not a simple forwarding gateway but a client-facing "main UI service": it aggregates the game menu, balance, products, update progress, call-staff requests, and remote command acknowledgments into one interface layer.
 
 ## Technology
 

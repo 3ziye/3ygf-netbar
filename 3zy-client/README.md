@@ -6,7 +6,7 @@ A local program running on customer machines. An **Electron** UI handles what th
 
 ## Technology
 
-The daemon services are pure Go (standard library); the UI is **Electron** (finalized 2026-12-18, replacing the earlier Ebitengine approach; the Electron main process proxies HTTP to the daemon and the token never reaches the renderer). The UI and daemon communicate over HTTP/JSON + token on `127.0.0.1:19100` (see `guardian/protocol.md` for the protocol). Business data is written to MySQL via the store server; the local machine never connects to the database directly.
+The daemon services are pure Go (standard library); the UI is **Electron** (the Electron main process proxies HTTP to the daemon and the token never reaches the renderer). The UI and daemon communicate over HTTP/JSON + token on `127.0.0.1:19100` (see `guardian/protocol.md` for the protocol). Business data is written to MySQL via the store server; the local machine never connects to the database directly.
 
 ## Included Directories
 

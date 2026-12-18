@@ -321,7 +321,7 @@ guardiand.exe -service install   :: register an auto-start system service, "NetB
 guardiand.exe -service start     :: start the service (the Electron UI / patchd are then relaunched automatically by the watchdog; point -watch-netbarui at electron.exe and -watch-ui-dir at the ui directory)
 ```
 
-Once running as a service: guardiand runs with SYSTEM privileges (ordinary users cannot kill it); it watches over `NetBarUI.exe` in the same directory (if killed, it is relaunched on the current logged-in user's desktop and appears automatically after login) and `patchd.exe` (restarted automatically if killed, with logs in `logs/patchd.log`); if guardiand itself exits abnormally, the system restarts it; restarting any target more than 5 times within 10 minutes triggers an immediate local machine lock. Service-mode logs: `logs/guardiand-service.log`; watchdog status: `GET :19100/api/watchdog` (requires a token). To uninstall: `-service stop && -service uninstall`. Running in the foreground (for debugging) also enables the watchdog.
+Once running as a service: guardiand runs with SYSTEM privileges (ordinary users cannot kill it); it watches over the Electron UI (`../ui/node_modules/electron/dist/electron.exe`, working dir `../ui`; if killed, it is relaunched on the current logged-in user's desktop and appears automatically after login) and `patchd.exe` (restarted automatically if killed, with logs in `logs/patchd.log`); if guardiand itself exits abnormally, the system restarts it; restarting any target more than 5 times within 10 minutes triggers an immediate local machine lock. Service-mode logs: `logs/guardiand-service.log`; watchdog status: `GET :19100/api/watchdog` (requires a token). To uninstall: `-service stop && -service uninstall`. Running in the foreground (for debugging) also enables the watchdog.
 
 To change the machine ID, games root, etc., just edit the corresponding JSON, for example:
 
@@ -347,7 +347,6 @@ The UI only connects to the local guardian service, reads the same token file an
 OUT=3zy-client/output
 cd 3zy-client/guardian && go build -o "../output/guardiand.exe" ./cmd/guardiand
 cd ../patcher && go build -o "../output/patchd.exe" ./cmd/patchd
-cd ../ui && go build -o "../output/NetBarUI.exe" ./cmd/netbarui
 ```
 
 All outputs go to `3zy-client/output/` (single Go binaries: NetBarUI ~22MB, guardiand ~10MB, patchd ~17MB, with no external engine dependency).

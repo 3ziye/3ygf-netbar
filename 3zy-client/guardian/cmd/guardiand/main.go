@@ -40,7 +40,7 @@ func main() {
 	watchInterval := flag.Duration("watch-interval", 5*time.Second, "看门狗检查间隔")
 	watchMaxRestarts := flag.Int("watch-max-restarts", 5, "看门狗时间窗内最大重启次数，超过触发本地锁机并停止守护该程序")
 	watchWindow := flag.Duration("watch-window", 10*time.Minute, "看门狗重启计数时间窗")
-	watchNetBarUI := flag.String("watch-netbarui", "", "被守护的ui路径（Electron 版指向 electron.exe；留空取程序同目录 NetBarUI.exe/electron.exe；文件不存在则不守护）")
+	watchNetBarUI := flag.String("watch-netbarui", "", "被守护的ui路径（Electron 版默认自动探测 ../ui/node_modules/electron/dist/electron.exe；文件不存在则不守护）")
 	watchUIDir := flag.String("watch-ui-dir", "", "ui 目标的工作目录（Electron 版必须指向包含 main.js 的 ui 目录，否则找不到入口）")
 	watchPatchd := flag.String("watch-patchd", "", "被守护的patcher路径（留空取程序同目录 patchd.exe；文件不存在则不守护）")
 	flag.Parse()
@@ -144,13 +144,10 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			uiPath := o.watchNetBarUI
 			uiDir := o.watchUIDir
 			if uiPath == "" {
-				uiPath = filepath.Join(dir, "NetBarUI.exe")
-				if _, err := os.Stat(uiPath); err != nil {
-					// Electron UI（legacy NetBarUI.exe 不存在时）：找同目录约定位置 ../ui/node_modules/electron/dist/electron.exe
-					uiPath = filepath.Join(dir, "..", "ui", "node_modules", "electron", "dist", "electron.exe")
-					if uiDir == "" {
-						uiDir = filepath.Join(dir, "..", "ui")
-					}
+				// Electron UI：默认约定位置 ../ui/node_modules/electron/dist/electron.exe，工作目录 ../ui
+				uiPath = filepath.Join(dir, "..", "ui", "node_modules", "electron", "dist", "electron.exe")
+				if uiDir == "" {
+					uiDir = filepath.Join(dir, "..", "ui")
 				}
 			}
 			if _, err := os.Stat(uiPath); err == nil {

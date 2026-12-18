@@ -73,12 +73,11 @@ Clients: diskless boot -> billing client lock screen -> game menu/desktop -> cus
 
 ## 9. Technology Choices (Finalized)
 
-- Overall: both desktop clients and the server are primarily built with **Go**; the client's rich UI uses **Electron** (chosen 2026-12-18, replacing the earlier Ebitengine approach: mature UI stack, HTML/CSS/JS renderer, no custom drawing code); data uses **MySQL** only, with no other databases such as Redis/MongoDB/ES; game updates (three-tier distribution / P2P) use **Go**; the diskless system uses **C++**; gateways, surveillance, and auditing use mature off-the-shelf products with integration.
+- Overall: both desktop clients and the server are primarily built with **Go**; the client's rich UI uses **Electron** (mature UI stack, HTML/CSS/JS renderer); data uses **MySQL** only, with no other databases such as Redis/MongoDB/ES; game updates (three-tier distribution / P2P) use **Go**; the diskless system uses **C++**; gateways, surveillance, and auditing use mature off-the-shelf products with integration.
 
 ### 9.1 Client: How the Electron UI and Go Daemon Services Work Together
 
 - **Finalized approach**: the Electron UI and the Go daemon services are two separate processes communicating over HTTP/JSON on `127.0.0.1` (2-second timeout + token authentication). The UI handles the full-screen display, animations, and game menu; the daemon services handle heartbeats, billing state, process protection, and remote commands. Even if the UI is closed, the daemon can still lock or log off the machine, making fare-evasion prevention more reliable.
-- Historical approaches (abandoned): a standalone Godot UI process (requires 1.28 GB export templates and an extra engine runtime), GDExtension mixed-language builds, and a pure-Go Ebitengine UI (2026-12-04 to 2026-12-18, removed in favor of Electron) were all evaluated or tried.
 - UI logic is HTML/CSS/JS in the Electron renderer; the main process (Node.js) handles windows, tray, and HTTP proxying to guardiand; packaging uses electron-builder (pending).
 - Note: form-heavy admin screens stay on Go HTTP + front-end pages (the IDC web admin); the Electron UI is only for the customer machine.
 

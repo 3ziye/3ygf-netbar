@@ -50,7 +50,7 @@ sleep 3
 
 echo "==> 启动服务端 6 个业务模块"
 for spec in "billing|billingd" "shop|shopd" "clientmgr|clientmgrd" \
-            "game|gamed" "ops|opsd" "审计|auditd"; do
+            "game|gamed" "ops|opsd" "audit|auditd"; do
   dir="${spec%%|*}"; bin="${spec##*|}"
   if [ ! -x "$ROOT/3zy-server/$dir/bin/$bin.exe" ]; then
     echo "    跳过 $bin（未编译，先执行 go build -o bin/$bin.exe ./cmd/$bin）"
@@ -90,6 +90,12 @@ echo "==> 启动顾客机守护服务 guardiand (:19100)"
    -portal http://127.0.0.1:19001 -machine-id A01 -data data -games-root games -apps-root apps \
    > "$LOG/guardiand.log" 2>&1 &)
 sleep 4
+
+if [ -x "$ROOT/3zy-client/patcher/bin/patchd.exe" ]; then
+  echo "==> 启动补丁服务 patchd"
+  (cd "$ROOT/3zy-client/patcher" && ./bin/patchd.exe -portal http://127.0.0.1:19001 \
+     -poll 2s -db data/patchd.db > "$LOG/patchd.log" 2>&1 &)
+fi
 
 if [ "$NO_UI" = "0" ]; then
   echo "==> 启动顾客机ui NetBarUI"

@@ -590,10 +590,13 @@ function renderGroupDetail() {
       '<input id="grpImageInput" class="grp-input" value="' + esc(g.disk_image || 'default') + '" placeholder="例如 win10-x64.vhd" />' +
       '<button id="grpImageSave" class="btn-primary">保存</button></div>' +
     '<div class="section-head">游戏 <span class="hint" id="gameListHint">' +
-      (state.gameListShowAll ? '全部游戏去重 · 搜索 / 分页 · 点击加入' : '已加入 ' + (g.games || []).length + ' 款 · 来自左侧游戏树拖入 · 搜索 / 分页 / 排序') + '</span></div>' +
-    '<div class="grp-search-row"><input id="gameListSearch" class="grp-input" placeholder="搜索游戏名称 / 分类..." />' +
-      '<button id="gameListSearchBtn" class="btn-ghost">搜索</button>' +
-      '<button id="gameListAllBtn" class="btn-ghost">' + (state.gameListShowAll ? '仅看已加入' : '显示全部') + '</button></div>' +
+      (state.gameListShowAll ? '全部游戏去重 · 搜索 / 分页 · 点击加入' : '仅显示从左侧游戏树拖入的游戏') + '</span></div>' +
+    (state.gameListShowAll
+      ? '<div class="grp-search-row"><input id="gameListSearch" class="grp-input" placeholder="搜索游戏名称 / 分类..." />' +
+        '<button id="gameListSearchBtn" class="btn-ghost">搜索</button>' +
+        '<button id="gameListAllBtn" class="btn-ghost">仅看已拖入</button></div>'
+      : '<div class="grp-search-row"><span class="hint">已拖入 ' + (g.games || []).length + ' 款，全部游戏可在「显示全部」中查看</span>' +
+        '<button id="gameListAllBtn" class="btn-ghost">显示全部游戏</button></div>') +
     '<div id="gameListWrap"></div>' +
     '<p class="note">提示：一个客户机只能属于一个分组，加入新分组会自动从原分组移出。' +
       (isDefault ? '默认分组不可删除，镜像可编辑。' : '') + '</p>';
@@ -658,7 +661,7 @@ function renderGameList() {
   const hint = $('gameListHint');
   if (hint) hint.textContent = showAll
     ? '全部游戏去重 ' + games.length + ' 款 · 搜索 / 分页 · 点击加入'
-    : '已加入 ' + games.length + ' 款 · 来自左侧游戏树拖入 · 搜索 / 分页 / 排序';
+    : '仅显示从左侧游戏树拖入的游戏';
   bindGameListEvents();
 }
 

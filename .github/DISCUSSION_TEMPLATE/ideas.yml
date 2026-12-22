@@ -1,0 +1,45 @@
+title: "[创意] "
+labels: ["ideas"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎分享关于网咖软件套件的创意！这里适合还不太成熟的想法、功能灵感或场景设想。
+        讨论清楚后，可以在 Issues 里提交正式的功能需求，或直接参照 [CONTRIBUTING.md](https://github.com/3ziye/3ygf-netbar/blob/main/CONTRIBUTING.md) 提交 PR。
+  - type: textarea
+    id: idea
+    attributes:
+      label: 创意描述
+      description: 你想到了什么？它解决什么问题或带来什么体验？
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: 相关端 / 模块
+      options:
+        - IDC（idcd / 管理后台）
+        - 服务端（portald / billingd / clientmgrd / 看板）
+        - 游戏同步（layer3d）
+        - 无盘（disklessd）
+        - 顾客机（NetBarUI / guardiand / patchd）
+        - 收银台（cashierd / NetBarCashier）
+        - 打包 / 部署 / CI
+        - 整体
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景与场景
+      description: 在什么场景下需要它？现在是怎么做的？
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 其他思路
+      description: 是否有替代做法或参考实现？
+    validations:
+      required: false

@@ -6,6 +6,7 @@
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white)
 ![Platform](https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-amd64%20%7C%20arm64-4c6ef5)
 ![Version](https://img.shields.io/badge/version-0.1.0-orange)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 面向网咖、网吧与电竞场馆的一体化软件套件，Go 多模块单仓库（`go.work`，13 个模块）。覆盖 IDC 中心机房、门店服务端、游戏同步、无盘服务、顾客机与收银台全链路。
 
@@ -104,15 +105,18 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 
 `dist/` 不入库。完整参数（`TARGET_OS` / `GOARCH` / `DIST_DIR` / `SKIP_WEB` / `SKIP_INSTALLERS` / `NETBAR_CERT_FILE`）、产物结构与签名说明见 [docs/PACKAGING.md](docs/PACKAGING.md)。
 
-## CI（GitHub Actions）
+## CI 与自动化（`.github/`）
 
-工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 push `main`、PR 与手动触发时运行：
-
-| Job | 运行器 | 内容 |
+| 工作流 | 触发 | 内容 |
 | --- | --- | --- |
-| `test` | ubuntu-latest | `make test`；重建 `3zy-IDC/web/dist` 并校验与仓库内嵌前端一致 |
-| `cross` | ubuntu-latest | 矩阵 7 组：`windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}`，`SKIP_WEB=1 SKIP_INSTALLERS=1` 打包 Go 产物并上传 artifact `netbar-<os>-<arch>-go` |
-| `package` | windows-latest / ubuntu-latest / macos-latest | 原生打包完整产物（Go + Electron 便携/安装包 + 更新包 zip）：`netbar-windows-amd64`、`netbar-linux-amd64`、`netbar-darwin-arm64` |
+| [`ci.yml`](.github/workflows/ci.yml) | push `main`、PR、手动 | 持续集成总入口：调用 `test.yml` 与 `build.yml` |
+| [`test.yml`](.github/workflows/test.yml) | 被 `ci.yml` 调用 / 手动 | shell 脚本语法检查、`make test` 全部 Go 模块单元测试、重建 `3zy-IDC/web/dist` 并校验与仓库内嵌前端一致 |
+| [`build.yml`](.github/workflows/build.yml) | 被 `ci.yml` 调用 / 手动 | `cross` 矩阵 7 组（`windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}`，`SKIP_WEB=1 SKIP_INSTALLERS=1` 打包 Go 产物并上传 `netbar-<os>-<arch>-go`）；`package` 矩阵在 windows-latest / ubuntu-latest / macos-latest 原生打包完整产物（Go + Electron 便携/安装包 + 更新包 zip，artifact `netbar-<os>-<arch>`） |
+| [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签 / 手动 | 三平台原生打包并创建 GitHub Release，上传安装包、便携产物与按平台加后缀的更新包（`netbar-<target>-<version>-<os>-<arch>.zip`） |
+| [`deploy.yml`](.github/workflows/deploy.yml) | Release 发布 / 手动 | 下载发布产物中对应平台的更新包，上传到 IDC「特殊资源 → 更新包」并触发 `/api/sync`（需 Secrets：`IDC_URL`、`IDC_ADMIN_USER`、`IDC_ADMIN_PASS`，环境 `production`） |
+| [`security.yml`](.github/workflows/security.yml) | push `main`、PR、每周一、手动 | `govulncheck` 扫描全部 Go 模块、PR 依赖变更审查（dependency-review）、npm 生产依赖审计 |
+
+其他平台配置：`.github/actions/setup-env`（Go 版本取自 `go.work` + Node 22 的复合 Action）、`.github/dependabot.yml`（gomod / npm / github-actions 每周更新）、`.github/CODEOWNERS`、`.github/ISSUE_TEMPLATE/`（Bug / 功能需求 / 文档问题模板）、`.github/DISCUSSION_TEMPLATE/`（创意 / 问答模板）、`.github/PULL_REQUEST_TEMPLATE.md`。
 
 ## 上报体系
 
@@ -150,6 +154,16 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 - 通信：端到端 HTTP/JSON；`portald` 的 `/status` 页面实时展示连接拓扑与连接计数。
 - 资源编码：`<前缀>-<8 位可读字符>`（`GAME / APP / MOV / WEB / SKIN / I18N / OEM / THEME / LAYOUT / PATCH / CFG`），跨模块透传。
 - 无盘：PXE/iSCSI 与差分回写保留给独立驱动层（C++ / WDK）。
+
+## 参与贡献
+
+欢迎提交 Issue、参与 Discussions 或直接发起 Pull Request：
+
+- [CONTRIBUTING.md](CONTRIBUTING.md)：开发环境、常用命令、提交规范与代码约定
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)：贡献者行为准则
+- [SECURITY.md](SECURITY.md)：漏洞报告渠道与部署安全提示
+- [HISTORY.md](HISTORY.md)：项目里程碑；[AUTHORS](AUTHORS) / [CONTRIBUTORS](CONTRIBUTORS)：作者与贡献者
+- [LICENSE](LICENSE)：MIT License
 
 ## 风险与约束
 

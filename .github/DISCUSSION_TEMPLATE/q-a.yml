@@ -1,0 +1,54 @@
+title: "[问答] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        遇到使用、部署或配置问题时请在这里提问。提问前建议先查阅 [README](https://github.com/3ziye/3ygf-netbar#readme) 与 [docs/](https://github.com/3ziye/3ygf-netbar/tree/main/docs)（RUNNING、PACKAGING、REPORTING 等）。
+        贴日志或配置时请先去掉密码、密钥、令牌等敏感信息。
+  - type: dropdown
+    id: component
+    attributes:
+      label: 涉及端 / 模块
+      options:
+        - IDC（idcd / 管理后台）
+        - 服务端（portald / billingd / clientmgrd / 看板）
+        - 游戏同步（layer3d）
+        - 无盘（disklessd）
+        - 顾客机（NetBarUI / guardiand / patchd）
+        - 收银台（cashierd / NetBarCashier）
+        - 打包 / 部署 / CI
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      description: 操作系统与架构、版本（/health 的 version）
+      placeholder: "Windows 11 x64，v0.1.0"
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: 问题描述
+      description: 你遇到了什么现象？已经尝试过哪些操作？
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志 / 配置（已脱敏）
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认
+      options:
+        - label: 我已搜索过已有 Discussions 与 Issues
+          required: true
+        - label: 我已移除日志与配置中的敏感信息
+          required: true

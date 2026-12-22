@@ -1,0 +1,66 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  govulncheck:
+    name: Go 漏洞扫描
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.work
+          cache: true
+          cache-dependency-path: '**/go.sum'
+      - name: 安装 govulncheck
+        run: go install golang.org/x/vuln/cmd/govulncheck@latest
+      - name: 扫描全部模块
+        run: |
+          modules="3zy-IDC 3zy-server/common 3zy-server/portal 3zy-server/billing 3zy-server/clientmgr 3zy-client/guardian 3zy-client/patcher 3zy-cashier 3zy-layer3 3zy-diskless tools/idcspider tools/icongen tools/winres"
+          failed=0
+          for m in $modules; do
+            echo "==> $m"
+            (cd "$m" && govulncheck ./...) || failed=1
+          done
+          exit $failed
+
+  dependency-review:
+    name: 依赖变更审查
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
+  npm-audit:
+    name: 前端依赖审计
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-env
+      - name: npm audit（仅生产依赖）
+        run: |
+          for d in 3zy-IDC/web 3zy-client/ui 3zy-server/portal 3zy-cashier/ui; do
+            echo "==> $d"
+            (cd "$d" && npm audit --omit=dev --audit-level=high) || true
+          done

@@ -1,0 +1,101 @@
+name: Deploy
+
+# 将 Release 中的更新包（netbar-<target>-<version>-<platform>.zip）上传到 IDC「特殊资源 → 更新包」，
+# 由 portald 同步到各门店并按端自动升级（详见 docs/PACKAGING.md、docs/SPECIAL-RESOURCES.md）。
+# 需要在仓库 Secrets 中配置：IDC_URL（如 https://idc.example.com）、IDC_ADMIN_USER、IDC_ADMIN_PASS。
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 发布标签（如 v0.1.0）
+        required: true
+        type: string
+      platform:
+        description: 要部署的更新包平台
+        required: true
+        default: windows-amd64
+        type: choice
+        options: [windows-amd64, linux-amd64, darwin-arm64]
+      dry_run:
+        description: 仅列出将上传的更新包，不实际上传
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: 上传更新包到 IDC
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
+      PLATFORM: ${{ github.event_name == 'workflow_dispatch' && inputs.platform || 'windows-amd64' }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+      IDC_URL: ${{ secrets.IDC_URL }}
+      IDC_ADMIN_USER: ${{ secrets.IDC_ADMIN_USER }}
+      IDC_ADMIN_PASS: ${{ secrets.IDC_ADMIN_PASS }}
+    steps:
+      - name: 检查配置
+        run: |
+          if [ -z "$IDC_URL" ] || [ -z "$IDC_ADMIN_USER" ] || [ -z "$IDC_ADMIN_PASS" ]; then
+            echo "::error::缺少 Secrets：IDC_URL / IDC_ADMIN_USER / IDC_ADMIN_PASS"
+            exit 1
+          fi
+      - name: 下载 Release 中对应平台的更新包
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p assets
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "netbar-*-${PLATFORM}.zip" --dir assets --clobber
+          ls -la assets
+      - name: 上传到 IDC（解析 target 与 version）
+        run: |
+          set -euo pipefail
+          login=$(curl -sf -X POST -H 'Content-Type: application/json' \
+            -d "{\"username\":\"$IDC_ADMIN_USER\",\"password\":\"$IDC_ADMIN_PASS\"}" \
+            "$IDC_URL/api/login")
+          token=$(printf '%s' "$login" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+          count=0
+          for f in assets/netbar-*.zip; do
+            [ -f "$f" ] || { echo "::error::未找到 $PLATFORM 的更新包"; exit 1; }
+            base=$(basename "$f" .zip)          # netbar-<target>-<version>-<platform>
+            core=${base#netbar-}; core=${core%-$PLATFORM}
+            target=${core%%-*}
+            version=${core#*-}
+            case "$target" in
+              idc|server|layer3|diskless|client|cashier) ;;
+              *) echo "::warning::跳过未知目标 $base"; continue ;;
+            esac
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "dry-run: 将上传 $f（target=$target version=$version platform=$PLATFORM）到 $IDC_URL"
+              count=$((count+1))
+              continue
+            fi
+            echo "上传 $f（target=$target version=$version）"
+            curl -sf -X POST -H "X-Admin-Token: $token" \
+              -F "id=$target" -F "name=netbar $target $version" -F "target=$target" \
+              -F "version=$version" -F enabled=1 -F "file=@$f" \
+              "$IDC_URL/api/packages" > /dev/null
+            count=$((count+1))
+          done
+          echo "共处理 $count 个更新包"
+      - name: 触发 IDC 同步到服务端
+        if: ${{ env.DRY_RUN != 'true' }}
+        run: |
+          set -euo pipefail
+          login=$(curl -sf -X POST -H 'Content-Type: application/json' \
+            -d "{\"username\":\"$IDC_ADMIN_USER\",\"password\":\"$IDC_ADMIN_PASS\"}" \
+            "$IDC_URL/api/login")
+          token=$(printf '%s' "$login" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+          curl -sf -X POST -H "X-Admin-Token: $token" "$IDC_URL/api/sync"
+          echo "已触发 IDC /api/sync"

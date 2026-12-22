@@ -1,0 +1,28 @@
+name: Setup Go + Node
+description: 安装 Go（版本取自 go.work）与 Node.js 22，并启用 Go 模块与 npm 缓存
+inputs:
+  go-version-file:
+    description: Go 版本来源文件（go.mod / go.work）
+    required: false
+    default: go.work
+  node-version:
+    description: Node.js 版本
+    required: false
+    default: "22"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v5
+      with:
+        go-version-file: ${{ inputs.go-version-file }}
+        cache: true
+        cache-dependency-path: '**/go.sum'
+    - uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+        cache: npm
+        cache-dependency-path: |
+          3zy-IDC/web/package-lock.json
+          3zy-client/ui/package-lock.json
+          3zy-server/portal/package-lock.json
+          3zy-cashier/ui/package-lock.json

@@ -183,11 +183,16 @@ curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
 | macOS x64（`darwin/amd64`） | ✅ | ✅ dmg + zip（在 Intel Mac 本机） | Go 交叉编译实测通过；Electron 未在本机验证 |
 | macOS ARM64（`darwin/arm64`） | ✅ | ✅ dmg + zip（在 Apple Silicon 本机） | Go 交叉编译实测通过；Electron 由 CI 在 macos-latest 原生打包 |
 
-`.github/workflows/ci.yml`（GitHub Actions）三个 job：
+`.github/workflows/`（GitHub Actions）：
 
-- **test**（ubuntu-latest）：`make test` 跑全部 Go 模块单元测试；`npm ci && npm run build` 重建 `3zy-IDC/web/dist` 并校验与仓库提交的内嵌前端一致。
-- **cross**（ubuntu-latest，矩阵 7 个）：`SKIP_WEB=1 SKIP_INSTALLERS=1 TARGET_OS=<os> GOARCH=<arch> bash scripts/package.sh`，产出 `windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}` 的 Go 程序 + 配置 + 更新包 zip，上传 artifact `netbar-<os>-<arch>-go`。
-- **package**（原生运行器）：`windows-latest`（`windows/amd64`，含自签名证书与 NSIS）、`ubuntu-latest`（`linux/amd64`，AppImage + deb）、`macos-latest`（`darwin/arm64`，dmg + zip）分别执行完整 `bash scripts/package.sh`，上传 artifact `netbar-<os>-<arch>`。注意：Electron 打包要求 `TARGET_OS/GOARCH` 与本机一致，脚本会在不一致时报错退出。
+- **ci.yml**：持续集成总入口（push `main` / PR / 手动），调用可复用的 `test.yml` 与 `build.yml`。
+- **test.yml**：ubuntu-latest 上 `bash -n` 检查全部脚本、`make test` 跑全部 Go 模块单元测试、`npm ci && npm run build` 重建 `3zy-IDC/web/dist` 并校验与仓库提交的内嵌前端一致。
+- **build.yml**：`cross` 矩阵（ubuntu-latest，7 个）：`SKIP_WEB=1 SKIP_INSTALLERS=1 TARGET_OS=<os> GOARCH=<arch> bash scripts/package.sh`，产出 `windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}` 的 Go 程序 + 配置 + 更新包 zip，上传 artifact `netbar-<os>-<arch>-go`；`package` 矩阵（原生运行器）：`windows-latest`（`windows/amd64`，含自签名证书与 NSIS）、`ubuntu-latest`（`linux/amd64`，AppImage + deb）、`macos-latest`（`darwin/arm64`，dmg + zip）分别执行完整 `bash scripts/package.sh`，上传 artifact `netbar-<os>-<arch>`。注意：Electron 打包要求 `TARGET_OS/GOARCH` 与本机一致，脚本会在不一致时报错退出。
+- **release.yml**：推送 `v*` 标签或手动指定标签 → 三平台原生打包 → 归档安装包、便携产物与按平台加后缀的更新包 `netbar-<target>-<version>-<os>-<arch>.zip` → 创建 GitHub Release 并 `gh release upload`。
+- **deploy.yml**：Release 发布后（或手动 `workflow_dispatch`，可选平台与 `dry_run`）→ 从 Release 下载对应平台更新包 → 登录 IDC 上传到 `/api/packages`（`id=target`、`version=<version>`）→ 触发 `POST /api/sync`。需在仓库 Secrets 配置 `IDC_URL`、`IDC_ADMIN_USER`、`IDC_ADMIN_PASS`（`production` 环境）。
+- **security.yml**：`govulncheck` 逐个扫描 13 个 Go 模块、PR 上 `dependency-review-action`（高危失败）、每周一 `npm audit --omit=dev`（非阻塞）。
+- **复合 Action** `.github/actions/setup-env`：安装 Go（版本取自 `go.work`）与 Node 22，启用 Go 模块与 4 个 `package-lock.json` 的 npm 缓存，供各工作流复用。
+- **dependabot.yml** 每周检查 github-actions / 13 个 gomod 模块 / 4 个 npm 前端目录；**CODEOWNERS** 默认 `@3ziye`；Issue / Discussion 模板与 PR 模板在 `.github/` 下。
 
 ## 7. 不包含 / 后续
 

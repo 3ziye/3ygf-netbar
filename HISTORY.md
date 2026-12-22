@@ -1,0 +1,27 @@
+# 项目历史
+
+3ygf-netbar 的关键里程碑（更细的历史提交记录见 `git log`，提交信息均为中文）。
+
+## 0.1.0（2026-12-22）
+
+首个公开版本号（项目当前处于早期阶段，全部工程版本统一为 **0.1.0**）。
+
+- **GitHub 平台化**：新增 `.github/workflows/`（`ci.yml` 总入口，`test.yml` 单元测试与内嵌前端校验，`build.yml` 7 组 Go 交叉编译 + 三平台原生打包，`release.yml` 标签发布 GitHub Release，`deploy.yml` 将更新包上传至 IDC，`security.yml` Go 漏洞扫描 / 依赖审查 / npm 审计）、`.github/actions/setup-env` 复合 Action、`dependabot.yml`、`CODEOWNERS`、Issue / Discussion 模板与 PR 模板；新增 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`、`LICENSE`（MIT）、`AUTHORS`、`CONTRIBUTORS`、`HISTORY.md`。
+- **跨平台与跨架构打包**：`scripts/package.sh` 支持 Windows / Linux / macOS 与 amd64 / arm64（另有 Windows 386 / arm64 Go 交叉编译）；Electron 界面产出便携产物与安装包（Windows NSIS + portable、Linux AppImage + deb、macOS dmg + zip）；新增纯标准库 Windows 版本资源工具 `tools/winres`，打包时注入 9 个 Go exe；`Makefile` 覆盖全部 13 个模块。
+- **上报体系**：`guardiand` 定时上报运行机器与客户端版本 → `portald` → `clientmgrd` 心跳（含 `version` 字段与旧库迁移）→ IDC 客户机列表；服务端看板与 IDC「查看客户机」展示客户端版本（`docs/REPORTING.md`）。
+- **文档与截图**：`docs/images/` 新增 8 张实际运行界面截图并嵌入重写后的 README；`docs/PACKAGING.md` 按跨平台与 CI 重写；文档示例版本统一为 0.1.0。
+- **验证**：`scripts/e2e.sh` 107 项检查全部通过（含各端 `/health` 版本 0.1.0 与上报检查）；本机 Windows amd64 全量打包通过；Linux / macOS / Windows 各架构 Go 交叉编译通过。
+
+## 2026-12-21
+
+- 发布产物 `dist/` 与配置化启动：`idcd` 内嵌 IDC 管理后台（`3zy-IDC/web/dist`）、`cashierd` 内嵌收银台页面；全部程序改为 JSON 配置（`-config` > 同目录 `<程序>.json` > 当前目录 > 默认值），仅保留 `-config` 与 `guardiand -service`；各工程 `VERSION` 文件 + `scripts/version.sh`；更新包目标扩展到 `idc / server / layer3 / diskless / client / cashier` 六类；Electron 开发自签名证书与签名安装包（`scripts/sign-cert.ps1`）；IDC 游戏与菜单合并、特殊资源（更新包 / 补丁 / 营销配置）。
+- 架构简化：移除商城 / 运维 / 审计 / 游戏库服务；会员钱包与实名记录归入 `billingd`；游戏更新由 `layer3d` 端到端完成。
+
+## 2026-12-20 及更早
+
+- 仓库重组为 `3zy-` 前缀目录与 Go 工作区（`go.work`，13 个模块），抽取 `3zy-server/common` 公共包（config / httpx / httpclient / db / archive / authkit）。
+- 收银台控制台（工作台、呼叫提醒、订单、支付方式、折扣 / 挂账、退款、押金、交接班、会员流水、日报）与服务端看板的主题切换、连接拓扑重构；扫码登录（PC + 手机 + 小程序确认）与 portal↔IDC 签名通道（`docs/PORTAL-AUTH.md`、`docs/QR-LOGIN.md`）。
+- 移除早期 Go/Ebitengine 界面（NetBarUI 与 portaldgui），统一使用 Electron 界面；四个界面统一 3ziye 品牌、图标与关于对话框。
+- 游戏资源爬虫 `tools/idcspider`（4399 / 17yoo）与图标生成工具 `tools/icongen`；客户机分组（无盘镜像 + 有序游戏列表）；分端单元 / e2e 测试（`tests/run-all.sh`）。
+- 第一阶段功能：收银模块、费率规则与续费、资源编码接口、跨程序互联闭环（网络放行 / 会话日志 / 呼叫指令 / 补丁上报结果）。
+- 项目起步：IDC（`idcd`）+ 服务端（portald / billingd / clientmgrd）+ 顾客机（guardian / patcher / Electron UI）+ 收银台，SQLite 兜底与 MySQL 可切换，资源编码沿 IDC → portald → guardiand → UI 透传。

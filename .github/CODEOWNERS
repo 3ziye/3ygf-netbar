@@ -1,0 +1,16 @@
+# 默认负责人：3ziye 项目维护组（单仓库全部目录）
+* @3ziye
+
+# 自动化流程、发布与社区配置需维护者评审
+/.github/ @3ziye
+/scripts/ @3ziye
+/Makefile @3ziye
+/docs/ @3ziye
+
+# 各端核心代码
+/3zy-IDC/ @3ziye
+/3zy-server/ @3ziye
+/3zy-client/ @3ziye
+/3zy-cashier/ @3ziye
+/3zy-layer3/ @3ziye
+/3zy-diskless/ @3ziye

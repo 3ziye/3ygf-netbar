@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 问答与使用交流
+    url: https://github.com/3ziye/3ygf-netbar/discussions/categories/q-a
+    about: 部署、配置、打包等使用问题请到 Discussions 问答区
+  - name: 创意讨论
+    url: https://github.com/3ziye/3ygf-netbar/discussions/categories/ideas
+    about: 还不太成熟的想法可以先在这里讨论，再整理成功能需求
+  - name: 安全漏洞报告
+    url: https://github.com/3ziye/3ygf-netbar/security/advisories/new
+    about: 请勿在公开 Issue 中披露安全漏洞，按 SECURITY.md 私下报告
+  - name: 文档与运行指南
+    url: https://github.com/3ziye/3ygf-netbar/tree/main/docs
+    about: 运行、打包、认证、上报等文档索引

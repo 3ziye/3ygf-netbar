@@ -1,0 +1,35 @@
+name: Test
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: 单元测试与内嵌前端校验
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-env
+
+      - name: 检查 shell 脚本语法
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for f in scripts/*.sh tests/*/*.sh tests/*.sh; do
+            echo "bash -n $f"
+            bash -n "$f"
+          done
+
+      - name: Go 单元测试（全部模块）
+        run: make test
+
+      - name: 安装并构建 IDC 管理后台
+        working-directory: 3zy-IDC/web
+        run: npm ci && npm run build
+
+      - name: 校验内嵌前端与仓库一致
+        run: git diff --exit-code -- 3zy-IDC/web/dist

@@ -1,0 +1,7 @@
+{
+  "addr": ":9105",
+  "portal": "http://127.0.0.1:19001",
+  "data": "data",
+  "chunk": 4,
+  "strict-auth": true
+}

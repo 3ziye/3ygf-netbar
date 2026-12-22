@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	cashierver "netbar-cashier"
 	"netbar-cashier/internal/store"
 	"netbar-common/config"
 	"netbar-common/httpclient"
@@ -35,6 +36,7 @@ var (
 	sharedSecret string
 	client       = httpclient.NoProxy(5 * time.Second)
 	verifier     = newVerificationStore(10 * time.Minute)
+	appVersion   = cashierver.Version // shown on /health and the web about panel
 )
 
 type verifiedSession struct {
@@ -83,25 +85,31 @@ func (v *verificationStore) consume(token, account string) (verifiedSession, boo
 	return item, true
 }
 
+type cashierConfig struct {
+	Addr   string `json:"addr"`
+	Portal string `json:"portal"`
+	Secret string `json:"secret"`
+	DB     string `json:"db"`
+	DSN    string `json:"dsn"`
+}
+
 func main() {
-	addr := flag.String("addr", ":19300", "监听地址")
-	portal := flag.String("portal", "http://127.0.0.1:19001", "portald 地址")
-	secret := flag.String("secret", "", "与 portald -cashier-secret 一致的共享密钥")
-	dbPath := flag.String("db", "data/cashierd.db", "SQLite 操作日志路径")
-	dsn := flag.String("dsn", "", "MySQL DSN（非空时优先）")
-	configPath := flag.String("config", "", "JSON 配置文件（默认同目录 cashierd.json）")
+	cfg := cashierConfig{Addr: ":19300", Portal: "http://127.0.0.1:19001", DB: "data/cashierd.db"}
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 cashierd.json）")
 	flag.Parse()
-	config.Load(*configPath, "cashierd.json")
-	portalURL = strings.TrimRight(*portal, "/")
-	sharedSecret = *secret
+	if err := config.Load(*configPath, "cashierd.json", &cfg); err != nil {
+		log.Fatalf("加载配置失败: %v", err)
+	}
+	portalURL = strings.TrimRight(cfg.Portal, "/")
+	sharedSecret = cfg.Secret
 	var err error
-	st, err = store.Open(*dbPath, *dsn)
+	st, err = store.Open(cfg.DB, cfg.DSN)
 	if err != nil {
 		log.Fatalf("打开收银端日志库失败: %v", err)
 	}
 	defer st.Close()
-	log.Printf("cashierd 已启动 %s，portal=%s，存储=%s", *addr, portalURL, st.Mode())
-	log.Fatal(http.ListenAndServe(*addr, newMux()))
+	log.Printf("cashierd %s 已启动 %s，portal=%s，存储=%s", appVersion, cfg.Addr, portalURL, st.Mode())
+	log.Fatal(http.ListenAndServe(cfg.Addr, newMux()))
 }
 
 // newMux is exported to tests through the package's internal test package.
@@ -109,7 +117,7 @@ func newMux() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 200, map[string]any{
-			"ok": true, "module": "cashierd", "portal": portalURL, "store": st.Mode(),
+			"ok": true, "module": "cashierd", "version": appVersion, "portal": portalURL, "store": st.Mode(),
 		})
 	})
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {

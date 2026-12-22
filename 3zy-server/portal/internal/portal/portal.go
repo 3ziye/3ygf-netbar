@@ -32,6 +32,9 @@ type Portal struct {
 	lastSync   time.Time
 	httpClient *http.Client
 	modules    *clients.Hub
+	updatesDir string                           // special-resource update packages root
+	version    string                           // portal version (reported on /health)
+	updates    map[string]protocol.TargetUpdate // installed package per target end
 }
 
 // New creates a Portal.
@@ -45,7 +48,10 @@ func New(idcURL, cacheDir string) (*Portal, error) {
 		i18n:       map[string]map[string]string{},
 		httpClient: httpclient.NoProxy(20 * time.Second),
 		modules:    clients.New(idcURL),
+		// Default: a sibling "updates" directory next to the cache directory.
+		updatesDir: filepath.Join(filepath.Dir(filepath.Clean(cacheDir)), "updates"),
 	}
+	p.updates = p.loadUpdates()
 	p.oem = protocol.OEMConfig{
 		AppName: "NetBar", IconFile: "", DefaultLang: "zh-CN",
 		DefaultSkin: "neon", SplashText: "欢迎光临", SupportEmail: "",
@@ -89,11 +95,44 @@ func (p *Portal) Sync() (int, error) {
 		downloaded++
 	}
 
+	p.applyPackages(&m)
 	p.rebuild(&m)
 	p.mu.Lock()
 	p.lastSync = time.Now()
 	p.mu.Unlock()
 	return downloaded, nil
+}
+
+// SetVersion sets the portal version shown on /health.
+func (p *Portal) SetVersion(v string) {
+	p.mu.Lock()
+	p.version = v
+	p.mu.Unlock()
+}
+
+// SetUpdatesDir overrides the update-package install root and reloads its state.
+func (p *Portal) SetUpdatesDir(dir string) {
+	if dir == "" {
+		return
+	}
+	p.mu.Lock()
+	p.updatesDir = dir
+	p.mu.Unlock()
+	state := p.loadUpdates()
+	p.mu.Lock()
+	p.updates = state
+	p.mu.Unlock()
+}
+
+// Updates returns a copy of the installed update-package versions per target end.
+func (p *Portal) Updates() map[string]protocol.TargetUpdate {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	out := make(map[string]protocol.TargetUpdate, len(p.updates))
+	for k, v := range p.updates {
+		out[k] = v
+	}
+	return out
 }
 
 func (p *Portal) download(id string) ([]byte, error) {
@@ -396,9 +435,14 @@ func (p *Portal) Status() map[string]any {
 	if p.manifest != nil {
 		count = len(p.manifest.Resources)
 	}
+	updates := make(map[string]protocol.TargetUpdate, len(p.updates))
+	for k, v := range p.updates {
+		updates[k] = v
+	}
 	return map[string]any{
-		"ok": true, "role": "server", "resource_count": count,
+		"ok": true, "role": "server", "version": p.version, "resource_count": count,
 		"last_sync": p.lastSync.Format(time.RFC3339), "languages": len(p.i18n),
+		"updates": updates,
 	}
 }
 

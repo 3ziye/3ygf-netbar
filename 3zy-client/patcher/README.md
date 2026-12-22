@@ -13,21 +13,16 @@ go build -o ../output/patchd.exe ./cmd/patchd
 # Recommended: use a config file — 3zy-client/output/patchd.json (auto-loaded when next to the exe)
 ../output/patchd.exe
 
-# Or pass flags directly (explicit flags take priority over the config file)
-../output/patchd.exe \
-  -peer-addr :19210 \
-  -portal http://127.0.0.1:19001 \
-  -peers http://10.0.0.12:19210,http://10.0.0.13:19210 \
-  -data data \
-  -poll 1h
+# Or point at another config file
+../output/patchd.exe -config /path/to/patchd.json
 ```
 
-- `-config`: path to the JSON config file, defaulting to `patchd.json` next to the exe (config keys match the flag names; a missing file means all defaults are used).
-- `-portal`: store server address; `patchd` only requests `/api/patches/config` and `/api/files/{zipID}` (in the current test environment this can point directly at IDC).
-- `-peers`: other client-machine nodes on the same subnet. Nodes exchange `patchID@hash` via `GET /api/ping`; on a hit the zip is downloaded from the peer.
-- `-data`: cache and extraction directory (`cache/` keeps zips for P2P sharing, `applied/<patchID>/` holds extracted results).
-- `-db` / `-dsn`: SQLite state DB; can be switched to MySQL in production.
-- `-poll`: config fetch interval, default `1h`.
+- `-config`: path to the JSON config file, defaulting to `patchd.json` next to the exe; a missing file means all defaults are used.
+- `portal`: store server address; `patchd` only requests `/api/patches/config` and `/api/files/{zipID}` (in the current test environment this can point directly at IDC).
+- `peers`: other client-machine nodes on the same subnet. Nodes exchange `patchID@hash` via `GET /api/ping`; on a hit the zip is downloaded from the peer.
+- `data`: cache and extraction directory (`cache/` keeps zips for P2P sharing, `applied/<patchID>/` holds extracted results).
+- `db` / `dsn`: SQLite state DB; can be switched to MySQL in production.
+- `poll`: config fetch interval, default `1h`. Version comes from `3zy-client/patcher/VERSION` (embedded, `GET /health` → `version`).
 
 ## Interfaces
 

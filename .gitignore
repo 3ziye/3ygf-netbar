@@ -17,6 +17,9 @@ coverage.txt
 # Node.js
 **/node_modules/
 **/dist/
+# idcd 内嵌的 IDC 管理后台构建产物（web/embed.go 编译需要，随仓库提交）
+!3zy-IDC/web/dist/
+!3zy-IDC/web/dist/**
 npm-debug.log*
 
 # Runtime data and caches (never commit state)
@@ -49,3 +52,8 @@ boot2.json
 tools/icongen/icon-themes/
 tools/icongen/icon-themes.html
 3zy-wxapp/project.private.config.json
+
+# Electron 代码签名证书（私有，scripts/sign-cert.ps1 生成；生产证书走环境变量注入）
+certs/
+*.pfx
+*.p12

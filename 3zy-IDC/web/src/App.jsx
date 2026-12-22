@@ -3,11 +3,8 @@ import { getHealth, getToken, setToken, logout } from './api.js'
 import { MODULES } from './presets.js'
 import Login from './Login.jsx'
 import Dashboard from './modules/Dashboard.jsx'
-import OEMEditor from './modules/OEMEditor.jsx'
-import MarketingEditor from './modules/MarketingEditor.jsx'
-import GameResources from './modules/GameResources.jsx'
-import MenuEditor from './modules/MenuEditor.jsx'
-import PatchManager from './modules/PatchManager.jsx'
+import GamesMenu from './modules/GamesMenu.jsx'
+import SpecialResources from './modules/SpecialResources.jsx'
 import ServerManager from './modules/ServerManager.jsx'
 import UpdatesPanel from './modules/UpdatesPanel.jsx'
 import LicenseManager from './modules/LicenseManager.jsx'
@@ -20,8 +17,7 @@ const THEME_KEY = 'idc_console_theme'
 
 function ModIcon({ name }) {
   const map = {
-    home: '⌂', badge: '◈', megaphone: '◧', game: '▣',
-    list: '☰', patch: '⬆', server: '▤', sync: '⟳', key: '⚿',
+    home: '⌂', game: '▣', list: '☰', patch: '⬆', server: '▤', sync: '⟳', key: '⚿',
     report: '◫', heart: '♥', gear: '⚙',
   }
   return <span className="nav-icon">{map[name] || '•'}</span>
@@ -56,7 +52,9 @@ export default function App() {
     loadHealth()
     const timer = setInterval(loadHealth, 15000)
     const onHash = () => {
-      const id = window.location.hash.replace('#', '')
+      const raw = window.location.hash.replace('#', '')
+      // 旧书签并入新模块：menu → 游戏与菜单；patch/marketing/oem → 特殊资源
+      const id = ({ menu: 'games', patch: 'special', marketing: 'special', oem: 'special' })[raw] || raw
       if (MODULES.some((m) => m.id === id)) setActive(id)
     }
     window.addEventListener('hashchange', onHash)
@@ -87,11 +85,8 @@ export default function App() {
   const current = MODULES.find((m) => m.id === active) || MODULES[0]
   const content = {
     dashboard: <Dashboard go={go} />,
-    oem: <OEMEditor />,
-    marketing: <MarketingEditor />,
-    games: <GameResources />,
-    menu: <MenuEditor />,
-    patch: <PatchManager />,
+    games: <GamesMenu />,
+    special: <SpecialResources />,
     servers: <ServerManager />,
     updates: <UpdatesPanel />,
     license: <LicenseManager />,
@@ -152,7 +147,7 @@ export default function App() {
         </header>
         <div className="content">{content}</div>
       </main>
-      {showAbout && <About onClose={() => setShowAbout(false)} />}
+      {showAbout && <About version={health?.version} onClose={() => setShowAbout(false)} />}
     </div>
   )
 }

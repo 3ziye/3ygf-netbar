@@ -56,12 +56,13 @@ type Session struct {
 
 // Server 持有母盘/会话存储目录与配置。
 type Server struct {
-	dataDir     string
-	portal      string
-	strictAuth  bool
-	chunk       int64
-	startedAt   time.Time
-	client      *http.Client
+	dataDir    string
+	portal     string
+	strictAuth bool
+	chunk      int64
+	startedAt  time.Time
+	client     *http.Client
+	version    string
 
 	mu       sync.Mutex
 	sessions map[string]*Session
@@ -73,13 +74,13 @@ func New(dataDir, portal string, strictAuth bool, chunkMB int64) (*Server, error
 		chunkMB = defaultChunk >> 20
 	}
 	s := &Server{
-		dataDir:   dataDir,
-		portal:    portal,
+		dataDir:    dataDir,
+		portal:     portal,
 		strictAuth: strictAuth,
-		chunk:     chunkMB << 20,
-		startedAt: time.Now(),
-		client:    httpclient.NoProxy(5 * time.Second),
-		sessions:  map[string]*Session{},
+		chunk:      chunkMB << 20,
+		startedAt:  time.Now(),
+		client:     httpclient.NoProxy(5 * time.Second),
+		sessions:   map[string]*Session{},
 	}
 	for _, dir := range []string{filepath.Join(dataDir, "images"), filepath.Join(dataDir, "sessions")} {
 		if err := os.MkdirAll(dir, dirPerm); err != nil {
@@ -87,6 +88,13 @@ func New(dataDir, portal string, strictAuth bool, chunkMB int64) (*Server, error
 		}
 	}
 	return s, s.loadSessions()
+}
+
+// SetVersion sets the version reported on /health.
+func (s *Server) SetVersion(v string) {
+	s.mu.Lock()
+	s.version = v
+	s.mu.Unlock()
 }
 
 // loadSessions 扫描 sessions 目录，重建内存索引。
@@ -164,9 +172,9 @@ func (s *Server) ListImages() []map[string]any {
 			continue
 		}
 		out = append(out, map[string]any{
-			"name":   strings.TrimSuffix(e.Name(), ".img"),
-			"size":   fi.Size(),
-			"chunks": (fi.Size() + s.chunk - 1) / s.chunk,
+			"name":       strings.TrimSuffix(e.Name(), ".img"),
+			"size":       fi.Size(),
+			"chunks":     (fi.Size() + s.chunk - 1) / s.chunk,
 			"chunk_size": s.chunk,
 		})
 	}
@@ -494,9 +502,10 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		n := len(s.sessions)
+		ver := s.version
 		s.mu.Unlock()
 		httpx.WriteJSON(w, 200, map[string]any{
-			"ok": true, "service": "disklessd", "uptime_s": int(time.Since(s.startedAt).Seconds()),
+			"ok": true, "service": "disklessd", "version": ver, "uptime_s": int(time.Since(s.startedAt).Seconds()),
 			"images": len(s.ListImages()), "sessions": n, "chunk_size": s.chunk,
 		})
 	})

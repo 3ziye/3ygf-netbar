@@ -9,24 +9,17 @@ Three-tier positioning: IDC origin (tier 1) → `layer3d` store-server cache (ti
 ## Build and run
 
 ```bash
-cd 3zy-server/layer3
+cd 3zy-layer3
 go build -o bin/layer3d.exe ./cmd/layer3d
 
-./bin/layer3d.exe \
-  -addr :19220 \
-  -idc http://127.0.0.1:19000 \
-  -server-id server-01 \
-  -secret netbar-secret \
-  -name 门店A \
-  -peers http://10.0.0.2:19220,http://10.0.0.3:19220 \
-  -data data \
-  -chunk 4
+./bin/layer3d.exe   # 读取同目录 layer3d.json（或 -config <文件>）：addr/idc/server-id/secret/name/peers/data/chunk/poll/report/db/dsn
 ```
 
-- `-peers`: addresses of other `layer3d` nodes. Nodes use `GET /api/ping` to discover which packages each fully owns, prefer chunks from a peer, and fall back to IDC on failure.
-- `-chunk`: suggested local chunk size (MB). When the IDC manifest supplies `chunk_size`, IDC takes precedence.
-- `-dsn`: MySQL DSN (takes precedence when non-empty); defaults to SQLite `data/layer3d.db`.
-- `-poll` / `-report`: intervals for fetching the game manifest and reporting progress.
+- `peers` (in `layer3d.json`; comma-separated string): addresses of other `layer3d` nodes. Nodes use `GET /api/ping` to discover which packages each fully owns, prefer chunks from a peer, and fall back to IDC on failure.
+- `chunk`: suggested local chunk size (MB). When the IDC manifest supplies `chunk_size`, IDC takes precedence.
+- `dsn`: MySQL DSN (takes precedence when non-empty); defaults to SQLite `data/layer3d.db` (`db`).
+- `poll` / `report`: intervals (seconds) for fetching the game manifest and reporting progress.
+- Version comes from `3zy-layer3/VERSION` (embedded at build time, returned by `GET /health` as `version`).
 
 ## API
 

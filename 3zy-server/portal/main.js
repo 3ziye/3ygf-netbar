@@ -28,7 +28,7 @@ function parseArgs() {
 
 function loadConfig() {
   const args = parseArgs();
-  const cfgPath = args.config || path.join(APP_DIR, 'portaldgui.json');
+  const cfgPath = args.config || path.join(app.isPackaged ? path.dirname(process.execPath) : APP_DIR, 'portaldgui.json');
   let f = {};
   try { if (fs.existsSync(cfgPath)) f = JSON.parse(fs.readFileSync(cfgPath, 'utf8')); }
   catch (e) { console.error('配置解析失败: ' + e.message); }

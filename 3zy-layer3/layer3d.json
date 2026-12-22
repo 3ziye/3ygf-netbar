@@ -1,0 +1,14 @@
+{
+  "addr": ":19220",
+  "idc": "http://127.0.0.1:19000",
+  "server-id": "layer3-01",
+  "secret": "netbar-secret",
+  "name": "",
+  "peers": "",
+  "data": "data",
+  "db": "data/layer3d.db",
+  "dsn": "",
+  "chunk": 4,
+  "poll": 10,
+  "report": 30
+}

@@ -65,6 +65,7 @@ type Agent struct {
 	running   map[string]*runningProc // gameID -> process
 	startedAt time.Time
 	lastAlert string // most recent billing alert (shown as a red banner in the UI)
+	version   string // daemon version shown on /health
 }
 
 // New creates the daemon state machine; a non-empty dataDir restores the persisted session and event queue.
@@ -84,6 +85,7 @@ func New(portal, machineID, dataDir, gamesRoot, appsRoot string) *Agent {
 		session:   protocol.Session{MachineID: machineID, Status: StatusOffline},
 		running:   map[string]*runningProc{},
 		startedAt: time.Now(),
+		version:   "1.1.0",
 	}
 	if dataDir != "" {
 		a.loadState()
@@ -902,12 +904,22 @@ func (a *Agent) Run(ctx context.Context) {
 	}
 }
 
+// SetVersion overrides the daemon version reported on /health.
+func (a *Agent) SetVersion(v string) {
+	if v == "" {
+		return
+	}
+	a.mu.Lock()
+	a.version = v
+	a.mu.Unlock()
+}
+
 // Health returns the daemon's health status.
 func (a *Agent) Health() protocol.Health {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
 	return protocol.Health{
-		OK: true, Version: "1.1.0", Status: a.session.Status,
+		OK: true, Version: a.version, Status: a.session.Status,
 		MachineID: a.machineID, PortalConnected: a.portalOK, QueuedEvents: len(a.queue),
 		RunningProcesses: len(a.running), UptimeSeconds: int64(time.Since(a.startedAt).Seconds()),
 	}

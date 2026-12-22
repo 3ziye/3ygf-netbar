@@ -25,7 +25,7 @@ function resolveBase() {
   if (process.env.NETBAR_CASHIER_URL) return process.env.NETBAR_CASHIER_URL;
   // 默认取程序同目录 CashierUI.json（可选）。
   try {
-    const cfgPath = args.config || path.join(__dirname, 'CashierUI.json');
+    const cfgPath = args.config || path.join(app.isPackaged ? path.dirname(process.execPath) : __dirname, 'CashierUI.json');
     const cfg = JSON.parse(require('fs').readFileSync(cfgPath, 'utf8'));
     if (cfg.base) return String(cfg.base);
   } catch (_) { /* 无配置文件属正常 */ }

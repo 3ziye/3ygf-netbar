@@ -184,6 +184,31 @@ func TestEnrollFlow(t *testing.T) {
 	}
 }
 
+func TestPushOnline(t *testing.T) {
+	s := newTestServer(t)
+	s.st.SaveServerSecretHash("store-001", "secret-hash")
+	s.hub.take("store-001")                                           // currently polling
+	s.hub.take("store-002")                                           // stale: long-polled long ago
+	s.hub.lastSeen["store-002"] = time.Now().Add(-2 * time.Minute)
+	go func() {
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			if msg, ok := s.hub.take("store-001"); ok {
+				if msg.Type != "sync" {
+					t.Errorf("unexpected msg type %q", msg.Type)
+				}
+				s.hub.reply(msg.ID, ChannelReply{OK: true, Data: map[string]any{"downloaded": 3}})
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}()
+	results := s.PushOnline("sync", map[string]any{"source": "test"}, 2*time.Second)
+	if len(results) != 1 || results[0].ServerID != "store-001" || !results[0].OK {
+		t.Fatalf("push online: %+v", results)
+	}
+}
+
 func TestChannelSendReply(t *testing.T) {
 	s := newTestServer(t)
 	s.st.SaveServerSecretHash("store-001", "secret-hash")

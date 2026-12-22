@@ -1,0 +1,16 @@
+{
+  "addr": "127.0.0.1:19100",
+  "portal": "http://127.0.0.1:19001",
+  "machine-id": "",
+  "token-file": "",
+  "data": "data",
+  "games-root": "games",
+  "apps-root": "apps",
+  "watchdog": true,
+  "watch-interval": "5s",
+  "watch-max-restarts": 5,
+  "watch-window": "10m",
+  "watch-netbarui": "",
+  "watch-ui-dir": "",
+  "watch-patchd": ""
+}

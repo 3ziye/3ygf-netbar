@@ -20,34 +20,47 @@ import (
 
 	"netbar-common/config"
 	"netbar-common/httpx"
+	guardianver "netbar-guardian"
 	"netbar-guardian/internal/agent"
 	"netbar-guardian/internal/protocol"
 	"netbar-guardian/internal/watchdog"
 	"netbar-guardian/internal/winsvc"
 )
 
-func main() {
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录 guardiand.json；配置文件只对未在命令行显式给出的参数生效）")
-	addr := flag.String("addr", "127.0.0.1:19100", "本地监听地址（必须为本机回环）")
-	portal := flag.String("portal", "http://127.0.0.1:19001", "门店portal地址")
-	machineID := flag.String("machine-id", "", "本机机位号（留空使用操作系统机器名）")
-	tokenFile := flag.String("token-file", defaultTokenFile(), "本地 token 文件路径")
-	dataDir := flag.String("data", "", "状态持久化目录（会话与事件队列落盘；留空则不持久化）")
-	gamesRoot := flag.String("games-root", "", "游戏本机安装根目录（留空则只做白名单校验，不拉起进程）")
-	appsRoot := flag.String("apps-root", "", "常用软件本机安装根目录（留空则常用软件只做白名单校验）")
-	svcMode := flag.String("service", "", "Windows 服务控制：install / uninstall / start / stop / run（run 由系统服务管理器调用，勿手动执行）")
-	watchdogOn := flag.Bool("watchdog", true, "看门狗：守护ui与patcher（不在运行自动拉起，重启超限触发本地锁机）")
-	watchInterval := flag.Duration("watch-interval", 5*time.Second, "看门狗检查间隔")
-	watchMaxRestarts := flag.Int("watch-max-restarts", 5, "看门狗时间窗内最大重启次数，超过触发本地锁机并停止守护该程序")
-	watchWindow := flag.Duration("watch-window", 10*time.Minute, "看门狗重启计数时间窗")
-	watchNetBarUI := flag.String("watch-netbarui", "", "被守护的ui路径（Electron 版默认自动探测 ../ui/node_modules/electron/dist/electron.exe；文件不存在则不守护）")
-	watchUIDir := flag.String("watch-ui-dir", "", "ui 目标的工作目录（Electron 版必须指向包含 main.js 的 ui 目录，否则找不到入口）")
-	watchPatchd := flag.String("watch-patchd", "", "被守护的patcher路径（留空取程序同目录 patchd.exe；文件不存在则不守护）")
-	flag.Parse()
-	config.Load(*configPath, "guardiand.json")
+type guardianConfig struct {
+	Addr             string          `json:"addr"`
+	Portal           string          `json:"portal"`
+	MachineID        string          `json:"machine-id"`
+	TokenFile        string          `json:"token-file"`
+	Data             string          `json:"data"`
+	GamesRoot        string          `json:"games-root"`
+	AppsRoot         string          `json:"apps-root"`
+	Watchdog         bool            `json:"watchdog"`
+	WatchInterval    config.Duration `json:"watch-interval"`
+	WatchMaxRestarts int             `json:"watch-max-restarts"`
+	WatchWindow      config.Duration `json:"watch-window"`
+	WatchNetBarUI    string          `json:"watch-netbarui"`
+	WatchUIDir       string          `json:"watch-ui-dir"`
+	WatchPatchd      string          `json:"watch-patchd"`
+}
 
-	// 客户机以机器名为唯一 id；仅当命令行/配置显式指定机位号时覆盖。
-	mid := strings.TrimSpace(*machineID)
+func main() {
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 guardiand.json）")
+	svcMode := flag.String("service", "", "Windows 服务控制：install / uninstall / start / stop / run（run 由系统服务管理器调用，勿手动执行）")
+	flag.Parse()
+	cfg := guardianConfig{
+		Addr: "127.0.0.1:19100", Portal: "http://127.0.0.1:19001", Watchdog: true,
+		WatchInterval: config.Duration(5 * time.Second), WatchMaxRestarts: 5, WatchWindow: config.Duration(10 * time.Minute),
+	}
+	if err := config.Load(*configPath, "guardiand.json", &cfg); err != nil {
+		log.Fatalf("加载配置失败: %v", err)
+	}
+	if cfg.TokenFile == "" {
+		cfg.TokenFile = defaultTokenFile()
+	}
+
+	// 客户机以机器名为唯一 id；仅当配置显式指定机位号时覆盖。
+	mid := strings.TrimSpace(cfg.MachineID)
 	if mid == "" {
 		if h, err := os.Hostname(); err == nil && strings.TrimSpace(h) != "" {
 			mid = strings.TrimSpace(h)
@@ -57,11 +70,11 @@ func main() {
 	}
 
 	o := options{
-		addr: *addr, portal: *portal, machineID: mid, tokenFile: *tokenFile,
-		dataDir: *dataDir, gamesRoot: *gamesRoot, appsRoot: *appsRoot,
-		watchdogOn: *watchdogOn, watchInterval: *watchInterval,
-		watchMaxRestarts: *watchMaxRestarts, watchWindow: *watchWindow,
-		watchNetBarUI: *watchNetBarUI, watchPatchd: *watchPatchd, watchUIDir: *watchUIDir,
+		addr: cfg.Addr, portal: cfg.Portal, machineID: mid, tokenFile: cfg.TokenFile,
+		dataDir: cfg.Data, gamesRoot: cfg.GamesRoot, appsRoot: cfg.AppsRoot, version: guardianver.Version,
+		watchdogOn: cfg.Watchdog, watchInterval: time.Duration(cfg.WatchInterval),
+		watchMaxRestarts: cfg.WatchMaxRestarts, watchWindow: time.Duration(cfg.WatchWindow),
+		watchNetBarUI: cfg.WatchNetBarUI, watchPatchd: cfg.WatchPatchd, watchUIDir: cfg.WatchUIDir,
 	}
 
 	exeDir := ""
@@ -124,6 +137,7 @@ type options struct {
 	watchWindow                        time.Duration
 	watchNetBarUI, watchPatchd         string
 	watchUIDir                         string
+	version                            string
 }
 
 // runServer assembles and runs the daemon: local API + event loop + watchdog.
@@ -138,6 +152,7 @@ func runServer(ctx context.Context, o options, inService bool) error {
 		return fmt.Errorf("读取本地 token 失败: %w", err)
 	}
 	a := agent.New(o.portal, o.machineID, o.dataDir, o.gamesRoot, o.appsRoot)
+	a.SetVersion(o.version)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go a.Run(ctx)

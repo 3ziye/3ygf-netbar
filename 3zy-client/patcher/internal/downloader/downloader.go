@@ -30,6 +30,7 @@ type Config struct {
 	DataDir     string        // state and patch cache directory
 	Store       *PatchStore   // applied-patch state DB
 	FileBaseURL string        // patch file download base URL (defaults to PortalURL)
+	Version     string        // patchd version shown on /health
 }
 
 // Downloader is the core of the patcher.
@@ -78,7 +79,7 @@ func New(cfg Config) (*Downloader, error) {
 		started: time.Now(),
 	}
 	d.status = Status{
-		OK: true, NodeID: cfg.NodeID, PeerAddr: cfg.PeerAddr,
+		OK: true, NodeID: cfg.NodeID, Version: cfg.Version, PeerAddr: cfg.PeerAddr,
 		Peers: cfg.Peers, DownloadsFrom: map[string]int{},
 	}
 	return d, nil

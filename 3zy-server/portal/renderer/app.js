@@ -1335,7 +1335,12 @@ function applyLang() {
 // ---------- About / product info modal ----------
 function bindAbout() {
   const modal = $('aboutModal');
-  const open = () => { modal.hidden = false; $('aboutClose').focus(); };
+  const open = () => {
+    modal.hidden = false; $('aboutClose').focus();
+    DASH.api('GET', '/health').then((r) => {
+      if (r && r.ok && r.data && r.data.version) $('aboutVersion').textContent = state.lang === 'en' ? 'Version ' + r.data.version : '版本 ' + r.data.version;
+    }).catch(() => {});
+  };
   const close = () => { modal.hidden = true; $('infoBtn').focus(); };
   $('infoBtn').addEventListener('click', open);
   $('aboutClose').addEventListener('click', close);

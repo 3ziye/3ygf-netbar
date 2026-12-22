@@ -1,6 +1,4 @@
-const VERSION = '1.0.0'
-
-export default function About({ onClose }) {
+export default function About({ version, onClose }) {
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-card about-card" role="dialog" aria-modal="true" aria-label="关于" onClick={(e) => e.stopPropagation()}>
@@ -10,7 +8,7 @@ export default function About({ onClose }) {
           <div>
             <h2 className="about-title">网咖资源管理中心</h2>
             <div className="about-subtitle">IDC Console / 3ziye</div>
-            <div className="about-version">版本 {VERSION}</div>
+            <div className="about-version">版本 {version || '-'}</div>
           </div>
         </div>
         <div className="about-body">

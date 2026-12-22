@@ -24,7 +24,7 @@ Go + MySQL. Check-in uses `SELECT ... FOR UPDATE` to guarantee atomic seat assig
 
 ## Implemented
 
-`go.mod` (module `netbar-billing`) + `cmd/billingd/main.go` + `internal/store/`. Listens on `:9101` by default; data goes to SQLite (`-db data/billingd.db`, transitional), pass `-dsn` to switch to MySQL (production mode). Tables: `billing_rules`, `sessions`, `transactions`, `billing_details` (per-minute charge details), `alerts` (balance / time alerts; dialect-compatible schema, one DDL for both databases).
+`go.mod` (module `netbar-billing`) + `cmd/billingd/main.go` + `internal/store/`. Listens on `:9101` by default; configured by `billingd.json` (`addr`, `db` for SQLite, `dsn` to switch to MySQL in production); version from `3zy-server/billing/VERSION` (`GET /health` → `version`). Tables: `billing_rules`, `sessions`, `transactions`, `billing_details` (per-minute charge details), `alerts` (balance / time alerts; dialect-compatible schema, one DDL for both databases).
 
 Members and real-name records: `POST /api/members` (open/update card), `GET /api/members?account=`, `POST /api/members/{account}/recharge` (returns a `reference` used by `/api/session/renew` for idempotent renewal), `POST /api/members/{account}/consume` (402 on insufficient balance), `POST /api/identity` (archives a verification result, masked ID only), `GET /api/identity/logs?machine_id=`.
 

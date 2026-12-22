@@ -1,14 +1,53 @@
 {
   "name": "netbar-ui",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "网吧顾客机界面（Electron 版），只连接本机 guardiand :19100",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "snapshot": "node tools/snapshot.js"
+    "snapshot": "node tools/snapshot.js",
+    "dist": "electron-builder --win nsis"
   },
   "devDependencies": {
-    "electron": "^45.6.1"
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.netbar.ui",
+    "productName": "NetBarUI",
+    "electronDist": "node_modules/electron/dist",
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "assets/**/*",
+      "icons/**/*"
+    ],
+    "extraFiles": [
+      {
+        "from": "NetBarUI.json",
+        "to": "NetBarUI.json"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icons/favicon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NetBarUI",
+      "artifactName": "netbar-client-setup-${version}.${ext}"
+    }
   }
 }

@@ -90,7 +90,7 @@ func New(cfg Config) (*Service, error) {
 		started: time.Now(),
 	}
 	s.status = Status{
-		OK: true, ServerID: cfg.ServerID, NodeID: cfg.ServerID,
+		OK: true, ServerID: cfg.ServerID, Version: cfg.Version, NodeID: cfg.ServerID,
 		PeerAddr: cfg.PeerAddr, Peers: cfg.Peers, IDCURL: cfg.IDCURL,
 		ChunkSize: cfg.ChunkSize, DownloadsFrom: map[string]int{},
 	}

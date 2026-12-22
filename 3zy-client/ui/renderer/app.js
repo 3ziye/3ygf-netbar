@@ -334,6 +334,40 @@ function onMenuNode(node) {
   renderSidebar(); renderSubmenu(); renderGrid();
 }
 
+// 同步后菜单树可能已变：按新的菜单树刷新当前选中项（保留仍存在的二级菜单，否则回落到第一个）。
+function refreshActiveNode() {
+  const node = state.menuTree.find((n) => n.id === state.activeNodeID);
+  if (!node) return;
+  state.display = node.display === 'rank' ? 'rank' : 'grid';
+  if (node.type === 'group') {
+    state.subLinks = enabledNodes(node.children);
+    const sub = state.subLinks.find((s) => s.id === state.activeSubID);
+    if (sub) {
+      state.activeFilters = arr(sub.filter_cats);
+      state.activeGameIDs = arr(sub.game_ids);
+    } else if (!state.activeSubID && state.display === 'rank' && state.subLinks.length > 1) {
+      const cats = [];
+      for (const sl of state.subLinks) for (const c of arr(sl.filter_cats)) if (!cats.includes(c)) cats.push(c);
+      state.activeFilters = cats;
+      state.activeGameIDs = [];
+    } else if (state.subLinks.length) {
+      const first = state.subLinks[0];
+      state.activeSubID = first.id;
+      state.activeFilters = arr(first.filter_cats);
+      state.activeGameIDs = arr(first.game_ids);
+    } else {
+      state.activeSubID = '';
+      state.activeFilters = [];
+      state.activeGameIDs = [];
+    }
+  } else if (node.type === 'list') {
+    state.activeFilters = arr(node.filter_cats);
+    state.activeGameIDs = arr(node.game_ids);
+  } else if (node.type === 'web' && state.webTarget) {
+    state.webTarget = node.target || '';
+  }
+}
+
 function onSubNode(node) {
   state.activeSubID = node.id;
   state.page = 1;
@@ -978,6 +1012,8 @@ async function poll() {
       await maybeSnapshot();
     } else if (dataChanged) {
       // 仅在资源版本变化时重绘，避免每 5 秒轮询重建整个分页网格（引起图片闪烁与选中丢失）。
+      // 菜单同步后子类可能增删改：先按新菜单树刷新当前选中项，再重绘。
+      refreshActiveNode();
       renderSidebar(); renderSubmenu(); renderGrid();
     }
     state.connected = true;
@@ -1079,7 +1115,13 @@ function openSettings() {
 function closeSettings() { $('settingsMask').hidden = true; }
 
 // ---------- 关于 / 产品说明 ----------
-function openAbout() { $('aboutMask').hidden = false; }
+function openAbout() {
+  $('aboutMask').hidden = false;
+  apiGet('/health').then((h) => {
+    const d = h && h.data ? h.data : h;
+    if (d && d.version) $('aboutVersion').textContent = d.version;
+  }).catch(() => {});
+}
 function closeAbout() { $('aboutMask').hidden = true; }
 
 // ---------- 扫码登录（应用内弹窗，不跳浏览器） ----------

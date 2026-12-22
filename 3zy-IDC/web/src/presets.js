@@ -27,26 +27,12 @@ export const DEFAULT_LAYOUT = {
   ads: [],
 }
 
-export const DEFAULT_OEM = {
-  app_name: 'NetBar', icon_file: '', default_lang: 'zh-CN', default_skin: 'neon',
-  splash_text: '欢迎光临', support_email: '',
-}
-
-export const DEFAULT_MARKETING = {
-  ads: [
-    { id: 'ad-1', title: '开业活动', text: '新会员充值 100 送 20，限时一周', target: '', image: '', position: 'footer', enabled: true, start_at: '', end_at: '', sort_order: 1 },
-  ],
-}
-
 // Left sidebar, grouped by what the operator is doing. Each component implements its own module.
 export const MODULES = [
   { id: 'dashboard', label: '总览', icon: 'home', group: '', desc: '各区域配置概览与运行状态' },
 
-  { id: 'games', label: '游戏资源', icon: 'game', group: '资源中心', desc: '游戏与软件增删改查' },
-  { id: 'menu', label: '菜单列表', icon: 'list', group: '资源中心', desc: '一级菜单/游戏列表/详情/启动参数' },
-  { id: 'patch', label: '补丁管理', icon: 'patch', group: '资源中心', desc: 'zip 补丁上传、预约生效时间、下发配置' },
-  { id: 'marketing', label: '网吧营销', icon: 'megaphone', group: '资源中心', desc: '广告位投放与轮播' },
-  { id: 'oem', label: 'OEM配置', icon: 'badge', group: '资源中心', desc: '软件名/图标/默认语言皮肤' },
+  { id: 'games', label: '游戏与菜单', icon: 'game', group: '资源中心', desc: '客户端左侧菜单设计 + 游戏资源配置（所见即所得）' },
+  { id: 'special', label: '特殊资源', icon: 'patch', group: '资源中心', desc: '更新包（客户端/服务端/收银端）、客户机补丁、网吧营销配置，每项资源都有唯一 ID' },
 
   { id: 'servers', label: '网吧服务端', icon: 'server', group: '门店与分发', desc: '服务端编号/版本/在线状态/客户机列表' },
   { id: 'updates', label: '游戏分发', icon: 'sync', group: '门店与分发', desc: '服务端游戏资源更新情况/分块断点续传/P2P' },

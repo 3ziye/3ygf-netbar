@@ -305,7 +305,7 @@
     <h2>关于 / 产品说明</h2>
     <dl class="kv">
       <dt>产品</dt><dd>网咖收银台（Cashier Console）/ 3ziye</dd>
-      <dt>版本</dt><dd>2.0.0</dd>
+      <dt>版本</dt><dd id="about-version">2.0.0</dd>
       <dt>公司</dt><dd>杭州三子叶科技有限公司（3ziye）</dd>
       <dt>官网</dt><dd><a href="https://3ziye.com" target="_blank" rel="noopener">https://3ziye.com</a></dd>
     </dl>
@@ -1073,6 +1073,7 @@ $('machine-grid').addEventListener('click', e => {
 let portalBase = 'http://127.0.0.1:19001';
 fetch('/health').then(r => r.json()).then(d => {
   if (d.portal) portalBase = d.portal;
+  if (d.version) $('about-version').textContent = d.version;
   $('status').textContent = '服务正常 · portal=' + d.portal;
 }).catch(() => { $('status').textContent = '服务不可用'; });
 $('qr-btn').onclick = () => { $('qr-frame').src = portalBase.replace(/\/$/, '') + '/qrshow?scene=staff_login&embed=1'; $('qr-modal').classList.add('show'); };

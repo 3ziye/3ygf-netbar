@@ -19,11 +19,11 @@ Go + MySQL (SQLite for transition / file-mode fallback) + a Node.js frontend; li
 
 All code lives in this directory: `go.mod` (module `netbar-idc`), `cmd/idcd/` (entry point), `internal/store/` (storage layer: `store.go` for resources, `entities.go` for business records, `business.go` for licensing/reports/ops), `protocol/` (protocol models shared with store servers), `schema.sql` (schema script), `web/` (React admin UI), `output/` (unified deployment artifacts: `idcd.exe` + the `idcd.json` config file; copy the whole directory to run). Store servers reference the `protocol/` package via `go.mod`'s `replace netbar-idc => ../../IDC`.
 
-- Config file: on startup it automatically reads `idcd.json` next to the executable (or a path given by `-config`); config keys map one-to-one to CLI flags, with priority explicit CLI flag > config file > default; see `output/README.md`.
+- Config file: `idcd.json` next to the executable (or `-config <path>`); all settings live in JSON (no other CLI flags). `idcd.exe` embeds the built admin web (`3zy-IDC/web/dist`, `//go:embed`), so no web files are needed on disk at runtime.
 
-- Storage: `-dsn` or `NETBAR_MYSQL_DSN` takes priority for production MySQL; when empty, SQLite is used (`-db data/idcd.db`); `-db ""` selects file fallback (`meta.json` + `files/` + `kv.json`).
+- Storage: `dsn` in `idcd.json` (or `NETBAR_MYSQL_DSN`) selects production MySQL; when empty SQLite is used (`db`, default `data/idcd.db`); `db: ""` selects file fallback (`meta.json` + `files/` + `kv.json`). Version comes from `3zy-IDC/VERSION` (`GET /health` → `version`).
 - Auth: admin `POST /api/login` + `X-Admin-Token`; store servers `POST /api/server/login` (pre-shared secret) + `X-Server-Token`.
-- Admin UI top-level menus (13): Overview / UI Theme / OEM Config / Internet-Cafe Marketing / Game Resources / Menu List / Patch Manager / 3zy-server / layer3 / **License Manager** / **Operations Reports** / **Remote Ops** / System & Tools.
+- Admin UI top-level menus (9): Overview / 游戏与菜单 (Games & Menus, includes resource center) / 特殊资源 (Special Resources: update packages for idc/server/layer3/diskless/client/cashier, client patches, marketing config placeholder — see `docs/SPECIAL-RESOURCES.md`) / 网吧服务端 (Store Server) / 游戏分发 (Game Distribution) / **License Manager** / **Operations Reports** / **Remote Ops** / System & Tools. (The former UI Theme / OEM Config / Internet-Cafe Marketing / Game Resources / Menu List / Patch Manager menus were merged or removed.)
 
 ## Resource code APIs (implemented)
 

@@ -37,6 +37,8 @@ func ResourceCodePrefix(kind ResourceKind, launchType LaunchType) string {
 		return "LAYOUT"
 	case "patch":
 		return "PATCH"
+	case "package":
+		return "PKG"
 	case "config":
 		return "CFG"
 	default:

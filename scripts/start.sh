@@ -17,8 +17,10 @@
 #
 # 注意：
 #   1) 所有进程必须与本脚本同一条命令启动，否则 shell 退出时会被回收；
-#   2) 本机没有 MySQL，各程序默认用各自的 SQLite（-db），加 -dsn 可切 MySQL；
-#   3) curl 访问本机需 --noproxy '*'，否则会被环境里的 HTTP_PROXY 拦截。
+#   2) 各程序配置在同目录 <程序>.json（idcd.json、portald.json、layer3d.json、disklessd.json、cashierd.json、
+#      guardiand.json、patchd.json 等），改配置请直接改这些文件；
+#   3) 本机没有 MySQL，默认用各自的 SQLite，在配置文件里填 dsn 可切 MySQL；
+#   4) curl 访问本机需 --noproxy '*'，否则会被环境里的 HTTP_PROXY 拦截。
 set -u
 
 # 宿主环境可能是 Electron 应用，会泄漏 ELECTRON_RUN_AS_NODE=1，
@@ -55,9 +57,7 @@ if [ ! -x "$ROOT/3zy-IDC/bin/idcd.exe" ]; then
   echo "    idcd 未编译，自动构建..."
   (cd "$ROOT/3zy-IDC" && go build -o bin/idcd.exe ./cmd/idcd) || { echo "    idcd 构建失败，终止"; exit 1; }
 fi
-(cd "$ROOT/3zy-IDC" && ./bin/idcd.exe -addr :19000 -db data/idcd.db \
-   -server-secrets "${NETBAR_SERVER_SECRETS:-layer3-01:netbar-secret,portal-01:netbar-secret}" \
-   -mobile-demo="${NETBAR_MOBILE_DEMO:-true}" > "$LOG/idcd.log" 2>&1 &)
+(cd "$ROOT/3zy-IDC" && ./bin/idcd.exe > "$LOG/idcd.log" 2>&1 &)
 sleep 3
 
 echo "==> 启动服务端业务模块"
@@ -67,20 +67,18 @@ for spec in "billing|billingd" "clientmgr|clientmgrd"; do
     echo "    跳过 $bin（未编译，先执行 go build -o bin/$bin.exe ./cmd/$bin）"
     continue
   fi
-  (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe -db "data/$bin.db" > "$LOG/$bin.log" 2>&1 &)
+  (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe > "$LOG/$bin.log" 2>&1 &)
 done
 sleep 4
 if [ -x "$ROOT/3zy-layer3/bin/layer3d.exe" ]; then
   echo "==> 启动 layer3d (:19220)"
-  (cd "$ROOT/3zy-layer3" && ./bin/layer3d.exe -addr :19220 -idc http://127.0.0.1:19000 \
-     -server-id layer3-01 -secret netbar-secret -data data -db data/layer3d.db -chunk 4 \
-     > "$LOG/layer3d.log" 2>&1 &)
+  (cd "$ROOT/3zy-layer3" && ./bin/layer3d.exe > "$LOG/layer3d.log" 2>&1 &)
 else
   echo "    跳过 layer3d（未编译）"
 fi
 sleep 2
 
-# 无盘服务独立部署在无盘服务器；本机演示时关掉严格授权（portal 稍后才就绪）。
+# 无盘服务独立部署在无盘服务器；本机演示也按 disklessd.json 的配置启动。
 if [ ! -x "$ROOT/3zy-diskless/bin/disklessd.exe" ]; then
   echo "==> 构建 disklessd"
   (cd "$ROOT/3zy-diskless" && go build -o bin/disklessd.exe ./cmd/disklessd) \
@@ -88,17 +86,12 @@ if [ ! -x "$ROOT/3zy-diskless/bin/disklessd.exe" ]; then
 fi
 if [ -x "$ROOT/3zy-diskless/bin/disklessd.exe" ]; then
   echo "==> 启动 disklessd (:9105)"
-  (cd "$ROOT/3zy-diskless" && ./bin/disklessd.exe -addr :9105 \
-     -portal "${NETBAR_PORTAL_URL:-http://127.0.0.1:19001}" -data data -strict-auth=false \
-     > "$LOG/disklessd.log" 2>&1 &)
+  (cd "$ROOT/3zy-diskless" && ./bin/disklessd.exe > "$LOG/disklessd.log" 2>&1 &)
 fi
 sleep 2
 
 echo "==> 启动 portald portal (:19001)"
-(cd "$ROOT/3zy-server/portal" && ./bin/portald.exe -addr :19001 \
-   -idc http://127.0.0.1:19000 -cache cache -lang zh-CN -db data/portald.db \
-   -server-id "${NETBAR_PORTAL_ID:-portal-01}" -server-secret "${NETBAR_PORTAL_SECRET:-netbar-secret}" \
-   -cashier-secret "${NETBAR_CASHIER_SECRET:-netbar-cashier}" > "$LOG/portald.log" 2>&1 &)
+(cd "$ROOT/3zy-server/portal" && ./bin/portald.exe > "$LOG/portald.log" 2>&1 &)
 sleep 5
 
 if [ ! -x "$ROOT/3zy-cashier/bin/cashierd.exe" ]; then
@@ -109,23 +102,18 @@ fi
 if [ -x "$ROOT/3zy-cashier/bin/cashierd.exe" ]; then
   echo "==> 启动收银端 cashierd (:19300)"
   mkdir -p "$ROOT/3zy-cashier/bin/data"
-  (cd "$ROOT/3zy-cashier" && ./bin/cashierd.exe -addr :19300 \
-     -portal http://127.0.0.1:19001 -secret "${NETBAR_CASHIER_SECRET:-netbar-cashier}" \
-     -db data/cashierd.db > "$LOG/cashierd.log" 2>&1 &)
+  (cd "$ROOT/3zy-cashier" && ./bin/cashierd.exe > "$LOG/cashierd.log" 2>&1 &)
 else
   echo "    跳过 cashierd（未编译）"
 fi
 
 echo "==> 启动顾客机守护服务 guardiand (:19100)"
-(cd "$ROOT/3zy-client/guardian" && ./bin/guardiand.exe -addr 127.0.0.1:19100 \
-   -portal http://127.0.0.1:19001 -data data -games-root games -apps-root apps \
-   > "$LOG/guardiand.log" 2>&1 &)
+(cd "$ROOT/3zy-client/guardian" && ./bin/guardiand.exe > "$LOG/guardiand.log" 2>&1 &)
 sleep 4
 
 if [ -x "$ROOT/3zy-client/patcher/bin/patchd.exe" ]; then
   echo "==> 启动补丁服务 patchd"
-  (cd "$ROOT/3zy-client/patcher" && ./bin/patchd.exe -portal http://127.0.0.1:19001 \
-     -poll 2s -db data/patchd.db > "$LOG/patchd.log" 2>&1 &)
+  (cd "$ROOT/3zy-client/patcher" && ./bin/patchd.exe > "$LOG/patchd.log" 2>&1 &)
 fi
 
 CASHIER_UI="$ROOT/3zy-cashier/ui"

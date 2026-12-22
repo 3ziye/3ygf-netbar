@@ -3,6 +3,7 @@ package auth
 import (
 	"encoding/json"
 	"net/http"
+	"sort"
 	"sync"
 	"time"
 
@@ -24,9 +25,10 @@ type ChannelMessage struct {
 // reply to /api/server/channel/reply, which unblocks the waiting caller.
 type ChannelHub struct {
 	mu       sync.Mutex
-	queues   map[string][]ChannelMessage     // serverID -> pending messages
-	waiters  map[string]chan ChannelReply    // message id -> reply channel
-	seen     map[string]time.Time            // id dedup
+	queues   map[string][]ChannelMessage  // serverID -> pending messages
+	waiters  map[string]chan ChannelReply // message id -> reply channel
+	seen     map[string]time.Time         // id dedup
+	lastSeen map[string]time.Time         // serverID -> last long-poll
 	seq      int
 }
 
@@ -38,9 +40,10 @@ type ChannelReply struct {
 
 func NewChannelHub() *ChannelHub {
 	return &ChannelHub{
-		queues:  map[string][]ChannelMessage{},
-		waiters: map[string]chan ChannelReply{},
-		seen:    map[string]time.Time{},
+		queues:   map[string][]ChannelMessage{},
+		waiters:  map[string]chan ChannelReply{},
+		seen:     map[string]time.Time{},
+		lastSeen: map[string]time.Time{},
 	}
 }
 
@@ -71,9 +74,11 @@ func (h *ChannelHub) send(serverID, msgType string, payload map[string]any, secr
 }
 
 // take returns one pending message for the server (long-poll caller).
+// It also records the store as online.
 func (h *ChannelHub) take(serverID string) (ChannelMessage, bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.lastSeen[serverID] = time.Now()
 	q := h.queues[serverID]
 	if len(q) == 0 {
 		return ChannelMessage{}, false
@@ -81,6 +86,48 @@ func (h *ChannelHub) take(serverID string) (ChannelMessage, bool) {
 	msg := q[0]
 	h.queues[serverID] = q[1:]
 	return msg, true
+}
+
+// onlineStores lists stores whose portal long-polled within window, sorted for stable output.
+func (h *ChannelHub) onlineStores(window time.Duration) []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	cutoff := time.Now().Add(-window)
+	ids := make([]string, 0, len(h.lastSeen))
+	for id, t := range h.lastSeen {
+		if t.After(cutoff) {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+// StorePushResult is one store's outcome of a PushOnline broadcast.
+type StorePushResult struct {
+	ServerID string `json:"server_id"`
+	OK       bool   `json:"ok"`
+	Data     any    `json:"data,omitempty"`
+	Error    string `json:"error,omitempty"`
+}
+
+// PushOnline sends msgType to every store whose portal is currently long-polling
+// (seen within 60s) and waits up to timeout for all replies.
+func (s *Server) PushOnline(msgType string, payload map[string]any, timeout time.Duration) []StorePushResult {
+	ids := s.hub.onlineStores(60 * time.Second)
+	out := make([]StorePushResult, len(ids))
+	var wg sync.WaitGroup
+	for i, id := range ids {
+		wg.Add(1)
+		go func(i int, id string) {
+			defer wg.Done()
+			secret, _ := s.storeSecret(id)
+			reply, got := s.hub.send(id, msgType, payload, secret, timeout)
+			out[i] = StorePushResult{ServerID: id, OK: got && reply.OK, Data: reply.Data, Error: reply.Error}
+		}(i, id)
+	}
+	wg.Wait()
+	return out
 }
 
 // reply delivers a portal's reply to the waiting sender.

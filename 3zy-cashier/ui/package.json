@@ -1,13 +1,50 @@
 {
   "name": "netbar-cashier-ui",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "3ziye 三子叶科技 · 网吧收银端（Electron 版），加载本机 cashierd :19300 收银台界面",
   "main": "main.js",
   "private": true,
   "scripts": {
-    "start": "electron ."
+    "start": "electron .",
+    "dist": "electron-builder --win nsis"
   },
   "devDependencies": {
-    "electron": "^45.6.1"
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.netbar.cashier",
+    "productName": "NetBarCashier",
+    "electronDist": "node_modules/electron/dist",
+    "files": [
+      "main.js",
+      "icon.ico",
+      "icon.png"
+    ],
+    "extraFiles": [
+      {
+        "from": "CashierUI.json",
+        "to": "CashierUI.json"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NetBarCashier",
+      "artifactName": "netbar-cashier-setup-${version}.${ext}"
+    }
   }
 }

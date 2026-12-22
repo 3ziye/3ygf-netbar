@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 
+	clientmgrver "netbar-clientmgr"
 	"netbar-clientmgr/internal/store"
 	"netbar-common/config"
 	"netbar-common/httpx"
@@ -15,16 +16,22 @@ import (
 
 var st *store.Store
 
+type clientmgrConfig struct {
+	Addr string `json:"addr"`
+	DB   string `json:"db"`
+	DSN  string `json:"dsn"`
+}
+
 func main() {
-	addr := flag.String("addr", ":9103", "监听地址")
-	dbPath := flag.String("db", "data/clientmgrd.db", "SQLite 数据库路径")
-	dsn := flag.String("dsn", "", "MySQL DSN，非空时优先（生产模式）")
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录 clientmgrd.json；配置文件只对未在命令行显式给出的参数生效）")
+	cfg := clientmgrConfig{Addr: ":9103", DB: "data/clientmgrd.db"}
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 clientmgrd.json）")
 	flag.Parse()
-	config.Load(*configPath, "clientmgrd.json")
+	if err := config.Load(*configPath, "clientmgrd.json", &cfg); err != nil {
+		log.Fatalf("加载配置失败: %v", err)
+	}
 
 	var err error
-	st, err = store.Open(*dbPath, *dsn)
+	st, err = store.Open(cfg.DB, cfg.DSN)
 	if err != nil {
 		log.Fatalf("打开客户机数据库失败: %v", err)
 	}
@@ -32,7 +39,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "module": "clientmgrd", "store": st.Mode()})
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "module": "clientmgrd", "version": clientmgrver.Version, "store": st.Mode()})
 	})
 	mux.HandleFunc("GET /api/machines", func(w http.ResponseWriter, r *http.Request) {
 		list, err := st.Machines()
@@ -126,6 +133,6 @@ func main() {
 		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
 	})
 
-	log.Printf("clientmgrd 已启动 %s，存储=%s", *addr, st.Mode())
-	log.Fatal(http.ListenAndServe(*addr, mux))
+	log.Printf("clientmgrd 已启动 %s，存储=%s", cfg.Addr, st.Mode())
+	log.Fatal(http.ListenAndServe(cfg.Addr, mux))
 }

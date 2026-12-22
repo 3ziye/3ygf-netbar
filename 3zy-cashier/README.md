@@ -7,18 +7,17 @@
 - 只通过 `portald` 的 HTTP/JSON 代理访问 billingd / clientmgrd，**不直连任何业务数据库**。
 - 本机 SQLite 只保存收银员操作日志（`operation_logs`）与呼叫网管处理状态（`call_acks`），**不保存身份证号、会员交易明细或支付信息**；订单、押金、班次、会员流水等业务数据全部通过 portald 存在 billingd。
 - 实名核验必须由收银端发起：身份证号经 `portald → billingd` 上报，billingd 只存脱敏号码（公安身份体系对接也在 billingd，见 TODO）；核验通过后发放一次性凭证（10 分钟有效、单次使用），开卡必须携带该凭证。核验失败或网络不通时不允许开卡/上机。
-- `portald -cashier-secret` 与 `cashierd -secret` 需配置为同一个值；留空时仅限本机开发调试。
+- `portald.json` 的 `cashier-secret` 与 `cashierd.json` 的 `secret` 需配置为同一个值；留空时仅限本机开发调试。
 
 ## 构建与运行
 
 ```bash
 cd 3zy-cashier
 go build -o bin/cashierd.exe ./cmd/cashierd
-./bin/cashierd.exe -addr :19300 -portal http://127.0.0.1:19001 \
-  -secret "$NETBAR_CASHIER_SECRET" -db data/cashierd.db
+./bin/cashierd.exe      # 读取同目录 cashierd.json（addr/portal/secret/db/dsn），或 -config <文件>
 ```
 
-打开 `http://127.0.0.1:19300/` 使用收银台页面。配置优先级：**命令行参数 > 同目录 `cashierd.json` > 默认值**；`-dsn` 可切换到 MySQL（本模块只用于操作日志）。
+打开 `http://127.0.0.1:19300/` 使用收银台页面。配置全部在 `cashierd.json`（`-config` 可指定其他文件），`dsn` 填 MySQL 连接串即切换存储（本模块只用于操作日志）。版本见 `VERSION`（编译内嵌，`/health` 与收银台「关于」展示）。
 
 ## Electron 收银台（`ui/`）
 

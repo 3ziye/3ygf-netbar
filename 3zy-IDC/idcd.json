@@ -1,0 +1,13 @@
+{
+  "addr": ":19000",
+  "data": "data",
+  "db": "data/idcd.db",
+  "dsn": "",
+  "admin-user": "admin",
+  "admin-pass": "admin123",
+  "server-secrets": "layer3-01:netbar-secret,portal-01:netbar-secret",
+  "demo": false,
+  "wechat-appid": "",
+  "wechat-secret": "",
+  "mobile-demo": true
+}

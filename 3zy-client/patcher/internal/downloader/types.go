@@ -48,6 +48,7 @@ type AppliedPatch struct {
 type Status struct {
 	OK            bool           `json:"ok"`
 	NodeID        string         `json:"node_id"`
+	Version       string         `json:"version,omitempty"`
 	PeerAddr      string         `json:"peer_addr"`
 	Applied       []AppliedPatch `json:"applied"`
 	LastPoll      string         `json:"last_poll,omitempty"`

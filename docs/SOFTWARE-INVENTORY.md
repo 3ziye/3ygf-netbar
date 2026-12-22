@@ -1,124 +1,124 @@
-# Internet Cafe Software Inventory (Organized by Purpose)
+# 网咖软件清单（按用途归类）
 
-> Note: The current directory is empty. This document is a **general reference list** of common software found in internet cafes (net cafes / esports arenas / esports hotels) and what they do; it does not imply that any of them are installed on this machine.
+> 说明：当前目录为空。本文档是网咖（网吧 / 电竞馆 / 电竞酒店）常见软件的**通用参考清单**，仅说明各类软件及其用途，不代表本机已安装其中任何一款。
 
-## 1. Core Operations: Billing, Checkout, and Membership (Essential)
+## 1. 核心运营：计费、收银与会员（必备）
 
-| Category | Purpose | Common Products |
+| 类别 | 用途 | 常见产品 |
 | --- | --- | --- |
-| Billing management | Session start/end timing and charges, member top-ups, machine switching and idle sessions, time-slot pricing, reports | Pubwin (万象网管), Longguanjia (龙管家), Duduniu (嘟嘟牛), Yaoqianshu (摇钱树), Panda Shopkeeper (熊猫掌柜), Billing Master (计费大师) |
-| Checkout & payment | Card issuance and checkout, WeChat / Alipay / face-scan payments, refunds and reconciliation | Usually integrated into the billing system (Pubwin, Duduniu, etc.) or via external payment plugins |
-| Membership marketing | Top-up bonuses, discounts, event lotteries, membership tiers, push notifications | Built-in marketing modules of billing systems, Shunwang Net Cafe Manager (顺网网吧管家), Star Media (星传媒) |
-| Operations assistance | Cashier protection, fare-evasion monitoring, convenience store, call-staff, voice announcements, data dashboards | Shunwang Net Cafe Manager / X Manager, Net Cafe Star (网吧之星) |
+| 计费管理 | 上机/下机计时与计费、会员充值、机位切换与挂机、时段价格、报表 | 万象网管（Pubwin）、龙管家、嘟嘟牛、摇钱树、熊猫掌柜、计费大师 |
+| 收银与支付 | 开卡与结账、微信 / 支付宝 / 刷脸支付、退款与对账 | 通常内置在计费系统中（万象、嘟嘟牛等），或通过外部支付插件实现 |
+| 会员营销 | 充值赠送、折扣、活动抽奖、会员等级、消息推送 | 计费系统自带营销模块、顺网网吧管家、星传媒 |
+| 运营辅助 | 收银保护、逃单监控、便利店、呼叫网管、语音播报、数据看板 | 顺网网吧管家 / 网吧管家、网吧之星 |
 
-## 2. System Deployment and Content Distribution (Server + Clients)
+## 2. 系统部署与内容分发（服务端 + 客户端）
 
-| Category | Purpose | Common Products |
+| 类别 | 用途 | 常见产品 |
 | --- | --- | --- |
-| Diskless / virtual disk systems | Diskless client boot, unified imaging and centralized management, PXE network boot | Wangwei Master (网维大师), Cloud Update (云更新), Yileyoo (易乐游), Ruichi Diskless / Ruichi CGO (锐起无盘/锐起 CGO), Xinyou (信佑), Xunshan (迅闪) |
-| Game & resource updates | Layer 3, incremental distribution, download-and-play for popular games, game menus | Built-in update modules of Wangwei Master, Cloud Update, Yileyoo |
-| Hardware PnP / driver management | Automatic detection and deployment of NIC, GPU, and motherboard drivers | Built-in PnP modules of Wangwei Master, Cloud Update, etc. |
-| Restore & protection | Client reboot-to-restore, defense against viruses and trojans, protection of system images | Built-in dynamic restore of diskless systems; restore cards/software such as Deep Freeze (冰点还原) and Little Sentinel (小哨兵) |
-| Desktop & personal disks | Customized client desktops, personal save disks for members | Companion components of diskless systems |
+| 无盘 / 虚拟磁盘系统 | 无盘客户机启动、统一镜像与集中管理、PXE 网络启动 | 网维大师、云更新、易乐游、锐起无盘 / 锐起 CGO、信佑、迅闪 |
+| 游戏与资源更新 | 三层更新、增量分发、热门游戏即点即玩、游戏菜单 | 网维大师、云更新、易乐游等内置更新模块 |
+| 硬件即插即用 / 驱动管理 | 自动检测并部署网卡、显卡、主板驱动 | 网维大师、云更新等内置 PnP 模块 |
+| 还原与保护 | 客户机重启还原、防御病毒与木马、保护系统镜像 | 无盘系统内置动态还原；冰点还原、小哨兵等还原卡 / 还原软件 |
+| 桌面与个人磁盘 | 定制客户机桌面、会员个人存档磁盘 | 无盘系统的配套组件 |
 
-## 3. Compliance and Security Auditing (Strictly Regulated)
+## 3. 合规与安全审计（严格监管）
 
-| Category | Purpose | Common Products |
+| 类别 | 用途 | 常见产品 |
 | --- | --- | --- |
-| Real-name registration / internet access auditing | Real-name card issuance with ID, retention of access records, identity verification | Audit systems designated by local public security / culture & tourism authorities, e.g., Jingwang Pioneer (净网先锋), Filter King (过滤王), Wenlutong (文旅通) |
-| Cloud billing auditing | Billing data integration with regulatory platforms | Cloud billing audit (Lingwo / 领沃), etc. |
-| Content & URL filtering | Blocking undesirable websites, keyword filtering, internet behavior management | Built into audit systems, or internet behavior management gateways |
-| Endpoint security | Antivirus, anti-ARP attacks, defense against cheating/hacks, system hardening | Security centers of diskless systems (e.g., Cloud Update's eight security features), antivirus software |
+| 实名登记 / 上网审计 | 凭身份证实名开卡、留存上网记录、身份核验 | 当地公安 / 文旅部门指定的审计系统，例如净网先锋、过滤王、文旅通 |
+| 云端计费审计 | 计费数据对接监管平台 | 领沃云计费等 |
+| 内容与网址过滤 | 拦截不良网站、关键词过滤、上网行为管理 | 审计系统内置，或上网行为管理网关 |
+| 终端安全 | 杀毒、防 ARP 攻击、防外挂/作弊、系统加固 | 无盘系统安全中心（如云更新八大安全功能）、杀毒软件 |
 
-## 4. Network and Infrastructure
+## 4. 网络与基础设施
 
-| Category | Purpose | Common Products / Solutions |
+| 类别 | 用途 | 常见产品 / 方案 |
 | --- | --- | --- |
-| Routing & traffic control | Internet egress, bandwidth throttling and load balancing, multi-ISP access, failover | iKuai (爱快), RouterOS (ROS), Panabit, OpenWrt |
-| Switching & networking | 10GbE backbone, VLAN isolation (guest network / management network / surveillance network) | Switch firmware / network management platforms (mostly hardware) |
-| Security surveillance | Camera recording, checkout-area monitoring, NVR storage | Hikvision / Dahua NVRs and management platforms |
-| Remote operations | Remote desktop, batch deployment, wake-on-LAN, hardware monitoring | ToDesk, Sunflower (向日葵), built-in monitoring of diskless systems |
+| 路由与流量控制 | 外网出口、限速与负载均衡、多线接入、故障切换 | 爱快（iKuai）、RouterOS（ROS）、Panabit、OpenWrt |
+| 交换与组网 | 万兆骨干、VLAN 隔离（客用网络 / 管理网络 / 监控网络） | 交换机固件 / 网管平台（以硬件为主） |
+| 安防监控 | 摄像头录像、收银区监控、NVR 存储 | 海康威视 / 大华 NVR 及管理平台 |
+| 远程运维 | 远程桌面、批量部署、网络唤醒、硬件监控 | ToDesk、向日葵、无盘系统内置监控 |
 
-## 5. Customer-Facing Client Software
+## 5. 面向顾客的客户端软件
 
-- **Browsers**: Chrome / Edge, etc.
-- **Input methods**: Sogou, Microsoft Pinyin, etc.
-- **Communication & social**: QQ, WeChat (web / client)
-- **Office**: WPS / Office, PDF readers
-- **Media & entertainment**: Video players, music software, live-streaming platforms
-- **Gaming platforms**: WeGame, Steam, and the various games in the net-maintenance menu
-- **Utilities**: Archiving, downloading, screenshot/screen recording, etc. (usually distributed uniformly via the game menu / desktop)
+- **浏览器**：Chrome / Edge 等。
+- **输入法**：搜狗、微软拼音等。
+- **通讯社交**：QQ、微信（网页 / 客户端）。
+- **办公**：WPS / Office、PDF 阅读器。
+- **影音娱乐**：视频播放器、音乐软件、直播平台。
+- **游戏平台**：WeGame、Steam，以及网维菜单中的各类游戏。
+- **工具软件**：压缩、下载、截图录屏等（通常通过游戏菜单 / 桌面统一分发）。
 
-## 6. Ancillary Value-Added Services (Common in Net Cafes / Esports Hotels)
+## 6. 增值配套服务（网咖 / 电竞酒店常见）
 
-- Esports hotel management, room and access-control integration
-- QR-code ordering, beverage/merchandise retail, bar checkout
-- Self-service kiosks, member mini-programs
-- Integration with platforms for companion play, live streaming, and esports events (e.g., Shunwang Star Media)
+- 电竞酒店管理、客房与门禁联动
+- 扫码点单、饮料 / 商品零售、吧台结账
+- 自助终端、会员小程序
+- 陪玩平台、直播、电竞赛事等平台对接（如顺网星传媒）
 
-## 7. Typical Deployment Structure
+## 7. 典型部署结构
 
 ```
-Checkout counter: billing/checkout client + payment plugin + audit frontend
-Server: billing service + diskless/game update server + routing & traffic control + surveillance NVR
-Clients: diskless boot -> billing client lock screen -> game menu/desktop -> customer applications
+收银台：计费/收银客户端 + 支付插件 + 审计前端
+服务端：计费服务 + 无盘/游戏更新服务器 + 路由与流控 + 监控 NVR
+客户端：无盘启动 -> 计费客户端锁屏 -> 游戏菜单/桌面 -> 顾客应用
 ```
 
-## 8. Selection Tips
+## 8. 选型建议
 
-- Large chains / esports arenas: Pubwin, Longguanjia + Wangwei Master / Cloud Update, emphasizing stability and centralized control.
-- Small and medium internet cafes: Duduniu, Yaoqianshu, etc., emphasizing cost-effectiveness and ease of use.
-- Compliance first: confirm the real-name audit system designated by local public security / culture & tourism authorities; log retention is not optional.
-- Compatibility: the degree of integration between the billing system and the diskless system (e.g., Pubwin + Wangwei Master) affects maintenance costs.
+- 大型连锁 / 电竞馆：万象、龙管家 + 网维大师 / 云更新，侧重稳定性与集中管控。
+- 中小网吧：嘟嘟牛、摇钱树等，侧重性价比与易用性。
+- 合规优先：确认当地公安 / 文旅部门指定的实名审计系统；上网日志留存是必选项。
+- 兼容性：计费系统与无盘系统的整合程度（如万象 + 网维大师）会影响维护成本。
 
-## 9. Technology Choices (Finalized)
+## 9. 技术选型（已确定）
 
-- Overall: both desktop clients and the server are primarily built with **Go**; the client's rich UI uses **Electron** (mature UI stack, HTML/CSS/JS renderer); data uses **MySQL** only, with no other databases such as Redis/MongoDB/ES; game updates (three-tier distribution / P2P) use **Go**; the diskless system uses **C++**; gateways, surveillance, and auditing use mature off-the-shelf products with integration.
+- 整体：桌面客户端与服务端均以 **Go** 为主；客户端的丰富界面采用 **Electron**（成熟的 UI 技术栈，HTML/CSS/JS 渲染）；数据只使用 **MySQL**，不引入 Redis / MongoDB / ES 等其他数据库；游戏更新（三层分发 / P2P）使用 **Go**；无盘系统使用 **C++**；网关、监控与审计采用成熟商用产品集成。
 
-### 9.1 Client: How the Electron UI and Go Daemon Services Work Together
+### 9.1 客户端：Electron 界面与 Go 守护服务如何协作
 
-- **Finalized approach**: the Electron UI and the Go daemon services are two separate processes communicating over HTTP/JSON on `127.0.0.1` (2-second timeout + token authentication). The UI handles the full-screen display, animations, and game menu; the daemon services handle heartbeats, billing state, process protection, and remote commands. Even if the UI is closed, the daemon can still lock or log off the machine, making fare-evasion prevention more reliable.
-- UI logic is HTML/CSS/JS in the Electron renderer; the main process (Node.js) handles windows, tray, and HTTP proxying to guardiand; packaging uses electron-builder (pending).
-- Note: form-heavy admin screens stay on Go HTTP + front-end pages (the IDC web admin); the Electron UI is only for the customer machine.
+- **最终方案**：Electron 界面与 Go 守护服务是两个独立进程，通过 `127.0.0.1` 上的 HTTP/JSON 通信（2 秒超时 + 令牌认证）。界面负责全屏展示、动画与游戏菜单；守护服务负责心跳、计费状态、进程保护与远程指令。即使界面被关闭，守护服务仍可锁屏或注销机器，防逃单更可靠。
+- 界面逻辑为 Electron 渲染进程中的 HTML/CSS/JS；主进程（Node.js）负责窗口、托盘以及到 guardiand 的 HTTP 代理；打包使用 electron-builder（待办）。
+- 说明：表单较多的管理后台仍采用 Go HTTP + 前端页面（IDC Web 后台）；Electron 界面仅用于顾客机。
 
-### 9.2 Server: Go
+### 9.2 服务端：Go
 
-- Modules: billing, members and products, reports, update scheduling / tracker, device management, audit integration.
-- Machine assignment uses the MySQL transaction `SELECT ... FOR UPDATE` to guarantee atomicity; periodic billing uses a Go ticker + transactions.
-- **Alternatives to Redis**:
-  - Machine / online status: a MySQL table stores `status` + `last_heartbeat`, with an in-process Go `sync.Map` as a short-term cache that is flushed periodically.
-  - Real-time push: maintain a WebSocket connection pool (hub) within the Go process; no cross-node broadcasting.
-  - Cross-service events: a MySQL event table + polling (or `GET_LOCK`) replaces a message queue; simplest for single-node deployment.
-  - Session tokens: in-process Go memory or a MySQL table.
-- Single-node first; for future multi-node setups, use direct gRPC or a MySQL event table, without introducing Redis.
+- 模块：计费、会员与商品、报表、更新调度 / 追踪、设备管理、审计对接。
+- 机位分配使用 MySQL 事务 `SELECT ... FOR UPDATE` 保证原子性；周期计费使用 Go ticker + 事务。
+- **替代 Redis 的方案**：
+  - 机位 / 在线状态：MySQL 表保存 `status` + `last_heartbeat`，进程内 Go `sync.Map` 作为短期缓存并定期刷新。
+  - 实时推送：在 Go 进程内维护 WebSocket 连接池（hub），不做跨节点广播。
+  - 跨服务事件：MySQL 事件表 + 轮询（或 `GET_LOCK`）替代消息队列；单节点部署最简单。
+  - 会话令牌：Go 进程内存或 MySQL 表。
+  - 先做单节点；将来多节点再直接使用 gRPC 或 MySQL 事件表，不引入 Redis。
 
-### 9.3 Data: MySQL Only
+### 9.3 数据：仅 MySQL
 
-- Core tables: `members`, `machines`, `sessions` (session records), `transactions` (top-ups and spending), `billing_rules`, `products/orders`, `audit_logs`, `update_manifest`, `events`.
-- Standardize on `utf8mb4` + InnoDB; high-frequency status tables may use the MySQL `MEMORY` engine (still MySQL).
-- Backups via mysqldump / scheduled snapshots; reports are generated directly with SQL + Go, without introducing ES/BI.
+- 核心表：`members`、`machines`、`sessions`（上机记录）、`transactions`（充值与消费）、`billing_rules`、`products/orders`、`audit_logs`、`update_manifest`、`events`。
+- 统一使用 `utf8mb4` + InnoDB；高频状态表可使用 MySQL `MEMORY` 引擎（仍属 MySQL）。
+- 备份使用 mysqldump / 定时快照；报表直接通过 SQL + Go 生成，不引入 ES/BI。
 
-### 9.4 Game Updates: Go Three-Tier Distribution + P2P
+### 9.4 游戏更新：Go 三层分发 + P2P
 
-- Three tiers: central server → regional cache nodes → clients; clients pull from LAN peers first.
-- Chunked downloads via HTTP Range + SHA-256 manifest verification, supporting resumable and incremental updates.
-- P2P: a Go tracker records chunk holders, and each client is both a downloader and an uploader; either build on `github.com/anacrolix/torrent` for the mature BitTorrent protocol, or implement a simplified version in-house (tracker + HTTP chunk exchange).
-- Rate limiting, prioritization, and pre-caching of popular games; update status is written to MySQL.
+- 三层：中心服务器 → 区域缓存节点 → 客户端；客户端优先从局域网节点拉取。
+- 通过 HTTP Range 分块下载 + SHA-256 清单校验，支持断点续传与增量更新。
+- P2P：Go tracker 记录分块持有者，每个客户端既是下载者也是上传者；可基于 `github.com/anacrolix/torrent` 使用成熟的 BitTorrent 协议，或自研简化版（tracker + HTTP 分块交换）。
+- 支持限速、优先级与热门游戏预缓存；更新状态写入 MySQL。
 
-### 9.5 Diskless System: C++
+### 9.5 无盘系统：C++
 
-- Scope: PXE/iPXE boot, DHCP/TFTP services, iSCSI target, image management (VHD/VMDK/differencing disks), write-back caching and scheduling, and client virtual-disk drivers/daemons.
-- A Windows virtual-disk driver requires WDK development + EV code signing; if not developing a driver in-house, build a C++ management and scheduling layer on top of an open-source iSCSI target (TGT/LIO/TiSCSI).
-- Shares machine status with the Go billing system via local HTTP/gRPC or MySQL: images verify with billing before booting.
+- 范围：PXE/iPXE 启动、DHCP/TFTP 服务、iSCSI target、镜像管理（VHD/VMDK/差分盘）、回写缓存与调度，以及客户端虚拟磁盘驱动 / 守护程序。
+- Windows 虚拟磁盘驱动需要 WDK 开发 + EV 代码签名；若不自研驱动，则基于开源 iSCSI target（TGT/LIO/TiSCSI）构建 C++ 管理与调度层。
+- 通过本地 HTTP/gRPC 或 MySQL 与 Go 计费系统共享机位状态：镜像在启动前先向计费系统校验。
 
-### 9.6 Gateway / Surveillance / Auditing: Integration of Mature Solutions
+### 9.6 网关 / 监控 / 审计：集成成熟方案
 
-- Gateway traffic control: iKuai / ROS / OpenWrt, with Go services calling APIs for rate limiting and MAC binding.
-- Surveillance: Hikvision / Dahua NVR + RTSP, with Go-side integration for recording search and snapshots.
-- Real-name auditing: use the system designated by local public security / culture & tourism authorities; Go billing calls its API on session start/end to report, and logs are kept in MySQL.
+- 网关流控：爱快 / ROS / OpenWrt，Go 服务调用其 API 做限速与 MAC 绑定。
+- 监控：海康 / 大华 NVR + RTSP，Go 侧集成录像检索与抓拍。
+- 实名审计：采用当地公安 / 文旅部门指定的系统；Go 计费在上机/下机时调用其 API 上报，日志保存在 MySQL。
 
-### 9.7 Risks and Trade-offs
+### 9.7 风险与取舍
 
-- The diskless driver has the longest development cycle; it is recommended to first complete the loop of "local disk + Go billing + Electron client", then integrate diskless.
-- The Electron UI holds no security logic; tamper resistance depends on the Go service and system privileges, not on the UI.
-- Not using Redis limits horizontal scaling across multiple nodes; a single store / single node is fully sufficient.
+- 无盘驱动开发周期最长；建议先跑通“本地磁盘 + Go 计费 + Electron 客户端”闭环，再接入无盘。
+- Electron 界面不承载任何安全逻辑；防篡改依赖 Go 服务与系统权限，而非界面。
+- 不使用 Redis 会限制多节点横向扩展；单店 / 单节点完全够用。

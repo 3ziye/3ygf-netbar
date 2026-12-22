@@ -1,0 +1,10 @@
+{
+  "peer-addr": ":19210",
+  "portal": "http://127.0.0.1:19001",
+  "peers": "",
+  "poll": "1h",
+  "data": "data",
+  "db": "data/patchd.db",
+  "dsn": "",
+  "node-id": ""
+}

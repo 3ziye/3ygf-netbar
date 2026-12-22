@@ -577,7 +577,7 @@ func (s *Store) List() *protocol.Manifest {
 			}
 		}
 		menuTree, _ := s.GetMenuTree()
-		return &protocol.Manifest{GeneratedAt: time.Now().UTC().Format(time.RFC3339), Resources: list, MenuTree: menuTree}
+		return &protocol.Manifest{GeneratedAt: time.Now().UTC().Format(time.RFC3339), Resources: list, MenuTree: menuTree, Packages: s.enabledPackages()}
 	}
 
 	s.mu.RLock()
@@ -588,7 +588,22 @@ func (s *Store) List() *protocol.Manifest {
 	s.mu.RUnlock()
 	sort.Slice(list, func(i, j int) bool { return list[i].ID < list[j].ID })
 	menuTree, _ := s.GetMenuTree()
-	return &protocol.Manifest{GeneratedAt: time.Now().UTC().Format(time.RFC3339), Resources: list, MenuTree: menuTree}
+	return &protocol.Manifest{GeneratedAt: time.Now().UTC().Format(time.RFC3339), Resources: list, MenuTree: menuTree, Packages: s.enabledPackages()}
+}
+
+// enabledPackages returns the update packages store servers should install (disabled ones are omitted from the manifest).
+func (s *Store) enabledPackages() []protocol.PackageRecord {
+	pkgs, err := s.ListPackages()
+	if err != nil {
+		return nil
+	}
+	out := make([]protocol.PackageRecord, 0, len(pkgs))
+	for _, p := range pkgs {
+		if p.Enabled {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // AddURL registers a web-only entry (no file upload): clicking it opens target in the default browser.

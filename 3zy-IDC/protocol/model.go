@@ -12,6 +12,8 @@ const (
 	KindI18n   ResourceKind = "i18n"   // Language pack
 	KindOEM    ResourceKind = "oem"    // OEM configuration
 	KindLayout ResourceKind = "layout" // UI layout config: text/entries per area, stored as a JSON resource
+	// KindPackage is a client/server/cashier update package (special resource); the store server installs it per target.
+	KindPackage ResourceKind = "package"
 )
 
 // LaunchType describes how an entry is opened.
@@ -159,6 +161,8 @@ type Manifest struct {
 	Resources   []Resource `json:"resources"`
 	// MenuTree is the menu tree (top level + submenus), delivered alongside resources for server caching and client pass-through.
 	MenuTree []MenuNode `json:"menu_tree,omitempty"`
+	// Packages are enabled update packages (special resources) for store servers to auto-install per target end.
+	Packages []PackageRecord `json:"packages,omitempty"`
 }
 
 // OEMConfig is the client OEM setup: app name, icon, default language, and default skin.
@@ -355,6 +359,41 @@ type PatchConfig struct {
 	GeneratedAt string        `json:"generated_at"`
 	PollSeconds int           `json:"poll_seconds"` // Suggested polling interval (seconds), default 3600
 	Patches     []PatchRecord `json:"patches"`
+}
+
+// ===== Special resources: update packages (client / server / cashier) =====
+
+// PackageRecord is one update package keyed by an operator-chosen ID (e.g. pkg-client-1.2.3).
+// Target is the end it updates: client / server / cashier. FileID points at the package bytes resource.
+type PackageRecord struct {
+	ID          string `json:"id"`
+	Code        string `json:"code,omitempty"`
+	Name        string `json:"name"`
+	Target      string `json:"target"`
+	Version     string `json:"version"`
+	Description string `json:"description,omitempty"`
+	FileID      string `json:"file_id"`
+	Hash        string `json:"hash,omitempty"`
+	Size        int64  `json:"size,omitempty"`
+	Enabled     bool   `json:"enabled"`
+	CreatedAt   string `json:"created_at,omitempty"`
+}
+
+// TargetUpdate is the installed update-package version of one target end on a store server.
+type TargetUpdate struct {
+	Version   string `json:"version"`
+	PackageID string `json:"package_id,omitempty"`
+	Name      string `json:"name,omitempty"`
+	Hash      string `json:"hash,omitempty"`
+	Dir       string `json:"dir,omitempty"` // install dir relative to the updates root
+	UpdatedAt string `json:"updated_at,omitempty"`
+}
+
+// ServerUpdates is what a store server reports: the installed package version per target end.
+type ServerUpdates struct {
+	ServerID  string                  `json:"server_id"`
+	UpdatedAt string                  `json:"updated_at,omitempty"`
+	Targets   map[string]TargetUpdate `json:"targets"`
 }
 
 // ===== Config as resources (each top-level menu is a JSON resource) =====

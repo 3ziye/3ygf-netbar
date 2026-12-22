@@ -1,20 +1,16 @@
 import { useEffect, useState } from 'react'
-import { getConfig, listConfigs, listResources, getHealth, listServers } from '../api.js'
-import { DEFAULT_LAYOUT } from '../presets.js'
+import { listResources, getHealth, listServers, listPackages, listPatches } from '../api.js'
 
 export default function Dashboard({ go }) {
-  const [configs, setConfigs] = useState({})
-  const [counts, setCounts] = useState({ games: 0, ads: 0, servers: 0 })
+  const [counts, setCounts] = useState({ games: 0, packages: 0, patches: 0, servers: 0 })
   const [health, setHealth] = useState(null)
 
   function loadData() {
-    getConfig('layout')
-      .then((v) => setCounts((c) => ({ ...c, ads: ((v || DEFAULT_LAYOUT).ads || []).length })))
-      .catch(() => {})
-    listConfigs().then((d) => setConfigs(d.configs || {})).catch(() => {})
     listResources()
       .then((list) => setCounts((c) => ({ ...c, games: list.filter((r) => r.kind === 'game' || r.kind === 'app').length })))
       .catch(() => {})
+    listPackages().then((list) => setCounts((c) => ({ ...c, packages: list.length }))).catch(() => {})
+    listPatches().then((list) => setCounts((c) => ({ ...c, patches: list.length }))).catch(() => {})
     listServers().then((list) => setCounts((c) => ({ ...c, servers: list.length }))).catch(() => {})
     getHealth().then(setHealth).catch(() => setHealth(null))
   }
@@ -22,11 +18,8 @@ export default function Dashboard({ go }) {
   useEffect(() => { loadData() }, [])
 
   const cards = [
-    { id: 'games', label: '游戏资源', desc: `${counts.games} 个游戏/软件`, configured: counts.games > 0, color: '#059669' },
-    { id: 'menu', label: '菜单列表', desc: '一级菜单/详情/启动参数', configured: !!configs.menu, color: '#db2777' },
-    { id: 'patch', label: '补丁管理', desc: 'zip 补丁/预约生效', configured: false, color: '#0d9488' },
-    { id: 'marketing', label: '网吧营销', desc: `${counts.ads} 个广告位`, configured: counts.ads > 0, color: '#ea580c' },
-    { id: 'oem', label: 'OEM配置', desc: '软件名/语言/皮肤', configured: !!configs.oem, color: '#7c3aed' },
+    { id: 'games', label: '游戏与菜单', desc: `${counts.games} 个游戏/软件 · 客户端菜单与游戏配置`, configured: counts.games > 0, color: '#059669' },
+    { id: 'special', label: '特殊资源', desc: `${counts.packages} 个更新包 · ${counts.patches} 个补丁 · 营销配置`, configured: counts.packages + counts.patches > 0, color: '#0d9488' },
     { id: 'servers', label: '网吧服务端', desc: `${counts.servers} 台门店服务端`, configured: counts.servers > 0, color: '#b45309' },
     { id: 'updates', label: '游戏分发', desc: '服务端游戏资源更新情况', configured: false, color: '#4338ca' },
     { id: 'license', label: '授权管理', desc: '门店授权/有效期/宽限', configured: false, color: '#be123c' },

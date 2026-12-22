@@ -2,6 +2,8 @@
 //   - on startup it periodically (default hourly) fetches IDC patch config via the store server;
 //   - downloads zip patches on demand, verifies SHA-256, and extracts/applies them;
 //   - shares patches P2P with peers on the same subnet to reduce IDC requests.
+//
+// Configuration comes from patchd.json next to the exe or in the working directory (-config overrides the path).
 package main
 
 import (
@@ -14,41 +16,52 @@ import (
 	"time"
 
 	"netbar-common/config"
+	patchdver "netbar-patchd"
 	"netbar-patchd/internal/downloader"
 )
 
-func main() {
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录 patchd.json；配置文件只对未在命令行显式给出的参数生效）")
-	peerAddr := flag.String("peer-addr", ":19210", "P2P 节点监听地址（同时提供 /health、/api/ping、/api/patch/{id}）")
-	portal := flag.String("portal", "http://127.0.0.1:19001", "门店服务端地址（补丁配置与文件经它代理）")
-	peers := flag.String("peers", "", "同网段 peer 地址列表，逗号分隔，如 http://10.0.0.12:19210,http://10.0.0.13:19210")
-	poll := flag.Duration("poll", time.Hour, "拉取补丁配置间隔（默认 1 小时，测试可调短）")
-	data := flag.String("data", "data", "补丁缓存与状态目录")
-	dbPath := flag.String("db", "data/patchd.db", "SQLite 状态库路径")
-	dsn := flag.String("dsn", "", "MySQL DSN，非空时优先（生产模式）")
-	nodeID := flag.String("node-id", "", "本节点编号（默认自动生成）")
-	flag.Parse()
-	config.Load(*configPath, "patchd.json")
+type patchConfig struct {
+	PeerAddr string          `json:"peer-addr"`
+	Portal   string          `json:"portal"`
+	Peers    string          `json:"peers"`
+	Poll     config.Duration `json:"poll"`
+	Data     string          `json:"data"`
+	DB       string          `json:"db"`
+	DSN      string          `json:"dsn"`
+	NodeID   string          `json:"node-id"`
+}
 
-	store, err := downloader.OpenStore(*dbPath, *dsn)
+func main() {
+	cfg := patchConfig{
+		PeerAddr: ":19210", Portal: "http://127.0.0.1:19001", Poll: config.Duration(time.Hour),
+		Data: "data", DB: "data/patchd.db",
+	}
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 patchd.json）")
+	flag.Parse()
+	if err := config.Load(*configPath, "patchd.json", &cfg); err != nil {
+		log.Fatalf("加载配置失败: %v", err)
+	}
+
+	store, err := downloader.OpenStore(cfg.DB, cfg.DSN)
 	if err != nil {
 		log.Fatalf("打开补丁状态库失败: %v", err)
 	}
 	defer store.Close()
 
 	peerList := []string{}
-	for _, p := range strings.Split(*peers, ",") {
+	for _, p := range strings.Split(cfg.Peers, ",") {
 		if p = strings.TrimSpace(p); p != "" {
 			peerList = append(peerList, p)
 		}
 	}
-	if *nodeID == "" {
-		*nodeID = fmt.Sprintf("node-%d", os.Getpid())
+	nodeID := cfg.NodeID
+	if nodeID == "" {
+		nodeID = fmt.Sprintf("node-%d", os.Getpid())
 	}
 
 	d, err := downloader.New(downloader.Config{
-		NodeID: *nodeID, PeerAddr: *peerAddr, PortalURL: *portal,
-		Peers: peerList, Poll: *poll, DataDir: *data, Store: store,
+		NodeID: nodeID, PeerAddr: cfg.PeerAddr, PortalURL: cfg.Portal,
+		Peers: peerList, Poll: time.Duration(cfg.Poll), DataDir: cfg.Data, Store: store, Version: patchdver.Version,
 	})
 	if err != nil {
 		log.Fatalf("初始化patcher失败: %v", err)
@@ -56,8 +69,8 @@ func main() {
 
 	// P2P node service: other client machines can pull cached patches from this node.
 	go func() {
-		log.Printf("[patchd] P2P 节点监听 %s", *peerAddr)
-		if err := http.ListenAndServe(*peerAddr, d.Handler()); err != nil {
+		log.Printf("[patchd] %s P2P 节点监听 %s", patchdver.Version, cfg.PeerAddr)
+		if err := http.ListenAndServe(cfg.PeerAddr, d.Handler()); err != nil {
 			log.Printf("[patchd] P2P 节点服务退出: %v", err)
 		}
 	}()

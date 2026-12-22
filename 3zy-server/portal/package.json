@@ -6,9 +6,47 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "snapshot": "node tools/snapshot.js"
+    "snapshot": "node tools/snapshot.js",
+    "dist": "electron-builder --win nsis"
   },
   "devDependencies": {
-    "electron": "^45.6.1"
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.netbar.dashboard",
+    "productName": "NetBarDashboard",
+    "electronDist": "node_modules/electron/dist",
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "icons/**/*"
+    ],
+    "extraFiles": [
+      {
+        "from": "portaldgui.json",
+        "to": "portaldgui.json"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icons/favicon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NetBarDashboard",
+      "artifactName": "netbar-dashboard-setup-${version}.${ext}"
+    }
   }
 }

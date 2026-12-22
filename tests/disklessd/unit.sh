@@ -17,7 +17,10 @@ if [ ! -x "$BIN" ]; then
   (cd "$ROOT/3zy-diskless" && go build -o bin/disklessd.exe ./cmd/disklessd) || nb_fail "构建 disklessd"
 fi
 if [ -x "$BIN" ]; then
-  "$BIN" -addr "127.0.0.1:$PORT" -strict-auth=false -data "$DATA" > /tmp/disklessd-unit.log 2>&1 &
+  CFG="$(mktemp -d)/disklessd-unit.json"
+  DATA_WIN="$(cygpath -m "$DATA" 2>/dev/null || echo "$DATA")"
+  printf '{"addr":"127.0.0.1:%s","portal":"http://127.0.0.1:19001","data":"%s","chunk":4,"strict-auth":false}\n' "$PORT" "$DATA_WIN" > "$CFG"
+  "$BIN" -config "$CFG" > /tmp/disklessd-unit.log 2>&1 &
   DPID=$!
   trap 'kill $DPID 2>/dev/null' EXIT
   for i in $(seq 1 10); do

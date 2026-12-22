@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	billingver "netbar-billing"
 	"netbar-billing/internal/pricing"
 	"netbar-billing/internal/store"
 	"netbar-common/config"
@@ -17,16 +18,22 @@ import (
 
 var st *store.Store
 
+type billingConfig struct {
+	Addr string `json:"addr"`
+	DB   string `json:"db"`
+	DSN  string `json:"dsn"`
+}
+
 func main() {
-	addr := flag.String("addr", ":9101", "监听地址")
-	dbPath := flag.String("db", "data/billingd.db", "SQLite 数据库路径")
-	dsn := flag.String("dsn", "", "MySQL DSN，非空时优先（生产模式）")
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录 billingd.json；配置文件只对未在命令行显式给出的参数生效）")
+	cfg := billingConfig{Addr: ":9101", DB: "data/billingd.db"}
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 billingd.json）")
 	flag.Parse()
-	config.Load(*configPath, "billingd.json")
+	if err := config.Load(*configPath, "billingd.json", &cfg); err != nil {
+		log.Fatalf("加载配置失败: %v", err)
+	}
 
 	var err error
-	st, err = store.Open(*dbPath, *dsn)
+	st, err = store.Open(cfg.DB, cfg.DSN)
 	if err != nil {
 		log.Fatalf("打开计费数据库失败: %v", err)
 	}
@@ -34,7 +41,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "module": "billingd", "store": st.Mode()})
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "module": "billingd", "version": billingver.Version, "store": st.Mode()})
 	})
 	mux.HandleFunc("POST /api/checkin", handleCheckin)
 	mux.HandleFunc("GET /api/session", handleSession)
@@ -121,8 +128,8 @@ func main() {
 		}
 	}()
 
-	log.Printf("billingd 已启动 %s，存储=%s", *addr, st.Mode())
-	log.Fatal(http.ListenAndServe(*addr, mux))
+	log.Printf("billingd 已启动 %s，存储=%s", cfg.Addr, st.Mode())
+	log.Fatal(http.ListenAndServe(cfg.Addr, mux))
 }
 
 func handleCheckin(w http.ResponseWriter, r *http.Request) {

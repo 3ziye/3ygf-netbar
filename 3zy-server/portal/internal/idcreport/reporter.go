@@ -29,7 +29,9 @@ type Reporter struct {
 	clientmgr string // clientmgr address
 	token     string
 	client    *http.Client
-	loggedIn  bool
+	// channelClient must outlast IDC's 25s long-poll; the 3s client times out on every empty poll.
+	channelClient *http.Client
+	loggedIn      bool
 	lastSync  time.Time
 	lastErr   string
 	license   *protocol.LicenseCheckResult // latest license check result
@@ -50,8 +52,9 @@ func New(idcURL, serverID, name, version, secret, clientmgr string) *Reporter {
 		name:      name,
 		version:   version,
 		secret:    secret,
-		clientmgr: trimSlash(clientmgr),
-		client:    httpclient.NoProxy(3 * time.Second),
+		clientmgr:     trimSlash(clientmgr),
+		client:        httpclient.NoProxy(3 * time.Second),
+		channelClient: httpclient.NoProxy(35 * time.Second),
 	}
 }
 
@@ -436,6 +439,14 @@ func (r *Reporter) SendDailyStats(s protocol.StoreDailyStats) error {
 	}
 	s.ServerID = r.serverID
 	return r.postJSON("/api/server/stats", s)
+}
+
+// SendUpdates reports the installed special-resource package versions per target end (client/server/cashier).
+func (r *Reporter) SendUpdates(targets map[string]protocol.TargetUpdate) error {
+	if !r.Enabled() {
+		return nil
+	}
+	return r.postJSON("/api/server/updates", protocol.ServerUpdates{ServerID: r.serverID, Targets: targets})
 }
 
 // RunOps is the ops loop: the caller supplies getHeartbeat (portald assembles component health and metrics).

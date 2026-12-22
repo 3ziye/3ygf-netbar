@@ -116,6 +116,9 @@ export async function deleteMenuNode(id) {
   return api(`/api/menu/${encodeURIComponent(id)}`, { method: 'DELETE' })
 }
 
+// ------ Sync to store servers (signed channel push; each portal re-pulls the manifest) ------
+export async function syncClients() { return api('/api/sync', { method: 'POST' }) }
+
 // ------ Patches (zip + scheduled activation) ------
 export async function listPatches() { const d = await api('/api/patches'); return d.patches || [] }
 export async function savePatch(fields, file) {
@@ -126,6 +129,17 @@ export async function savePatch(fields, file) {
 }
 export async function deletePatch(id) { return api(`/api/patches/${encodeURIComponent(id)}`, { method: 'DELETE' }) }
 export async function patchConfig() { return api('/api/patches/config') }
+
+// ------ Special resources: update packages (client/server/cashier) + server-reported versions ------
+export async function listPackages() { const d = await api('/api/packages'); return d.packages || [] }
+export async function savePackage(fields, file) {
+  const body = new FormData()
+  Object.entries(fields).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') body.append(k, v) })
+  if (file) body.append('file', file)
+  return api('/api/packages', { method: 'POST', body })
+}
+export async function deletePackage(id) { return api(`/api/packages/${encodeURIComponent(id)}`, { method: 'DELETE' }) }
+export async function listServerUpdates() { const d = await api('/api/server-updates'); return d.updates || [] }
 
 // ------ Server management ------
 export async function listServers() { const d = await api('/api/servers'); return d.servers || [] }

@@ -28,7 +28,7 @@ function parseArgs() {
 
 function loadConfig() {
   const args = parseArgs();
-  const cfgPath = args.config || path.join(APP_DIR, 'NetBarUI.json');
+  const cfgPath = args.config || path.join(app.isPackaged ? path.dirname(process.execPath) : APP_DIR, 'NetBarUI.json');
   let fileCfg = {};
   try {
     if (fs.existsSync(cfgPath)) fileCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));

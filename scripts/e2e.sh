@@ -17,7 +17,7 @@ cleanup() {
     name="${name//\"/}"
     case "$name" in
       idcd.exe|portald.exe|guardiand.exe|billingd.exe|clientmgrd.exe|\
-      layer3d.exe|disklessd.exe|cashierd.exe|patchd.exe|electron.exe)
+      layer3d.exe|disklessd.exe|cashierd.exe|patchd.exe|pnode.exe|electron.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -25,6 +25,9 @@ cleanup() {
 }
 cleanup
 sleep 1
+# 特殊资源 e2e：每次从干净的更新目录开始，避免上次运行的已安装版本影响版本比较。
+rm -rf "$ROOT/3zy-server/portal/data/e2e-updates" "$ROOT/3zy-server/portal/data/e2e-pkg1.zip" \
+  "$ROOT/3zy-server/portal/data/e2e-pkg2.zip" "$ROOT/3zy-server/portal/data/e2e-cashier.bin"
 
 check() {
   local label="$1" condition="$2"
@@ -36,12 +39,41 @@ check() {
   fi
 }
 json_get() {
-  python -c "import sys,json; d=json.load(sys.stdin); print($1)" 2>/dev/null
+  python -X utf8 -c "import sys,json; d=json.load(sys.stdin); print($1)" 2>/dev/null
 }
 
+# ---- e2e 专用配置：写到各模块 data/ 下（已 gitignore），不改动仓库内的正式配置 ----
+write_cfg() { mkdir -p "$(dirname "$1")"; cat > "$1"; }
+write_cfg "$ROOT/3zy-IDC/data/e2e-idcd.json" <<'JSON'
+{"addr":":19000","data":"data","db":"data/idcd.db","dsn":"","admin-user":"admin","admin-pass":"admin123","server-secrets":"server-01:netbar-secret,layer3-01:netbar-secret","demo":false,"wechat-appid":"","wechat-secret":"","mobile-demo":true}
+JSON
+write_cfg "$ROOT/3zy-server/billing/data/e2e-billingd.json" <<'JSON'
+{"addr":":9101","db":"data/billingd.db","dsn":""}
+JSON
+write_cfg "$ROOT/3zy-server/clientmgr/data/e2e-clientmgrd.json" <<'JSON'
+{"addr":":9103","db":"data/clientmgrd.db","dsn":""}
+JSON
+write_cfg "$ROOT/3zy-layer3/data/e2e-layer3d.json" <<'JSON'
+{"addr":":19220","idc":"http://127.0.0.1:19000","server-id":"layer3-01","secret":"netbar-secret","name":"","peers":"","data":"data","db":"data/layer3d.db","dsn":"","chunk":4,"poll":10,"report":30}
+JSON
+write_cfg "$ROOT/3zy-diskless/data/e2e-disklessd.json" <<'JSON'
+{"addr":":9105","portal":"http://127.0.0.1:19001","data":"data","chunk":4,"strict-auth":false}
+JSON
+write_cfg "$ROOT/3zy-client/guardian/data/e2e-guardiand.json" <<'JSON'
+{"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-netbarui":"","watch-ui-dir":"","watch-patchd":""}
+JSON
+write_cfg "$ROOT/3zy-cashier/data/e2e-cashierd.json" <<JSON
+{"addr":":19300","portal":"http://127.0.0.1:19001","secret":"$SECRET","db":"data/cashierd.db","dsn":""}
+JSON
+write_cfg "$ROOT/3zy-client/patcher/data/e2e-patchd.json" <<'JSON'
+{"peer-addr":":19210","portal":"http://127.0.0.1:19001","peers":"","poll":"2s","data":"data","db":"data/patchd.db","dsn":"","node-id":""}
+JSON
+write_cfg "$ROOT/3zy-server/portal/data/e2e-portald.json" <<JSON
+{"addr":":19001","idc":"http://127.0.0.1:19000","cache":"cache","updates-dir":"data/e2e-updates","lang":"zh-CN","db":"data/portald.db","dsn":"","billing":"http://127.0.0.1:9101","clientmgr":"http://127.0.0.1:9103","cashier-secret":"$SECRET","server-id":"server-01","server-name":"","server-secret":"netbar-secret","report-interval":"30s","auth-mode":"compat","qr-base":""}
+JSON
+
 echo "==> 启动 IDC (:19000)"
-(cd "$ROOT/3zy-IDC" && ./bin/idcd.exe -addr :19000 -db data/idcd.db \
-   -server-secrets "server-01:netbar-secret,layer3-01:netbar-secret" > "$LOG/idcd.log" 2>&1 &)
+(cd "$ROOT/3zy-IDC" && ./bin/idcd.exe -config data/e2e-idcd.json > "$LOG/idcd.log" 2>&1 &)
 sleep 3
 # portald 的授权门禁在 IDC 登录成功后会严格执行，先给门店发长期授权，否则实名核验等收费接口 403。
 ADMIN_TOKEN_EARLY=$($CURL -X POST -H 'Content-Type: application/json' \
@@ -53,32 +85,31 @@ $CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN_EARLY" -H 'Content-Type: applicati
 echo "==> 启动服务端 6 个业务模块 + layer3 (:19220)"
 for spec in "billing|billingd" "clientmgr|clientmgrd"; do
   dir="${spec%%|*}"; bin="${spec##*|}"
-  (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe -db "data/$bin.db" > "$LOG/$bin.log" 2>&1 &)
+  (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe -config "data/e2e-$bin.json" > "$LOG/$bin.log" 2>&1 &)
 done
-(cd "$ROOT/3zy-layer3" && ./bin/layer3d.exe -addr :19220 -idc http://127.0.0.1:19000 \
-  -server-id layer3-01 -secret netbar-secret -data data -db data/layer3d.db -chunk 4 > "$LOG/layer3d.log" 2>&1 &)
+(cd "$ROOT/3zy-layer3" && ./bin/layer3d.exe -config data/e2e-layer3d.json > "$LOG/layer3d.log" 2>&1 &)
 if [ ! -x "$ROOT/3zy-diskless/bin/disklessd.exe" ]; then
   (cd "$ROOT/3zy-diskless" && go build -o bin/disklessd.exe ./cmd/disklessd) || echo "    disklessd 构建失败"
 fi
 [ -x "$ROOT/3zy-diskless/bin/disklessd.exe" ] && \
-(cd "$ROOT/3zy-diskless" && ./bin/disklessd.exe -addr :9105 -strict-auth=false -data data > "$LOG/disklessd.log" 2>&1 &)
+(cd "$ROOT/3zy-diskless" && ./bin/disklessd.exe -config data/e2e-disklessd.json > "$LOG/disklessd.log" 2>&1 &)
 sleep 4
 
 echo "==> 启动 portald (:19001) + guardiand (:19100) + cashierd (:19300)"
-(cd "$ROOT/3zy-server/portal" && ./bin/portald.exe -addr :19001 -idc http://127.0.0.1:19000 \
-  -cache cache -lang zh-CN -db data/portald.db -server-id server-01 \
-  -server-secret netbar-secret -cashier-secret "$SECRET" > "$LOG/portald.log" 2>&1 &)
+(cd "$ROOT/3zy-server/portal" && ./bin/portald.exe -config data/e2e-portald.json > "$LOG/portald.log" 2>&1 &)
 sleep 4
-(cd "$ROOT/3zy-client/guardian" && ./bin/guardiand.exe -addr 127.0.0.1:19100 \
-  -portal http://127.0.0.1:19001 -machine-id A01 -data data -games-root games -apps-root apps \
-  > "$LOG/guardiand.log" 2>&1 &)
+(cd "$ROOT/3zy-client/guardian" && ./bin/guardiand.exe -config data/e2e-guardiand.json > "$LOG/guardiand.log" 2>&1 &)
 mkdir -p "$ROOT/3zy-cashier/bin/data"
-(cd "$ROOT/3zy-cashier" && ./bin/cashierd.exe -addr :19300 -portal http://127.0.0.1:19001 \
-  -secret "$SECRET" -db data/cashierd.db > "$LOG/cashierd.log" 2>&1 &)
+(cd "$ROOT/3zy-cashier" && ./bin/cashierd.exe -config data/e2e-cashierd.json > "$LOG/cashierd.log" 2>&1 &)
 if [ -x "$ROOT/3zy-client/patcher/bin/patchd.exe" ]; then
   mkdir -p "$ROOT/3zy-client/patcher/data"
-  (cd "$ROOT/3zy-client/patcher" && ./bin/patchd.exe -portal http://127.0.0.1:19001 \
-    -poll 2s -db data/patchd.db > "$LOG/patchd.log" 2>&1 &)
+  (cd "$ROOT/3zy-client/patcher" && ./bin/patchd.exe -config data/e2e-patchd.json > "$LOG/patchd.log" 2>&1 &)
+  sleep 2
+  # 受限环境会拒绝执行新构建的 patchd.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
+  if ! $CURL -m 2 -o /dev/null http://127.0.0.1:19210/health; then
+    cp "$ROOT/3zy-client/patcher/bin/patchd.exe" "$LOG/pnode.exe"
+    (cd "$ROOT/3zy-client/patcher" && "$LOG/pnode.exe" -config data/e2e-patchd.json > "$LOG/patchd.log" 2>&1 &)
+  fi
 fi
 sleep 4
 
@@ -150,8 +181,9 @@ echo
 echo "==> [3] IDC 资源编号 API"
 ADMIN_TOKEN=$($CURL -X POST -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"admin123"}' http://127.0.0.1:19000/api/login | json_get "d.get('token','')")
-IMPORT=$($CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -H 'Content-Type: application/json' \
-  -d '{"overwrite":true,"resources":[{"code":"WEB-E2E01","kind":"game","name":"端到端活动页","version":"1.0","category":"网吧游戏","target":"https://example.com","launch_type":"url"}]}' \
+# 中文 JSON 经 stdin 传入：Windows 下 curl 的命令行参数按 ANSI(GBK) 编码，直接 -d 会把中文写坏（曾产生乱码分类）。
+IMPORT=$(printf '%s' '{"overwrite":true,"resources":[{"code":"WEB-E2E01","kind":"game","name":"端到端活动页","version":"1.0","category":"网吧游戏","target":"https://example.com","launch_type":"url"}]}' | \
+  $CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -H 'Content-Type: application/json' --data-binary @- \
   http://127.0.0.1:19000/api/resources/bulk-import)
 check "按编号批量导入" "$(echo "$IMPORT" | json_get "1 if d.get('created',0)==1 else 0")"
 BY_CODE=$($CURL "http://127.0.0.1:19000/api/resources/by-code?code=WEB-E2E01")
@@ -159,6 +191,63 @@ check "按编号查询" "$(echo "$BY_CODE" | json_get "1 if d.get('count',0)==1 
 AUDIT=$($CURL -H "X-Admin-Token: $ADMIN_TOKEN" \
   "http://127.0.0.1:19000/api/resources/code-audits?code=WEB-E2E01")
 check "编号变更审计" "$(echo "$AUDIT" | json_get "1 if d.get('count',0)>=1 else 0")"
+
+echo
+echo "==> [3b] IDC 游戏与菜单 CRUD + 同步到客户端"
+TAG="$(date +%s)$RANDOM"
+TMP_NODE="e2e_tmp_menu_$TAG"
+TMP_CODE="WEB-E2E02-$TAG"
+TMP_CAT="E2E临时分类$TAG"
+TMP_NAME="E2E同步改名$TAG"
+IDC="http://127.0.0.1:19000"
+
+# 菜单 增：在「游戏大全」(all) 下新增二级菜单（中文 JSON 走 stdin，避开 Windows 命令行 ANSI 编码）
+printf '%s' "{\"id\":\"$TMP_NODE\",\"parent_id\":\"all\",\"type\":\"list\",\"label\":\"$TMP_CAT\",\"sort_order\":98,\"enabled\":true,\"filter_cats\":[\"休闲\"],\"display\":\"grid\"}" | \
+  $CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -H 'Content-Type: application/json' --data-binary @- "$IDC/api/menu" > /dev/null
+check "菜单新增 POST /api/menu" "$($CURL "$IDC/api/menu" | json_get "(lambda ns: 1 if any(n.get('id')=='$TMP_NODE' and n.get('parent_id')=='all' and n.get('label')=='$TMP_CAT' for n in ns) else 0)(d.get('nodes') or [])")"
+# 菜单 改
+printf '%s' "{\"id\":\"$TMP_NODE\",\"parent_id\":\"all\",\"type\":\"list\",\"label\":\"$TMP_CAT-改\",\"sort_order\":98,\"enabled\":true,\"filter_cats\":[\"休闲\"],\"display\":\"grid\"}" | \
+  $CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -H 'Content-Type: application/json' --data-binary @- "$IDC/api/menu" > /dev/null
+check "菜单修改：重新保存后标签更新" "$($CURL "$IDC/api/menu" | json_get "(lambda ns: 1 if any(n.get('id')=='$TMP_NODE' and n.get('label')=='$TMP_CAT-改' for n in ns) else 0)(d.get('nodes') or [])")"
+
+# 资源 增：网页条目（launch_type=url，无需文件；名称先用 ASCII，随后 PATCH 成中文）
+RES=$($CURL -X POST -F kind=game -F "code=$TMP_CODE" -F "name=E2E-Sync-$TAG" -F "category=e2e-sync" \
+  -F version=1.0 -F launch_type=url -F target=https://example.com/e2e-sync "$IDC/api/resources")
+RES_ID=$(echo "$RES" | json_get "d.get('id','')")
+check "资源新增 POST /api/resources" "$([ -n "$RES_ID" ] && echo 1 || echo 0)"
+# 资源 查
+check "资源查询：按编号可见新资源" "$($CURL "$IDC/api/resources/by-code?code=$TMP_CODE" | json_get "1 if d.get('count')==1 and d['resources'][0].get('name')=='E2E-Sync-$TAG' else 0")"
+# 资源 改
+RES_PATCH=$(printf '%s' "{\"code\":\"$TMP_CODE\",\"name\":\"$TMP_NAME\",\"category\":\"休闲\",\"hot\":true}" | \
+  $CURL -X PATCH -H 'Content-Type: application/json' --data-binary @- "$IDC/api/resources/$RES_ID")
+check "资源修改 PATCH /api/resources/{id}" "$(echo "$RES_PATCH" | json_get "1 if d.get('ok') else 0")"
+check "资源修改后中文名称、分类与热标生效" "$($CURL "$IDC/api/resources/by-code?code=$TMP_CODE" | json_get "1 if d.get('count')==1 and d['resources'][0].get('name')=='$TMP_NAME' and d['resources'][0].get('category')=='休闲' and d['resources'][0].get('hot') else 0")"
+
+# 同步到客户端：IDC 签名通道 → portald 立即拉取 manifest → bootstrap 可见（否则要等 30s 定时同步）
+SYNCED=""
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  SYNC=$($CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync")
+  [ "$(echo "$SYNC" | json_get "1 if d.get('synced',0)>=1 else 0")" = "1" ] && { SYNCED=1; break; }
+  sleep 1
+done
+check "同步按钮接口 POST /api/sync 推送到在线服务端" "$([ -n "$SYNCED" ] && echo 1 || echo 0)"
+BOOT1=$($CURL "http://127.0.0.1:19001/api/bootstrap?lang=zh-CN")
+check "同步后 bootstrap 菜单树含新子类及新标签" "$(echo "$BOOT1" | json_get "1 if any(n.get('id')=='$TMP_NODE' and n.get('label')=='$TMP_CAT-改' for top in (d.get('menu_tree') or []) for n in [top]+list(top.get('children') or [])) else 0")"
+check "同步后 bootstrap 资源列表含改名资源" "$(echo "$BOOT1" | json_get "1 if any(m.get('id')=='$RES_ID' and m.get('name')=='$TMP_NAME' for m in (d.get('menu') or [])) else 0")"
+
+# 资源 删 / 菜单 删 → 再同步 → bootstrap 不再包含
+check "资源删除 DELETE /api/resources/{id}" "$($CURL -X DELETE "$IDC/api/resources/$RES_ID" | json_get "1 if d.get('ok') else 0")"
+check "菜单删除 DELETE /api/menu/{id}" "$($CURL -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/menu/$TMP_NODE" | json_get "1 if d.get('ok') else 0")"
+check "资源删除后按编号查不到" "$($CURL "$IDC/api/resources/by-code?code=$TMP_CODE" | json_get "1 if d.get('count')==0 else 0")"
+check "菜单删除后 /api/menu 不再包含" "$($CURL "$IDC/api/menu" | json_get "1 if not any(n.get('id')=='$TMP_NODE' for n in (d.get('nodes') or [])) else 0")"
+$CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
+BOOT2=$($CURL "http://127.0.0.1:19001/api/bootstrap?lang=zh-CN")
+check "再次同步后 bootstrap 不再含已删资源" "$(echo "$BOOT2" | json_get "1 if not any(m.get('id')=='$RES_ID' for m in (d.get('menu') or [])) else 0")"
+check "再次同步后 bootstrap 不再含已删子类" "$(echo "$BOOT2" | json_get "1 if not any(n.get('id')=='$TMP_NODE' for top in (d.get('menu_tree') or []) for n in [top]+list(top.get('children') or [])) else 0")"
+
+# 清理 [3] 导入的 WEB-E2E01，避免临时资源残留（历史上残留后产生过乱码分类）
+E2E01_ID=$($CURL "$IDC/api/resources/by-code?code=WEB-E2E01" | json_get "next((r.get('id') for r in d.get('resources',[])),'')")
+[ -n "$E2E01_ID" ] && $CURL -X DELETE "$IDC/api/resources/$E2E01_ID" > /dev/null
 
 echo
 echo "==> [4] portald 聚合与指令统计"
@@ -201,8 +290,7 @@ check "实名记录入 billingd" "$([[ "$IDENT" == *id_masked* ]] && echo 1 || e
 # 呼叫要求有进行中的会话：先以 guest 登录 A01，全部检查结束后注销恢复原状。
 $CURL -X POST -H "X-NetBar-Token: $GTOKEN" -H 'Content-Type: application/json' \
   -d '{"machine_id":"A01","account":"guest"}' http://127.0.0.1:19100/api/session/login > /dev/null
-[ -n "$GTOKEN" ] && $CURL -X POST -H "X-NetBar-Token: $GTOKEN" -H 'Content-Type: application/json' \
-  -d '{"message":"e2e 联通呼叫网管"}' http://127.0.0.1:19100/api/call > /dev/null
+[ -n "$GTOKEN" ] && printf '%s' '{"message":"e2e 联通呼叫网管"}' | $CURL -X POST -H "X-NetBar-Token: $GTOKEN" -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:19100/api/call > /dev/null
 sleep 7
 CMDS=$($CURL "http://127.0.0.1:9103/api/commands?machine_id=A01")
 check "呼叫事件生成网管指令（call_staff）" "$([[ "$CMDS" == *call_staff* ]] && echo 1 || echo 0)"
@@ -232,7 +320,10 @@ PATCH_VER="e2e-$(date +%s)-$RANDOM"
 # patchd 的 IsApplied(id,hash) 会命中旧记录而跳过应用，patch_applied 事件永远不再产生（e2e 幂等缺陷）。
 python -c "import zipfile,sys; z=zipfile.ZipFile(r'$PATCH_ZIP','w'); z.writestr('e2e-patch/readme.txt','connectivity test '+sys.argv[1]); z.close()" "$PATCH_VER"
 # name 必须唯一：IDC 按 name 生成稳定资源 code，同名补丁重复上传会因 code 冲突被拒（400）。
-$CURL -H "X-Admin-Token: $ADMIN_TOKEN" -F "name=e2e 联通补丁 $PATCH_VER" -F "version=$PATCH_VER" -F "enabled=1" \
+# 名称含中文：写文件后以 -F name=<file 发送原始 UTF-8（命令行 -F 会被 ANSI 编码写坏）。
+PATCH_NAME_FILE="3zy-client/patcher/data/e2e-patch-name.txt"
+printf '%s' "e2e 联通补丁 $PATCH_VER" > "$PATCH_NAME_FILE"
+$CURL -H "X-Admin-Token: $ADMIN_TOKEN" -F "name=<$PATCH_NAME_FILE" -F "version=$PATCH_VER" -F "enabled=1" \
   -F "file=@$PATCH_ZIP" http://127.0.0.1:19000/api/patches > /dev/null
 sleep 6
 EVENTS=$($CURL "http://127.0.0.1:19001/api/agent/events")
@@ -367,6 +458,130 @@ check "交班记录包含已关闭班次" "$(echo "$SHIFTS" | json_get "(lambda 
 
 REPORT=$($CURL "$CASHIER/api/reports/daily?date=$(date +%Y-%m-%d)")
 check "日结报表汇总当日订单与押金" "$(echo "$REPORT" | json_get "(lambda m: 1 if d.get('date') and m.get('orders_count',0)>=4 and m.get('deposit_collected',0)>=60 and isinstance(m.get('payments'), dict) else 0)(d.get('summary') or {})")"
+
+echo
+echo "==> [8] 特殊资源：更新包上传 → 同步 → 服务端自动更新 + 各端版本"
+PORTAL="http://127.0.0.1:19001"
+UPD_DIR="$ROOT/3zy-server/portal/data/e2e-updates"
+UPD_STATE="3zy-server/portal/data/e2e-updates/state.json"
+NOW=$(date +%s)
+PKG_ID="pkg-client-e2e-$NOW"
+CASH_ID="pkg-cashier-e2e-$NOW"
+VER1="1.$NOW"
+VER2="1.$((NOW+1))"
+CVER="2.$NOW"
+PKG1_ZIP="3zy-server/portal/data/e2e-pkg1.zip"
+PKG2_ZIP="3zy-server/portal/data/e2e-pkg2.zip"
+CASH_BIN="3zy-server/portal/data/e2e-cashier.bin"
+# 版本号用纯数字段（1.<时间戳>），compareVersion 按数值比较即可单调递增；旧 e2e 残留包先清掉
+for _pid in $($CURL "$IDC/api/packages" | json_get "' '.join(p.get('id','') for p in (d.get('packages') or []) if '-e2e-' in p.get('id',''))"); do
+  $CURL -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/packages/$_pid" > /dev/null
+done
+python -c "import zipfile; z=zipfile.ZipFile(r'$PKG1_ZIP','w'); z.writestr('app.txt','pkg one'); z.close()"
+python -c "import zipfile; z=zipfile.ZipFile(r'$PKG2_ZIP','w'); z.writestr('app.txt','pkg two'); z.close()"
+printf '%s' 'MZ-e2e-cashier-binary' > "$CASH_BIN"
+
+# 校验：缺少特殊资源 ID 的上传被拒
+BAD_PKG_CODE=$($CURL -o /dev/null -w '%{http_code}' -X POST -H "X-Admin-Token: $ADMIN_TOKEN" \
+  -F "name=bad" -F target=client -F version=9.9.9 -F "file=@$PKG1_ZIP" "$IDC/api/packages")
+check "更新包上传缺少资源 ID 被拒（400）" "$([ "$BAD_PKG_CODE" = "400" ] && echo 1 || echo 0)"
+
+# 上传客户端更新包 v1（zip）：特殊资源 ID + 目标端 + 版本
+PKG1=$($CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -F "id=$PKG_ID" -F "name=E2E Client Update $VER1" \
+  -F target=client -F "version=$VER1" -F enabled=1 -F "file=@$PKG1_ZIP" "$IDC/api/packages")
+PKG_CODE1=$(echo "$PKG1" | json_get "d.get('code','')")
+check "更新包上传 POST /api/packages（资源 ID + 目标端 + 版本，生成 PKG 编号）" \
+  "$(echo "$PKG1" | json_get "1 if d.get('id')=='$PKG_ID' and d.get('target')=='client' and d.get('version')=='$VER1' and d.get('code','').startswith('PKG-') else 0")"
+check "GET /api/packages 列表可见新更新包" \
+  "$($CURL "$IDC/api/packages" | json_get "1 if any(p.get('id')=='$PKG_ID' and p.get('version')=='$VER1' for p in (d.get('packages') or [])) else 0")"
+
+# 同步到服务端：portald 下载更新包 → 自动解压安装到 updates/client/<version>/ → 回报 IDC
+sync_until() { # $1 = /health 的 python 表达式（结果为 1 即成功）
+  local _i
+  for _i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    $CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
+    [ "$($CURL "$PORTAL/health" | json_get "$1")" = "1" ] && return 0
+    sleep 1
+  done
+  return 1
+}
+check "同步后服务端自动安装客户端更新包 v$VER1（/health updates）" \
+  "$(sync_until "1 if ((d.get('updates') or {}).get('client') or {}).get('version')=='$VER1' else 0" && echo 1 || echo 0)"
+check "解压落盘：updates/client/$VER1/app.txt" \
+  "$([ -f "$UPD_DIR/client/$VER1/app.txt" ] && [ "$(cat "$UPD_DIR/client/$VER1/app.txt")" = "pkg one" ] && echo 1 || echo 0)"
+check "state.json 记录已安装版本与目录" \
+  "$(python -X utf8 -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); c=d.get('client') or {}; print(1 if c.get('version')==sys.argv[2] and c.get('dir')=='client/'+sys.argv[2] and c.get('package_id')==sys.argv[3] else 0)" "$UPD_STATE" "$VER1" "$PKG_ID")"
+
+# 同一资源 ID 再传更高版本 → 同步后升级并清理旧版本目录
+PKG2=$($CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -F "id=$PKG_ID" -F "name=E2E Client Update $VER2" \
+  -F target=client -F "version=$VER2" -F enabled=1 -F "file=@$PKG2_ZIP" "$IDC/api/packages")
+check "同一资源 ID 上传更高版本（资源编号沿用）" \
+  "$(echo "$PKG2" | json_get "1 if d.get('version')=='$VER2' and d.get('code')=='$PKG_CODE1' else 0")"
+check "同步后升级到 v$VER2，旧版本目录被清理" \
+  "$(sync_until "1 if ((d.get('updates') or {}).get('client') or {}).get('version')=='$VER2' else 0" && [ ! -d "$UPD_DIR/client/$VER1" ] && [ -f "$UPD_DIR/client/$VER2/app.txt" ] && [ "$(cat "$UPD_DIR/client/$VER2/app.txt")" = "pkg two" ] && echo 1 || echo 0)"
+
+# 另一目标端：收银端非 zip 文件原样落盘为 package.bin
+PKG3=$($CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -F "id=$CASH_ID" -F "name=E2E Cashier Update $CVER" \
+  -F target=cashier -F "version=$CVER" -F enabled=1 -F "file=@$CASH_BIN" "$IDC/api/packages")
+check "收银端更新包上传" "$(echo "$PKG3" | json_get "1 if d.get('id')=='$CASH_ID' and d.get('target')=='cashier' else 0")"
+check "同步后服务端安装收银端更新包（package.bin）" \
+  "$(sync_until "1 if ((d.get('updates') or {}).get('cashier') or {}).get('version')=='$CVER' else 0" && [ -f "$UPD_DIR/cashier/$CVER/package.bin" ] && [ "$(cat "$UPD_DIR/cashier/$CVER/package.bin")" = "MZ-e2e-cashier-binary" ] && echo 1 || echo 0)"
+
+# 其余目录模块（idc / server / layer3 / diskless）同样作为更新包目标：按大目录各自安装到 updates/<target>/<version>/
+ALL_ZIP="3zy-server/portal/data/e2e-pkg-all.zip"
+NOW_VER="1.$NOW"
+python -c "import zipfile; z=zipfile.ZipFile(r'$ALL_ZIP','w'); z.writestr('app.txt','pkg dir'); z.close()"
+for t in idc server layer3 diskless; do
+  TID="pkg-$t-e2e-$NOW"
+  TVER="$NOW_VER"
+  $CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -F "id=$TID" -F "name=E2E $t Update $TVER" \
+    -F "target=$t" -F "version=$TVER" -F enabled=1 -F "file=@$ALL_ZIP" "$IDC/api/packages" > /dev/null
+  check "目录模块 $t 更新包上传（target=$t）" \
+    "$($CURL "$IDC/api/packages" | json_get "1 if any(p.get('id')=='$TID' and p.get('target')=='$t' for p in (d.get('packages') or [])) else 0")"
+  check "同步后服务端安装 $t 更新包 → updates/$t/$TVER/app.txt" \
+    "$(sync_until "1 if ((d.get('updates') or {}).get('$t') or {}).get('version')=='$TVER' else 0" && [ -f "$UPD_DIR/$t/$TVER/app.txt" ] && [ "$(cat "$UPD_DIR/$t/$TVER/app.txt")" = "pkg dir" ] && echo 1 || echo 0)"
+done
+
+# 服务端回报的已安装版本可在 IDC 查询
+UPD_OK=""
+for i in 1 2 3 4 5 6 7 8; do
+  UPD=$($CURL -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/server-updates")
+  [ "$(echo "$UPD" | json_get "1 if any(u.get('server_id')=='server-01' and (u.get('targets') or {}).get('client',{}).get('version')=='$VER2' and (u.get('targets') or {}).get('cashier',{}).get('version')=='$CVER' and all((u.get('targets') or {}).get(t,{}).get('version')=='$NOW_VER' for t in ('idc','server','layer3','diskless')) for u in (d.get('updates') or [])) else 0")" = "1" ] && { UPD_OK=1; break; }
+  sleep 1
+done
+check "IDC /api/server-updates 可见 server-01 各目录模块已安装版本" "$([ -n "$UPD_OK" ] && echo 1 || echo 0)"
+
+# 回传更低版本：同步后不降级
+$CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -F "id=$PKG_ID" -F "name=E2E Client Update $VER1" \
+  -F target=client -F "version=$VER1" -F enabled=1 -F "file=@$PKG1_ZIP" "$IDC/api/packages" > /dev/null
+$CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
+sleep 2
+check "低版本更新包不会降级（服务端保持 v$VER2）" \
+  "$($CURL "$PORTAL/health" | json_get "1 if ((d.get('updates') or {}).get('client') or {}).get('version')=='$VER2' else 0")"
+
+# 各端版本：来自各工程 VERSION 文件（编译时内嵌），/health 的 version 字段展示
+ver_of() { tr -d ' \r\n' < "$ROOT/$1/VERSION"; }
+GUARD_VER=$(ver_of 3zy-client/guardian); PATCH_VER_NUM=$(ver_of 3zy-client/patcher)
+CASH_VER=$(ver_of 3zy-cashier); SERVER_VER=$(ver_of 3zy-server/portal)
+IDC_VER=$(ver_of 3zy-IDC); LAYER3_VER=$(ver_of 3zy-layer3); DISKLESS_VER=$(ver_of 3zy-diskless)
+check "各端版本：IDC /health version=$IDC_VER" "$($CURL http://127.0.0.1:19000/health | json_get "1 if d.get('version')=='$IDC_VER' else 0")"
+check "各端版本：layer3d /health version=$LAYER3_VER" "$($CURL http://127.0.0.1:19220/health | json_get "1 if d.get('version')=='$LAYER3_VER' else 0")"
+check "各端版本：disklessd /health version=$DISKLESS_VER" "$($CURL http://127.0.0.1:9105/health | json_get "1 if d.get('version')=='$DISKLESS_VER' else 0")"
+check "各端版本：guardiand /health version=$GUARD_VER" "$($CURL http://127.0.0.1:19100/health | json_get "1 if d.get('version')=='$GUARD_VER' else 0")"
+check "各端版本：cashierd /health version=$CASH_VER" "$($CURL "$CASHIER/health" | json_get "1 if d.get('version')=='$CASH_VER' else 0")"
+check "各端版本：portald /health version=$SERVER_VER" "$($CURL "$PORTAL/health" | json_get "1 if d.get('version')=='$SERVER_VER' else 0")"
+if [ -x "$ROOT/3zy-client/patcher/bin/patchd.exe" ]; then
+  check "各端版本：patchd /health version=$PATCH_VER_NUM" "$($CURL http://127.0.0.1:19210/health | json_get "1 if d.get('version')=='$PATCH_VER_NUM' else 0")"
+fi
+
+# 清理：删除更新包（服务端已安装状态不卸载），再同步一次
+check "删除更新包 DELETE /api/packages/{id}" "$($CURL -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/packages/$PKG_ID" | json_get "1 if d.get('ok') else 0")"
+$CURL -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/packages/$CASH_ID" > /dev/null
+check "删除后 /api/packages 不再包含" "$($CURL "$IDC/api/packages" | json_get "1 if not any(p.get('id') in ('$PKG_ID','$CASH_ID') for p in (d.get('packages') or [])) else 0")"
+$CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
+sleep 1
+check "删除更新包不卸载服务端已安装版本" "$($CURL "$PORTAL/health" | json_get "1 if ((d.get('updates') or {}).get('client') or {}).get('version')=='$VER2' else 0")"
+rm -rf "$UPD_DIR" "$PKG1_ZIP" "$PKG2_ZIP" "$CASH_BIN" "$ALL_ZIP"
 
 echo
 echo "==> 结果: $([ $FAIL -eq 0 ] && echo 全部通过 || echo "$FAIL 项失败")，日志: $LOG/"

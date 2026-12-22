@@ -10,6 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"mime"
 	"net/http"
@@ -21,42 +22,66 @@ import (
 
 	"netbar-common/config"
 	"netbar-common/httpx"
+	idcver "netbar-idc"
 	"netbar-idc/internal/auth"
 	"netbar-idc/internal/store"
 	"netbar-idc/protocol"
+	webdist "netbar-idc/web"
 )
 
 var st *store.Store
 
 var (
-	adminUser     *string
-	adminPass     *string
+	adminUser     string
+	adminPass     string
 	serverSecrets map[string]string // serverID -> secret (server login pre-shared key)
-	demoMode      bool              // 未配置 -server-secrets 时是否放行任意非空 secret（仅本地演示）
+	demoMode      bool              // 未配置 server-secrets 时是否放行任意非空 secret（仅本地演示）
+	webRoot       = mustWebRoot()   // 内嵌前端构建产物 web/dist
 )
 
+// mustWebRoot 取内嵌前端的 dist 子目录（编译期已校验 dist 存在）。
+func mustWebRoot() fs.FS {
+	sub, err := fs.Sub(webdist.Dist, "dist")
+	if err != nil {
+		panic("内嵌前端缺失（先 cd web && npm run build 再编译 idcd）: " + err.Error())
+	}
+	return sub
+}
+
+type idcConfig struct {
+	Addr          string `json:"addr"`
+	Data          string `json:"data"`
+	DB            string `json:"db"`
+	DSN           string `json:"dsn"`
+	AdminUser     string `json:"admin-user"`
+	AdminPass     string `json:"admin-pass"`
+	ServerSecrets string `json:"server-secrets"`
+	Demo          bool   `json:"demo"`
+	WechatAppID   string `json:"wechat-appid"`
+	WechatSecret  string `json:"wechat-secret"`
+	MobileDemo    bool   `json:"mobile-demo"`
+}
+
 func main() {
-	addr := flag.String("addr", ":19000", "IDC 监听地址")
-	dataDir := flag.String("data", "data", "资源数据目录（文件降级模式使用）")
-	dbPath := flag.String("db", "data/idcd.db", "SQLite 数据库路径；传空字符串进入文件降级模式")
-	dsn := flag.String("dsn", os.Getenv("NETBAR_MYSQL_DSN"), "MySQL DSN，如 root:pass@tcp(127.0.0.1:3306)/netbar?charset=utf8mb4&parseTime=true；非空时优先生效（生产模式）")
-	adminUser = flag.String("admin-user", envOr("NETBAR_ADMIN_USER", "admin"), "管理后台账号")
-	adminPass = flag.String("admin-pass", envOr("NETBAR_ADMIN_PASS", "admin123"), "管理后台密码")
-	secretsArg := flag.String("server-secrets", os.Getenv("NETBAR_SERVER_SECRETS"), "服务端预共享密钥，格式 serverID:secret,serverID2:secret2；未配置时拒绝服务端登录")
-	demo := flag.Bool("demo", false, "演示模式：未配置 -server-secrets 时放行任意非空 secret（生产环境不要开启）")
-	wechatAppID := flag.String("wechat-appid", os.Getenv("NETBAR_WECHAT_APPID"), "微信小程序 AppID（移动端身份，留空走演示模式）")
-	wechatSecret := flag.String("wechat-secret", os.Getenv("NETBAR_WECHAT_SECRET"), "微信小程序 AppSecret")
-	mobileDemo := flag.Bool("mobile-demo", true, "移动端演示模式：未配置微信 AppID 时用 code 派生身份、短信验证码直接回显")
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录 idcd.json；配置文件只对未在命令行显式给出的参数生效）")
+	cfg := idcConfig{
+		Addr: ":19000", Data: "data", DB: "data/idcd.db", DSN: os.Getenv("NETBAR_MYSQL_DSN"),
+		AdminUser: envOr("NETBAR_ADMIN_USER", "admin"), AdminPass: envOr("NETBAR_ADMIN_PASS", "admin123"),
+		ServerSecrets: os.Getenv("NETBAR_SERVER_SECRETS"),
+		WechatAppID:   os.Getenv("NETBAR_WECHAT_APPID"), WechatSecret: os.Getenv("NETBAR_WECHAT_SECRET"),
+		MobileDemo: true,
+	}
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 idcd.json）")
 	flag.Parse()
-	config.Load(*configPath, "idcd.json")
-	demoMode = *demo
-	if *adminPass == "admin123" {
-		log.Printf("[警告] 管理后台仍在使用默认口令 admin123，生产环境请用 -admin-pass 或 NETBAR_ADMIN_PASS 修改")
+	if err := config.Load(*configPath, "idcd.json", &cfg); err != nil {
+		log.Fatalf("加载配置失败: %v", err)
+	}
+	adminUser, adminPass, demoMode = cfg.AdminUser, cfg.AdminPass, cfg.Demo
+	if adminPass == "admin123" {
+		log.Printf("[警告] 管理后台仍在使用默认口令 admin123，生产环境请修改 idcd.json 的 admin-pass（或 NETBAR_ADMIN_PASS）")
 	}
 
 	serverSecrets = map[string]string{}
-	for _, pair := range strings.Split(*secretsArg, ",") {
+	for _, pair := range strings.Split(cfg.ServerSecrets, ",") {
 		parts := strings.SplitN(strings.TrimSpace(pair), ":", 2)
 		if len(parts) == 2 && parts[0] != "" {
 			serverSecrets[parts[0]] = parts[1]
@@ -64,7 +89,7 @@ func main() {
 	}
 
 	var err error
-	st, err = store.Open(*dataDir, *dbPath, *dsn)
+	st, err = store.Open(cfg.Data, cfg.DB, cfg.DSN)
 	if err != nil {
 		log.Fatalf("打开资源仓库失败: %v", err)
 	}
@@ -113,6 +138,12 @@ func main() {
 	mux.HandleFunc("GET /api/patches/config", handlePatchConfig) // Fetched by the client downloader
 	mux.HandleFunc("POST /api/patches", withAdmin(handleSavePatch))
 	mux.HandleFunc("DELETE /api/patches/{id}", withAdmin(handleDeletePatch))
+	// ===== Special resources: update packages for client / server / cashier =====
+	mux.HandleFunc("GET /api/packages", handleListPackages)
+	mux.HandleFunc("POST /api/packages", withAdmin(handleSavePackage))
+	mux.HandleFunc("DELETE /api/packages/{id}", withAdmin(handleDeletePackage))
+	mux.HandleFunc("POST /api/server/updates", handleServerUpdates)
+	mux.HandleFunc("GET /api/server-updates", withAdmin(handleListServerUpdates))
 	// ===== Server login (HMAC, in auth package) & client machine state sync =====
 	mux.HandleFunc("GET /api/servers", handleListServers)
 	mux.HandleFunc("GET /api/servers/{id}", handleGetServer)
@@ -139,10 +170,22 @@ func main() {
 
 	// ===== Auth: mobile identity, enrollment, HMAC server login, signed channel =====
 	authServer := auth.New(st, auth.Config{
-		AppID: *wechatAppID, AppSecret: *wechatSecret,
-		Demo: *mobileDemo, Secrets: serverSecrets, WithAdmin: withAdmin,
+		AppID: cfg.WechatAppID, AppSecret: cfg.WechatSecret,
+		Demo: cfg.MobileDemo, Secrets: serverSecrets, WithAdmin: withAdmin,
 	})
 	authServer.Register(mux)
+
+	// 后台「同步到客户端」：通过签名通道通知每个在线服务端立即拉取 manifest（portald 平时每 30 秒自动同步一次）。
+	mux.HandleFunc("POST /api/sync", withAdmin(func(w http.ResponseWriter, r *http.Request) {
+		results := authServer.PushOnline("sync", map[string]any{"source": "idc-admin"}, 10*time.Second)
+		synced := 0
+		for _, res := range results {
+			if res.OK {
+				synced++
+			}
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "online": len(results), "synced": synced, "results": results})
+	}))
 
 	// Locally downloaded spider images. Must be registered before the SPA
 	// fallback ("GET /") or it would swallow every /assets/... request.
@@ -151,8 +194,8 @@ func main() {
 	// The Node.js frontend build is served by this process; a hint page is shown when it is not built.
 	mux.HandleFunc("GET /", handleWeb)
 
-	log.Printf("IDC 服务已启动 %s，存储=%s，数据目录=%s，管理账号=%s", *addr, st.Mode(), *dataDir, *adminUser)
-	log.Fatal(http.ListenAndServe(*addr, withCORS(mux)))
+	log.Printf("IDC %s 服务已启动 %s，存储=%s，数据目录=%s，管理账号=%s", idcver.Version, cfg.Addr, st.Mode(), cfg.Data, adminUser)
+	log.Fatal(http.ListenAndServe(cfg.Addr, withCORS(mux)))
 }
 
 func envOr(key, def string) string {
@@ -213,9 +256,7 @@ func handleSpiderAsset(w http.ResponseWriter, r *http.Request) {
 		// Vite emits the frontend bundle under /assets/ as well, and this
 		// wildcard route is more specific than the SPA fallback, so it would
 		// otherwise swallow index-*.js / index-*.css and leave the console blank.
-		web := filepath.Join("web", "dist", filepath.Clean(r.URL.Path))
-		if wi, werr := os.Stat(web); werr == nil && !wi.IsDir() {
-			http.ServeFile(w, r, web)
+		if serveEmbedded(w, r, strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")) {
 			return
 		}
 		http.NotFound(w, r)
@@ -227,22 +268,27 @@ func handleSpiderAsset(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, full)
 }
 
-// handleWeb serves the Node.js frontend build: static assets directly, all other paths fall back to index.html.
+// serveEmbedded 输出内嵌前端 web/dist 中的文件；不存在返回 false。
+func serveEmbedded(w http.ResponseWriter, r *http.Request, name string) bool {
+	data, err := fs.ReadFile(webRoot, name)
+	if err != nil {
+		return false
+	}
+	if ct := mime.TypeByExtension(path.Ext(name)); ct != "" {
+		w.Header().Set("Content-Type", ct)
+	}
+	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(data))
+	return true
+}
+
+// handleWeb serves the embedded frontend build: static assets directly, all other paths fall back to index.html.
 func handleWeb(w http.ResponseWriter, r *http.Request) {
-	distDir := filepath.Join("web", "dist")
-	index := filepath.Join(distDir, "index.html")
-	if _, err := os.Stat(index); err != nil {
-		_, _ = w.Write([]byte(`<h1>IDC 管理后台</h1><p>后端已运行。请先构建 Node.js 前端：<code>cd web &amp;&amp; npm install &amp;&amp; npm run build</code></p><p>接口：<a href="/api/manifest">/api/manifest</a></p>`))
+	if r.URL.Path != "/" && serveEmbedded(w, r, strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")) {
 		return
 	}
-	if r.URL.Path != "/" {
-		asset := filepath.Join(distDir, filepath.Clean(r.URL.Path))
-		if info, err := os.Stat(asset); err == nil && !info.IsDir() {
-			http.ServeFile(w, r, asset)
-			return
-		}
+	if !serveEmbedded(w, r, "index.html") {
+		_, _ = w.Write([]byte(`<h1>IDC 管理后台</h1><p>后端已运行，但前端尚未内嵌（缺少 web/dist 构建产物）。构建：<code>cd web &amp;&amp; npm install &amp;&amp; npm run build</code>，再重新编译 idcd。</p><p>接口：<a href="/api/manifest">/api/manifest</a></p>`))
 	}
-	http.ServeFile(w, r, index)
 }
 
 // atoiOr leniently parses an integer form field; invalid values become 0.
@@ -258,7 +304,7 @@ func atoiOr(v string) int {
 }
 
 func handleHealth(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "role": "idc", "store": st.Mode()})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "role": "idc", "version": idcver.Version, "store": st.Mode()})
 }
 
 // ===== Menu tree API =====
@@ -625,7 +671,7 @@ func handleLogin(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
 		return
 	}
-	if req.Username != *adminUser || req.Password != *adminPass {
+	if req.Username != adminUser || req.Password != adminPass {
 		httpx.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": "账号或密码错误"})
 		return
 	}
@@ -650,7 +696,7 @@ func handleLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleMe(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "username": *adminUser, "role": "admin"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "username": adminUser, "role": "admin"})
 }
 
 // randomToken generates a random session token (crypto/rand).
@@ -803,6 +849,141 @@ func handleDeletePatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// ===== Special resources: update packages (idc / server / layer3 / diskless / client / cashier) =====
+
+// packageTargets is the set of ends an update package can target (各端，对应仓库大目录).
+var packageTargets = map[string]bool{"idc": true, "server": true, "layer3": true, "diskless": true, "client": true, "cashier": true}
+
+func handleListPackages(w http.ResponseWriter, r *http.Request) {
+	pkgs, err := st.ListPackages()
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"packages": pkgs})
+}
+
+// handleSavePackage saves an update package: an explicit special-resource ID + target end + version + file.
+func handleSavePackage(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 512<<20)
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		httpx.WriteJSON(w, 400, map[string]string{"error": "multipart: " + err.Error()})
+		return
+	}
+	id := strings.TrimSpace(r.FormValue("id"))
+	name := strings.TrimSpace(r.FormValue("name"))
+	target := strings.TrimSpace(r.FormValue("target"))
+	version := strings.TrimSpace(r.FormValue("version"))
+	if id == "" {
+		httpx.WriteJSON(w, 400, map[string]string{"error": "id 必填（特殊资源 ID）"})
+		return
+	}
+	if name == "" {
+		httpx.WriteJSON(w, 400, map[string]string{"error": "name 必填"})
+		return
+	}
+	if !packageTargets[target] {
+		httpx.WriteJSON(w, 400, map[string]string{"error": "target 需为 idc / server / layer3 / diskless / client / cashier"})
+		return
+	}
+	if version == "" {
+		httpx.WriteJSON(w, 400, map[string]string{"error": "version 必填"})
+		return
+	}
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		httpx.WriteJSON(w, 400, map[string]string{"error": "更新包文件必填"})
+		return
+	}
+	defer file.Close()
+	buf, err := io.ReadAll(file)
+	if err != nil {
+		httpx.WriteJSON(w, 400, map[string]string{"error": "读取上传文件失败: " + err.Error()})
+		return
+	}
+
+	old, _ := st.GetPackage(id)
+	// Drop the previous file resource first: same-name re-uploads would otherwise trip the resource-code uniqueness check.
+	if old != nil && old.FileID != "" {
+		_ = st.Delete(old.FileID)
+	}
+	code := r.FormValue("code")
+	if code == "" && old != nil {
+		code = old.Code
+	}
+	if code == "" {
+		code = protocol.NewCode(protocol.ResourceCodePrefix(protocol.KindPackage, protocol.LaunchFile), string(protocol.KindPackage)+"|"+name+"|"+target)
+	}
+	// 资源 ID 会拼进 /api/files/{id} 的 URL 路径，不能含 '#' 等保留字符；用 version-target 区分同字节的不同目标端。
+	res, err := st.Add(protocol.KindPackage, name, "", version+"-"+target, filepath.Base(header.Filename), buf, store.Meta{
+		Code: code, Target: target, Description: strings.TrimSpace(r.FormValue("description")),
+	})
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	enabled := r.FormValue("enabled") == "" || r.FormValue("enabled") == "1" || strings.EqualFold(r.FormValue("enabled"), "true")
+	p := protocol.PackageRecord{
+		ID: id, Code: res.Code, Name: name, Target: target, Version: version,
+		Description: strings.TrimSpace(r.FormValue("description")), FileID: res.ID, Hash: res.Hash,
+		Size: int64(len(buf)), Enabled: enabled,
+	}
+	if old != nil {
+		p.CreatedAt = old.CreatedAt
+	}
+	if err := st.SavePackage(p); err != nil {
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, p)
+}
+
+func handleDeletePackage(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	p, _ := st.GetPackage(id)
+	if p == nil {
+		httpx.WriteJSON(w, 404, map[string]string{"error": "更新包不存在"})
+		return
+	}
+	if p.FileID != "" {
+		_ = st.Delete(p.FileID)
+	}
+	if err := st.DeletePackage(id); err != nil {
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]bool{"ok": true})
+}
+
+// handleServerUpdates receives a store server's installed package versions per target end.
+func handleServerUpdates(w http.ResponseWriter, r *http.Request) {
+	var u protocol.ServerUpdates
+	defer r.Body.Close()
+	if err := json.NewDecoder(r.Body).Decode(&u); err != nil || u.ServerID == "" {
+		httpx.WriteJSON(w, 400, map[string]string{"error": "server_id 必填"})
+		return
+	}
+	if !st.ServerTokenValid(u.ServerID, r.Header.Get("X-Server-Token")) {
+		httpx.WriteJSON(w, 401, map[string]string{"error": "服务端 token 无效"})
+		return
+	}
+	u.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+	if err := st.SaveServerUpdates(u); err != nil {
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true})
+}
+
+func handleListServerUpdates(w http.ResponseWriter, r *http.Request) {
+	list, err := st.ListServerUpdates()
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"updates": list})
 }
 
 // ===== Server login & client machine state sync =====

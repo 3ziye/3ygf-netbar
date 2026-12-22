@@ -112,7 +112,7 @@ func (r *Reporter) pollOnce() (*ChannelMessage, error) {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+tok)
-	resp, err := r.client.Do(req)
+	resp, err := r.channelClient.Do(req)
 	if err != nil {
 		return nil, err
 	}

@@ -73,6 +73,7 @@ type ReportBatch struct {
 type Status struct {
 	OK            bool           `json:"ok"`
 	ServerID      string         `json:"server_id"`
+	Version       string         `json:"version"`
 	NodeID        string         `json:"node_id"`
 	PeerAddr      string         `json:"peer_addr"`
 	Peers         []string       `json:"peers"`

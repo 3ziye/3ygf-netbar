@@ -24,7 +24,7 @@ Go + MySQL; the `machines` table stores machine id, IP, MAC, group, billing stat
 
 ## Implemented
 
-`go.mod` (module `netbar-clientmgr`) + `cmd/clientmgrd/main.go` + `internal/store/`. Listens on `:9103` by default; data goes to SQLite (`-db data/clientmgrd.db`, transitional), pass `-dsn` to switch to MySQL. Tables: `machines`, `commands` (seeds A01/A02 demo machines on first start).
+`go.mod` (module `netbar-clientmgr`) + `cmd/clientmgrd/main.go` + `internal/store/`. Listens on `:9103` by default; configured by `clientmgrd.json` (`addr`, `db` for SQLite, `dsn` to switch to MySQL); version from `3zy-server/clientmgr/VERSION` (`GET /health` → `version`). Tables: `machines`, `commands` (seeds A01/A02 demo machines on first start).
 
 Endpoints: `GET /health`, `GET /api/commands/stats` (categorised command outcomes), `GET /api/machines` (a heartbeat within 60 seconds counts as online), `POST /api/machines/heartbeat` (heartbeat report; unknown machines are auto-registered), `POST /api/commands` (create a remote command, may carry an `id` to stay in sync with portal), `GET /api/commands?machine_id=` (full command history for a machine, including results) or `?status=pending` (filter by status), `POST /api/commands/{id}/ack` (acknowledgement), `POST /api/commands/{id}/result` (**execution result write-back**: done / failed plus a result message). portald forwards client checkin / heartbeat events as heartbeats here, bringing machines online automatically; remote commands are mirrored here on creation (same ID), and client execution results are forwarded back by portald.
 

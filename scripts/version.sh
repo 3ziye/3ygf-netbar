@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# 查看 / 修改各工程版本号。版本源是各模块根目录的 VERSION 文件：Go 程序编译时内嵌（/health 与界面「关于」展示），
+# 界面 package.json 的 version 随之同步（Electron 安装包文件名用）。
+#
+# 用法：
+#   bash scripts/version.sh                      # 列出全部工程版本
+#   bash scripts/version.sh set <工程> <版本>    # 修改单个工程，如 set portal 1.2.0
+#   bash scripts/version.sh set all <版本>       # 修改全部工程
+# 工程名：idc portal billing clientmgr layer3 diskless guardian patcher cashier
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+projects() {
+  case "$1" in
+    idc)       echo "3zy-IDC" ;;
+    portal)    echo "3zy-server/portal" ;;
+    billing)   echo "3zy-server/billing" ;;
+    clientmgr) echo "3zy-server/clientmgr" ;;
+    layer3)    echo "3zy-layer3" ;;
+    diskless)  echo "3zy-diskless" ;;
+    guardian)  echo "3zy-client/guardian" ;;
+    patcher)   echo "3zy-client/patcher" ;;
+    cashier)   echo "3zy-cashier" ;;
+    *) return 1 ;;
+  esac
+}
+ALL="idc portal billing clientmgr layer3 diskless guardian patcher cashier"
+
+# 界面 package.json 跟随工程版本（安装包文件名/版本用）。
+sync_pkg() { # $1 工程名  $2 版本
+  local dir
+  case "$1" in
+    idc)      dir="3zy-IDC/web" ;;
+    portal)   dir="3zy-server/portal" ;;
+    guardian) dir="3zy-client/ui" ;;
+    cashier)  dir="3zy-cashier/ui" ;;
+    *) return 0 ;;
+  esac
+  local f="$ROOT/$dir/package.json"
+  [ -f "$f" ] || return 0
+  sed -i -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f"
+}
+
+set_ver() { # $1 工程名  $2 版本
+  local dir
+  dir="$(projects "$1")" || { echo "未知工程: $1（可选: $ALL）" >&2; exit 1; }
+  [[ "$2" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]] || { echo "版本号需为 x.y.z 形式: $2" >&2; exit 1; }
+  printf '%s\n' "$2" > "$ROOT/$dir/VERSION"
+  sync_pkg "$1" "$2"
+  echo "  $1 -> $2（$dir/VERSION）"
+}
+
+case "${1:-list}" in
+  set)
+    [ $# -eq 3 ] || { echo "用法: bash scripts/version.sh set <工程|all> <版本>" >&2; exit 1; }
+    if [ "$2" = "all" ]; then
+      for p in $ALL; do set_ver "$p" "$3"; done
+    else
+      set_ver "$2" "$3"
+    fi
+    ;;
+  list)
+    printf '%-10s %-8s %s\n' "工程" "版本" "目录"
+    for p in $ALL; do
+      printf '%-10s %-8s %s\n' "$p" "$(tr -d ' \r\n' < "$ROOT/$(projects "$p")/VERSION")" "$(projects "$p")"
+    done
+    ;;
+  *)
+    echo "用法: bash scripts/version.sh [list | set <工程|all> <版本>]" >&2
+    exit 1
+    ;;
+esac

@@ -1,0 +1,10 @@
+{
+  "base": "http://127.0.0.1:19100",
+  "portal": "http://127.0.0.1:19001",
+  "token-file": "",
+  "log-file": "",
+  "width": 1280,
+  "height": 760,
+  "lang": "zh-CN",
+  "debug": false
+}

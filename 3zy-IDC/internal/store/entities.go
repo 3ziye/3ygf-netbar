@@ -11,7 +11,7 @@ import (
 )
 
 // This file persists login sessions, theme templates, patches, servers, and client machine states.
-// Key prefixes: sess: / theme: / patch: / srv: / mach:<serverID>:
+// Key prefixes: sess: / theme: / patch: / pkg: / upd: / srv: / mach:<serverID>:
 
 // ===== Login sessions =====
 
@@ -109,6 +109,76 @@ func (s *Store) PatchConfig() (*protocol.PatchConfig, error) {
 		active = append(active, p)
 	}
 	return &protocol.PatchConfig{GeneratedAt: now.UTC().Format(time.RFC3339), PollSeconds: 3600, Patches: active}, nil
+}
+
+// ===== Special resources: update packages =====
+
+// SavePackage inserts or replaces an update package record.
+func (s *Store) SavePackage(p protocol.PackageRecord) error {
+	if p.CreatedAt == "" {
+		p.CreatedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+	return s.kvPut("pkg:"+p.ID, p)
+}
+
+// GetPackage reads one update package record; nil when missing.
+func (s *Store) GetPackage(id string) (*protocol.PackageRecord, error) {
+	data, ok, err := s.kvGet("pkg:" + id)
+	if err != nil || !ok {
+		return nil, err
+	}
+	var p protocol.PackageRecord
+	if json.Unmarshal(data, &p) != nil {
+		return nil, fmt.Errorf("更新包数据损坏: %s", id)
+	}
+	return &p, nil
+}
+
+// ListPackages returns all update packages (newest first).
+func (s *Store) ListPackages() ([]protocol.PackageRecord, error) {
+	items, err := s.kvList("pkg:")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]protocol.PackageRecord, 0, len(items))
+	for _, raw := range items {
+		var p protocol.PackageRecord
+		if json.Unmarshal(raw, &p) == nil {
+			out = append(out, p)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt > out[j].CreatedAt })
+	return out, nil
+}
+
+// DeletePackage removes an update package record.
+func (s *Store) DeletePackage(id string) error { return s.kvDelete("pkg:" + id) }
+
+// ===== Store-server reported installed package versions =====
+
+// SaveServerUpdates stores the latest update-package versions reported by a store server.
+func (s *Store) SaveServerUpdates(u protocol.ServerUpdates) error {
+	if u.UpdatedAt == "" {
+		u.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+	}
+	return s.kvPut("upd:"+u.ServerID, u)
+}
+
+// ListServerUpdates returns the latest reported package versions of all servers.
+func (s *Store) ListServerUpdates() ([]protocol.ServerUpdates, error) {
+	items, err := s.kvList("upd:")
+	if err != nil {
+		return nil, err
+	}
+	out := make([]protocol.ServerUpdates, 0, len(items))
+	for _, raw := range items {
+		var u protocol.ServerUpdates
+		if json.Unmarshal(raw, &u) == nil {
+			out = append(out, u)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].UpdatedAt > out[j].UpdatedAt })
+	return out, nil
 }
 
 // ===== Server login tokens =====

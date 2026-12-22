@@ -9,6 +9,7 @@ bash scripts/start.sh            # start IDC + 7 server programs + guardian + UI
 bash scripts/stop.sh             # stop everything
 bash scripts/e2e.sh              # start all 12 programs (incl. disklessd) and run 60 end-to-end checks
 bash scripts/snapshot.sh         # capture UI PNGs (verify rendering)
+bash scripts/package.sh          # package every tier (Go programs with embedded web+VERSION, JSON configs, Electron UIs, signed NSIS installers, 6 directory update zips) into dist/ (see docs/PACKAGING.md)
 ```
 
 Script logs all go to `/tmp/netbar/` (override with the `NETBAR_LOG` env var). Source code and build outputs for each program live in its own planned directory; the scripts simply launch them by directory.
@@ -51,49 +52,38 @@ done
 (cd 3zy-cashier && go build -o bin/cashierd.exe ./cmd/cashierd)
 ```
 
-- The IDC main program outputs to `3zy-IDC/output/` (`idcd.exe` + `idcd.json` config file + docs).
-- The 8 Go server programs output to `3zy-server/output/` (each exe + a matching JSON config file + docs).
-- The three client programs output to `3zy-client/output/` (with matching JSON config files; see Section 5).
+The release layout is produced by `bash scripts/package.sh` into `dist/` (see `docs/PACKAGING.md`): each program ships in its module directory next to its JSON config and `VERSION`; `idcd.exe` embeds the built admin web (`3zy-IDC/web/dist`) and `cashierd.exe` embeds the cashier page.
 
-All three `output/` directories are copy-the-whole-folder deployable: at startup each program automatically reads `<program>.json` from its own directory; config keys map one-to-one to CLI flags, with **precedence: explicit CLI args > config file > defaults**, and relative paths resolve against the working directory at launch.
+**All interface/port/secret settings live in JSON config files — not CLI flags.** At startup each program reads `-config <path>` if given, otherwise `<program>.json` next to the executable, otherwise `./<program>.json`; keys override built-in defaults (unknown keys are rejected) and relative paths resolve against the working directory. The only remaining CLI flags are `-config` (all Go programs) and `guardiand -service install|start|stop|uninstall`. Versions come from each module's `VERSION` file, embedded at compile time (`bash scripts/version.sh [list | set <project|all> <x.y.z>]` edits it and syncs UI `package.json`); `GET /health` returns `version`.
 
 ## 2. Build the IDC Frontend (Node.js + Vite + React)
 
 ```bash
 cd 3zy-IDC/web
 npm install --registry=https://registry.npmmirror.com
-npm run build          # output goes to web/dist/, served directly by idcd
+npm run build          # output goes to web/dist/, embedded into idcd at compile time (//go:embed)
 ```
 
 For development you can also run `npm run dev` (Vite listens on 5173, with `/api` already proxied to 19000).
 
 ## 3. Start IDC (port 19000)
 
-Deployment: simply copy `3zy-IDC/output/` to the IDC machine, edit `idcd.json`, then launch by double-click or script; config keys are documented in that directory's README.
+Deployment: copy `dist/idc/` (or the module directory with `idcd.exe` + `idcd.json`) to the IDC machine, edit `idcd.json`, then launch by double-click or script.
 
-Production mode (MySQL):
-
-```bash
-cd IDC
-./bin/idcd.exe -addr :19000 -dsn 'root:pass@tcp(127.0.0.1:3306)/netbar?charset=utf8mb4&parseTime=true'
-```
-
-The schema script is `schema.sql`, and `idcd` also creates tables automatically at startup. When no MySQL is available locally, use file fallback mode:
+Configuration is `3zy-IDC/idcd.json` (built-in defaults shown): `addr` (:19000), `data` (data), `db` (data/idcd.db), `dsn` ("" = SQLite; set e.g. `root:pass@tcp(127.0.0.1:3306)/netbar?charset=utf8mb4&parseTime=true` for MySQL), `admin-user`/`admin-pass` (admin / admin123; env `NETBAR_ADMIN_USER`/`NETBAR_ADMIN_PASS` override), `server-secrets` ("portal-01:netbar-secret,layer3-01:netbar-secret"), `demo`, `wechat-appid`/`wechat-secret`, `mobile-demo`. Start with:
 
 ```bash
-./bin/idcd.exe -addr :19000 -data data
+cd 3zy-IDC && ./bin/idcd.exe                 # reads ./idcd.json
+./bin/idcd.exe -config /path/to/idcd.json    # or an explicit file
 ```
 
-Open `http://127.0.0.1:19000/` to enter the IDC admin console; default credentials are `admin / admin123` (override with `-admin-user` / `-admin-pass` or environment variables). The console is organized into top-level menus, 10 modules in all:
+The schema script is `schema.sql`, and `idcd` also creates tables automatically at startup. Build the admin web before compiling idcd — `idcd.exe` serves the embedded `web/dist` directly (no files on disk needed). Open `http://127.0.0.1:19000/` to enter the IDC admin console. The console is organized into top-level menus, 9 modules in all (the resource/config modules are listed below; licensing, operations reports and remote ops are described in §5; the old「补丁管理」「网吧营销」「OEM配置」entries were merged into「特殊资源」, and old `#patch`/`#marketing`/`#oem` hashes redirect there):
 
 | Top-Level Menu | Function |
 |---|---|
 | Overview | Config status for each area; the console itself has a light/dark toggle (light by default) in the header |
-| OEM Config | Software name, icon, default language/skin, splash screen, support email |
-| Internet Cafe Marketing | Multiple ad slots (position footer/banner/popup, time window, order, image, target URL), with legacy ad fields supported at the bottom |
-| Game Resources | CRUD for games/software, including launch args, details, developer, and hot badge; PATCH edits without re-uploading |
-| Menu List | Top-level menu tree + game list + detail/launch-arg editing (from the "what the client sees" perspective) |
-| Patch Management | zip patch upload, scheduled effective time, enabled state and effective mode; generates the client patch config |
+| 游戏与菜单 (Games & Menus) | Merged resource-center module (replaces the separate "Game Resources" + "Menu List" modules): tab 菜单设计 edits the client's left sidebar tree (same icons/style as the client; the active top-level category expands to list its sub-menus indented below) with live WYSIWYG preview of sub-menu pills and game cards; tab 游戏配置 browses/searches/filters resources and edits metadata, hot badge and launch args (PATCH, no re-upload). 「新增资源」 opens a modal; 「同步到客户端」 calls `POST /api/sync` to push edits to online store servers immediately (clients refresh within ~30s: guardiand bootstrap cache 30s + UI poll 5s); legacy `#menu` hash redirects here |
+| 特殊资源 (Special Resources) | Tabs: 更新包 (update packages for idc/server/layer3/diskless/client/cashier, each with a unique resource ID + target + version + file; uploaded then synced to store servers which auto-install the highest version and report back installed versions), 客户机补丁 (legacy patch upload: zip, scheduled effective time, enabled/mode → client patch config for `patchd`), 网吧营销配置 (placeholder, to be added). 「同步到服务端」 calls `POST /api/sync`. See `docs/SPECIAL-RESOURCES.md` |
 | 网吧服务端 (Store Server) | Server IDs, versions, online status, last login time, client machine list |
 | 游戏分发 (Game Distribution) | Update progress of each server's game resource package (source 3zy-IDC/P2P, chunk progress, errors) |
 | System & Tools | Service status, resource distribution, default language pack zh-CN |
@@ -108,11 +98,15 @@ APIs:
 - `POST /api/resources` (multipart: `code`, `kind`, `name`, `version`, `lang`, `category`, `target`, `launch_type`, `launch_args`, `description`, `icon`, `developer`, `hot`, file)
 - `GET /api/resources?kind=`, `PATCH /api/resources/{id}` (change code/metadata without re-upload), `DELETE /api/resources/{id}`, `GET /api/files/{id}` (supports Range/206)
 - `GET /api/themes` / `POST /api/themes` / `POST /api/themes/{id}/activate`: theme library and activation
-- `GET /api/patches` / `POST /api/patches` / `GET /api/patches/config`: patch library and client config
+- `GET /api/patches` / `POST /api/patches` / `DELETE /api/patches/{id}` / `GET /api/patches/config`: patch library and client config (still consumed by `patchd`)
+- `GET /api/packages` / `POST /api/packages` (admin, multipart: `id`, `name`, `target`∈{idc,server,layer3,diskless,client,cashier}, `version`, `description`, `enabled`, `code`, `file`) / `DELETE /api/packages/{id}` (admin): special-resource update packages; enabled ones are listed in the manifest as `packages`
+- `POST /api/server/updates` (X-Server-Token) / `GET /api/server-updates` (admin): store server reports / admin lists installed package versions per target end
 - `POST /api/server/login` / `POST /api/server/machines` / `GET /api/servers`: server login, machine reporting, server list
+- `GET/POST /api/menu`, `DELETE /api/menu/{id}` (admin): client menu tree nodes (sub-menus under a top-level group via `parent_id`)
+- `POST /api/sync` (admin): 「同步到客户端」 — pushes a signed-channel `sync` message to every store server seen in the last 60s; each `portald` immediately re-pulls the manifest (instead of waiting for its 30s timer) and returns `{downloaded, resources}` → `{ok, online, synced, results[{server_id, ok, data, error}]}`
 - `GET /api/game-packages/config` / `POST /api/server/game-progress` / `GET /api/server/game-progress`: layer3 game package manifest and progress
 
-`kind` supports: `game` (internet cafe games), `app` (common software), `movie` (media resources), `skin`, `i18n` (with `lang=zh-CN`), `oem`, `theme`, `layout` (UI layout config), `patch` (patch zip), `config` (admin area-config singleton).
+`kind` supports: `game` (internet cafe games), `app` (common software), `movie` (media resources), `skin`, `i18n` (with `lang=zh-CN`), `oem`, `theme`, `layout` (UI layout config), `patch` (patch zip), `package` (special-resource update package for idc/server/layer3/diskless/client/cashier, installed by `portald`), `config` (admin area-config singleton).
 
 Code-based operations (see `3zy-IDC/README.md`): `GET /api/resources/by-code?code=` lists every version of a code; `POST /api/resources/bulk-import` (admin) registers URL entries in bulk with explicit codes (`overwrite: true` updates an existing entry); `GET /api/resources/code-audits?code=` (admin) returns the code change history. Uploads and PATCH edits record audit entries automatically.
 
@@ -120,7 +114,7 @@ Code-based operations (see `3zy-IDC/README.md`): `GET /api/resources/by-code?cod
 
 Every resource, theme, patch, and area config carries a stable, readable `code` used for cross-module communication and troubleshooting; the internal `id` is still used for file/version lookup.
 
-- Format: `<prefix>-<8 human-readable characters>`, with a fixed prefix per type: `GAME`, `APP`, `MOV`, `WEB`, `SKIN`, `I18N`, `OEM`, `THEME`, `LAYOUT`, `PATCH`, `CFG`.
+- Format: `<prefix>-<8 human-readable characters>`, with a fixed prefix per type: `GAME`, `APP`, `MOV`, `WEB`, `SKIN`, `I18N`, `OEM`, `THEME`, `LAYOUT`, `PATCH`, `PKG`, `CFG`.
 - URL/web-page entries always use `WEB-...`; area configs are fixed as `CFG-LAYOUT / CFG-OEM / CFG-MARKETING / CFG-MENU / CFG-I18N`.
 - A `code` is generated automatically if none is provided; different versions of the same resource share one code. On startup `idcd` automatically fills in empty codes in legacy databases.
 - You can supply a custom `code` on upload; `PATCH /api/resources/{id}` can also change it (conflicts return a clear error).
@@ -128,7 +122,7 @@ Every resource, theme, patch, and area config carries a stable, readable `code` 
 
 ### Area Config and UI Layout (Five Areas + Global Color Scheme)
 
-Config is stored in two ways: **area config** via `/api/config/{name}` (a singleton, recommended; each admin module saves it and it takes effect immediately), and **game/software resources** via `/api/resources`. portald syncs every 30 seconds (or force it with `curl -X POST http://127.0.0.1:19001/api/sync`); it prefers config singletons while remaining compatible with legacy `kind=layout/oem/i18n` resources.
+Config is stored in two ways: **area config** via `/api/config/{name}` (a singleton, recommended; each admin module saves it and it takes effect immediately), and **game/software resources** via `/api/resources`. portald syncs every 30 seconds (or force it with `curl -X POST http://127.0.0.1:19001/api/sync`, or push all online servers from IDC with `curl -X POST -H "X-Admin-Token: …" http://127.0.0.1:19000/api/sync` — the 「同步到客户端」 button in 游戏与菜单); it prefers config singletons while remaining compatible with legacy `kind=layout/oem/i18n` resources. Note: `portald` polls the IDC signed channel with a 35s HTTP client (the channel long-poll holds 25s), so pushes reach it within ~1s.
 
 Structure of the UI layout JSON (`layout` config):
 
@@ -188,21 +182,22 @@ Chain: `IDC Resource.launch_args → portald MenuEntry → guardiand MenuEntry �
 Deployment: simply copy `3zy-server/output/` to the store server, edit each `*.json` (ports, IDC address, server-id/secret, etc.; see that directory's README), then start in the order shown below. The equivalent form using source directories and CLI flags is:
 
 ```bash
-cd 3zy-server/billing      && ./bin/billingd.exe     # 9101, -db data/billingd.db
-cd ../clientmgr            && ./bin/clientmgrd.exe   # 9103, -db data/clientmgrd.db
-cd ../../3zy-layer3        && ./bin/layer3d.exe -addr :19220 -idc http://127.0.0.1:19000 \
-    -server-id server-01 -secret netbar-secret -data data -chunk 4
-cd ../3zy-diskless         && ./bin/disklessd.exe -addr :9105 -portal http://127.0.0.1:19001 -data data
-cd ../3zy-server/portal    && ./bin/portald.exe -addr :19001 -idc http://127.0.0.1:19000 -cache cache -lang zh-CN -db data/portald.db \
-    -server-id server-01 -server-secret netbar-secret
-cd ../3zy-server/portal    && npm start              # Electron server dashboard: topology / machines / layer3 / service status
+cd 3zy-server/billing      && ./bin/billingd.exe     # 9101, reads billingd.json (addr, db, dsn)
+cd ../clientmgr            && ./bin/clientmgrd.exe   # 9103, reads clientmgrd.json
+cd ../../3zy-layer3        && ./bin/layer3d.exe      # 19220, reads layer3d.json (idc, server-id, secret, peers, chunk, poll, data, db)
+cd ../3zy-diskless         && ./bin/disklessd.exe    # 9105, reads disklessd.json (portal, data, chunk, strict-auth)
+cd ../3zy-server/portal    && ./bin/portald.exe      # 19001, reads portald.json (idc, server-id, server-secret, cashier-secret, updates-dir, billing, clientmgr, ...)
+cd ../3zy-server/portal    && npm start              # Electron server dashboard: reads portaldgui.json
 ```
 
-For multiple stores/nodes, start another `layer3d`, change `-server-id`, `-addr`, `-data`, and `-db`, and point them at each other with `-peers http://其它节点:19220`; a node fetches game chunks from its peer first and falls back to IDC on failure.
+Note the shipped `portald.json` uses `server-id` `portal-01` (matching `idcd.json`'s `server-secrets`); the e2e suite writes its own `data/e2e-*.json` configs and passes `-config`.
+For multiple stores/nodes, start another `layer3d` with its own JSON (`server-id`, `addr`, `data`, `db`, `peers: ["http://其它节点:19220"]`); a node fetches game chunks from its peer first and falls back to IDC on failure.
+
+**Special-resource auto-update**: `portald` installs update packages from the IDC manifest under `updates/<target>/<version>/` for targets `idc` / `server` / `layer3` / `diskless` / `client` / `cashier` (default: sibling `updates` directory of `cache`; override with `updates-dir` in `portald.json`), only moving forward in version, reports installed versions to IDC and shows `version` + `updates` on `/health`. Versions come from each project's `VERSION` file (embedded at build time). See `docs/SPECIAL-RESOURCES.md`.
 
 **Server dashboard (Electron, optional)**: in `3zy-server/portal/`, run `npm install --save-dev electron@45.6.1` once, then `npm start`. It aggregates the connection topology (IDC / diskless / cashier / game update / clients all linked to the portal center; each endpoint has its own theme-matched color with a status LED, gradient links with animated flow and latency; clients show up to 3 machines individually, or the first two + `…` + last when more than 3), the client machine list (seat / IP / online / heartbeat), game distribution progress (layer3d P2P, chunk source 3zy-IDC/P2P, progress bars), client groups, and a table of all service statuses. The topology view also shows game update status and a big-screen mode that summarizes all five views. Data sources: portald `/api/connections` + clientmgrd `/api/machines` + layer3d `/health`, refreshed every 2 seconds, with five views switched by tabs at the top; the top-right titlebar has a theme switcher (light default / eye-care / dark, persisted locally), `--snapshot x.png` takes a screenshot for verification and `--debug` opens DevTools. The system tray shows overall status on demand.
 
-All server programs and IDC store data in **SQLite** by default (`-db` sets the path; tables and demo data are created automatically on first start and survive restarts); passing `-dsn` (or IDC's `NETBAR_MYSQL_DSN`) switches seamlessly to **MySQL** (production mode). When an upgrade adds fields, the program automatically runs `ALTER TABLE ADD COLUMN`, so old databases do not need to be rebuilt.
+All server programs and IDC store data in **SQLite** by default (`db` in each JSON config sets the path; tables and demo data are created automatically on first start and survive restarts); setting `dsn` in the JSON (or IDC's `NETBAR_MYSQL_DSN`) switches seamlessly to **MySQL** (production mode). When an upgrade adds fields, the program automatically runs `ALTER TABLE ADD COLUMN`, so old databases do not need to be rebuilt.
 
 portald acts as the business orchestration hub:
 - checkin → query billingd for the member balance (members open the session using their balance; non-members use the default balance) → create a billingd session;
@@ -216,10 +211,8 @@ The front-desk program lives in `3zy-cashier/` and is started by `scripts/start.
 
 ```bash
 cd 3zy-cashier
-./bin/cashierd.exe -addr :19300 -portal http://127.0.0.1:19001 \
-  -secret "same-as-portald-cashier-secret" -db data/cashierd.db
-# portald must be started with the same -cashier-secret:
-#   portald ... -cashier-secret "same-as-portald-cashier-secret"
+./bin/cashierd.exe    # reads cashierd.json (addr, portal, secret, db)
+# portald.json's cashier-secret must equal cashierd.json's secret (default "netbar-cashier" in both)
 ```
 
 Open `http://127.0.0.1:19300/` for the console (verification → card issuance → top-up → check-in/out → switch → call-staff inbox → per-seat billing lookup → remote lock/unlock → state). It only calls `portald` proxies and never connects to a business database. Its local SQLite stores only cashier operation logs — ID numbers stay on the server side (billingd masks the ID before storage).
@@ -282,7 +275,7 @@ go run ./cmd/dbmigrate -from ../billing/data/billingd.db \
   -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true"
 # Optional: -tables limits tables, -truncate clears target tables first, -dry-run only counts without writing
 
-# 3. In production, just pass -dsn to each program
+# 3. In production, set "dsn" in each program's JSON config
 ```
 
 Always back up the target MySQL database before migration, and manually verify row counts and key fields (member balances, order amounts) afterwards.
@@ -303,9 +296,9 @@ Connection status overview: open `http://127.0.0.1:19001/status` in a browser. T
 
 ## 5. Start the Customer-Machine Client
 
-The Go client programs output to **`3zy-client/output/`** (`guardiand.exe`, `patchd.exe`), each with a matching JSON config file (`guardiand.json`, `patchd.json`); config keys are documented in `3zy-client/output/README.md`. The UI is **Electron**, launched from the `3zy-client/ui` directory (needs `node_modules`, see below).
+The Go client programs output to **`3zy-client/output/`** (`guardiand.exe`, `patchd.exe`), each with a matching JSON config file (`guardiand.json`, `patchd.json`); in the packaged dist they live in `dist/client/bin/` next to the Electron UI in `dist/client/ui/`. The UI is **Electron** (also shipped as a signed NSIS installer, see `docs/PACKAGING.md`).
 
-**Config precedence: explicit CLI args > config file > program defaults.** The config file defaults to the same-named `.json` next to the executable, or you can specify one with `-config <path>`; if the file does not exist, all defaults are used. The whole directory can be copied to a customer machine and launched by double-clicking.
+**Config is JSON only: `-config <path>` > `<program>.json` next to the executable > `./<program>.json` > program defaults** (unknown keys are rejected). If no file exists, all defaults are used. The whole directory can be copied to a customer machine and launched by double-clicking.
 
 ```bash
 cd 3zy-client/output
@@ -318,7 +311,7 @@ cd ../../output && ./patchd.exe    # patcher (optional), starts per patchd.json
 
 ```bat
 guardiand.exe -service install   :: register an auto-start system service, "NetBar Guardian", with auto-restart on failure (5s/5s/30s)
-guardiand.exe -service start     :: start the service (the Electron UI / patchd are then relaunched automatically by the watchdog; point -watch-netbarui at electron.exe and -watch-ui-dir at the ui directory)
+guardiand.exe -service start     :: start the service (the Electron UI / patchd are then relaunched automatically by the watchdog; set `watch-netbarui` / `watch-ui-dir` in `guardiand.json` — by default `../ui/node_modules/electron/dist/electron.exe` and `../ui`, or point them at an installed `NetBarUI.exe` and its directory)
 ```
 
 Once running as a service: guardiand runs with SYSTEM privileges (ordinary users cannot kill it); it watches over the Electron UI (`../ui/node_modules/electron/dist/electron.exe`, working dir `../ui`; if killed, it is relaunched on the current logged-in user's desktop and appears automatically after login) and `patchd.exe` (restarted automatically if killed, with logs in `logs/patchd.log`); if guardiand itself exits abnormally, the system restarts it; restarting any target more than 5 times within 10 minutes triggers an immediate local machine lock. Service-mode logs: `logs/guardiand-service.log`; watchdog status: `GET :19100/api/watchdog` (requires a token). To uninstall: `-service stop && -service uninstall`. Running in the foreground (for debugging) also enables the watchdog.
@@ -329,7 +322,7 @@ To change the machine ID, games root, etc., just edit the corresponding JSON, fo
 { "machine-id": "B07", "games-root": "D:\\Games", "portal": "http://10.0.0.10:19001" }
 ```
 
-- `guardiand.json`: `addr`/`portal`/`machine-id`/`token-file`/`data` (state persistence)/`games-root` (game install root)/`apps-root`/`watchdog` (watchdog toggle, on by default)/`watch-interval`/`watch-max-restarts`/`watch-window`/`watch-netbarui`/`watch-patchd`.
+- `guardiand.json`: `addr`/`portal`/`machine-id`/`token-file`/`data` (state persistence)/`games-root` (game install root)/`apps-root`/`watchdog` (watchdog toggle, on by default)/`watch-interval`/`watch-max-restarts`/`watch-window`/`watch-netbarui`/`watch-ui-dir`/`watch-patchd`.
 - `NetBarUI.json`: `base` (guardian service address)/`token-file` (must match guardiand)/`log-file` for the Electron customer UI (`3zy-client/ui/`).
 - `patchd.json`: `peer-addr`/`portal`/`peers` (P2P nodes on the same subnet)/`poll`/`data`/`db`/`dsn`/`node-id`.
 
@@ -344,12 +337,12 @@ The Electron UI only connects to the local guardian service, reads the same toke
 ### Client Packaging
 
 ```bash
-OUT=3zy-client/output
-cd 3zy-client/guardian && go build -o "../output/guardiand.exe" ./cmd/guardiand
-cd ../patcher && go build -o "../output/patchd.exe" ./cmd/patchd
+cd 3zy-client/guardian && go build -o bin/guardiand.exe ./cmd/guardiand
+cd ../patcher && go build -o bin/patchd.exe ./cmd/patchd
+bash scripts/package.sh     # full release into dist/ (configs, zips, signed Electron installers)
 ```
 
-The Go daemon binaries (guardiand, patchd) go to `3zy-client/output/`. The customer UI is an Electron app in `3zy-client/ui/` (HTML/CSS/JS renderer, no Go/Ebitengine binary).
+The Go daemon binaries (guardiand, patchd) live in `3zy-client/{guardian,patcher}/bin/` and in `dist/client/bin/`. The customer UI is an Electron app in `3zy-client/ui/` (HTML/CSS/JS renderer, no Go binary), packaged as `dist/installers/client/netbar-client-setup-<version>.exe`.
 
 > Font note: the UI loads from system fonts (preferring `simhei.ttf` / SimHei). SimHei does not include the half-width `¥` (U+00A5) or `⚠` (U+26A0), so the UI uses the full-width `￥` throughout and draws the warning and web icons as **custom vector graphics** to avoid rendering them as tofu boxes. For cross-platform distribution, an open-source Chinese font needs to be bundled, as noted in the TODO.
 
@@ -368,7 +361,8 @@ curl -H "X-NetBar-Token: $TOKEN" http://127.0.0.1:19100/api/queue
 - With all 6 backend modules running, `portald`'s `api/modules` shows 6 `online`, and bootstrap aggregates the balance, products, machine list, game versions, gateway/NVR status, and audit status.
 - The reverse diskless authorization call returns `authorized: true`.
 - Customer-machine guardian service: tokenless requests return 401; bootstrap passes through OEM/game menu; login creates a session, and heartbeats and attendant/order requests are queued; whitelisted games **actually launch and report their PID**, multiple instances are blocked while running, and non-whitelisted games return 404; `game_launch`/`game_exit` (including exit code) events reach portald; command delivery and acknowledgments work.
-- Guardian persistence and recovery: `-data` persists sessions and the queue to disk; after a restart it restores `active` sessions and reports `session_restored`; when `portald` is stopped, backlogged events are written to disk and automatically re-reported after restart, clearing the queue.
+- IDC → client menu/resource sync (2026-12-22): `POST /api/sync` (the 「同步到客户端」 button) reaches `portald` over the signed channel within ~1s; the client UI polls `/api/bootstrap` every 5s through guardiand (30s bootstrap cache), and when `idc_revision` changes it rebuilds the active menu state (`refreshActiveNode` in `3zy-client/ui/renderer/app.js`) so added/renamed/removed sub-menus and resources show up without re-clicking the sidebar; e2e `[3b]` covers menu/resource CRUD + sync + portal bootstrap.
+- Guardian persistence and recovery: `data` (in guardiand.json) persists sessions and the queue to disk; after a restart it restores `active` sessions and reports `session_restored`; when `portald` is stopped, backlogged events are written to disk and automatically re-reported after restart, clearing the queue.
 - Offline degradation: when `portald` is stopped, events backlog in the local queue and are automatically re-reported after restart; the queue clears and `portal_connected` returns to `true`.
 - Earlier verification: 7 resource types uploaded → 7 synced on the first run → bootstrap Chinese/English switching → file download → incremental update (0 downloads when nothing changed; 1 new item downloads only 1).
 
@@ -397,9 +391,9 @@ The original implementation marked a command `sent` as soon as it was fetched; i
 ### layer3 and patcher (added in this round, verified end to end)
 
 - IDC uploads a 9.3MB game zip → `GET /api/game-packages/config` delivers the hash/size/launch args → `layer3d` node A follows IDC's 4MB suggestion, splits into 3 Range requests, reaches `chunk_done=3/3`, passes whole-package SHA-256 verification, extracts, and generates `launch.json` (automatically locating `Game.exe` with `launch_args`).
-- `layer3d` node B points to node A via `-peers`; all three game packages finish with `source=peer` and `downloads_from.peer=5`; the IDC admin "layer3" page / `GET /api/server/game-progress` shows full progress for server-01 and server-02 (version, percentage, source, chunks, install directory).
+- `layer3d` node B points to node A via `peers` in `layer3d.json`; all three game packages finish with `source=peer` and `downloads_from.peer=5`; the IDC admin "layer3" page / `GET /api/server/game-progress` shows full progress for server-01 and server-02 (version, percentage, source, chunks, install directory).
 - IDC uploads a zip patch and schedules its effective time → `patchd` node A fetches the config at startup, verifies the hash, extracts and applies the patch, and records it in SQLite; node B obtains the same zip via peer P2P and applies it successfully (`downloads_from.peer=1`), with `/health` showing applied patches and source stats.
-- Both programs support `-dsn` to switch to MySQL; the current end-to-end verification uses SQLite.
+- Both programs support `dsn` in their JSON config to switch to MySQL; the current end-to-end verification uses SQLite.
 
 ### Cashier, rate rules and code APIs (verified in this round)
 

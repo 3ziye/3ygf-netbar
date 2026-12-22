@@ -78,7 +78,7 @@ CLIENT_VERSION="$(ver_of 3zy-client/guardian)"
 PATCH_VERSION="$(ver_of 3zy-client/patcher)"
 CASHIER_VERSION="$(ver_of 3zy-cashier)"
 
-echo "==> 清理 dist（$DIST；TARGET_OS=$TARGET_OS GOARCH=$ARCH，本机 $HOST_OS/$HOST_ARCH）"
+echo "==> 清理 dist（${DIST}；TARGET_OS=$TARGET_OS GOARCH=$ARCH，本机 $HOST_OS/$HOST_ARCH）"
 rm -rf "$DIST"
 mkdir -p "$DIST"
 
@@ -424,5 +424,5 @@ elif [ "$TARGET_OS" = "windows" ]; then
 fi
 
 echo
-echo "==> 完成，产物在 $DIST："
+echo "==> 完成，产物在 ${DIST}："
 ls -1 "$DIST"

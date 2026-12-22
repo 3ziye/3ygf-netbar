@@ -2,10 +2,17 @@
 # 生产环境请使用正式代码签名证书：设置 NETBAR_CERT_FILE / NETBAR_CERT_PASSWORD，package.sh 会通过 CSC_LINK 传给 electron-builder。
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sign-cert.ps1 [-Force]
 param(
-  [string]$Password = $(if ($env:NETBAR_CERT_PASSWORD) { $env:NETBAR_CERT_PASSWORD } else { 'netbar-dev' }),
+  [string]$Password,
   [string]$Subject = 'CN=NetBar Dev Code Signing',
   [switch]$Force
 )
+if (-not $PSBoundParameters.ContainsKey('Password')) {
+  if ($env:NETBAR_CERT_PASSWORD) {
+    $Password = $env:NETBAR_CERT_PASSWORD
+  } else {
+    $Password = 'netbar-dev'
+  }
+}
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dir = Join-Path $root 'certs'
@@ -14,7 +21,7 @@ $pfx = Join-Path $dir 'netbar-codesign.pfx'
 $cer = Join-Path $dir 'netbar-codesign.cer'
 if (Test-Path $pfx) {
   if (-not $Force) {
-    Write-Host "已存在代码签名证书：$pfx（-Force 可重新生成）"
+    Write-Host "已存在代码签名证书：${pfx}（-Force 可重新生成）"
     exit 0
   }
 }

@@ -23,7 +23,7 @@ jobs:
           - { os: darwin, arch: amd64 }
           - { os: darwin, arch: arm64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
       - name: 打包 Go 产物（跳过 Electron）
         shell: bash
@@ -50,7 +50,7 @@ jobs:
           - { name: linux-amd64, runner: ubuntu-latest, target: linux, arch: amd64 }
           - { name: darwin-arm64, runner: macos-15, target: darwin, arch: arm64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
       - name: 安装前端与 Electron 依赖
         shell: bash

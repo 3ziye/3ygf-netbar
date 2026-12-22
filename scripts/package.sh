@@ -94,7 +94,7 @@ fi
 
 build() { # $1 模块目录（相对仓库根）  $2 cmd 名  $3 输出（相对 dist/）  $4 产品名  $5 文件说明  $6 版本
   local mod="$1" cmd="$2" out="$3" product="$4" desc="$5" ver="$6"
-  echo "  构建 $out（版本 $ver）"
+  echo "  构建 ${out}（版本 ${ver}）"
   mkdir -p "$DIST/$(dirname "$out")"
   local syso="$ROOT/$mod/cmd/$cmd/resource_windows_$ARCH.syso"
   if [ "$TARGET_OS" = "windows" ]; then
@@ -154,7 +154,7 @@ check_ui_version() { # $1 UI 目录  $2 期望版本（来自 VERSION）
   local v
   v="$(node -p "require('./$1/package.json').version" 2>/dev/null || true)"
   if [ "$v" != "$2" ]; then
-    echo "错误：$1/package.json 版本（$v）与 VERSION（$2）不一致；先执行 bash scripts/version.sh set <工程> $2" >&2
+    echo "错误：$1/package.json 版本（${v}）与 VERSION（$2）不一致；先执行 bash scripts/version.sh set <工程> $2" >&2
     exit 1
   fi
 }
@@ -184,7 +184,7 @@ build_ui() { # $1 UI 目录（相对仓库根）  $2 输出子目录（dist/inst
       local artifact="netbar-$base-setup-$ver.exe" portable="$product.exe"
       rm -rf "$out/win-unpacked" "$out"/*.blockmap "$out/builder-debug.yml" "$out/builder-effective-config.yaml" "$out/.build.log"
       [ -s "$out/$artifact" ] || { echo "缺少安装包: $out/$artifact" >&2; exit 1; }
-      [ -s "$out/$portable" ] || { echo "缺少便携版 exe: $out/$portable（electron-builder 未产出 portable 目标）" >&2; exit 1; }
+      [ -s "$out/$portable" ] || { echo "缺少便携版 exe: ${out}/${portable}（electron-builder 未产出 portable 目标）" >&2; exit 1; }
       mv -f "$out/$portable" "$DIST/$bigdir/$portable"
       local sig psig
       sig="$(verify_signed "$out/$artifact")"

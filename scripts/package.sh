@@ -47,13 +47,13 @@ ARCH="${GOARCH:-$HOST_ARCH}"
 case "$TARGET_OS" in
   windows) BIN_EXT=".exe" ;;
   linux|darwin) BIN_EXT="" ;;
-  *) echo "TARGET_OS 仅支持 windows / linux / darwin（当前: $TARGET_OS）" >&2; exit 1 ;;
+  *) echo "TARGET_OS 仅支持 windows / linux / darwin（当前: ${TARGET_OS}）" >&2; exit 1 ;;
 esac
 export GOOS="$TARGET_OS" GOARCH="$ARCH" CGO_ENABLED=0
 cd "$ROOT"
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   if [ "$TARGET_OS" != "$HOST_OS" ] || [ "$ARCH" != "$HOST_ARCH" ]; then
-    echo "错误：Electron 界面只能在目标系统本机打包（本机 $HOST_OS/$HOST_ARCH，目标 $TARGET_OS/$ARCH）；交叉打包 Go 程序请设 SKIP_INSTALLERS=1" >&2
+    echo "错误：Electron 界面只能在目标系统本机打包（本机 ${HOST_OS}/${HOST_ARCH}，目标 ${TARGET_OS}/${ARCH}）；交叉打包 Go 程序请设 SKIP_INSTALLERS=1" >&2
     exit 1
   fi
 fi
@@ -107,7 +107,7 @@ build() { # $1 模块目录（相对仓库根）  $2 cmd 名  $3 输出（相对
   if [ "$TARGET_OS" = "windows" ]; then rm -f "$syso"; fi
 }
 
-echo "==> 构建 Go 程序（$IDC_VERSION / $SERVER_VERSION / $BILLING_VERSION / $CLIENTMGR_VERSION / $LAYER3_VERSION / $DISKLESS_VERSION / $CLIENT_VERSION / $PATCH_VERSION / $CASHIER_VERSION）"
+echo "==> 构建 Go 程序（${IDC_VERSION} / ${SERVER_VERSION} / ${BILLING_VERSION} / ${CLIENTMGR_VERSION} / ${LAYER3_VERSION} / ${DISKLESS_VERSION} / ${CLIENT_VERSION} / ${PATCH_VERSION} / ${CASHIER_VERSION}）"
 build 3zy-IDC              idcd        "idc/idcd$BIN_EXT"                "NetBarIDC"            "IDC 资源管理服务（内嵌管理后台）"       "$IDC_VERSION"
 build 3zy-server/portal    portald     "server/portald$BIN_EXT"          "NetBarPortal"         "门店服务端 portal（同步/聚合/自动更新）" "$SERVER_VERSION"
 build 3zy-server/billing   billingd    "server/billingd$BIN_EXT"         "NetBarBilling"        "门店计费服务"                           "$BILLING_VERSION"
@@ -172,7 +172,7 @@ build_ui() { # $1 UI 目录（相对仓库根）  $2 输出子目录（dist/inst
   if [ "$TARGET_OS" = "darwin" ]; then
     if [ "$ARCH" = "arm64" ]; then archflag="--arm64"; else archflag="--x64"; fi
   fi
-  echo "  打包 $sub（$TARGET_OS/$ARCH）→ dist/$bigdir/ 与 dist/installers/$sub/"
+  echo "  打包 ${sub}（${TARGET_OS}/${ARCH}）→ dist/${bigdir}/ 与 dist/installers/${sub}/"
   if ! (cd "$ROOT/$dir" && npx electron-builder "$ebflag" ${archflag:+"$archflag"} -c.directories.output="$outwin" > "$out/.build.log" 2>&1); then
     echo "  electron-builder 失败，日志末尾：" >&2
     tail -15 "$out/.build.log" >&2
@@ -286,7 +286,7 @@ esac
 cat > "$DIST/README.md" <<EOF
 # netbar dist（发布产物）
 
-由 \`bash scripts/package.sh\` 生成（不入库；本次目标 $TARGET_OS/$ARCH）。打包说明见 \`docs/PACKAGING.md\`，运行与端口说明见 \`docs/RUNNING.md\`。
+由 \`bash scripts/package.sh\` 生成（不入库；本次目标 ${TARGET_OS}/${ARCH}）。打包说明见 \`docs/PACKAGING.md\`，运行与端口说明见 \`docs/RUNNING.md\`。
 每个大目录都是可直接拷贝运行的绿色版：程序 + 同目录 JSON 配置（另含 Electron 界面的便携产物 ${UI_CLIENT} / ${UI_DASH} / ${UI_CASH}）。
 Go 程序编译时内嵌 \`VERSION\`（\`/health\` 的 \`version\` 与界面「关于」）；Windows 下 exe 右键 → 属性 → 详细信息可见版本号。
 版本号来源是各工程源码里的 \`VERSION\` / \`package.json\`（\`bash scripts/version.sh\` 查看/修改）。

@@ -52,6 +52,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
+      - name: 验证 macOS 版本脚本（BSD sed）
+        if: matrix.target == 'darwin'
+        shell: bash
+        run: |
+          version="$(tr -d ' \r\n' < 3zy-client/guardian/VERSION)"
+          bash scripts/version.sh set guardian "$version"
+          test "$(node -p "require('./3zy-client/ui/package.json').version")" = "$version"
       - name: 安装前端与 Electron 依赖
         shell: bash
         run: |

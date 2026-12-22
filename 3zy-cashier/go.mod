@@ -1,6 +1,6 @@
 module netbar-cashier
 
-go 1.26.0
+go 1.26.12
 
 require netbar-common v0.0.0
 

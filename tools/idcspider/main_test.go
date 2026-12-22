@@ -23,7 +23,7 @@ func fixture(t *testing.T, name string) string {
 
 func TestFindRepoRoot(t *testing.T) {
 	tmp := t.TempDir()
-	if err := os.WriteFile(filepath.Join(tmp, "go.work"), []byte("go 1.26.0\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(tmp, "go.work"), []byte("go 1.26.12\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	nested := filepath.Join(tmp, "idcspider")

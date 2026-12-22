@@ -30,7 +30,7 @@ jobs:
         include:
           - { name: windows-amd64, runner: windows-latest, target: windows, arch: amd64 }
           - { name: linux-amd64, runner: ubuntu-latest, target: linux, arch: amd64 }
-          - { name: darwin-arm64, runner: macos-latest, target: darwin, arch: arm64 }
+          - { name: darwin-arm64, runner: macos-15, target: darwin, arch: arm64 }
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-env

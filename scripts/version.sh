@@ -39,7 +39,11 @@ sync_pkg() { # $1 工程名  $2 版本
   esac
   local f="$ROOT/$dir/package.json"
   [ -f "$f" ] || return 0
-  sed -i -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f"
+  if [ "$(uname -s)" = "Darwin" ]; then
+    sed -i '' -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f"
+  else
+    sed -i -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f"
+  fi
 }
 
 set_ver() { # $1 工程名  $2 版本

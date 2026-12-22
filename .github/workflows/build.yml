@@ -33,7 +33,7 @@ jobs:
           SKIP_WEB: '1'
           SKIP_INSTALLERS: '1'
         run: bash scripts/package.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: netbar-${{ matrix.os }}-${{ matrix.arch }}-go
           path: dist
@@ -64,7 +64,7 @@ jobs:
           TARGET_OS: ${{ matrix.target }}
           GOARCH: ${{ matrix.arch }}
         run: bash scripts/package.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: netbar-${{ matrix.target }}-${{ matrix.arch }}
           path: dist

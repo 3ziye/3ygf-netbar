@@ -1,61 +1,160 @@
-# netbar — 网咖软件工程
+# 3ygf-netbar · 三叶工坊网咖软件套件
+
+[![CI](https://github.com/3ziye/3ygf-netbar/actions/workflows/ci.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/ci.yml)
+![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
+![Node](https://img.shields.io/badge/Node-22-5FA04E?logo=nodedotjs&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white)
+![Platform](https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-amd64%20%7C%20arm64-4c6ef5)
+![Version](https://img.shields.io/badge/version-0.1.0-orange)
+
+面向网咖、网吧与电竞场馆的一体化软件套件，Go 多模块单仓库（`go.work`，13 个模块）。覆盖 IDC 中心机房、门店服务端、游戏同步、无盘服务、顾客机与收银台全链路。
+
+> 当前为 **0.1.0** 早期版本，整体功能尚在完善中，接口与配置可能变化。
+
+## 界面截图
+
+| 顾客机游戏菜单 | 服务端看板（连接拓扑） |
+| --- | --- |
+| ![客户端游戏菜单](docs/images/client-menu.png) | ![服务端看板](docs/images/server-dashboard.png) |
+| **IDC 管理后台 · 总览** | **IDC · 网吧服务端 / 客户机版本** |
+| ![IDC 总览](docs/images/idc-overview.png) | ![IDC 网吧服务端](docs/images/idc-servers.png) |
+| **收银台** | **服务端看板 · 客户机列表** |
+| ![收银台](docs/images/cashier.png) | ![客户机列表](docs/images/server-clients.png) |
+| **IDC · 游戏与菜单** | **portald 连接状态页** |
+| ![IDC 游戏与菜单](docs/images/idc-games.png) | ![portald 连接状态](docs/images/portal-status.png) |
+
+（截图取自本机 SQLite 模式运行的实际界面；图中版本号 1.1.0 为改为 0.1.0 统一版本前的旧截图。）
 
 ## 概述
 
-面向网咖、网吧与电竞场馆的一体化软件套件。按部署位置分为四部分：IDC 上游服务（多门店中心枢纽，**唯一主程序 `3zy-IDC/idcd`**——Go + MySQL 后端与 Node.js 前端，内置资源中心、授权、运营报表与远程运维）、3zy-server（单店枢纽：billingd / clientmgrd / portald），以及作为独立顶层程序、将部署在独立机器上的 `3zy-layer3`（游戏同步服务器）与 `3zy-diskless`（无盘服务器）（收银机同理），3zy-client（顾客机：UI + 守护服务 + 补丁服务）和 3zy-cashier（前台开卡、充值、公安身份核验，Electron UI）。覆盖计费（会员钱包 + 实名记录，后续对接公安身份核验）、客户机管理、layer3 游戏分发与无盘。2026-12-21 简化：移除商城 / 运维 / 审计 / 游戏库服务；会员钱包与实名核验归入 billingd；游戏更新由 layer3d 端到端完成（IDC → 门店缓存 → 客户端补丁服务）；补丁服务设计见 `docs/PATCH-SERVICE.md`。
+按部署位置分为四个部分：
 
-## 通用技术约定
+- **IDC 上游服务**（`3zy-IDC`，唯一主程序 `idcd`）：Go 后端 + 内嵌的 Vite/React 管理后台（`3zy-IDC/web/dist`，编译进二进制），提供资源中心、授权、运营报表、远程运维、客户机版本上报汇总等，多门店中心枢纽。
+- **门店服务端**（`3zy-server`）：`billingd`（计费 / 会员钱包 / 实名记录）、`clientmgrd`（客户机心跳与远程指令）、`portald`（统一入口：bootstrap 聚合、认证/扫码登录、自动更新与上报，含 Electron 服务端看板 `3zy-server/portal`）。
+- **独立上层服务**：`3zy-layer3`（`layer3d` 游戏同步：IDC → 门店缓存 → 客户端补丁服务）与 `3zy-diskless`（`disklessd` 无盘服务器），各部署在独立机器。
+- **前台与终端**：`3zy-client`（顾客机：Electron 游戏菜单 `ui` + 守护服务 `guardiand` + 补丁服务 `patchd`）、`3zy-cashier`（收银台 `cashierd` + Electron 界面 `3zy-cashier/ui`）。
 
-- 服务端与客户端逻辑：**Go**（后台服务 / Windows 服务）。
-- 界面：需要丰富视觉效果时使用 **Electron**（HTML/CSS/JS 渲染进程；Electron 主进程代理到守护服务的 HTTP 请求，令牌不会进入渲染进程）。界面只负责展示，不承载安全逻辑。
-- 数据库：**仅 MySQL**（utf8mb4 + InnoDB），不引入 Redis、MongoDB、ES。进程内状态使用 Go `sync.Map`；跨模块事件使用 MySQL 事件表。**本机没有 MySQL 时用 SQLite 兜底**（2026-12-04 决定：modernc.org/sqlite 为纯 Go 驱动，无需 CGO；各程序默认用 SQLite（JSON 配置的 `db` 字段），把 `dsn` 配成 MySQL 连接串即无缝切换到 MySQL；建表语句方言兼容；共用打开逻辑位于 `3zy-server/common`）。
-- 通信：端到端 HTTP/JSON；所有接口都可用 curl 测试。IDC 后端向前端提供 HTTP/JSON（Vite 开发代理）；服务端进程之间通过本机回环 HTTP/JSON 通信（2 秒超时）；顾客机 UI 只连接本机守护服务 `guardiand`（`127.0.0.1:19100`），再由其连接 `portald`。`portald` 的 `/status` 页面实时展示连接拓扑与连接计数（上下结构：数据中心 → 门户中心 → 客户端；无盘 / 收银 / 游戏更新位于中间平行行；守护与客户端界面合并为一个客户端节点并显示在线数量）。
-- **资源编码**：每个资源、配置与补丁都带有稳定、可读、可分享的编码，格式为 `<前缀>-<8 位可读字符>`，前缀包括 `GAME / APP / MOV / WEB / SKIN / I18N / OEM / THEME / LAYOUT / PATCH / CFG`。内部 `id` 仍用于文件和版本查找；`code` 用于跨模块通信与排障，并由 IDC → portald → guardiand → UI、layer3d、patchd 一路透传。
-- 无盘：**C++** 实现 PXE/iSCSI、镜像与差分回写；虚拟磁盘驱动需要 WDK 开发与 EV 代码签名。
-- 网关、监控与实名审计：使用成熟商用产品（爱快 / ROS / OpenWrt、海康 / 大华 NVR、当地指定审计系统）；Go 只负责 API 对接。
+另有微信小程序 `3zy-wxapp`（扫码登录确认）与开发工具 `tools/`（`idcspider` 爬虫、`icongen` 图标生成、`winres` Windows 版本资源生成）。
 
-## 已打通的一条端到端链路
+```text
+IDC(idcd) ──► portald ──► guardiand ──► NetBarUI（顾客机界面）
+              │   ├── billingd
+              │   ├── clientmgrd ◄── guardiand 上报机器与客户端版本
+              │   ├── layer3d（游戏三层分发）
+              │   ├── disklessd（无盘）
+              │   └── cashierd ◄── NetBarCashier（收银台界面）
+              └── NetBarDashboard（服务端看板）
+```
 
-IDC 前后端（Go + MySQL / Node.js）完成资源上传与管理 → 服务端程序骨架，portald 并发连接并对接全部模块进行聚合 → 顾客机 Go 守护服务（本地 API + 会话 + 事件队列）→ Electron 游戏菜单 / 皮肤 / 多语言 / OEM + 登录心跳。在 SQLite 模式下，即使本机没有 MySQL，整条链路也能完整运行（含真实计费闭环）。详见 `docs/RUNNING.md`。
-- **认证与登录**：顾客机 portal 登录、机位 / 会员会话、扫码登录（PC + 手机经 IDC）、微信小程序、员工 / 收银台，以及 portal↔IDC 注册 / HMAC 登录 / 签名通道——设计见 `docs/PORTAL-AUTH.md`。已实现：`3zy-server/portal/internal/auth`（令牌 / 授权 / 扫码 / 端点）、`3zy-IDC/internal/auth`（手机身份 / 注册 / HMAC 登录 / 通道）、`3zy-wxapp/`（微信小程序，导入微信开发者工具）。portald 配置 `portald.json` 的 `auth-mode`（`compat`/`strict`，默认 compat）；`qr-base`（如 `https://host`）设置对外扫码域名（默认根据请求 Host 推导）。四个端（客户端 UI / 收银台 / 服务端看板 / 收银控制台）的扫码入口以及手机确认页见 `docs/QR-LOGIN.md`；自检命令 `bash tests/auth/e2e.sh`（33 项检查）。
+## 目录与模块
 
-- IDC：`3zy-IDC/cmd/idcd`（**唯一 IDC 主程序**：资源中心 + 授权 + 运营报表 + 远程运维；MySQL 存储，支持 SQLite/文件兜底；上传 / 清单 / 删除 / 文件下载；授权校验 / 日报汇总 / 运维告警），以及 `3zy-IDC/web`（Node.js + Vite + React 管理后台，13 个一级菜单）。旧的 `idc/` 目录（更新中心 / 授权 / 运营报表 / 远程运维）已于 2026-12-07 合并并删除；程序目录现名为 `3zy-IDC/`。
-- 服务端：`3zy-server/portal/cmd/portald`（同步 + 并发连接 3 个模块：billingd / clientmgrd / layer3d + bootstrap 聚合 + 无盘反向授权接口）；各端点地址均支持 `NETBAR_<module>_URL` 环境变量覆盖，因为 layer3 / diskless / 收银台运行在独立机器上。
-- 代码位于规划目录中：每个程序自带 `go.mod`，不放在 `idc/`、`3zy-server/`、`3zy-client/` 根目录。
-- 客户端：`3zy-client/ui`（Electron，通过 `npm start` 或 `electron.exe .` 启动）只连接 `guardian/` 中的 `guardiand`（`127.0.0.1:19100` + 令牌）；本地协议见 `guardian/protocol.md`。Go 程序一律用 JSON 配置文件（程序同目录 `<程序>.json`，或 `-config <路径>` 指定；不再用命令行参数）；各工程根目录有 `VERSION` 版本文件（`bash scripts/version.sh` 查看/修改，编译内嵌，`/health` 与界面「关于」展示）。
-- 已验证：IDC 前端页面与静态资源由 Go 后端提供 → 上传 7 类资源 → 首次同步到 7 项 → bootstrap 聚合与下发 → 中英文切换 → 文件下载 → 增量更新（无变化时 0 下载；新增 1 项只下载 1 项）→ 6 个模块全部在线且聚合数据正确 → 停掉某个模块只让其自身数据降级为空 → 守护服务认证 / 登录 / 心跳 / 白名单 / 指令 / 事件上报与离线补报。
-- **打包发布**：`bash scripts/package.sh` 把 IDC / 服务端 / 游戏同步 / 无盘 / 客户端 / 收银端打包到仓库根目录 `dist/`：9 个 Go 程序（`idcd` 内嵌管理后台前端、`cashierd` 内嵌收银台网页）、每个程序同目录的 JSON 配置与 `VERSION`、Electron 界面、三个已签名的 Electron NSIS 安装包（`dist/installers/`），以及按 6 个大目录生成的更新包 zip（`dist/packages/`，可直接上传到 IDC 特殊资源，更新目标含 `idc` / `server` / `layer3` / `diskless` / `client` / `cashier`），详见 `docs/PACKAGING.md`。
-
-## 游戏资源爬虫、客户机分组与分端测试
-
-- **爬虫** `idcspider`（模块位于 `tools/idcspider`）从 **4399** 与 **17yoo.cn** 抓取游戏资源到仓库根目录的 `tools/spider/`：`tools/spider/<source>/games.json`、下载的封面 / 图标存放于 `tools/spider/<source>/assets/`，以及汇总文件 `index.json`。使用 `./scripts/spider.sh`（`crawl` | `import` | `sync`，默认 `sync`）：默认抓取 = **完整 4399 + 完整 17yoo**（所有页面 / 分类；每个 17yoo 游戏保存两张图片——`<id>.<ext>` 图标 + `<id>-cover.<ext>` 封面，缺少任一张的游戏会被丢弃），支持 `-workers` 并发池（默认 0 = `runtime.NumCPU()`，每个 worker 有 `-sleep` 限速）——抓取只写本地 `tools/spider/`，导入会把素材硬链接（或复制）到 IDC 的 `output/spider-assets/` 并上传到 `idcd`（按 `code` 幂等）；`./scripts/import-spider-data.sh` 仍作为 `import` 的别名保留。最新同步报告：`docs/SPIDER-SYNC-REPORT.md`。游戏资源格式（图标、名称、标签、截图、描述、启动参数等）见 `docs/GAME-RESOURCE-FORMAT.md`。
-- **客户机分组**（portald + 看板）：每个分组拥有一个无盘系统镜像和有序游戏列表；每台机器最多属于一个分组。看板的“客户机分组”标签页支持创建 / 加入 / 退出、拖拽排序游戏以及游戏搜索。客户端 UI 启动时请求 `/api/bootstrap?machine_id=...`，只拿到所属分组的游戏与无盘镜像；`/api/diskless/auth` 为无盘启动返回同一镜像。程序名中英文显示来自 `docs/translations.json`（在拓扑标题栏切换）——仅用于展示。
-- **分端测试**位于 `tests/<endpoint>/{unit,e2e}.sh`，覆盖全部 15 个端点（含 `disklessd`）；`bash tests/run-all.sh` 可运行全部（适配 CI：`ONLY=<name>`、`SKIP_UNREACHABLE=0`、`*_URL` 环境变量覆盖）。
-
-## 四部分与模块
-
-| 部分 | 目录 | 职责 |
+| 部分 | 目录 | 说明 |
 | --- | --- | --- |
-| IDC | `3zy-IDC` | **唯一 IDC 主程序 `idcd`**：资源中心（游戏源、SHA-256 清单、三层分发第一层）+ 授权（按机位门店授权、有效期、离线宽限）+ 运营报表（跨门店营收 / 上座率 / CSV）+ 远程运维（健康心跳、组件看板、告警） |
-| 服务端 | `3zy-server/portal` | `portald`：顾客机游戏菜单的唯一连接入口，聚合多项能力 |
-| 服务端 | `3zy-server/billing` | `billingd`：上机 / 下机、按时间计费、会员钱包、实名记录（后续对接公安身份核验） |
-| 服务端 | `3zy-server/clientmgr` | `clientmgrd`：客户机列表、状态、远程指令 |
-| 服务端 | `3zy-layer3` | `layer3d`：游戏服务（三层更新下载：IDC → 门店缓存 → 客户端补丁服务；分块 / 断点续传、节点 P2P、进度上报）。部署在独立的游戏同步服务器上 |
-| 无盘服务器 | `3zy-diskless` | `disklessd`：基础镜像只读共享 + 按机差分回写 + 即时还原 + 机位授权（Go，HTTP 分块协议）。部署在独立无盘服务器上 |
-| 顾客机 | `3zy-client/ui` | 锁屏、游戏菜单、动画（Electron） |
-| 顾客机 | `3zy-client/guardian` | 心跳、防逃单、远程指令 |
-| 顾客机 | `3zy-client/patcher` | `patchd`：定时下载补丁、zip 校验与解压、顾客机之间 P2P 共享；设计见 `docs/PATCH-SERVICE.md` |
-| 前台 | `3zy-cashier` | 开卡、充值、公安身份核验（`cashierd`）+ Electron 收银台界面（`3zy-cashier/ui`） |
+| IDC | `3zy-IDC` | 唯一 IDC 主程序 `idcd`（内嵌 `3zy-IDC/web` 管理后台） |
+| 服务端 | `3zy-server/portal` | `portald`：聚合服务、认证、扫码登录、自动更新、上报 |
+| 服务端 | `3zy-server/billing` | `billingd`：上机/下机、按时计费、会员钱包、实名记录 |
+| 服务端 | `3zy-server/clientmgr` | `clientmgrd`：客户机列表、心跳、远程指令 |
+| 服务端 | `3zy-server/common` | 公共库（SQLite/MySQL 打开逻辑等） |
+| 游戏同步 | `3zy-layer3` | `layer3d`：三层更新下载、分块续传、节点 P2P |
+| 无盘 | `3zy-diskless` | `disklessd`：只读基础镜像共享、差分回写、还原、机位授权 |
+| 顾客机 | `3zy-client/ui` | Electron 游戏菜单（锁屏、游戏列表、皮肤、多语言、扫码登录） |
+| 顾客机 | `3zy-client/guardian` | `guardiand`：本地 API、心跳、防逃单、远程指令、上报 |
+| 顾客机 | `3zy-client/patcher` | `patchd`：定时下载补丁、zip 校验解压、P2P 共享 |
+| 收银台 | `3zy-cashier` | `cashierd`（内嵌收银台网页）与 `3zy-cashier/ui` Electron 界面 |
+| 小程序 | `3zy-wxapp` | 微信小程序（扫码登录手机确认端） |
+| 工具 | `tools/` | `idcspider` 爬虫、`icongen` 图标、`winres` 版本资源 |
 
-## TODO
+每个程序自带 `go.mod`，全部由根目录 `go.work` 串联；`Makefile` 提供 `make build` / `make test` / `make package` / `make e2e`。
 
-全项目统一待办见 [TODO.md](TODO.md)（2026-12-17 起集中维护）。
+## 快速开始
+
+前置：Go 1.26+（见 `go.work`）、Node.js 18+（建议 22）。各 Go 程序默认 SQLite（纯 Go 驱动，无需 CGO），JSON 配置里把 `dsn` 换成 MySQL 连接串即可切换。
+
+```bash
+# 本机启动整套服务（开发模式）
+bash scripts/start.sh          # Linux / macOS / Git Bash；Windows 可用 scripts/start.ps1
+bash scripts/e2e.sh            # 端到端自检（107 项检查）
+make test                      # 全部 Go 模块单元测试
+bash tests/run-all.sh          # 15 个端点的分端测试
+```
+
+- IDC 管理后台：`http://127.0.0.1:19000/`，默认账号 `admin / admin123`（配置在 `idcd.json`）。
+- 各 Go 程序一律用 JSON 配置文件：程序同目录 `<程序>.json`，或 `-config <路径>`。
+- 版本源为各工程根目录 `VERSION`（当前统一 `0.1.0`），`bash scripts/version.sh` 查看/修改。
+- 运行与配置细节见 [docs/RUNNING.md](docs/RUNNING.md)。
+
+## 打包发布（Windows / Linux / macOS · x86 / ARM）
+
+```bash
+bash scripts/package.sh                                   # 按本机系统与架构打包到 dist/
+TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.sh   # 交叉编译 Go 程序
+```
+
+| 目标 | Go 程序（9 个） | Electron 界面（3 个，需在目标系统本机打包） |
+| --- | --- | --- |
+| Windows amd64（x64） | ✅ | ✅ 便携 exe + NSIS 安装包（自签名） |
+| Windows 386 / arm64（x86 / ARM） | ✅ 交叉编译（含版本资源） | 仅 `SKIP_INSTALLERS=1` 出 Go 部分 |
+| Linux amd64 / arm64（x86_64 / ARM64） | ✅ 交叉编译 | ✅ AppImage + deb |
+| macOS amd64 / arm64（Intel / Apple Silicon） | ✅ 交叉编译 | ✅ dmg + zip |
+
+每个大目录（`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/`）是可直接运行的绿色版目录：程序 + 同目录 JSON 配置 + Electron 界面便携产物（Windows `NetBarUI.exe` 等 / Linux `NetBarUI.AppImage` 等 / macOS `NetBarUI.zip` 等）。另有：
+
+- `dist/installers/<端>/`：Windows NSIS `netbar-<端>-setup-<版本>.exe`（自动代码签名）、Linux `netbar-<端>-<版本>-<arch>.deb`、macOS `.dmg` 与 `.zip`；
+- `dist/packages/netbar-{idc,server,layer3,diskless,client,cashier}-<版本>.zip`：按端整包的更新包，可直接上传 IDC 特殊资源 → 更新包，经 `portald` 自动下发到各端。
+
+`dist/` 不入库。完整参数（`TARGET_OS` / `GOARCH` / `DIST_DIR` / `SKIP_WEB` / `SKIP_INSTALLERS` / `NETBAR_CERT_FILE`）、产物结构与签名说明见 [docs/PACKAGING.md](docs/PACKAGING.md)。
+
+## CI（GitHub Actions）
+
+工作流 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) 在 push `main`、PR 与手动触发时运行：
+
+| Job | 运行器 | 内容 |
+| --- | --- | --- |
+| `test` | ubuntu-latest | `make test`；重建 `3zy-IDC/web/dist` 并校验与仓库内嵌前端一致 |
+| `cross` | ubuntu-latest | 矩阵 7 组：`windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}`，`SKIP_WEB=1 SKIP_INSTALLERS=1` 打包 Go 产物并上传 artifact `netbar-<os>-<arch>-go` |
+| `package` | windows-latest / ubuntu-latest / macos-latest | 原生打包完整产物（Go + Electron 便携/安装包 + 更新包 zip）：`netbar-windows-amd64`、`netbar-linux-amd64`、`netbar-darwin-arm64` |
+
+## 上报体系
+
+客户机 `guardiand` 启动时及每 30 秒向 `portald` 上报运行机器与客户端版本（`POST /api/agent/machine`）→ `portald` 附上来源 IP 转发到 `clientmgrd` 心跳（`POST /api/machines/heartbeat`）→ `portald` 每 `report-interval`（默认 30 秒）向 IDC 上报客户机列表（`POST /api/server/machines`）。服务端看板与 IDC「网吧服务端 → 查看客户机」显示机器名 / IP / 客户端版本 / 状态 / 最后心跳。详见 [docs/REPORTING.md](docs/REPORTING.md)。
+
+## 游戏资源与爬虫
+
+- **爬虫** `tools/idcspider` 从 4399 与 17yoo.cn 抓取游戏资源到 `tools/spider/`，`./scripts/spider.sh crawl|import|sync`（默认 `sync`）抓取并导入 IDC（按 `code` 幂等）。最新同步报告见 [docs/SPIDER-SYNC-REPORT.md](docs/SPIDER-SYNC-REPORT.md)。
+- **游戏资源格式**（图标、名称、标签、截图、描述、启动参数）见 [docs/GAME-RESOURCE-FORMAT.md](docs/GAME-RESOURCE-FORMAT.md)。
+- **客户机分组**：每个分组拥有一个无盘系统镜像和有序游戏列表，每台机器最多属于一个分组；客户端 UI 通过 `/api/bootstrap?machine_id=...` 只拿到所属分组的游戏与镜像。
+
+## 文档索引
+
+| 文档 | 内容 |
+| --- | --- |
+| [docs/RUNNING.md](docs/RUNNING.md) | 本机运行、配置、端口与各程序说明 |
+| [docs/PACKAGING.md](docs/PACKAGING.md) | 打包、产物结构、Electron 打包与代码签名、跨平台与 CI |
+| [docs/REPORTING.md](docs/REPORTING.md) | 客户端版本与机器上报体系 |
+| [docs/PORTAL-AUTH.md](docs/PORTAL-AUTH.md) | 登录认证与 portal↔IDC 签名通道设计 |
+| [docs/QR-LOGIN.md](docs/QR-LOGIN.md) | 扫码登录流程与各端入口 |
+| [docs/PATCH-SERVICE.md](docs/PATCH-SERVICE.md) | 客户端补丁服务 `patchd` 设计 |
+| [docs/SPECIAL-RESOURCES.md](docs/SPECIAL-RESOURCES.md) | 特殊资源、更新包上传与端口自动更新 |
+| [docs/GAME-RESOURCE-FORMAT.md](docs/GAME-RESOURCE-FORMAT.md) | 游戏资源数据格式 |
+| [docs/CASHIER-CONSOLE.md](docs/CASHIER-CONSOLE.md) | 收银台控制台 |
+| [docs/MENU-FORMAT.md](docs/MENU-FORMAT.md) | 菜单/布局格式 |
+| [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md) / [docs/translations.json](docs/translations.json) | 程序名中英文对照 |
+| [docs/ICONS.md](docs/ICONS.md) | 各端图标与主题色（`make icons` / `make icons-preview`） |
+| [docs/SOFTWARE-INVENTORY.md](docs/SOFTWARE-INVENTORY.md) | 软件清单 |
+| [TODO.md](TODO.md) | 全项目统一待办 |
+
+## 技术约定
+
+- 服务端与客户端逻辑：**Go**（默认 SQLite 兜底，可切换 MySQL；无 Redis/MongoDB）。
+- 界面：**Electron**（仅负责展示，不承载安全逻辑；主进程代理到本机守护服务的 HTTP 请求，令牌不进渲染进程）。
+- 通信：端到端 HTTP/JSON；`portald` 的 `/status` 页面实时展示连接拓扑与连接计数。
+- 资源编码：`<前缀>-<8 位可读字符>`（`GAME / APP / MOV / WEB / SKIN / I18N / OEM / THEME / LAYOUT / PATCH / CFG`），跨模块透传。
+- 无盘：PXE/iSCSI 与差分回写保留给独立驱动层（C++ / WDK）。
+
 ## 风险与约束
 
-- 关闭界面不能绕过计费：锁屏逻辑必须放在常驻 Go 服务中。
-- 顾客机只连接 portal；后端程序变更对客户端保持透明。
-- 身份核验必须在收银台完成；断网时不允许离线放行。
+- 关闭界面不能绕过计费：锁屏逻辑必须放在常驻 Go 服务 `guardiand` 中。
+- 顾客机只连接 `portald`；后端程序变更对客户端保持透明。
+- 身份核验必须在收银台完成；断网时不允许离线放行；公安身份核验具体监管接口为后续任务。
 - 仅使用 MySQL 会限制多节点横向扩展；先从单店单节点起步。
-- 无盘驱动开发周期最长，因此放在最后实现。
-- 公安身份核验对接由 billingd 承载（实名记录保存在 billingd）；具体监管接口为后续任务。
-- 录像文件保存在 NVR 上；MySQL 只保存索引元数据。
+- Linux / macOS 的 Electron 安装包需在对应系统本机打包（CI 的 `package` job 覆盖），Windows 正式代码签名证书与 macOS 公证尚未配置。

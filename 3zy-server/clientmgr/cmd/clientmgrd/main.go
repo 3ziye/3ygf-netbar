@@ -53,12 +53,13 @@ func main() {
 		var req struct {
 			MachineID string `json:"machine_id"`
 			IP        string `json:"ip"`
+			Version   string `json:"version"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MachineID == "" {
 			httpx.WriteJSON(w, 400, map[string]any{"error": "machine_id 必填"})
 			return
 		}
-		if err := st.Heartbeat(req.MachineID, req.IP); err != nil {
+		if err := st.Heartbeat(req.MachineID, req.IP, req.Version); err != nil {
 			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}

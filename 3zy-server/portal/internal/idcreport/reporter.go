@@ -236,8 +236,9 @@ func (r *Reporter) fetchMachines() ([]protocol.MachineState, error) {
 		ip, _ := m["ip"].(string)
 		status, _ := m["status"].(string)
 		hb, _ := m["last_heartbeat"].(string)
+		version, _ := m["version"].(string)
 		out = append(out, protocol.MachineState{
-			MachineID: id, IP: ip, Status: status, LastSeen: hb,
+			MachineID: id, IP: ip, Version: version, Status: status, LastSeen: hb,
 		})
 	}
 	return out, nil
@@ -268,6 +269,10 @@ func (r *Reporter) Run(interval time.Duration) {
 	}
 	if err := r.Login(); err != nil {
 		log.Printf("[idcreport] 首次登录 IDC 失败（将重试）: %v", err)
+	}
+	// Report once right after startup so IDC sees the machine list without waiting a full interval.
+	if err := r.SyncOnce(); err != nil {
+		log.Printf("[idcreport] 上报客户机失败: %v", err)
 	}
 	t := time.NewTicker(interval)
 	defer t.Stop()

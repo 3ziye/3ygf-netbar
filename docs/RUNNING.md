@@ -7,9 +7,9 @@ Vertical slice already implemented: IDC (Go + MySQL backend / Node.js frontend) 
 ```bash
 bash scripts/start.sh            # start IDC + 7 server programs + guardian + UI
 bash scripts/stop.sh             # stop everything
-bash scripts/e2e.sh              # start all 12 programs (incl. disklessd) and run 60 end-to-end checks
+bash scripts/e2e.sh              # start all 12 programs (incl. disklessd) and run 107 end-to-end checks
 bash scripts/snapshot.sh         # capture UI PNGs (verify rendering)
-bash scripts/package.sh          # package every tier (Go programs with embedded web+VERSION, JSON configs, Electron UIs, signed NSIS installers, 6 directory update zips) into dist/ (see docs/PACKAGING.md)
+bash scripts/package.sh          # package every tier into dist/: flat green dirs (exes with embedded web+VERSION and version resource + JSON configs + portable UI exes), signed NSIS installers, 6 directory update zips (see docs/PACKAGING.md)
 ```
 
 Script logs all go to `/tmp/netbar/` (override with the `NETBAR_LOG` env var). Source code and build outputs for each program live in its own planned directory; the scripts simply launch them by directory.
@@ -19,16 +19,16 @@ Script logs all go to `/tmp/netbar/` (override with the `NETBAR_LOG` env var). S
 Each program has its own `go.mod`, and all code lives in its corresponding planned directory.
 
 ```bash
-cd 3zy-IDC && go build -o output/idcd.exe ./cmd/idcd
+cd 3zy-IDC && go build -o bin/idcd.exe ./cmd/idcd
 cd ../3zy-server
 for spec in "portal|portald" "billing|billingd" "clientmgr|clientmgrd"; do
   dir="${spec%%|*}"; bin="${spec##*|}"
-  (cd "$dir" && go build -o "../output/$bin.exe" "./cmd/$bin")
+  (cd "$dir" && go build -o "bin/$bin.exe" "./cmd/$bin")
 done
 cd ../../3zy-layer3 && go build -o bin/layer3d.exe ./cmd/layer3d
 cd ../3zy-diskless && go build -o bin/disklessd.exe ./cmd/disklessd
-cd ../3zy-client/guardian && go build -o "../output/guardiand.exe" ./cmd/guardiand
-cd ../patcher && go build -o "../output/patchd.exe" ./cmd/patchd
+cd ../3zy-client/guardian && go build -o bin/guardiand.exe ./cmd/guardiand
+cd ../patcher && go build -o bin/patchd.exe ./cmd/patchd
 cd ../../3zy-cashier && go build -o bin/cashierd.exe ./cmd/cashierd
 ```
 
@@ -52,9 +52,9 @@ done
 (cd 3zy-cashier && go build -o bin/cashierd.exe ./cmd/cashierd)
 ```
 
-The release layout is produced by `bash scripts/package.sh` into `dist/` (see `docs/PACKAGING.md`): each program ships in its module directory next to its JSON config and `VERSION`; `idcd.exe` embeds the built admin web (`3zy-IDC/web/dist`) and `cashierd.exe` embeds the cashier page.
+The release layout is produced by `bash scripts/package.sh` into `dist/` (see `docs/PACKAGING.md`): each big directory (`idc/`, `server/`, `layer3/`, `diskless/`, `client/`, `cashier/`) is a flat, copy-and-run green directory holding the program exes, their JSON configs and the Electron UI portable exe (`NetBarUI.exe`, `NetBarDashboard.exe`, `NetBarCashier.exe`); `idcd.exe` embeds the built admin web (`3zy-IDC/web/dist`) and `cashierd.exe` embeds the cashier page. Version sources stay in the source projects (`VERSION` files at Go module roots, `version` in UI `package.json`); packaged Go exes embed `VERSION` and carry a Windows version resource (`tools/winres`; right-click → Properties → Details), and Electron portable/installer exes carry the `package.json` version.
 
-**All interface/port/secret settings live in JSON config files — not CLI flags.** At startup each program reads `-config <path>` if given, otherwise `<program>.json` next to the executable, otherwise `./<program>.json`; keys override built-in defaults (unknown keys are rejected) and relative paths resolve against the working directory. The only remaining CLI flags are `-config` (all Go programs) and `guardiand -service install|start|stop|uninstall`. Versions come from each module's `VERSION` file, embedded at compile time (`bash scripts/version.sh [list | set <project|all> <x.y.z>]` edits it and syncs UI `package.json`); `GET /health` returns `version`.
+**All interface/port/secret settings live in JSON config files — not CLI flags.** At startup each program reads `-config <path>` if given, otherwise `<program>.json` next to the executable, otherwise `./<program>.json`; keys override built-in defaults (unknown keys are rejected) and relative paths resolve against the working directory. The only remaining CLI flags are `-config` (all Go programs) and `guardiand -service install|start|stop|uninstall`. Versions come from each module's `VERSION` file, embedded at compile time (`bash scripts/version.sh [list | set <project|all> <x.y.z>]` edits it and syncs UI `package.json`); `GET /health` returns `version`, and packaged exes carry a Windows version resource (right-click → Properties → Details; from `VERSION` for Go exes, from `package.json` version for Electron portable/installer exes).
 
 ## 2. Build the IDC Frontend (Node.js + Vite + React)
 
@@ -203,6 +203,7 @@ portald acts as the business orchestration hub:
 - checkin → query billingd for the member balance (members open the session using their balance; non-members use the default balance) → create a billingd session;
 - checkout → settle with billingd → deduct the member balance by the actual charges;
 - heartbeat-type requests → clientmgrd (the seat automatically comes online);
+- machine report (`POST /api/agent/machine`, sent by guardiand at startup and every 30s with `machine_id` + `version`) → clientmgrd heartbeat with the source IP and client version → portald reports the machine list (incl. `version`) to IDC `/api/server/machines` immediately after login and every `report-interval` (default 30s); see `docs/REPORTING.md`;
 - billing alerts (balance < 5 yuan or < 5 minutes remaining) → converted to `billing_alert` commands and delivered to the seat;
 
 ## 4.1 Cashier Console (`cashierd`, :19300)
@@ -290,31 +291,32 @@ curl "http://127.0.0.1:19001/api/bootstrap?lang=zh-CN"   # the modules field hol
 curl -X POST "http://127.0.0.1:19001/api/diskless/auth?machine_id=A01"
 curl http://127.0.0.1:19001/api/agent/events      # events reported by customer machines
 curl "http://127.0.0.1:19001/api/agent/commands?machine_id=A01"
+curl http://127.0.0.1:9103/api/machines           # clientmgr machine list incl. client version
+curl http://127.0.0.1:19000/api/servers/server-01 # IDC server detail incl. machines + version
 ```
 
 Connection status overview: open `http://127.0.0.1:19001/status` in a browser. The page draws the inbound connections of IDC → portald → six modules, diskless, and the customer-machine guardian in SVG, shows online/offline counts and cumulative request/failure counts at the top, and lists each connection's address, probe endpoint, latency, last success time, and errors in a table; unreachable connections are marked red rather than hidden. It refreshes every 5 seconds. The API version `GET /api/connections` returns the same data for script testing.
 
 ## 5. Start the Customer-Machine Client
 
-The Go client programs output to **`3zy-client/output/`** (`guardiand.exe`, `patchd.exe`), each with a matching JSON config file (`guardiand.json`, `patchd.json`); in the packaged dist they live in `dist/client/bin/` next to the Electron UI in `dist/client/ui/`. The UI is **Electron** (also shipped as a signed NSIS installer, see `docs/PACKAGING.md`).
+The packaged client tier is flat in `dist/client/`: `guardiand.exe`, `patchd.exe`, `NetBarUI.exe` (the Electron UI packaged as a single portable exe) and the three JSON configs (`guardiand.json`, `patchd.json`, `NetBarUI.json`). A signed NSIS installer of the UI is also shipped in `dist/installers/client/` (see `docs/PACKAGING.md`).
 
 **Config is JSON only: `-config <path>` > `<program>.json` next to the executable > `./<program>.json` > program defaults** (unknown keys are rejected). If no file exists, all defaults are used. The whole directory can be copied to a customer machine and launched by double-clicking.
 
 ```bash
-cd 3zy-client/output
-./guardiand.exe    # guardian service, starts per guardiand.json
-cd ../ui && ./node_modules/electron/dist/electron.exe .   # UI (Electron; or `npm start`; see 3zy-client/ui/README)
-cd ../../output && ./patchd.exe    # patcher (optional), starts per patchd.json
+cd 3zy-client/guardian && ./bin/guardiand.exe    # guardian service, starts per guardiand.json
+cd ../ui && ./node_modules/electron/dist/electron.exe .   # dev UI (Electron; or `npm start`; see 3zy-client/ui/README)
+cd ../patcher && ./bin/patchd.exe    # patcher (optional), starts per patchd.json
 ```
 
 **Tamper-resistant deployment (recommended for production)**: guardiand has a built-in Windows service mode and watchdog. On each customer machine, run the following once from an administrator command prompt:
 
 ```bat
 guardiand.exe -service install   :: register an auto-start system service, "NetBar Guardian", with auto-restart on failure (5s/5s/30s)
-guardiand.exe -service start     :: start the service (the Electron UI / patchd are then relaunched automatically by the watchdog; set `watch-netbarui` / `watch-ui-dir` in `guardiand.json` — by default `../ui/node_modules/electron/dist/electron.exe` and `../ui`, or point them at an installed `NetBarUI.exe` and its directory)
+guardiand.exe -service start     :: start the service (the UI / patchd next to the daemon are then relaunched automatically by the watchdog; the default UI target is `NetBarUI.exe` next to `guardiand.exe`, working directory the exe's directory — point `watch-netbarui` / `watch-ui-dir` in `guardiand.json` at an installed `NetBarUI.exe` and its directory if the UI lives elsewhere)
 ```
 
-Once running as a service: guardiand runs with SYSTEM privileges (ordinary users cannot kill it); it watches over the Electron UI (`../ui/node_modules/electron/dist/electron.exe`, working dir `../ui`; if killed, it is relaunched on the current logged-in user's desktop and appears automatically after login) and `patchd.exe` (restarted automatically if killed, with logs in `logs/patchd.log`); if guardiand itself exits abnormally, the system restarts it; restarting any target more than 5 times within 10 minutes triggers an immediate local machine lock. Service-mode logs: `logs/guardiand-service.log`; watchdog status: `GET :19100/api/watchdog` (requires a token). To uninstall: `-service stop && -service uninstall`. Running in the foreground (for debugging) also enables the watchdog.
+Once running as a service: guardiand runs with SYSTEM privileges (ordinary users cannot kill it); it watches over the UI (`NetBarUI.exe` next to the daemon; if killed, it is relaunched on the current logged-in user's desktop and appears automatically after login) and `patchd.exe` (restarted automatically if killed, with logs in `logs/patchd.log`); if guardiand itself exits abnormally, the system restarts it; restarting any target more than 5 times within 10 minutes triggers an immediate local machine lock. Service-mode logs: `logs/guardiand-service.log`; watchdog status: `GET :19100/api/watchdog` (requires a token). To uninstall: `-service stop && -service uninstall`. Running in the foreground (for debugging) also enables the watchdog.
 
 To change the machine ID, games root, etc., just edit the corresponding JSON, for example:
 
@@ -339,10 +341,10 @@ The Electron UI only connects to the local guardian service, reads the same toke
 ```bash
 cd 3zy-client/guardian && go build -o bin/guardiand.exe ./cmd/guardiand
 cd ../patcher && go build -o bin/patchd.exe ./cmd/patchd
-bash scripts/package.sh     # full release into dist/ (configs, zips, signed Electron installers)
+bash scripts/package.sh     # full release into dist/ (flat green dirs with portable UI exe, zips, signed NSIS installers)
 ```
 
-The Go daemon binaries (guardiand, patchd) live in `3zy-client/{guardian,patcher}/bin/` and in `dist/client/bin/`. The customer UI is an Electron app in `3zy-client/ui/` (HTML/CSS/JS renderer, no Go binary), packaged as `dist/installers/client/netbar-client-setup-<version>.exe`.
+In the packaged dist the client tier is flat: `dist/client/` holds `guardiand.exe`, `patchd.exe`, `NetBarUI.exe` and their JSON configs. `NetBarUI.exe` is the Electron UI (`3zy-client/ui/`, HTML/CSS/JS renderer) packaged as a portable single exe; a signed NSIS installer is also produced at `dist/installers/client/netbar-client-setup-<version>.exe`.
 
 > Font note: the UI loads from system fonts (preferring `simhei.ttf` / SimHei). SimHei does not include the half-width `¥` (U+00A5) or `⚠` (U+26A0), so the UI uses the full-width `￥` throughout and draws the warning and web icons as **custom vector graphics** to avoid rendering them as tofu boxes. For cross-platform distribution, an open-source Chinese font needs to be bundled, as noted in the TODO.
 
@@ -397,7 +399,7 @@ The original implementation marked a command `sent` as soon as it was fetched; i
 
 ### Cashier, rate rules and code APIs (verified in this round)
 
-`bash scripts/e2e.sh` starts IDC + server programs + guardian + cashier and runs the full check suite (60 checks), all passing: health endpoints; real-name verification → one-time token → card issuance → VIP rate locked → check-in → portald balance proxy → cashier billing lookup → idempotent renewal → machine switch → checkout; bulk import / lookup / audit of resource code `WEB-E2E01`; module status, command stats, bootstrap, guardian health and cashier page; call-staff event → `call_staff` command → cashier call inbox → call ack (handled status reflected in the list); remote-command validation; patchd apply-result reporting; and the cashier P0/P1 flow — open shift with opening cash (duplicate open rejected) → verified card issue → top-up with bonus and ledger → fast-rate session → checkout with cash + discount 0.5 + credit 1 → order filter by kind/machine/shift → credit settlement via WeChat → partial then full order refund → recharge refund deducting the member wallet → deposit collected at check-in with auto-refund on checkout → partial/full deposit refund → shift close with zero cash difference and summary checks → shift history → daily report. (2026-12-21 simplification: shop/ops/audit/game modules were removed, so the corresponding checks were retired; real-name records now land in billingd.)
+`bash scripts/e2e.sh` starts IDC + server programs + guardian + cashier and runs the full check suite (107 checks), all passing: health endpoints; real-name verification → one-time token → card issuance → VIP rate locked → check-in → portald balance proxy → cashier billing lookup → idempotent renewal → machine switch → checkout; bulk import / lookup / audit of resource code `WEB-E2E01`; module status, command stats, bootstrap, guardian health and cashier page; call-staff event → `call_staff` command → cashier call inbox → call ack (handled status reflected in the list); remote-command validation; patchd apply-result reporting; machine + client-version reporting (clientmgr `/api/machines` and IDC `/api/servers/server-01` carry `A01` with `version` = `3zy-client/guardian/VERSION`, see `docs/REPORTING.md`); and the cashier P0/P1 flow — open shift with opening cash (duplicate open rejected) → verified card issue → top-up with bonus and ledger → fast-rate session → checkout with cash + discount 0.5 + credit 1 → order filter by kind/machine/shift → credit settlement via WeChat → partial then full order refund → recharge refund deducting the member wallet → deposit collected at check-in with auto-refund on checkout → partial/full deposit refund → shift close with zero cash difference and summary checks → shift history → daily report. (2026-12-21 simplification: shop/ops/audit/game modules were removed, so the corresponding checks were retired; real-name records now land in billingd.)
 
 Two legacy-database defects were found and fixed during the run: IDC's `CREATE INDEX ... (code)` ran before the old schema was upgraded, and the code generator used modulo 32 against a 31-character alphabet (panic while backfilling legacy rows). Both have regression tests.
 

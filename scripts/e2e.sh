@@ -574,6 +574,16 @@ if [ -x "$ROOT/3zy-client/patcher/bin/patchd.exe" ]; then
   check "各端版本：patchd /health version=$PATCH_VER_NUM" "$($CURL http://127.0.0.1:19210/health | json_get "1 if d.get('version')=='$PATCH_VER_NUM' else 0")"
 fi
 
+# 上报体系：guardiand 上报运行机器 + 客户端版本 → portald → clientmgrd → IDC（详见 docs/REPORTING.md）
+check "上报：clientmgrd 记录 A01 的客户端版本=$GUARD_VER 与 IP" \
+  "$($CURL http://127.0.0.1:9103/api/machines | json_get "1 if any(m.get('id')=='A01' and m.get('version')=='$GUARD_VER' and m.get('ip')=='127.0.0.1' for m in d) else 0")"
+MACH_IDC_OK=""
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35; do
+  [ "$($CURL "$IDC/api/servers/server-01" | json_get "1 if any(m.get('machine_id')=='A01' and m.get('version')=='$GUARD_VER' for m in (d.get('machines') or [])) else 0")" = "1" ] && { MACH_IDC_OK=1; break; }
+  sleep 1
+done
+check "上报：IDC /api/servers/server-01 客户机 A01 携带客户端版本=$GUARD_VER" "$([ -n "$MACH_IDC_OK" ] && echo 1 || echo 0)"
+
 # 清理：删除更新包（服务端已安装状态不卸载），再同步一次
 check "删除更新包 DELETE /api/packages/{id}" "$($CURL -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/packages/$PKG_ID" | json_get "1 if d.get('ok') else 0")"
 $CURL -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/packages/$CASH_ID" > /dev/null

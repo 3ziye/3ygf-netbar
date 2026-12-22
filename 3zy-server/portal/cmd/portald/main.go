@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -535,6 +536,23 @@ func main() {
 		}
 		httpx.WriteJSON(w, 200, map[string]any{"events": events})
 	})
+	// Client daemon machine report: running machine + client version, forwarded to clientmgr as a heartbeat.
+	mux.HandleFunc("POST /api/agent/machine", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			MachineID string `json:"machine_id"`
+			Version   string `json:"version"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MachineID == "" {
+			httpx.WriteJSON(w, 400, map[string]any{"ok": false, "error": "machine_id 必填"})
+			return
+		}
+		ip, _, err := net.SplitHostPort(r.RemoteAddr)
+		if err != nil {
+			ip = r.RemoteAddr
+		}
+		fw.reportMachine(req.MachineID, ip, req.Version)
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
+	})
 
 	// Client daemon polls remote commands: delivered from the DB (admin UI/ops can create via POST /api/commands).
 	mux.HandleFunc("GET /api/agent/commands", func(w http.ResponseWriter, r *http.Request) {
@@ -957,11 +975,17 @@ func (f *forwarder) memberBalance(account string) (float64, error) {
 }
 
 func (f *forwarder) markHeartbeat(machineID string) {
-	if machineID != "" {
-		f.post(f.clientmgr+"/api/machines/heartbeat", map[string]any{
-			"machine_id": machineID,
-		}, "客户机心跳")
+	f.reportMachine(machineID, "", "")
+}
+
+// reportMachine sends a machine heartbeat to clientmgr; ip/version only overwrite stored values when non-empty.
+func (f *forwarder) reportMachine(machineID, ip, version string) {
+	if machineID == "" {
+		return
 	}
+	f.post(f.clientmgr+"/api/machines/heartbeat", map[string]any{
+		"machine_id": machineID, "ip": ip, "version": version,
+	}, "客户机心跳")
 }
 
 // callStaff turns a customer call event into a workbench command so the network-staff side can see and close the loop.

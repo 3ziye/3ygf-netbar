@@ -49,6 +49,7 @@ All code lives in this directory: `go.mod` (module `netbar-idc`), `cmd/idcd/` (e
 
 - Data: `OpsHeartbeat` (KV `ops:<serverID>`) — CPU/memory/disk/network metrics + component health (up/degraded/down).
 - Store reporting chain: portald normalizes module-to-hub connection status every minute and POSTs to `/api/server/heartbeat`.
+- Client machine reporting: portald reports the machine list (machine id, IP, client version, status, last seen) to `POST /api/server/machines` (`ServerReport`, `X-Server-Token`); `ReplaceMachines` overwrites `mach:<serverID>:<machineID>` and updates the server record's `last_sync` / `machine_n`. HQ APIs: `GET /api/servers` and `GET /api/servers/{id}` (`ServerDetail` incl. `machines`); the admin UI 「网吧服务端 → 查看客户机」 shows 客户端版本. Full chain: `docs/REPORTING.md`.
 - HQ APIs: `GET /api/ops/status` (dashboard: servers + health status + latest heartbeat + license summary), `GET /api/ops/alerts` (alerts).
 - Alert rules: server with no heartbeat for >15 min (critical), component down (critical), <20GB disk free (warn), license expiring within 7 days (warn), license expired (critical).
 - Conventions: manage servers and infrastructure only, never remotely control customer machines; staged rollout/rollback of config delivery, notification channels, and audit trails are follow-up TODOs.

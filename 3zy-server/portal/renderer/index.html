@@ -59,7 +59,7 @@
         <div class="cards" id="machineCards"></div>
         <div class="table-wrap">
           <table class="data-table" id="machineTable">
-            <thead><tr><th>客户机（机器名）</th><th>IP 地址</th><th>状态</th><th>最近心跳</th></tr></thead>
+            <thead><tr><th>客户机（机器名）</th><th>IP 地址</th><th>客户端版本</th><th>状态</th><th>最近心跳</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
@@ -192,7 +192,7 @@
           <p>本看板是网咖服务端的可视化管理面板，实时聚合 portald、clientmgrd、layer3d 三个数据源，集中展示连接拓扑、客户机、游戏分发进度与各服务状态。数据每 2 秒自动刷新，任一数据源异常单独标注，不影响其余视图。</p>
           <ul>
             <li><b>连接拓扑</b>：上游 IDC、disklessd、guardiand 与 portald 及各业务模块之间的链路状态与延迟；同时展示游戏更新状态，并可进入大屏模式汇总全部页面。</li>
-            <li><b>客户机列表</b>：在线/离线客户机、IP 地址、状态与最近心跳。</li>
+            <li><b>客户机列表</b>：在线/离线客户机、IP 地址、客户端版本（guardiand 上报）、状态与最近心跳。</li>
             <li><b>游戏分发</b>：layer3d P2P 游戏更新任务的下载进度、来源与分块完成情况。</li>
             <li><b>服务状态</b>：portald / clientmgrd / layer3d 等端点的延迟、请求数、失败数与最近检查时间。</li>
             <li><b>客户机分组</b>：按分组管理客户机与无盘镜像。</li>

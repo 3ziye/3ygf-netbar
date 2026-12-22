@@ -20,7 +20,7 @@ Go business services + MySQL (the only database); diskless management uses C++. 
 
 All programs have code in place: `portald`, `billingd`, `clientmgrd`, and `layer3d` each have their own `go.mod` and can be compiled and run; `diskless/` contains C++ sources and CMakeLists. `portald` has implemented concurrent connections and failure degradation to each module. 2026-12-21 simplification: the shop / game / ops / audit services were removed; members and real-name verification moved into billingd; game distribution is handled by layer3d end to end.
 
-Unified release artifacts are produced by `bash scripts/package.sh` into the repository-root `dist/` (each program next to its JSON config and `VERSION`, Electron UIs, signed NSIS installers and per-directory update zips — see `docs/PACKAGING.md`); every program reads `<program>.json` from its own directory (or `-config <path>`) and has no other CLI flags.
+Unified release artifacts are produced by `bash scripts/package.sh` into the repository-root `dist/` (each program next to its JSON config, the dashboard as portable `NetBarDashboard.exe`, signed NSIS installers and per-directory update zips — see `docs/PACKAGING.md`; exes carry a Windows version resource from `VERSION`/`package.json`); every program reads `<program>.json` from its own directory (or `-config <path>`) and has no other CLI flags.
 
 ## Merge Notes
 

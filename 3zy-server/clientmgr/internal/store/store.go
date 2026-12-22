@@ -15,6 +15,7 @@ const schema = `
 CREATE TABLE IF NOT EXISTS machines (
   id             VARCHAR(64) PRIMARY KEY,
   ip             VARCHAR(64) NOT NULL DEFAULT '',
+  version        VARCHAR(32) NOT NULL DEFAULT '',
   last_heartbeat VARCHAR(40) NOT NULL DEFAULT '',
   note           VARCHAR(255) NOT NULL DEFAULT ''
 );
@@ -48,9 +49,15 @@ func Open(sqlitePath, mysqlDSN string) (*Store, error) {
 		return nil, err
 	}
 	s := &Store{db: d, driver: driver}
-	// Upgrade older databases: add the command result column.
+	// Upgrade older databases: add the command result column and the machine client-version column.
 	if err := db.EnsureColumns(d, driver, "commands", map[string]string{
 		"result": "VARCHAR(255) NOT NULL DEFAULT ''",
+	}); err != nil {
+		d.Close()
+		return nil, err
+	}
+	if err := db.EnsureColumns(d, driver, "machines", map[string]string{
+		"version": "VARCHAR(32) NOT NULL DEFAULT ''",
 	}); err != nil {
 		d.Close()
 		return nil, err
@@ -75,27 +82,30 @@ func (s *Store) countMachines() int {
 	return n
 }
 
-func (s *Store) upsertMachine(id, ip string) error {
+func (s *Store) upsertMachine(id, ip, version, hb string) error {
 	return db.Upsert(s.db, s.driver, "machines", "id", id,
-		[]string{"ip"}, []any{ip})
+		[]string{"ip", "version", "last_heartbeat"}, []any{ip, version, hb})
 }
 
-// Heartbeat records a heartbeat and auto-registers unknown machines.
-func (s *Store) Heartbeat(machineID, ip string) error {
-	res, err := s.db.Exec(`UPDATE machines SET last_heartbeat=?, ip=CASE WHEN ?<>'' THEN ? ELSE ip END WHERE id=?`,
-		time.Now().Format(time.RFC3339), ip, ip, machineID)
+// Heartbeat records a heartbeat and auto-registers unknown machines; ip/version only overwrite stored values when non-empty.
+func (s *Store) Heartbeat(machineID, ip, version string) error {
+	now := time.Now().Format(time.RFC3339)
+	res, err := s.db.Exec(`UPDATE machines SET last_heartbeat=?,
+		ip=CASE WHEN ?<>'' THEN ? ELSE ip END,
+		version=CASE WHEN ?<>'' THEN ? ELSE version END WHERE id=?`,
+		now, ip, ip, version, version, machineID)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
-		return s.upsertMachine(machineID, ip)
+		return s.upsertMachine(machineID, ip, version, now)
 	}
 	return nil
 }
 
 // Machines lists machines; a heartbeat within 60 seconds counts as online.
 func (s *Store) Machines() ([]map[string]any, error) {
-	rows, err := s.db.Query(`SELECT id, ip, last_heartbeat FROM machines ORDER BY id`)
+	rows, err := s.db.Query(`SELECT id, ip, version, last_heartbeat FROM machines ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -103,15 +113,15 @@ func (s *Store) Machines() ([]map[string]any, error) {
 	out := []map[string]any{}
 	now := time.Now()
 	for rows.Next() {
-		var id, ip, hb string
-		if err := rows.Scan(&id, &ip, &hb); err != nil {
+		var id, ip, version, hb string
+		if err := rows.Scan(&id, &ip, &version, &hb); err != nil {
 			return nil, err
 		}
 		status := "offline"
 		if t, err := time.Parse(time.RFC3339, hb); err == nil && now.Sub(t) < heartbeatTimeout {
 			status = "online"
 		}
-		out = append(out, map[string]any{"id": id, "ip": ip, "status": status, "last_heartbeat": hb})
+		out = append(out, map[string]any{"id": id, "ip": ip, "version": version, "status": status, "last_heartbeat": hb})
 	}
 	return out, rows.Err()
 }

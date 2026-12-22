@@ -39,7 +39,7 @@ export default function ServerManager() {
           <h2>3zy-server</h2>
           <span className="hint">共 {servers.length} 个 · 在线 {onlineN} · 客户机 {machineN} 台</span>
         </div>
-        <p className="hint">portald 启动后向 IDC 登录并定时上报客户机列表与状态；在线状态按最后心跳判定。</p>
+        <p className="hint">portald 启动后向 IDC 登录并定时上报客户机列表、客户端版本与状态；在线状态按最后心跳判定。</p>
         <div className="table-wrap">
           <table className="data-table">
             <thead><tr><th>服务端编号</th><th>名称</th><th>版本</th><th>在线状态</th><th>最后登录</th><th>最后同步</th><th>客户机</th><th>操作</th></tr></thead>
@@ -70,13 +70,14 @@ export default function ServerManager() {
           {loading && <p className="hint">加载中…</p>}
           <div className="table-wrap">
             <table className="data-table">
-              <thead><tr><th>机器编号</th><th>名称</th><th>IP</th><th>状态</th><th>上机账号</th><th>余额</th><th>剩余</th><th>最后心跳</th></tr></thead>
+              <thead><tr><th>机器编号</th><th>名称</th><th>IP</th><th>客户端版本</th><th>状态</th><th>上机账号</th><th>余额</th><th>剩余</th><th>最后心跳</th></tr></thead>
               <tbody>
                 {(detail.machines || []).map((m) => (
                   <tr key={m.machine_id}>
                     <td><code>{m.machine_id}</code></td>
                     <td>{m.name || '-'}</td>
                     <td>{m.ip || '-'}</td>
+                    <td>{m.version || '-'}</td>
                     <td>{STATUS_TEXT[m.status] || m.status}</td>
                     <td>{m.account || '-'}</td>
                     <td>{m.balance ? `￥${m.balance.toFixed(2)}` : '-'}</td>
@@ -84,7 +85,7 @@ export default function ServerManager() {
                     <td>{fmtTime(m.last_seen)}</td>
                   </tr>
                 ))}
-                {(detail.machines || []).length === 0 && <tr><td colSpan="8" className="hint">暂无客户机上报</td></tr>}
+                {(detail.machines || []).length === 0 && <tr><td colSpan="9" className="hint">暂无客户机上报</td></tr>}
               </tbody>
             </table>
           </div>

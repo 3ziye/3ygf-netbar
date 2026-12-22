@@ -441,11 +441,11 @@ function renderMachines(snap) {
   ]);
   const tbody = $('machineTable').querySelector('tbody');
   if (!list.length) {
-    tbody.innerHTML = '<tr class="empty-row"><td colspan="4">' + esc(snap.machines_err || '暂无客户机数据') + '</td></tr>';
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="5">' + esc(snap.machines_err || '暂无客户机数据') + '</td></tr>';
     return;
   }
   tbody.innerHTML = list.slice().sort((a, b) => String(a.id).localeCompare(String(b.id))).map((m) =>
-    '<tr><td>' + esc(m.id) + '</td><td>' + esc(m.ip || '-') + '</td>' +
+    '<tr><td>' + esc(m.id) + '</td><td>' + esc(m.ip || '-') + '</td><td>' + esc(m.version || '-') + '</td>' +
     '<td><span class="badge ' + esc(m.status) + '">' + esc(m.status) + '</span></td>' +
     '<td>' + esc(fmtTime(m.last_heartbeat)) + '</td></tr>').join('');
 }
@@ -1293,13 +1293,13 @@ function openMachinesModal() {
   const machines = (state.snap && state.snap.machines) || [];
   const rows = machines.length
     ? machines.slice().sort((a, b) => String(a.id).localeCompare(String(b.id))).map((m) =>
-        '<tr><td>' + esc(m.id) + '</td><td>' + esc(m.ip || '-') + '</td>' +
+        '<tr><td>' + esc(m.id) + '</td><td>' + esc(m.ip || '-') + '</td><td>' + esc(m.version || '-') + '</td>' +
         '<td><span class="badge ' + esc(m.status) + '">' + esc(m.status) + '</span></td>' +
         '<td>' + esc(fmtTime(m.last_heartbeat)) + '</td></tr>')
-    : ['<tr class="empty-row"><td colspan="4">暂无客户机数据</td></tr>'];
+    : ['<tr class="empty-row"><td colspan="5">暂无客户机数据</td></tr>'];
   showModal({
     title: '客户机明细',
-    body: detailTable(['客户机', 'IP', '状态', '最近心跳'], rows),
+    body: detailTable(['客户机', 'IP', '客户端版本', '状态', '最近心跳'], rows),
     note: '数据来源：clientmgrd /api/machines',
     actions: [
       { label: '查看客户机列表', kind: 'primary', onClick: () => setView(1) },

@@ -887,19 +887,48 @@ func (a *Agent) RefreshBilling() {
 	a.mu.Unlock()
 }
 
+// ReportMachine reports this machine's running presence and client version to portald (best effort, not queued).
+func (a *Agent) ReportMachine() error {
+	a.mu.RLock()
+	version := a.version
+	a.mu.RUnlock()
+	body, _ := json.Marshal(map[string]any{"machine_id": a.machineID, "version": version})
+	req, err := http.NewRequest(http.MethodPost, a.portal+"/api/agent/machine", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := a.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("上报机器信息返回 HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
 // Run is the background loop: warm up the whitelist at startup, then every 5 seconds poll commands, flush events, and refresh billing.
+// The machine presence + version report goes out at startup and every 30 seconds (6 ticks).
 func (a *Agent) Run(ctx context.Context) {
 	_, _ = a.Bootstrap("")
+	_ = a.ReportMachine()
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
+	ticks := 0
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			ticks++
 			_ = a.PollCommands()
 			_ = a.FlushQueue()
 			a.RefreshBilling()
+			if ticks%6 == 0 {
+				_ = a.ReportMachine()
+			}
 		}
 	}
 }

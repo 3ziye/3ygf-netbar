@@ -8,13 +8,13 @@ A resident Go program deployed on client machines: it periodically (every hour b
 
 ```bash
 cd 3zy-client/patcher
-go build -o ../output/patchd.exe ./cmd/patchd
+go build -o bin/patchd.exe ./cmd/patchd
 
-# Recommended: use a config file — 3zy-client/output/patchd.json (auto-loaded when next to the exe)
-../output/patchd.exe
+# Recommended: use a config file — patchd.json next to the exe (dist/client/patchd.exe + patchd.json)
+./bin/patchd.exe
 
 # Or point at another config file
-../output/patchd.exe -config /path/to/patchd.json
+./bin/patchd.exe -config /path/to/patchd.json
 ```
 
 - `-config`: path to the JSON config file, defaulting to `patchd.json` next to the exe; a missing file means all defaults are used.

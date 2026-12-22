@@ -408,7 +408,7 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
       ;;
   esac
 fi
-if [ "$TARGET_OS" = "windows" ]; then
+if [ "$TARGET_OS" = "windows" ] && [ "$HOST_OS" = "windows" ]; then
   echo "    校验 exe 版本资源（右键属性 → 详细信息）"
   check_file_version "idc/idcd$BIN_EXT"             "$IDC_VERSION"
   check_file_version "server/portald$BIN_EXT"       "$SERVER_VERSION"
@@ -419,6 +419,8 @@ if [ "$TARGET_OS" = "windows" ]; then
   check_file_version "client/guardiand$BIN_EXT"     "$CLIENT_VERSION"
   check_file_version "client/patchd$BIN_EXT"        "$PATCH_VERSION"
   check_file_version "cashier/cashierd$BIN_EXT"     "$CASHIER_VERSION"
+elif [ "$TARGET_OS" = "windows" ]; then
+  echo "    跳过 exe 版本资源检查（交叉编译主机 $HOST_OS 无法读取 Windows 文件属性）"
 fi
 
 echo

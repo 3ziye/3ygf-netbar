@@ -40,6 +40,9 @@ jobs:
           for d in 3zy-IDC/web 3zy-client/ui 3zy-server/portal 3zy-cashier/ui; do
             (cd "$d" && npm ci)
           done
+          for d in 3zy-client/ui 3zy-server/portal 3zy-cashier/ui; do
+            (cd "$d" && node node_modules/electron/install.js)
+          done
       - name: 打包（Go + Electron + 安装包 + 更新包 zip）
         shell: bash
         env:

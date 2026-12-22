@@ -12,9 +12,11 @@ $dir = Join-Path $root 'certs'
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 $pfx = Join-Path $dir 'netbar-codesign.pfx'
 $cer = Join-Path $dir 'netbar-codesign.cer'
-if ((Test-Path $pfx) -and -not $Force) {
-  Write-Host "已存在代码签名证书：$pfx（-Force 可重新生成）"
-  exit 0
+if (Test-Path $pfx) {
+  if (-not $Force) {
+    Write-Host "已存在代码签名证书：$pfx（-Force 可重新生成）"
+    exit 0
+  }
 }
 $cert = New-SelfSignedCertificate -Type CodeSigningCert -Subject $Subject -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddYears(3)
 $sec = ConvertTo-SecureString -String $Password -Force -AsPlainText

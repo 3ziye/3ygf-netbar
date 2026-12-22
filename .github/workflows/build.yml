@@ -23,7 +23,7 @@ jobs:
           - { os: darwin, arch: amd64 }
           - { os: darwin, arch: arm64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
       - name: 打包 Go 产物（跳过 Electron）
         shell: bash
@@ -33,7 +33,7 @@ jobs:
           SKIP_WEB: '1'
           SKIP_INSTALLERS: '1'
         run: bash scripts/package.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: netbar-${{ matrix.os }}-${{ matrix.arch }}-go
           path: dist
@@ -50,7 +50,7 @@ jobs:
           - { name: linux-amd64, runner: ubuntu-latest, target: linux, arch: amd64 }
           - { name: darwin-arm64, runner: macos-15, target: darwin, arch: arm64 }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
       - name: 安装前端与 Electron 依赖
         shell: bash
@@ -67,7 +67,7 @@ jobs:
           TARGET_OS: ${{ matrix.target }}
           GOARCH: ${{ matrix.arch }}
         run: bash scripts/package.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: netbar-${{ matrix.target }}-${{ matrix.arch }}
           path: dist

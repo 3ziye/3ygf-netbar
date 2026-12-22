@@ -1,0 +1,28 @@
+<view class="container">
+  <view class="card">
+    <view class="title">登录网吧服务</view>
+    <view class="sub" style="margin-top:12rpx">授权手机号后即可扫码上机、查余额、充值、续费</view>
+
+    <button wx:if="{{!demo}}" class="btn-primary" style="margin-top:40rpx" open-type="getPhoneNumber" bindgetphonenumber="onGetPhone">
+      微信一键登录
+    </button>
+
+    <view wx:else>
+      <view class="divider" />
+      <view class="muted" style="margin-bottom:20rpx">演示模式：未配置微信 AppID，输入手机号即可登录</view>
+      <input class="input" type="number" maxlength="11" placeholder="请输入手机号" bindinput="onPhoneInput" />
+      <view class="btn-primary" bindtap="onDemoLogin">登录</view>
+    </view>
+
+    <view wx:if="{{error}}" class="muted" style="color:#e64340;margin-top:20rpx">{{error}}</view>
+  </view>
+
+  <view class="card">
+    <view class="sub">说明</view>
+    <view class="muted" style="margin-top:12rpx;line-height:1.7">
+      1. 手机号即你的账号，全店通用。\n
+      2. 首次使用会自动绑定门店会员（若门店允许）。\n
+      3. 未登录时你仍可扫码浏览门店公开信息。
+    </view>
+  </view>
+</view>

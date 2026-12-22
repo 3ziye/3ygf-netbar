@@ -1,17 +1,16 @@
 go 1.26.0
 
 use (
+	./3zy-IDC
 	./3zy-cashier
 	./3zy-client/guardian
 	./3zy-client/patcher
-	./3zy-server/audit
+	./3zy-diskless
+	./3zy-layer3
 	./3zy-server/billing
 	./3zy-server/clientmgr
 	./3zy-server/common
-	./3zy-server/game
-	./3zy-server/layer3
-	./3zy-server/ops
 	./3zy-server/portal
-	./3zy-server/shop
-	./IDC
+	./tools/icongen
+	./tools/idcspider
 )

@@ -1,0 +1,4 @@
+{
+  "desc": "网吧服务小程序",
+  "rules": [{ "action": "allow", "page": "*" }]
+}

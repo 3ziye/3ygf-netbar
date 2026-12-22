@@ -7,10 +7,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math/rand/v2"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
+	"netbar-common/authkit"
 	"netbar-common/httpclient"
 	"netbar-idc/protocol"
 )
@@ -33,6 +36,10 @@ type Reporter struct {
 	// Ops heartbeat status (shown on /health).
 	lastHeartbeat    time.Time
 	lastHeartbeatErr string
+	// Channel client state.
+	channelURL string
+	dispatcher ChannelDispatcher
+	seenIDs    map[string]time.Time // inbound message dedup
 }
 
 // New creates the reporter. An empty serverID disables reporting (Reporter.Enabled=false).
@@ -79,9 +86,18 @@ func (r *Reporter) Login() error {
 	if !r.Enabled() {
 		return nil
 	}
-	body, _ := json.Marshal(protocol.ServerLoginRequest{
-		ServerID: r.serverID, Name: r.name, Version: r.version, Secret: r.secret,
-	})
+	// HMAC login: sign "login\n<server_id>\n<ts>\n<nonce>" with SHA256(secret).
+	// The raw secret never leaves the store; IDC stores only SHA256(secret).
+	ts := strconv.FormatInt(time.Now().Unix(), 10)
+	nonce := fmt.Sprintf("%016x", rand.Uint64())
+	key := authkit.Hash(r.secret)
+	msg := "login\n" + r.serverID + "\n" + ts + "\n" + nonce
+	sig := authkit.Sign(key, msg)
+	payload := map[string]any{
+		"server_id": r.serverID, "name": r.name, "version": r.version,
+		"ts": ts, "nonce": nonce, "sig": sig,
+	}
+	body, _ := json.Marshal(payload)
 	req, err := http.NewRequest(http.MethodPost, r.idcURL+"/api/server/login", bytes.NewReader(body))
 	if err != nil {
 		return err
@@ -93,22 +109,34 @@ func (r *Reporter) Login() error {
 		return err
 	}
 	defer resp.Body.Close()
-	var out protocol.ServerLoginResponse
+	var out struct {
+		OK         bool   `json:"ok"`
+		Token      string `json:"token"`
+		ServerID   string `json:"server_id"`
+		ExpiresAt  string `json:"expires_at"`
+		ChannelURL string `json:"channel_url"`
+		HeartbeatS int    `json:"heartbeat_s"`
+		Error      string `json:"error"`
+	}
 	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
 		r.setErr(err.Error())
 		return err
 	}
 	if resp.StatusCode != http.StatusOK || !out.OK || out.Token == "" {
-		err := fmt.Errorf("IDC 服务端登录失败 HTTP %d", resp.StatusCode)
+		err := fmt.Errorf("IDC 服务端登录失败 HTTP %d: %s", resp.StatusCode, out.Error)
 		r.setErr(err.Error())
 		return err
 	}
 	r.mu.Lock()
 	r.token = out.Token
+	r.channelURL = out.ChannelURL
 	r.loggedIn = true
 	r.lastErr = ""
+	if r.seenIDs == nil {
+		r.seenIDs = map[string]time.Time{}
+	}
 	r.mu.Unlock()
-	log.Printf("[idcreport] 已登录 IDC，server_id=%s token=%s...", r.serverID, out.Token[:8])
+	log.Printf("[idcreport] 已登录 IDC(HMAC)，server_id=%s token=%s...", r.serverID, out.Token[:8])
 	return nil
 }
 

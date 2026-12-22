@@ -1,0 +1,17 @@
+<view class="container">
+  <view class="card">
+    <view class="title">{{sceneName}}</view>
+    <view class="divider" />
+    <view class="row"><text class="sub">门店</text><text>{{store}}</text></view>
+    <view class="row" style="margin-top:16rpx"><text class="sub">界面/座位</text><text>{{endRef || '—'}}</text></view>
+    <view class="row" style="margin-top:16rpx"><text class="sub">状态</text><text>{{statusText}}</text></view>
+
+    <view wx:if="{{!logged}}" class="muted" style="color:#e64340;margin-top:24rpx">请先登录后再确认</view>
+    <block wx:else>
+      <view wx:if="{{scene === 'mobile_entry'}}" class="btn-primary" style="margin-top:36rpx" bindtap="onEntry">进入本店</view>
+      <view wx:else class="btn-primary" style="margin-top:36rpx" bindtap="onApprove">确认{{scene === 'seat_login' ? '上机' : '登录'}}</view>
+    </block>
+
+    <view wx:if="{{error}}" class="muted" style="color:#e64340;margin-top:20rpx">{{error}}</view>
+  </view>
+</view>

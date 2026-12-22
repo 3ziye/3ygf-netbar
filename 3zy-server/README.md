@@ -6,39 +6,34 @@ Deployed on the internet cafe's local server, it is the business and infrastruct
 
 ## Technology
 
-Go business services + MySQL (the only database); diskless management uses C++; auditing is integrated via API with the locally designated system. Machine status is stored in `machines.status + last_heartbeat`, with an in-process Go `sync.Map` as a short-term cache; Redis is not used. Inter-process communication uses standard-library HTTP/JSON (local loopback, 2-second timeout, directly testable with curl); intra-process events use a MySQL event table. The `portald` `/status` page shows the status and count of every connection in real time, marking unreachable ones in red.
+Go business services + MySQL (the only database); diskless management uses C++. Real-name records and the member wallet live in billingd (future public-security identity integration). Machine status is stored in `machines.status + last_heartbeat`, with an in-process Go `sync.Map` as a short-term cache; Redis is not used. Inter-process communication uses standard-library HTTP/JSON (local loopback, 2-second timeout, directly testable with curl); intra-process events use a MySQL event table. The `portald` `/status` page shows the status and count of every connection in real time, marking unreachable ones in red.
 
-## Program List (9 in Total)
+## Program List (4 in Total)
 
 | Program | Directory | Executable | Responsibility |
 | --- | --- | --- | --- |
-| portal | `portal/` | `portald` | Sole connection point for the customer-machine game menu; aggregates menu, balance, products, update progress, and remote commands |
-| Billing | `billing/` | `billingd` | Session start/end, rates, timed billing |
-| Shop | `shop/` | `shopd` | Members, top-ups, products, payments |
+| portal | `portal/` | `portald` | Sole connection point for the customer-machine game menu; aggregates menu, balance, update progress, and remote commands |
+| Billing | `billing/` | `billingd` | Session start/end, rates, timed billing, member wallet, real-name records (future public-security identity integration) |
 | Client manager | `clientmgr/` | `clientmgrd` | Client list, online status, heartbeats, grouping, remote commands |
-| Game | `game/` | `gamed` | Game library management + download + chunk verification + P2P distribution |
-| Layer 3 | `layer3/` | `layer3d` | Downloads full game zips and launch configs from the IDC, transfers between nodes over P2P, and reports update status |
+| Layer 3 (games) | `layer3/` | `layer3d` | The game service: three-tier update download (IDC → store cache → client patcher), node P2P, update status reporting |
 | Diskless service | `diskless/` | `disklessd` | PXE/iSCSI boot, images and differencing write-back (C++) |
-| Ops | `ops/` | `opsd` | Unified integration of gateway traffic control + NVR surveillance |
-| Audit integration | `audit/` | `auditd` | Receives real-name verification results, regulatory reporting, log retention |
 
-All 9 programs have code skeletons in place: `portald`, the 6 Go business modules, and `layer3d` each have their own `go.mod` and can be compiled and run; `diskless/` contains C++ sources and CMakeLists. `portald` has implemented concurrent connections and failure degradation to each module; the 6 business modules are wired to real SQLite data; `layer3d` has completed resumable chunked downloads and two-node P2P verification.
+All programs have code in place: `portald`, `billingd`, `clientmgrd`, and `layer3d` each have their own `go.mod` and can be compiled and run; `diskless/` contains C++ sources and CMakeLists. `portald` has implemented concurrent connections and failure degradation to each module. 2026-12-21 simplification: the shop / game / ops / audit services were removed; members and real-name verification moved into billingd; game distribution is handled by layer3d end to end.
 
 Unified deployment artifacts are under `output/`: the exes of 8 Go programs + their identically named JSON config files (`portald.json`, `billingd.json`, …); the whole directory can be copied to the store server and run as-is. The diskless C++ program is built separately and is not included. On startup each program automatically reads `<program-name>.json` from its own directory (or you can specify it explicitly with `-config`); config items map one-to-one to command-line flags, with precedence: explicit command-line arguments > config file > defaults. See `output/README.md` for descriptions of each config item.
 
 ## Merge Notes
 
-- The former "Game Update" and "Game Management" were merged into **game**: game library metadata is tightly coupled with download and distribution, and splitting them would only add an extra interface layer.
-- The former "Gateway" and "Surveillance" were merged into **ops**: both are adapter layers to external off-the-shelf devices and do not need separate processes.
-- Added **portal**: the customer-machine game menu connects only to it, and it aggregates the capabilities of all programs, so the client does not need to know which back-end programs exist.
-- Billing, shop, clientmgr, audit, and diskless remain separate: their responsibilities and crash boundaries differ, and merging them would reduce stability.
+- 2026-12-21: **shop / game / ops / audit removed**. Member wallet + real-name records are in billingd (public-security identity integration goes there); game updates are handled by layer3d (three-tier: IDC → store cache → client patcher, design in `docs/PATCH-SERVICE.md` for the patcher side); gateway/surveillance integration is dropped for now and can be re-scoped later if needed.
+- The customer-machine game menu connects only to **portal**, which aggregates the capabilities of all programs, so the client does not need to know which back-end programs exist.
+- Billing, clientmgr, and diskless remain separate: their responsibilities and crash boundaries differ, and merging them would reduce stability.
 
 ## Conventions
 
 - Customer machines must pass billing verification before boot; unauthorized machines cannot enter the system.
 - All business data is written to MySQL; never connect directly to a customer machine's database.
 - Each program has its own config, logs, and start/stop lifecycle; they share a single MySQL initialization script.
-- All resources carry a stable `code` (e.g., `GAME-...`, `PATCH-...`), which is passed through by `portald`, `gamed`, and `layer3d` to ease cross-end communication; the internal `id` is still used for file/version addressing.
+- All resources carry a stable `code` (e.g., `GAME-...`, `PATCH-...`), which is passed through by `portald` and `layer3d` to ease cross-end communication; the internal `id` is still used for file/version addressing.
 - Single-machine status changes must go through a transaction to avoid duplicate sessions.
 
 

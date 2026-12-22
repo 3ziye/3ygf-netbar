@@ -1,7 +1,6 @@
 package downloader
 
 import (
-	"archive/zip"
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
@@ -10,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"netbar-common/archive"
 	"netbar-common/httpclient"
 	"netbar-common/httpx"
 	"os"
@@ -273,7 +273,7 @@ func (d *Downloader) applyPatch(p PatchRecord, peerCache map[string]string) erro
 	}
 	// Extract into applied/<id>/.
 	target := filepath.Join(d.applyDir, p.ID)
-	if err := unzip(data, target); err != nil {
+	if err := archive.Unzip(data, target); err != nil {
 		return fmt.Errorf("解压失败: %v", err)
 	}
 	if err := d.store.MarkApplied(AppliedPatch{
@@ -317,42 +317,6 @@ func (d *Downloader) download(url string) ([]byte, error) {
 		return nil, fmt.Errorf("下载 %s HTTP %d", url, resp.StatusCode)
 	}
 	return io.ReadAll(resp.Body)
-}
-
-// unzip extracts zip bytes into a target directory, blocking path traversal.
-func unzip(data []byte, target string) error {
-	if err := os.MkdirAll(target, 0o755); err != nil {
-		return err
-	}
-	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return err
-	}
-	for _, f := range zr.File {
-		name := filepath.Clean(f.Name)
-		if strings.HasPrefix(name, "..") || filepath.IsAbs(name) {
-			continue // skip path-traversal entries
-		}
-		path := filepath.Join(target, name)
-		if f.FileInfo().IsDir() {
-			_ = os.MkdirAll(path, 0o755)
-			continue
-		}
-		_ = os.MkdirAll(filepath.Dir(path), 0o755)
-		rc, err := f.Open()
-		if err != nil {
-			continue
-		}
-		out, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, f.Mode())
-		if err != nil {
-			rc.Close()
-			continue
-		}
-		_, _ = io.Copy(out, rc)
-		out.Close()
-		rc.Close()
-	}
-	return nil
 }
 
 // checksum computes the SHA-256 hex digest.

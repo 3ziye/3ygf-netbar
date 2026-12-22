@@ -47,6 +47,20 @@ func main() {
 		httpx.WriteJSON(w, 200, map[string]any{"sessions": list, "count": len(list)})
 	})
 	mux.HandleFunc("POST /api/checkout", handleCheckout)
+	// P1 cashier back office: orders, refunds, credit settlement, deposits, shifts, reports, ledger.
+	mux.HandleFunc("GET /api/orders", handleOrders)
+	mux.HandleFunc("GET /api/orders/{id}", handleOrder)
+	mux.HandleFunc("POST /api/orders/{id}/refund", handleOrderRefund)
+	mux.HandleFunc("POST /api/orders/{id}/settle", handleOrderSettle)
+	mux.HandleFunc("GET /api/members/{account}/ledger", handleMemberLedger)
+	mux.HandleFunc("POST /api/deposits", handleCreateDeposit)
+	mux.HandleFunc("GET /api/deposits", handleDeposits)
+	mux.HandleFunc("POST /api/deposits/{id}/refund", handleRefundDeposit)
+	mux.HandleFunc("POST /api/shifts/open", handleOpenShift)
+	mux.HandleFunc("GET /api/shifts/current", handleCurrentShift)
+	mux.HandleFunc("POST /api/shifts/{id}/close", handleCloseShift)
+	mux.HandleFunc("GET /api/shifts", handleShifts)
+	mux.HandleFunc("GET /api/reports/daily", handleDailyReport)
 	mux.HandleFunc("POST /api/sessions/{id}/switch", handleSwitch)
 	mux.HandleFunc("POST /api/session/renew", handleRenew)
 	mux.HandleFunc("GET /api/transactions", handleTransactions)
@@ -79,6 +93,13 @@ func main() {
 		}
 		httpx.WriteJSON(w, 200, map[string]any{"alerts": list})
 	})
+	// Member wallet and real-name verification records (member accounts and identity records are consolidated into billing; public-security identity integration is also handled here in the future).
+	mux.HandleFunc("POST /api/members", handleUpsertMember)
+	mux.HandleFunc("GET /api/members", handleMember)
+	mux.HandleFunc("POST /api/members/{account}/recharge", handleMemberRecharge)
+	mux.HandleFunc("POST /api/members/{account}/consume", handleMemberConsume)
+	mux.HandleFunc("POST /api/identity", handleIdentity)
+	mux.HandleFunc("GET /api/identity/logs", handleIdentityLogs)
 	// Manually trigger one billing tick (useful for testing and backfilling).
 	mux.HandleFunc("POST /api/tick", func(w http.ResponseWriter, r *http.Request) {
 		details, alerts, err := st.Tick()
@@ -159,8 +180,13 @@ func handleSession(w http.ResponseWriter, r *http.Request) {
 
 func handleCheckout(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		SessionID string `json:"session_id"`
-		MachineID string `json:"machine_id"`
+		SessionID     string  `json:"session_id"`
+		MachineID     string  `json:"machine_id"`
+		PaymentMethod string  `json:"payment_method"`
+		Discount      float64 `json:"discount"`
+		Credit        float64 `json:"credit"`
+		Memo          string  `json:"memo"`
+		Operator      string  `json:"operator"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
@@ -176,12 +202,15 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 400, map[string]any{"error": "session_id 或 machine_id 必填"})
 		return
 	}
-	sess, err := st.Checkout(req.SessionID)
+	sess, order, depositRefunded, err := st.CheckoutWithOptions(req.SessionID, store.CheckoutOptions{
+		PaymentMethod: req.PaymentMethod, Discount: req.Discount, Credit: req.Credit,
+		Memo: req.Memo, Operator: req.Operator,
+	})
 	if err != nil {
 		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
 		return
 	}
-	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "session": sess})
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "session": sess, "order": order, "deposit_refunded": depositRefunded})
 }
 
 // handleSwitch moves an active session to another seat (cashier machine-switch flow).
@@ -322,6 +351,304 @@ func handleDailyStats(w http.ResponseWriter, r *http.Request) {
 		date = time.Now().Format("2006-01-02")
 	}
 	out, err := st.DailyStats(date)
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, out)
+}
+
+// ---------- Member wallet and real-name verification ----------
+
+// handleUpsertMember registers a member (used for opening a card; repeated submissions only update name/tier).
+func handleUpsertMember(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Account string `json:"account"`
+		Name    string `json:"name"`
+		Level   string `json:"level"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Account == "" {
+		httpx.WriteJSON(w, 400, map[string]any{"error": "account 必填"})
+		return
+	}
+	m, err := st.UpsertMember(req.Account, req.Name, req.Level)
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "member": m})
+}
+
+// handleMember queries a member (?account= required).
+func handleMember(w http.ResponseWriter, r *http.Request) {
+	account := r.URL.Query().Get("account")
+	if account == "" {
+		httpx.WriteJSON(w, 400, map[string]any{"error": "account 必填"})
+		return
+	}
+	m, err := st.Member(account)
+	if err != nil {
+		httpx.WriteJSON(w, 404, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"member": m})
+}
+
+// handleMemberRecharge tops up a member's balance and returns the reference (which portald uses to renew sessions idempotently).
+func handleMemberRecharge(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Amount        float64 `json:"amount"`
+		Bonus         float64 `json:"bonus"`
+		Memo          string  `json:"memo"`
+		PaymentMethod string  `json:"payment_method"`
+		Operator      string  `json:"operator"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	m, err := st.RechargeWithOptions(r.PathValue("account"), req.Amount, req.Bonus, req.PaymentMethod, req.Memo, req.Operator)
+	if err != nil {
+		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "member": m})
+}
+
+// handleMemberConsume deducts a member's balance; 402 on insufficient balance.
+func handleMemberConsume(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Amount float64 `json:"amount"`
+		Memo   string  `json:"memo"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	m, err := st.Consume(r.PathValue("account"), req.Amount, req.Memo)
+	if err != nil {
+		httpx.WriteJSON(w, 402, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "member": m})
+}
+
+// handleIdentity archives a real-name verification result (only the masked ID number is stored; public-security identity integration goes here).
+func handleIdentity(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		MachineID string `json:"machine_id"`
+		Account   string `json:"account"`
+		RealName  string `json:"real_name"`
+		IDNumber  string `json:"id_number"`
+		Verified  *bool  `json:"verified"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Account == "" || req.IDNumber == "" {
+		httpx.WriteJSON(w, 400, map[string]any{"error": "account / id_number 必填"})
+		return
+	}
+	verified := req.Verified == nil || *req.Verified
+	if !verified {
+		httpx.WriteJSON(w, 403, map[string]any{"error": "实名核验未通过，禁止开卡或上机"})
+		return
+	}
+	log, err := st.SaveIdentity(req.MachineID, req.Account, req.RealName, maskIDNumber(req.IDNumber), verified)
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "log": log})
+}
+
+// handleIdentityLogs queries real-name verification records (?machine_id= optional).
+func handleIdentityLogs(w http.ResponseWriter, r *http.Request) {
+	list, err := st.IdentityLogs(r.URL.Query().Get("machine_id"))
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"logs": list})
+}
+
+// maskIDNumber masks an ID number: keep first 4 and last 2 characters.
+func maskIDNumber(id string) string {
+	rs := []rune(id)
+	if len(rs) <= 6 {
+		return "***"
+	}
+	return string(rs[:4]) + "**********" + string(rs[len(rs)-2:])
+}
+
+// ---------- P1 cashier back office handlers ----------
+
+func handleOrders(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	list, err := st.Orders(q.Get("kind"), q.Get("status"), q.Get("account"), q.Get("machine_id"), q.Get("shift_id"), q.Get("date"))
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"orders": list, "count": len(list)})
+}
+
+func handleOrder(w http.ResponseWriter, r *http.Request) {
+	o, err := st.Order(r.PathValue("id"))
+	if err != nil {
+		httpx.WriteJSON(w, 404, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"order": o})
+}
+
+func handleOrderRefund(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Amount        float64 `json:"amount"`
+		Reason        string  `json:"reason"`
+		PaymentMethod string  `json:"payment_method"`
+		Operator      string  `json:"operator"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	out, err := st.RefundOrder(r.PathValue("id"), req.Amount, req.Reason, req.PaymentMethod, req.Operator)
+	if err != nil {
+		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, out)
+}
+
+func handleOrderSettle(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Amount        float64 `json:"amount"`
+		PaymentMethod string  `json:"payment_method"`
+		Operator      string  `json:"operator"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	out, err := st.SettleOrder(r.PathValue("id"), req.Amount, req.PaymentMethod, req.Operator)
+	if err != nil {
+		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, out)
+}
+
+func handleMemberLedger(w http.ResponseWriter, r *http.Request) {
+	list, err := st.MemberLedger(r.PathValue("account"))
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"ledger": list, "count": len(list)})
+}
+
+func handleCreateDeposit(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		MachineID     string  `json:"machine_id"`
+		Account       string  `json:"account"`
+		Amount        float64 `json:"amount"`
+		PaymentMethod string  `json:"payment_method"`
+		Memo          string  `json:"memo"`
+		Operator      string  `json:"operator"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	d, err := st.CreateDeposit(req.MachineID, req.Account, req.Amount, req.PaymentMethod, req.Memo, req.Operator)
+	if err != nil {
+		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "deposit": d})
+}
+
+func handleDeposits(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	list, err := st.Deposits(q.Get("status"), q.Get("machine_id"))
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"deposits": list, "count": len(list)})
+}
+
+func handleRefundDeposit(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Amount   float64 `json:"amount"`
+		Operator string  `json:"operator"`
+		Memo     string  `json:"memo"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	out, err := st.RefundDeposit(r.PathValue("id"), req.Amount, req.Operator, req.Memo)
+	if err != nil {
+		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, out)
+}
+
+func handleOpenShift(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Operator    string  `json:"operator"`
+		OpeningCash float64 `json:"opening_cash"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	sh, err := st.OpenShift(req.Operator, req.OpeningCash)
+	if err != nil {
+		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "shift": sh})
+}
+
+func handleCurrentShift(w http.ResponseWriter, r *http.Request) {
+	sh, err := st.CurrentShift()
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"shift": sh})
+}
+
+func handleCloseShift(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ClosingCash float64 `json:"closing_cash"`
+		Note        string  `json:"note"`
+		Operator    string  `json:"operator"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
+		return
+	}
+	out, err := st.CloseShift(r.PathValue("id"), req.ClosingCash, req.Note, req.Operator)
+	if err != nil {
+		httpx.WriteJSON(w, 409, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, out)
+}
+
+func handleShifts(w http.ResponseWriter, r *http.Request) {
+	list, err := st.Shifts()
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{"shifts": list, "count": len(list)})
+}
+
+func handleDailyReport(w http.ResponseWriter, r *http.Request) {
+	out, err := st.DailyReport(r.URL.Query().Get("date"))
 	if err != nil {
 		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 		return

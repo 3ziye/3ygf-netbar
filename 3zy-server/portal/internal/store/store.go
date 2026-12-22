@@ -67,6 +67,64 @@ CREATE TABLE IF NOT EXISTS games (
   name     VARCHAR(255) NOT NULL DEFAULT '',
   category VARCHAR(128) NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS auth_grants (
+  user_id    VARCHAR(64) NOT NULL,
+  store_id   VARCHAR(64) NOT NULL,
+  role       VARCHAR(16) NOT NULL,
+  account    VARCHAR(128) NOT NULL DEFAULT '',
+  created_at VARCHAR(40) NOT NULL,
+  updated_at VARCHAR(40) NOT NULL,
+  PRIMARY KEY (user_id, store_id)
+);
+CREATE TABLE IF NOT EXISTS auth_passwords (
+  user_id        VARCHAR(64) PRIMARY KEY,
+  password_hash  VARCHAR(255) NOT NULL,
+  must_change    INTEGER NOT NULL DEFAULT 0,
+  updated_at     VARCHAR(40) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS auth_ends (
+  end_id      VARCHAR(64) PRIMARY KEY,
+  kind        VARCHAR(16) NOT NULL,
+  secret_hash VARCHAR(64) NOT NULL,
+  enabled     INTEGER NOT NULL DEFAULT 1,
+  created_at  VARCHAR(40) NOT NULL,
+  rotated_at  VARCHAR(40) NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS auth_tokens (
+  token_hash VARCHAR(64) PRIMARY KEY,
+  prefix     VARCHAR(8) NOT NULL,
+  subject_id VARCHAR(64) NOT NULL,
+  role       VARCHAR(16) NOT NULL DEFAULT '',
+  store_id   VARCHAR(64) NOT NULL DEFAULT '',
+  bind_json  VARCHAR(512) NOT NULL DEFAULT '{}',
+  expires_at VARCHAR(40) NOT NULL,
+  revoked_at VARCHAR(40) NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_tokens_subject ON auth_tokens(subject_id, prefix);
+CREATE TABLE IF NOT EXISTS auth_qr_challenges (
+  ticket_hash  VARCHAR(64) PRIMARY KEY,
+  scene        VARCHAR(24) NOT NULL,
+  end_ref      VARCHAR(64) NOT NULL DEFAULT '',
+  state        VARCHAR(16) NOT NULL,
+  user_id      VARCHAR(64) NOT NULL DEFAULT '',
+  result_token VARCHAR(512) NOT NULL DEFAULT '',
+  store_id     VARCHAR(64) NOT NULL DEFAULT '',
+  created_at   VARCHAR(40) NOT NULL,
+  expires_at   VARCHAR(40) NOT NULL,
+  done_at      VARCHAR(40) NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS auth_audit (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  at          VARCHAR(40) NOT NULL,
+  subject     VARCHAR(64) NOT NULL DEFAULT '',
+  role        VARCHAR(16) NOT NULL DEFAULT '',
+  action      VARCHAR(64) NOT NULL,
+  result      VARCHAR(16) NOT NULL,
+  store_id    VARCHAR(64) NOT NULL DEFAULT '',
+  machine_id  VARCHAR(64) NOT NULL DEFAULT '',
+  ip          VARCHAR(64) NOT NULL DEFAULT '',
+  detail_json VARCHAR(1024) NOT NULL DEFAULT '{}'
+);
 `
 
 type Store struct {

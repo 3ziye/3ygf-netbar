@@ -1,16 +1,42 @@
 {
-  "idc": { "zh": "数据中心", "en": "IDC" },
-  "disklessd": { "zh": "无盘服务", "en": "disklessd" },
-  "guardiand": { "zh": "顾客机守护", "en": "guardiand" },
-  "portald": { "zh": "门户中心", "en": "portald" },
-  "billingd": { "zh": "计费服务", "en": "billingd" },
-  "shopd": { "zh": "商城服务", "en": "shopd" },
-  "clientmgrd": { "zh": "客户机管理", "en": "clientmgrd" },
-  "gamed": { "zh": "游戏服务", "en": "gamed" },
-  "opsd": { "zh": "运维服务", "en": "opsd" },
-  "auditd": { "zh": "审计服务", "en": "auditd" },
-  "layer3d": { "zh": "游戏分发", "en": "Game Distribution" },
-  "patchd": { "zh": "补丁服务", "en": "patchd" },
-  "cashierd": { "zh": "收银服务", "en": "cashierd" },
-  "netbarui": { "zh": "网咖客户端", "en": "NetBarUI" }
+  "idc": {
+    "zh": "数据中心",
+    "en": "IDC"
+  },
+  "disklessd": {
+    "zh": "无盘服务",
+    "en": "disklessd"
+  },
+  "guardiand": {
+    "zh": "顾客机守护",
+    "en": "guardiand"
+  },
+  "portald": {
+    "zh": "门户中心",
+    "en": "portald"
+  },
+  "billingd": {
+    "zh": "计费服务",
+    "en": "billingd"
+  },
+  "clientmgrd": {
+    "zh": "客户机管理",
+    "en": "clientmgrd"
+  },
+  "layer3d": {
+    "zh": "游戏分发",
+    "en": "Game Distribution"
+  },
+  "patchd": {
+    "zh": "补丁服务",
+    "en": "patchd"
+  },
+  "cashierd": {
+    "zh": "收银服务",
+    "en": "cashierd"
+  },
+  "netbarui": {
+    "zh": "网咖客户端",
+    "en": "NetBarUI"
+  }
 }

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # 一键启动整条网吧链路（仅本机开发/演示用）。
 #
-#   IDC :19000
-#     └─ 服务端 8 个 Go 程序（billingd/shopd/clientmgrd/gamed/opsd/auditd/layer3d + portald :19001）
-#          ├─ 收银端 cashierd :19300（经 portald 代理访问各业务模块）
+#   3zy-IDC :19000
+#     └─ 服务端 3 个 Go 程序（billingd/clientmgrd + portald :19001）
+#          ├─ 游戏同步 3zy-layer3 layer3d :19220（独立机器部署）
+#          ├─ 无盘服务 3zy-diskless disklessd :9105（独立机器部署）
+#          ├─ 收银端 cashierd :19300（收银机独立部署）
 #          └─ 顾客机 Go 守护服务 guardiand :19100
 #               └─ 顾客机 Electron UI（3zy-client/ui）
 #
@@ -36,8 +38,8 @@ stop_all() {
   tasklist //NH //FO CSV 2>/dev/null | while IFS=, read -r name pid _rest; do
     name="${name//\"/}"
     case "$name" in
-      idcd.exe|portald.exe|guardiand.exe|billingd.exe|shopd.exe|clientmgrd.exe|\
-      gamed.exe|opsd.exe|auditd.exe|layer3d.exe|cashierd.exe|electron.exe)
+      idcd.exe|portald.exe|guardiand.exe|billingd.exe|clientmgrd.exe|\
+      layer3d.exe|disklessd.exe|cashierd.exe|electron.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -49,16 +51,17 @@ stop_all
 sleep 1
 
 echo "==> 启动 IDC (:19000)"
-if [ ! -x "$ROOT/IDC/bin/idcd.exe" ]; then
+if [ ! -x "$ROOT/3zy-IDC/bin/idcd.exe" ]; then
   echo "    idcd 未编译，自动构建..."
-  (cd "$ROOT/IDC" && go build -o bin/idcd.exe ./cmd/idcd) || { echo "    idcd 构建失败，终止"; exit 1; }
+  (cd "$ROOT/3zy-IDC" && go build -o bin/idcd.exe ./cmd/idcd) || { echo "    idcd 构建失败，终止"; exit 1; }
 fi
-(cd "$ROOT/IDC" && ./bin/idcd.exe -addr :19000 -db data/idcd.db > "$LOG/idcd.log" 2>&1 &)
+(cd "$ROOT/3zy-IDC" && ./bin/idcd.exe -addr :19000 -db data/idcd.db \
+   -server-secrets "${NETBAR_SERVER_SECRETS:-layer3-01:netbar-secret,portal-01:netbar-secret}" \
+   -mobile-demo="${NETBAR_MOBILE_DEMO:-true}" > "$LOG/idcd.log" 2>&1 &)
 sleep 3
 
-echo "==> 启动服务端 6 个业务模块"
-for spec in "billing|billingd" "shop|shopd" "clientmgr|clientmgrd" \
-            "game|gamed" "ops|opsd" "audit|auditd"; do
+echo "==> 启动服务端业务模块"
+for spec in "billing|billingd" "clientmgr|clientmgrd"; do
   dir="${spec%%|*}"; bin="${spec##*|}"
   if [ ! -x "$ROOT/3zy-server/$dir/bin/$bin.exe" ]; then
     echo "    跳过 $bin（未编译，先执行 go build -o bin/$bin.exe ./cmd/$bin）"
@@ -67,9 +70,9 @@ for spec in "billing|billingd" "shop|shopd" "clientmgr|clientmgrd" \
   (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe -db "data/$bin.db" > "$LOG/$bin.log" 2>&1 &)
 done
 sleep 4
-if [ -x "$ROOT/3zy-server/layer3/bin/layer3d.exe" ]; then
+if [ -x "$ROOT/3zy-layer3/bin/layer3d.exe" ]; then
   echo "==> 启动 layer3d (:19220)"
-  (cd "$ROOT/3zy-server/layer3" && ./bin/layer3d.exe -addr :19220 -idc http://127.0.0.1:19000 \
+  (cd "$ROOT/3zy-layer3" && ./bin/layer3d.exe -addr :19220 -idc http://127.0.0.1:19000 \
      -server-id layer3-01 -secret netbar-secret -data data -db data/layer3d.db -chunk 4 \
      > "$LOG/layer3d.log" 2>&1 &)
 else
@@ -77,17 +80,37 @@ else
 fi
 sleep 2
 
+# 无盘服务独立部署在无盘服务器；本机演示时关掉严格授权（portal 稍后才就绪）。
+if [ ! -x "$ROOT/3zy-diskless/bin/disklessd.exe" ]; then
+  echo "==> 构建 disklessd"
+  (cd "$ROOT/3zy-diskless" && go build -o bin/disklessd.exe ./cmd/disklessd) \
+    || echo "    disklessd 构建失败，跳过"
+fi
+if [ -x "$ROOT/3zy-diskless/bin/disklessd.exe" ]; then
+  echo "==> 启动 disklessd (:9105)"
+  (cd "$ROOT/3zy-diskless" && ./bin/disklessd.exe -addr :9105 \
+     -portal "${NETBAR_PORTAL_URL:-http://127.0.0.1:19001}" -data data -strict-auth=false \
+     > "$LOG/disklessd.log" 2>&1 &)
+fi
+sleep 2
+
 echo "==> 启动 portald portal (:19001)"
 (cd "$ROOT/3zy-server/portal" && ./bin/portald.exe -addr :19001 \
    -idc http://127.0.0.1:19000 -cache cache -lang zh-CN -db data/portald.db \
-   -cashier-secret "${NETBAR_CASHIER_SECRET:-}" > "$LOG/portald.log" 2>&1 &)
+   -server-id "${NETBAR_PORTAL_ID:-portal-01}" -server-secret "${NETBAR_PORTAL_SECRET:-netbar-secret}" \
+   -cashier-secret "${NETBAR_CASHIER_SECRET:-netbar-cashier}" > "$LOG/portald.log" 2>&1 &)
 sleep 5
 
+if [ ! -x "$ROOT/3zy-cashier/bin/cashierd.exe" ]; then
+  echo "==> 构建 cashierd"
+  (cd "$ROOT/3zy-cashier" && go build -o bin/cashierd.exe ./cmd/cashierd) \
+    || echo "    cashierd 构建失败，跳过"
+fi
 if [ -x "$ROOT/3zy-cashier/bin/cashierd.exe" ]; then
   echo "==> 启动收银端 cashierd (:19300)"
   mkdir -p "$ROOT/3zy-cashier/bin/data"
   (cd "$ROOT/3zy-cashier" && ./bin/cashierd.exe -addr :19300 \
-     -portal http://127.0.0.1:19001 -secret "${NETBAR_CASHIER_SECRET:-}" \
+     -portal http://127.0.0.1:19001 -secret "${NETBAR_CASHIER_SECRET:-netbar-cashier}" \
      -db data/cashierd.db > "$LOG/cashierd.log" 2>&1 &)
 else
   echo "    跳过 cashierd（未编译）"
@@ -103,6 +126,18 @@ if [ -x "$ROOT/3zy-client/patcher/bin/patchd.exe" ]; then
   echo "==> 启动补丁服务 patchd"
   (cd "$ROOT/3zy-client/patcher" && ./bin/patchd.exe -portal http://127.0.0.1:19001 \
      -poll 2s -db data/patchd.db > "$LOG/patchd.log" 2>&1 &)
+fi
+
+CASHIER_UI="$ROOT/3zy-cashier/ui"
+CASHIER_ELECTRON="$CASHIER_UI/node_modules/electron/dist/electron.exe"
+if [ ! -x "$CASHIER_ELECTRON" ] && [ -x "$ROOT/3zy-client/ui/node_modules/electron/dist/electron.exe" ]; then
+  CASHIER_ELECTRON="$ROOT/3zy-client/ui/node_modules/electron/dist/electron.exe"
+fi
+if [ -x "$CASHIER_ELECTRON" ]; then
+  echo "==> 启动收银端 Electron UI"
+  (cd "$CASHIER_UI" && "$CASHIER_ELECTRON" . > "$LOG/cashier-ui.log" 2>&1 &)
+else
+  echo "    跳过收银端 Electron UI（未安装 electron）"
 fi
 
 if [ -f "$ROOT/3zy-server/portal/node_modules/electron/dist/electron.exe" ]; then

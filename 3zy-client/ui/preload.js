@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('netbar', {
   setUiConfig: (patch) => ipcRenderer.invoke('ui-config-set', patch),
   // 窗口控制：minimize / maximize / close / hide / state
   win: (action) => ipcRenderer.invoke('win', action),
+  // 挂机锁二维码：create 创建票据 / poll 轮询手机确认结果（由主进程代理 portal）
+  qr: (action, payload) => ipcRenderer.invoke('qr', action, payload),
   // 用系统浏览器打开白名单链接（守护服务侧同样校验）
   openExternal: (url) => ipcRenderer.invoke('open-external', url),
   // 推送计费信息到系统托盘右键菜单

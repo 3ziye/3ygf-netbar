@@ -7,7 +7,7 @@ Vertical slice already implemented: IDC (Go + MySQL backend / Node.js frontend) 
 ```bash
 bash scripts/start.sh            # start IDC + 7 server programs + guardian + UI
 bash scripts/stop.sh             # stop everything
-bash scripts/e2e.sh              # start all 11 programs and run 24 end-to-end checks
+bash scripts/e2e.sh              # start all 12 programs (incl. disklessd) and run 60 end-to-end checks
 bash scripts/snapshot.sh         # capture UI PNGs (verify rendering)
 ```
 
@@ -18,14 +18,15 @@ Script logs all go to `/tmp/netbar/` (override with the `NETBAR_LOG` env var). S
 Each program has its own `go.mod`, and all code lives in its corresponding planned directory.
 
 ```bash
-cd IDC && go build -o output/idcd.exe ./cmd/idcd
+cd 3zy-IDC && go build -o output/idcd.exe ./cmd/idcd
 cd ../3zy-server
-for spec in "portal|portald" "billing|billingd" "shop|shopd" \
-            "clientmgr|clientmgrd" "game|gamed" "ops|opsd" "audit|auditd" "layer3|layer3d"; do
+for spec in "portal|portald" "billing|billingd" "clientmgr|clientmgrd"; do
   dir="${spec%%|*}"; bin="${spec##*|}"
   (cd "$dir" && go build -o "../output/$bin.exe" "./cmd/$bin")
 done
-cd ../../3zy-client/guardian && go build -o "../output/guardiand.exe" ./cmd/guardiand
+cd ../../3zy-layer3 && go build -o bin/layer3d.exe ./cmd/layer3d
+cd ../3zy-diskless && go build -o bin/disklessd.exe ./cmd/disklessd
+cd ../3zy-client/guardian && go build -o "../output/guardiand.exe" ./cmd/guardiand
 cd ../patcher && go build -o "../output/patchd.exe" ./cmd/patchd
 cd ../../3zy-cashier && go build -o bin/cashierd.exe ./cmd/cashierd
 ```
@@ -34,12 +35,13 @@ The recommended local build writes each binary into its own module `bin/` direct
 
 ```bash
 go work sync
-(cd IDC && go build -o bin/idcd.exe ./cmd/idcd)
-for spec in "portal|portald" "billing|billingd" "shop|shopd" "clientmgr|clientmgrd" \
-            "game|gamed" "ops|opsd" "audit|auditd" "layer3|layer3d"; do
+(cd 3zy-IDC && go build -o bin/idcd.exe ./cmd/idcd)
+for spec in "portal|portald" "billing|billingd" "clientmgr|clientmgrd"; do
   dir="${spec%%|*}"; bin="${spec##*|}"
   (cd "3zy-server/$dir" && go build -o "bin/$bin.exe" "./cmd/$bin")
 done
+(cd 3zy-layer3 && go build -o bin/layer3d.exe ./cmd/layer3d)
+(cd 3zy-diskless && go build -o bin/disklessd.exe ./cmd/disklessd)
 for spec in "guardian|guardiand" "patcher|patchd"; do
   dir="${spec%%|*}"; bin="${spec##*|}"; cmd=guardiand
   [ "$bin" = "patchd" ] && cmd=patchd
@@ -49,7 +51,7 @@ done
 (cd 3zy-cashier && go build -o bin/cashierd.exe ./cmd/cashierd)
 ```
 
-- The IDC main program outputs to `IDC/output/` (`idcd.exe` + `idcd.json` config file + docs).
+- The IDC main program outputs to `3zy-IDC/output/` (`idcd.exe` + `idcd.json` config file + docs).
 - The 8 Go server programs output to `3zy-server/output/` (each exe + a matching JSON config file + docs).
 - The three client programs output to `3zy-client/output/` (with matching JSON config files; see Section 5).
 
@@ -58,7 +60,7 @@ All three `output/` directories are copy-the-whole-folder deployable: at startup
 ## 2. Build the IDC Frontend (Node.js + Vite + React)
 
 ```bash
-cd IDC/web
+cd 3zy-IDC/web
 npm install --registry=https://registry.npmmirror.com
 npm run build          # output goes to web/dist/, served directly by idcd
 ```
@@ -67,7 +69,7 @@ For development you can also run `npm run dev` (Vite listens on 5173, with `/api
 
 ## 3. Start IDC (port 19000)
 
-Deployment: simply copy `IDC/output/` to the IDC machine, edit `idcd.json`, then launch by double-click or script; config keys are documented in that directory's README.
+Deployment: simply copy `3zy-IDC/output/` to the IDC machine, edit `idcd.json`, then launch by double-click or script; config keys are documented in that directory's README.
 
 Production mode (MySQL):
 
@@ -86,16 +88,17 @@ Open `http://127.0.0.1:19000/` to enter the IDC admin console; default credentia
 
 | Top-Level Menu | Function |
 |---|---|
-| Overview | Scaled preview of the client UI + theme thumbnails (click to preview/activate) + config status for each area |
-| UI Themes | 10-color global palette + editing of five areas (header/sidebar/search/categories/sorting) with live preview on the right; themes are saved as a zip theme library and can be activated |
+| Overview | Config status for each area; the console itself has a light/dark toggle (light by default) in the header |
 | OEM Config | Software name, icon, default language/skin, splash screen, support email |
 | Internet Cafe Marketing | Multiple ad slots (position footer/banner/popup, time window, order, image, target URL), with legacy ad fields supported at the bottom |
 | Game Resources | CRUD for games/software, including launch args, details, developer, and hot badge; PATCH edits without re-uploading |
 | Menu List | Top-level menu tree + game list + detail/launch-arg editing (from the "what the client sees" perspective) |
 | Patch Management | zip patch upload, scheduled effective time, enabled state and effective mode; generates the client patch config |
-| 3zy-server | Server IDs, versions, online status, last login time, client machine list |
-| layer3 | Update progress of each server's game resource package (source IDC/P2P, chunk progress, errors) |
+| 网吧服务端 (Store Server) | Server IDs, versions, online status, last login time, client machine list |
+| 游戏分发 (Game Distribution) | Update progress of each server's game resource package (source 3zy-IDC/P2P, chunk progress, errors) |
 | System & Tools | Service status, resource distribution, default language pack zh-CN |
+
+The old "UI Themes" module (theme library, 10-color palette, five-area editor) was removed on 2026-12-18: the client renders with its own built-in palette, and IDC no longer stores or delivers theme colors.
 
 APIs:
 
@@ -111,7 +114,7 @@ APIs:
 
 `kind` supports: `game` (internet cafe games), `app` (common software), `movie` (media resources), `skin`, `i18n` (with `lang=zh-CN`), `oem`, `theme`, `layout` (UI layout config), `patch` (patch zip), `config` (admin area-config singleton).
 
-Code-based operations (see `IDC/README.md`): `GET /api/resources/by-code?code=` lists every version of a code; `POST /api/resources/bulk-import` (admin) registers URL entries in bulk with explicit codes (`overwrite: true` updates an existing entry); `GET /api/resources/code-audits?code=` (admin) returns the code change history. Uploads and PATCH edits record audit entries automatically.
+Code-based operations (see `3zy-IDC/README.md`): `GET /api/resources/by-code?code=` lists every version of a code; `POST /api/resources/bulk-import` (admin) registers URL entries in bulk with explicit codes (`overwrite: true` updates an existing entry); `GET /api/resources/code-audits?code=` (admin) returns the code change history. Uploads and PATCH edits record audit entries automatically.
 
 ### Resource Codes
 
@@ -121,7 +124,7 @@ Every resource, theme, patch, and area config carries a stable, readable `code` 
 - URL/web-page entries always use `WEB-...`; area configs are fixed as `CFG-LAYOUT / CFG-OEM / CFG-MARKETING / CFG-MENU / CFG-I18N`.
 - A `code` is generated automatically if none is provided; different versions of the same resource share one code. On startup `idcd` automatically fills in empty codes in legacy databases.
 - You can supply a custom `code` on upload; `PATCH /api/resources/{id}` can also change it (conflicts return a clear error).
-- Codes pass through the entire chain: IDC manifest → `portald` bootstrap → `guardiand` / UI cards, the gamed game library, `layer3d` update progress, `patchd` application records, and the IDC "layer3" page.
+- Codes pass through the entire chain: IDC manifest → `portald` bootstrap → `guardiand` / UI cards, `layer3d` update progress, `patchd` application records, and the IDC "layer3" page.
 
 ### Area Config and UI Layout (Five Areas + Global Color Scheme)
 
@@ -143,7 +146,7 @@ curl -X PUT -H "Content-Type: application/json" \
   --data-binary @layout.json http://127.0.0.1:19000/api/config/layout
 ```
 
-When nothing is configured, the client works out of the box with a built-in default layout. Default configs and theme presets are in `IDC/web/src/presets.js`; preview rendering logic is in `ThemePreview.jsx`.
+When nothing is configured, the client works out of the box with a built-in default layout. Default configs and theme presets are in `3zy-IDC/web/src/presets.js`; preview rendering logic is in `ThemePreview.jsx`.
 
 **Games and common software are both delivered by IDC**: an entry can be an uploaded resource package (launched from the local install directory) or a pure-URL web page (`launch_type=url`, opened in the default browser). Upload with a `category` (groups such as internet cafe games / common software / office); the client automatically generates tabs from `category`.
 
@@ -186,30 +189,26 @@ Deployment: simply copy `3zy-server/output/` to the store server, edit each `*.j
 
 ```bash
 cd 3zy-server/billing      && ./bin/billingd.exe     # 9101, -db data/billingd.db
-cd ../shop              && ./bin/shopd.exe        # 9102, -db data/shopd.db
 cd ../clientmgr            && ./bin/clientmgrd.exe   # 9103, -db data/clientmgrd.db
-cd ../game              && ./bin/gamed.exe        # 9104, -db data/gamed.db
-cd ../ops              && ./bin/opsd.exe         # 9106, -db data/opsd.db
-cd ../audit                  && ./bin/auditd.exe       # 9107, -db data/auditd.db
-cd ../layer3              && ./bin/layer3d.exe -addr :19220 -idc http://127.0.0.1:19000 \
+cd ../../3zy-layer3        && ./bin/layer3d.exe -addr :19220 -idc http://127.0.0.1:19000 \
     -server-id server-01 -secret netbar-secret -data data -chunk 4
-cd ../portal            && ./bin/portald.exe -addr :19001 -idc http://127.0.0.1:19000 -cache cache -lang zh-CN -db data/portald.db \
+cd ../3zy-diskless         && ./bin/disklessd.exe -addr :9105 -portal http://127.0.0.1:19001 -data data
+cd ../3zy-server/portal    && ./bin/portald.exe -addr :19001 -idc http://127.0.0.1:19000 -cache cache -lang zh-CN -db data/portald.db \
     -server-id server-01 -server-secret netbar-secret
-cd ../portal            && npm start              # Electron server dashboard: topology / machines / layer3 / service status
+cd ../3zy-server/portal    && npm start              # Electron server dashboard: topology / machines / layer3 / service status
 ```
 
 For multiple stores/nodes, start another `layer3d`, change `-server-id`, `-addr`, `-data`, and `-db`, and point them at each other with `-peers http://其它节点:19220`; a node fetches game chunks from its peer first and falls back to IDC on failure.
 
-**Server dashboard (Electron, optional)**: in `3zy-server/portal/`, run `npm install --save-dev electron@45.6.1` once, then `npm start`. It aggregates the connection topology (IDC / diskless / customer-machine guardian / 6 modules, green for online and red for offline, with latency on the edges), the client machine list (seat / IP / online / heartbeat), game distribution progress (layer3d P2P, chunk source IDC/P2P, progress bars), client groups, and a table of all service statuses. The topology view also shows game update status and a big-screen mode that summarizes all five views. Data sources: portald `/api/connections` + clientmgrd `/api/machines` + layer3d `/health`, refreshed every 2 seconds, with five views switched by tabs at the top; `--snapshot x.png` takes a screenshot for verification and `--debug` opens DevTools. The system tray shows overall status on demand.
+**Server dashboard (Electron, optional)**: in `3zy-server/portal/`, run `npm install --save-dev electron@45.6.1` once, then `npm start`. It aggregates the connection topology (IDC / diskless / cashier / game update / clients all linked to the portal center; each endpoint has its own theme-matched color with a status LED, gradient links with animated flow and latency; clients show up to 3 machines individually, or the first two + `…` + last when more than 3), the client machine list (seat / IP / online / heartbeat), game distribution progress (layer3d P2P, chunk source 3zy-IDC/P2P, progress bars), client groups, and a table of all service statuses. The topology view also shows game update status and a big-screen mode that summarizes all five views. Data sources: portald `/api/connections` + clientmgrd `/api/machines` + layer3d `/health`, refreshed every 2 seconds, with five views switched by tabs at the top; the top-right titlebar has a theme switcher (light default / eye-care / dark, persisted locally), `--snapshot x.png` takes a screenshot for verification and `--debug` opens DevTools. The system tray shows overall status on demand.
 
 All server programs and IDC store data in **SQLite** by default (`-db` sets the path; tables and demo data are created automatically on first start and survive restarts); passing `-dsn` (or IDC's `NETBAR_MYSQL_DSN`) switches seamlessly to **MySQL** (production mode). When an upgrade adds fields, the program automatically runs `ALTER TABLE ADD COLUMN`, so old databases do not need to be rebuilt.
 
 portald acts as the business orchestration hub:
-- checkin → query shopd for the member balance (members open the session using their balance; non-members use the default 28.5 yuan) → create a billingd session;
+- checkin → query billingd for the member balance (members open the session using their balance; non-members use the default balance) → create a billingd session;
 - checkout → settle with billingd → deduct the member balance by the actual charges;
-- order → forward to shopd to create an order; heartbeat-type requests → clientmgrd (the seat automatically comes online);
+- heartbeat-type requests → clientmgrd (the seat automatically comes online);
 - billing alerts (balance < 5 yuan or < 5 minutes remaining) → converted to `billing_alert` commands and delivered to the seat;
-- after syncing IDC → batch-push `kind=game` resources to the gamed game library.
 
 ## 4.1 Cashier Console (`cashierd`, :19300)
 
@@ -223,7 +222,9 @@ cd 3zy-cashier
 #   portald ... -cashier-secret "same-as-portald-cashier-secret"
 ```
 
-Open `http://127.0.0.1:19300/` for the console (verification → card issuance → top-up → check-in/out → switch → product sale → state). It only calls `portald` `/api/cashier/*` proxies and never connects to a business database. Its local SQLite stores only cashier operation logs — ID numbers and payment details stay on the server side (auditd masks the ID before storage).
+Open `http://127.0.0.1:19300/` for the console (verification → card issuance → top-up → check-in/out → switch → call-staff inbox → per-seat billing lookup → remote lock/unlock → state). It only calls `portald` proxies and never connects to a business database. Its local SQLite stores only cashier operation logs — ID numbers stay on the server side (billingd masks the ID before storage).
+
+Counter features mirroring the client UI: `GET /api/calls` lists customer call-staff events (from portald-persisted `call` events, newest 50), `POST /api/remote-command` queues `lock`/`unlock` for a seat (portald command queue → guardiand executes, same path as the client idle lock), and `GET /api/billing?machine_id=` proxies the live billing session (balance / remaining seconds / account).
 
 Billing rate rules can be configured directly:
 
@@ -233,11 +234,11 @@ curl -X POST http://127.0.0.1:9101/api/pricing-rules -H 'Content-Type: applicati
 # scopes: time (match "HH:MM-HH:MM", wraps midnight), member (tier), room (e.g. private)
 ```
 
-The chosen rate is locked into the session at check-in (and on machine switch); checkout and switch use transactions with row locks on MySQL. Member top-ups call `billingd /api/session/renew` with the shop transaction ID, so an active session is extended once per recharge.
+The chosen rate is locked into the session at check-in (and on machine switch); checkout and switch use transactions with row locks on MySQL. Member top-ups call `billingd /api/session/renew` with the billing recharge reference, so an active session is extended once per recharge.
 
 ## 5. Licensing / Operations Reports / Remote O&M (Built into IDC)
 
-IDC has a single main program, `idcd`; the former Licensing Service / Operations Reports / Remote O&M modules have been merged into it (the old `idc/` directory was removed, and the program moved to the root `IDC/`).
+IDC has a single main program, `idcd`; the former Licensing Service / Operations Reports / Remote O&M modules have been merged into it (the old `idc/` directory was removed, and the program moved to the root `3zy-IDC/`).
 
 **Licensing**: issue a store license from the admin console's "License Management" tab (or via curl), and portald validates it automatically:
 
@@ -246,7 +247,7 @@ TOKEN=$(curl -s -H 'Content-Type: application/json' -d '{"username":"admin","pas
   http://127.0.0.1:19000/api/login | python -c "import json,sys;print(json.load(sys.stdin)['token'])")
 # Issue: server_id corresponds to portald's -server-id
 curl -s -H "X-Admin-Token: $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"server_id":"server-01","store_name":"云海网咖","seats":100,"modules":["billing","shop","game"],"valid_until":"2027-12-31","grace_days":7}' \
+  -d '{"server_id":"server-01","store_name":"云海网咖","seats":100,"modules":["billing","clientmgr","layer3"],"valid_until":"2027-12-31","grace_days":7}' \
   http://127.0.0.1:19000/api/licenses
 # portald validates at startup and every 30 minutes; check the result locally:
 curl -s http://127.0.0.1:19001/api/license
@@ -254,7 +255,7 @@ curl -s http://127.0.0.1:19001/api/license
 
 Rules: reject if there is no license, it is disabled, the fingerprint does not match, or it is not yet effective; after expiry, allow access within `grace_days` with a renewal prompt; reject once the grace period is exceeded.
 
-**Operations reports**: billingd/shopd provide `GET /api/stats/daily?date=YYYY-MM-DD`; portald aggregates and reports via `POST /api/server/stats` every 6 hours (no report if a whole day has no data; idempotent overwrite for the same day). HQ query and export:
+**Operations reports**: billingd provides `GET /api/stats/daily?date=YYYY-MM-DD`; portald aggregates and reports via `POST /api/server/stats` every 6 hours (no report if a whole day has no data; idempotent overwrite for the same day). HQ query and export:
 
 ```bash
 curl -s -H "X-Admin-Token: $TOKEN" "http://127.0.0.1:19000/api/reports/summary?from=2026-12-01&to=2026-12-07"
@@ -274,12 +275,11 @@ All three admin tabs — License Management / Operations Reports / Remote O&M �
 
 ```bash
 # 1. Start each program once with the target DSN to auto-create its tables in MySQL (one DB per module)
-cd 3zy-server/shop && ./bin/shopd.exe -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_shop?charset=utf8mb4&parseTime=true"
 
 # 2. Migrate the SQLite data with the migration tool
 cd 3zy-server/common
-go run ./cmd/dbmigrate -from ../shop/data/shopd.db \
-  -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_shop?charset=utf8mb4&parseTime=true"
+go run ./cmd/dbmigrate -from ../billing/data/billingd.db \
+  -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true"
 # Optional: -tables limits tables, -truncate clears target tables first, -dry-run only counts without writing
 
 # 3. In production, just pass -dsn to each program
@@ -287,7 +287,7 @@ go run ./cmd/dbmigrate -from ../shop/data/shopd.db \
 
 Always back up the target MySQL database before migration, and manually verify row counts and key fields (member balances, order amounts) afterwards.
 
-`portald` connects to each module in parallel at startup (2-second timeout); if a single module is unavailable it is simply marked `offline` and bootstrap is unaffected. The diskless `disklessd` is a C++ program that calls `portald`'s `POST /api/diskless/auth?machine_id=A01` in reverse to validate licensing; it does not listen on port 9105, so showing `offline` in the status table is normal.
+`portald` connects to each module in parallel at startup (2-second timeout); if a single module is unavailable it is simply marked `offline` and bootstrap is unaffected. The diskless `disklessd` (Go 版 `3zy-diskless`，独立部署在无盘服务器) listens on `:9105`, and calls `portald`'s `POST /api/diskless/auth?machine_id=A01` in reverse before mounting a session to validate seat authorization; every endpoint address can be overridden with `NETBAR_<module>_URL` (e.g. `NETBAR_DISKLESSD_URL=http://<无盘机>:9105`) for multi-machine deployment.
 
 Verification:
 
@@ -366,7 +366,6 @@ curl -H "X-NetBar-Token: $TOKEN" http://127.0.0.1:19100/api/queue
 
 - The IDC frontend build output (HTML/JS/CSS) is served correctly by the Go backend; in file fallback mode, upload, manifest, and delete APIs work.
 - With all 6 backend modules running, `portald`'s `api/modules` shows 6 `online`, and bootstrap aggregates the balance, products, machine list, game versions, gateway/NVR status, and audit status.
-- After stopping `shopd`, only the product list degrades to empty; other modules and OEM/menu data are unaffected.
 - The reverse diskless authorization call returns `authorized: true`.
 - Customer-machine guardian service: tokenless requests return 401; bootstrap passes through OEM/game menu; login creates a session, and heartbeats and attendant/order requests are queued; whitelisted games **actually launch and report their PID**, multiple instances are blocked while running, and non-whitelisted games return 404; `game_launch`/`game_exit` (including exit code) events reach portald; command delivery and acknowledgments work.
 - Guardian persistence and recovery: `-data` persists sessions and the queue to disk; after a restart it restores `active` sessions and reports `session_restored`; when `portald` is stopped, backlogged events are written to disk and automatically re-reported after restart, clearing the queue.
@@ -404,10 +403,10 @@ The original implementation marked a command `sent` as soon as it was fetched; i
 
 ### Cashier, rate rules and code APIs (verified in this round)
 
-`bash scripts/e2e.sh` starts IDC + 8 server programs + guardian + cashier and runs 24 checks, all passing: 11 health endpoints; real-name verification → one-time token → card issuance → VIP rate locked at 2 CNY/hour → check-in → portald balance proxy → idempotent renewal → machine switch E01→E02 → checkout; bulk import / lookup / audit of resource code `WEB-E2E01`; module status, command stats, bootstrap, guardian health and cashier page.
+`bash scripts/e2e.sh` starts IDC + server programs + guardian + cashier and runs the full check suite (60 checks), all passing: health endpoints; real-name verification → one-time token → card issuance → VIP rate locked → check-in → portald balance proxy → cashier billing lookup → idempotent renewal → machine switch → checkout; bulk import / lookup / audit of resource code `WEB-E2E01`; module status, command stats, bootstrap, guardian health and cashier page; call-staff event → `call_staff` command → cashier call inbox → call ack (handled status reflected in the list); remote-command validation; patchd apply-result reporting; and the cashier P0/P1 flow — open shift with opening cash (duplicate open rejected) → verified card issue → top-up with bonus and ledger → fast-rate session → checkout with cash + discount 0.5 + credit 1 → order filter by kind/machine/shift → credit settlement via WeChat → partial then full order refund → recharge refund deducting the member wallet → deposit collected at check-in with auto-refund on checkout → partial/full deposit refund → shift close with zero cash difference and summary checks → shift history → daily report. (2026-12-21 simplification: shop/ops/audit/game modules were removed, so the corresponding checks were retired; real-name records now land in billingd.)
 
 Two legacy-database defects were found and fixed during the run: IDC's `CREATE INDEX ... (code)` ran before the old schema was upgraded, and the code generator used modulo 32 against a 31-character alphabet (panic while backfilling legacy rows). Both have regression tests.
 
 ## 7. Gap vs. the Target Architecture
 
-Business modules currently return demo data and still need real MySQL and business logic; internals of 3zy-server (IDC, portald, the six modules, layer3, diskless authorization, customer-machine guardian/patcher) uniformly use HTTP/JSON, so every API can be tested with curl and connection status is available at `/status`. Still to be added: authentication, WebSocket push, chunk-level incremental updates, download rate limiting, and the diskless C++ PXE/iSCSI implementation (no g++ locally, so it has not been compiled or verified). See the TODOs in each directory's README.
+Business modules currently return demo data and still need real MySQL and business logic; internals (3zy-IDC, portald, the six modules, layer3, diskless authorization, customer-machine guardian/patcher) uniformly use HTTP/JSON, so every API can be tested with curl and connection status is available at `/status`. Still to be added: authentication, WebSocket push, chunk-level incremental updates, download rate limiting. Diskless now has a real Go implementation (`3zy-diskless`: base-image sharing + differential write-back + instant restore over HTTP chunk protocol); PXE/iPXE boot and block-device drivers (iSCSI target / WDK virtual disk) remain client-side work. See the TODOs in each directory's README.

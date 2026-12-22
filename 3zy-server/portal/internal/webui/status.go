@@ -22,16 +22,32 @@ func StatusPage() string {
   .card .value { font-size:26px; font-weight:700; margin-top:4px; }
   .green { color:#22c55e; } .red { color:#ef4444; } .blue { color:#3b82f6; }
   .wrap { padding:0 24px 24px; }
-  .panel { background:#111b2e; border:1px solid #1e293b; border-radius:10px; padding:16px; }
-  svg { width:100%; height:auto; }
+  .panel { background:#111b2e; border:1px solid #1e293b; border-radius:10px; padding:16px; position:relative; overflow:hidden; }
+  .panel::before { content:""; position:absolute; inset:0; pointer-events:none;
+    background-image:linear-gradient(rgba(96,165,250,.045) 1px, transparent 1px),
+                     linear-gradient(90deg, rgba(96,165,250,.045) 1px, transparent 1px);
+    background-size:26px 26px; }
+  svg { width:100%; height:auto; display:block; }
   .edge { stroke:#334155; stroke-width:2; fill:none; }
-  .edge.online { stroke:#22c55e; } .edge.offline { stroke:#ef4444; stroke-dasharray:5 4; }
+  .edge.online { stroke:#22c55e; filter:drop-shadow(0 0 3px rgba(34,197,94,.55)); }
+  .edge.offline { stroke:#ef4444; stroke-dasharray:5 4; }
+  .edge.idle { stroke:#475569; stroke-dasharray:2 5; }
+  .edge.dashed { stroke-dasharray:6 5; }
+  .edge-label { font-size:10px; fill:#64748b; text-anchor:middle; }
   .node rect { fill:#1e293b; stroke:#475569; stroke-width:1.5; rx:8; }
-  .node.online rect { fill:#052e2b; stroke:#22c55e; }
+  .node.online rect { fill:#052e2b; stroke:#22c55e; filter:drop-shadow(0 0 5px rgba(34,197,94,.35)); }
   .node.offline rect { fill:#3b1518; stroke:#ef4444; }
-  .node.center rect { fill:#1e3a8a; stroke:#60a5fa; stroke-width:2.5; }
+  .node.center rect { fill:#12224a; stroke:#60a5fa; stroke-width:2.5; filter:drop-shadow(0 0 8px rgba(96,165,250,.35)); }
   .node text { fill:#e2e8f0; font-size:13px; text-anchor:middle; dominant-baseline:middle; }
   .node .meta { font-size:10px; fill:#94a3b8; }
+  .node .chip rect { fill:#0f1a30; stroke:#334155; stroke-width:1; rx:6; }
+  .node.online .chip rect { stroke:#14532d; }
+  .node .chip text { font-size:11px; fill:#cbd5e1; }
+  .node .chip .meta { font-size:9px; fill:#64748b; }
+  .chip .dot { fill:#64748b; }
+  .chip .dot.online { fill:#22c55e; } .chip .dot.offline { fill:#ef4444; }
+  .count-num { font-size:18px; font-weight:700; fill:#475569; }
+  .node.online .count-num { fill:#4ade80; }
   table { width:100%; border-collapse:collapse; font-size:13px; margin-top:16px; }
   th,td { text-align:left; padding:9px 10px; border-bottom:1px solid #1e293b; white-space:nowrap; }
   th { color:#94a3b8; font-weight:500; }
@@ -43,7 +59,7 @@ func StatusPage() string {
 </head>
 <body>
 <header>
-  <h1>portald 连接状态</h1>
+  <h1>portald 连接状态　<button type="button" id="qrOpen" style="font-family:inherit;font-size:13px;color:#60a5fa;background:transparent;border:1px solid #334155;border-radius:8px;padding:5px 10px;vertical-align:middle;cursor:pointer">▦ 扫码登录</button></h1>
   <div class="sub">3zy-server内部统一 HTTP/JSON · 自动刷新 5 秒 · <span id="ts">--</span></div>
 </header>
 <div class="cards">
@@ -54,30 +70,32 @@ func StatusPage() string {
 </div>
 <div class="wrap">
 <div class="panel">
-<svg viewBox="0 0 920 430" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 1080 660" xmlns="http://www.w3.org/2000/svg">
   <defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#64748b"/></marker></defs>
-  <path class="edge" data-edge="idc" d="M170 70 L355 190" marker-end="url(#arrow)"/>
-  <path class="edge" data-edge="billingd" d="M505 190 L705 45" marker-end="url(#arrow)"/>
-  <path class="edge" data-edge="shopd" d="M505 195 L705 100" marker-end="url(#arrow)"/>
-  <path class="edge" data-edge="clientmgrd" d="M505 200 L705 155" marker-end="url(#arrow)"/>
-  <path class="edge" data-edge="gamed" d="M505 205 L705 210" marker-end="url(#arrow)"/>
-  <path class="edge" data-edge="opsd" d="M505 210 L705 265" marker-end="url(#arrow)"/>
-  <path class="edge" data-edge="auditd" d="M505 215 L705 320" marker-end="url(#arrow)"/>
-  <path class="edge" data-edge="disklessd" d="M170 140 L355 205" marker-end="url(#arrow)"/>
-  <path class="edge" data-edge="guardiand" d="M170 265 L355 225" marker-end="url(#arrow)"/>
-  <path class="edge" d="M100 310 L100 350" marker-end="url(#arrow)"/>
 
-  <g class="node" data-node="idc" transform="translate(100,70)"><rect x="-70" y="-19" width="140" height="38"/><text y="0">IDC</text><text class="meta" y="30">上游 · HTTP</text></g>
-  <g class="node" data-node="disklessd" transform="translate(100,140)"><rect x="-70" y="-19" width="140" height="38"/><text y="0">disklessd</text><text class="meta" y="30">C++ · 反向调用</text></g>
-  <g class="node" data-node="guardiand" transform="translate(100,265)"><rect x="-70" y="-19" width="140" height="38"/><text y="0">guardiand</text><text class="meta" y="30">顾客机 · 入站</text></g>
-  <g class="node" transform="translate(100,360)"><rect x="-70" y="-19" width="140" height="38"/><text y="0">Godot 界面</text><text class="meta" y="30">本机 19100</text></g>
-  <g class="node center" transform="translate(430,205)"><rect x="-75" y="-26" width="150" height="52"/><text y="-4">portald</text><text class="meta" y="15">portal :19001</text></g>
-  <g class="node" data-node="billingd" transform="translate(770,45)"><rect x="-65" y="-17" width="130" height="34"/><text y="0">billingd</text></g>
-  <g class="node" data-node="shopd" transform="translate(770,100)"><rect x="-65" y="-17" width="130" height="34"/><text y="0">shopd</text></g>
-  <g class="node" data-node="clientmgrd" transform="translate(770,155)"><rect x="-65" y="-17" width="130" height="34"/><text y="0">clientmgrd</text></g>
-  <g class="node" data-node="gamed" transform="translate(770,210)"><rect x="-65" y="-17" width="130" height="34"/><text y="0">gamed</text></g>
-  <g class="node" data-node="opsd" transform="translate(770,265)"><rect x="-65" y="-17" width="130" height="34"/><text y="0">opsd</text></g>
-  <g class="node" data-node="auditd" transform="translate(770,320)"><rect x="-65" y="-17" width="130" height="34"/><text y="0">auditd</text></g>
+  <!-- 上下结构：上=数据中心；中=无盘服务 | 门户中心 | 收银台 | 游戏更新；下=客户端 -->
+  <path class="edge" data-edge="idc" d="M480 97 L480 238" marker-end="url(#arrow)"/>
+  <path class="edge" data-edge="disklessd" d="M195 300 L348 300" marker-end="url(#arrow)"/>
+  <path class="edge" data-edge="cashierd" d="M760 300 L612 300" marker-end="url(#arrow)"/>
+  <path class="edge dashed" data-edge="layer3d" d="M920 278 L548 100" marker-end="url(#arrow)"/>
+  <path class="edge idle" data-edge="client" d="M480 362 L480 503" marker-end="url(#arrow)"/>
+  <text class="edge-label" x="500" y="175">同步 / 探测</text>
+  <text class="edge-label" x="770" y="180">更新源下载</text>
+
+  <g class="node" data-node="idc" transform="translate(480,75)"><rect x="-85" y="-22" width="170" height="44"/><text y="-3">数据中心</text><text class="meta" y="14">IDC · 资源 / 授权</text></g>
+
+  <g class="node" data-node="disklessd" transform="translate(125,300)"><rect x="-70" y="-22" width="140" height="44"/><text y="-3">无盘服务</text><text class="meta" y="14">disklessd · 反向调用</text></g>
+  <g class="node center" data-node="portald" transform="translate(480,300)">
+    <rect x="-130" y="-60" width="260" height="120"/>
+    <text y="-40" style="font-size:15px;font-weight:700">门户中心</text>
+    <text class="meta" y="-22">portald · :19001</text>
+    <g class="chip" data-chip="billingd"><rect x="-118" y="2" width="118" height="44"/><circle class="dot" cx="-106" cy="14" r="4"/><text x="-54" y="16">billingd</text><text class="meta" x="-54" y="34">计费 · 会员 · 实名</text></g>
+    <g class="chip" data-chip="clientmgrd"><rect x="0" y="2" width="118" height="44"/><circle class="dot" cx="12" cy="14" r="4"/><text x="64" y="16">clientmgrd</text><text class="meta" x="64" y="34">客户机 · 指令</text></g>
+  </g>
+  <g class="node" data-node="cashierd" transform="translate(830,300)"><rect x="-70" y="-22" width="140" height="44"/><text y="-3">收银台</text><text class="meta" y="14">cashierd · 入站</text></g>
+  <g class="node" data-node="layer3d" transform="translate(990,300)"><rect x="-70" y="-22" width="140" height="44"/><text y="-3">游戏更新</text><text class="meta" y="14">layer3d · 三层更新</text></g>
+
+  <g class="node" data-node="client" transform="translate(480,550)"><rect x="-120" y="-45" width="240" height="90"/><text y="-25" style="font-size:15px;font-weight:700">客户端</text><text class="meta" y="-6">guardiand + 网咖客户端</text><text y="24"><tspan id="client-count" class="count-num">0</tspan><tspan class="meta"> 台在线</tspan></text></g>
 </svg>
 <div id="direction-note" class="sub" style="margin-top:8px"></div>
 <table>
@@ -86,8 +104,21 @@ func StatusPage() string {
 </table>
 </div>
 </div>
-<footer>状态：绿色在线 / 红色离线 / 灰色为入站或本机连接（不由 portald 主动探测）。disklessd 无监听端口属正常。</footer>
+<footer>状态：绿色在线 / 红色离线 / 蓝色为门户中心 / 灰色虚线为入站或本机连接（不由 portald 主动探测）。billingd 与 clientmgrd 为门户中心内置业务模块。</footer>
+<div id="qrModal" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(3,7,18,.72);align-items:center;justify-content:center;padding:16px">
+  <div style="width:min(500px,100%);background:#111b2e;border:1px solid #1e293b;border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.55)">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #1e293b;font-weight:700;font-size:14px">扫码登录<button id="qrClose" aria-label="关闭" style="border:0;background:transparent;color:#94a3b8;font-size:20px;line-height:1;cursor:pointer">×</button></div>
+    <iframe id="qrFrame" title="扫码登录" style="display:block;width:100%;height:620px;max-height:calc(100vh - 140px);border:0;background:#111b2e"></iframe>
+  </div>
+</div>
 <script>
+var qrModal = document.getElementById('qrModal'), qrFrame = document.getElementById('qrFrame');
+function openQr() { qrFrame.src = '/qrshow?scene=staff_login&embed=1'; qrModal.style.display = 'flex'; }
+function closeQr() { qrModal.style.display = 'none'; qrFrame.src = 'about:blank'; }
+document.getElementById('qrOpen').addEventListener('click', openQr);
+document.getElementById('qrClose').addEventListener('click', closeQr);
+qrModal.addEventListener('click', function(e){ if (e.target === qrModal) closeQr(); });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && qrModal.style.display === 'flex') closeQr(); });
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 function load() {
   fetch('/api/connections').then(function(r){ return r.json(); }).then(function(d) {
@@ -104,10 +135,20 @@ function load() {
       var edge = document.querySelector('[data-edge="' + name + '"]');
       if (node) { node.classList.remove('online','offline'); node.classList.add(e.status); }
       if (edge) { edge.classList.remove('online','offline'); edge.classList.add(e.status); }
+      var chip = document.querySelector('[data-chip="' + name + '"] .dot');
+      if (chip) chip.setAttribute('class', 'dot ' + e.status);
     });
+    // 客户端：守护 + 网咖客户端合并节点，按心跳在线数着色（有客户端在线=绿）。
+    var clients = Number(d.clients_online || 0);
+    document.getElementById('client-count').textContent = clients;
+    var cNode = document.querySelector('[data-node="client"]');
+    var cEdge = document.querySelector('[data-edge="client"]');
+    var cSt = clients > 0 ? 'online' : 'idle';
+    if (cNode) { cNode.classList.remove('online','offline','idle'); cNode.classList.add(cSt); }
+    if (cEdge) { cEdge.classList.remove('online','offline','idle'); cEdge.classList.add(cSt); }
     var inbound = d.endpoints.filter(function(e){ return e.direction.indexOf('inbound') >= 0; }).length;
     document.getElementById('direction-note').textContent =
-      '主动探测 ' + d.summary.total + ' 条（IDC + 6 个 Go 模块 + 无盘探测），其中入站方向 ' + inbound + ' 条；顾客机守护服务与 Godot 为本机入站连接。';
+      '上下结构：数据中心（上游）→ 门户中心（billingd / clientmgrd 为其业务模块）→ 客户端（守护 + 网咖客户端合并，当前 ' + clients + ' 台在线）；平行服务：无盘服务、收银台、游戏更新。主动探测 ' + d.summary.total + ' 条，其中入站方向 ' + inbound + ' 条。';
     var html = d.endpoints.map(function(e) {
       return '<tr><td>' + esc(e.name) + '</td><td>' + esc(e.direction) + '</td><td>' + esc(e.url) + '</td><td>' + esc(e.path) +
         '</td><td><span class="pill ' + e.status + '">' + e.status + '</span></td><td>' + e.latency_ms + ' ms</td><td>' + esc(e.last_ok || '-') +

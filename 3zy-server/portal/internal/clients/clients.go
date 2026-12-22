@@ -18,22 +18,18 @@ import (
 // Each program listens on a local port by default; override with the NETBAR_<module>_URL environment variable.
 var defaults = map[string]string{
 	"billingd":   "http://127.0.0.1:9101",
-	"shopd":      "http://127.0.0.1:9102",
 	"clientmgrd": "http://127.0.0.1:9103",
-	"gamed":      "http://127.0.0.1:9104",
+	"layer3d":    "http://127.0.0.1:19220",
 	"disklessd":  "http://127.0.0.1:9105",
-	"opsd":       "http://127.0.0.1:9106",
-	"auditd":     "http://127.0.0.1:9107",
+	"cashierd":   "http://127.0.0.1:19300",
 }
 
 var probePaths = map[string]string{
 	"billingd":   "/health",
-	"shopd":      "/api/products",
 	"clientmgrd": "/api/machines",
-	"gamed":      "/api/games",
+	"layer3d":    "/health",
 	"disklessd":  "/health",
-	"opsd":       "/api/status",
-	"auditd":     "/api/status",
+	"cashierd":   "/health",
 	"idc":        "/api/manifest",
 }
 
@@ -63,10 +59,11 @@ type Summary struct {
 
 // ConnectionReport is used by /api/connections and the /status page.
 type ConnectionReport struct {
-	GeneratedAt string           `json:"generated_at"`
-	Center      string           `json:"center"`
-	Summary     Summary          `json:"summary"`
-	Endpoints   []EndpointStatus `json:"endpoints"`
+	GeneratedAt   string           `json:"generated_at"`
+	Center        string           `json:"center"`
+	ClientsOnline int              `json:"clients_online"` // 心跳在线的客户机数量（客户端 = 网咖客户端 + 客户机守护）
+	Summary       Summary          `json:"summary"`
+	Endpoints     []EndpointStatus `json:"endpoints"`
 }
 
 // Hub holds all endpoint addresses, a short-timeout client, and cumulative stats.
@@ -99,8 +96,11 @@ func New(idcURL string) *Hub {
 			Direction: "outbound", Status: "unknown",
 		}
 	}
-	// disklessd is a C++ program that calls portald inbound; here we only perform a health probe.
+	// disklessd 独立部署在无盘服务器（Go 版 3zy-diskless），挂载前反向调用
+	// portald 校验机位授权；这里做健康探测以便拓扑展示。
 	h.stats["disklessd"].Direction = "inbound+probe"
+	// cashierd 由收银端入站连接本程序；这里同样做健康探测以便拓扑展示。
+	h.stats["cashierd"].Direction = "inbound+probe"
 	return h
 }
 
@@ -212,7 +212,7 @@ func (h *Hub) Report() ConnectionReport {
 		Center:      "portald",
 		Endpoints:   make([]EndpointStatus, 0, len(h.stats)),
 	}
-	for _, name := range []string{"idc", "billingd", "shopd", "clientmgrd", "gamed", "disklessd", "opsd", "auditd"} {
+	for _, name := range []string{"idc", "billingd", "clientmgrd", "layer3d", "disklessd", "cashierd"} {
 		s, ok := h.stats[name]
 		if !ok {
 			continue
@@ -233,21 +233,17 @@ func (h *Hub) Report() ConnectionReport {
 
 // Snapshot is an aggregated snapshot of each module's data for one bootstrap.
 type Snapshot struct {
-	Billing      map[string]any    `json:"billing"`
-	Products     []map[string]any  `json:"products"`
-	Machines     []map[string]any  `json:"machines"`
-	GameVersions []map[string]any  `json:"game_versions"`
-	Ops          map[string]any    `json:"ops"`
-	Audit        map[string]any    `json:"audit"`
-	Status       map[string]string `json:"status"`
+	Billing  map[string]any    `json:"billing"`
+	Machines []map[string]any  `json:"machines"`
+	Status   map[string]string `json:"status"`
 }
 
 // Snapshot aggregates module data concurrently; one failing module does not affect the rest (marked offline).
 func (h *Hub) Snapshot() Snapshot {
 	s := Snapshot{
-		Billing: map[string]any{}, Products: []map[string]any{},
-		Machines: []map[string]any{}, GameVersions: []map[string]any{},
-		Ops: map[string]any{}, Audit: map[string]any{}, Status: map[string]string{},
+		Billing:  map[string]any{},
+		Machines: []map[string]any{},
+		Status:   map[string]string{},
 	}
 	var wg sync.WaitGroup
 	var mu sync.Mutex
@@ -268,11 +264,8 @@ func (h *Hub) Snapshot() Snapshot {
 		out  any
 	}{
 		{"billingd", "/api/sessions", &s.Billing},
-		{"shopd", "/api/products", &s.Products},
 		{"clientmgrd", "/api/machines", &s.Machines},
-		{"gamed", "/api/games", &s.GameVersions},
-		{"opsd", "/api/status", &s.Ops},
-		{"auditd", "/api/status", &s.Audit},
+		{"layer3d", "/health", nil},
 	}
 	for _, t := range tasks {
 		wg.Add(1)

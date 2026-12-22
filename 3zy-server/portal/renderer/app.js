@@ -14,9 +14,40 @@ const state = {
   gameListQuery: '', gameListPage: 0, gameListShowAll: false, modalHandlers: [], layerMsgTimer: null,
 };
 
-// 拓扑分组端点：用于连接数统计与服务状态列表对齐。
-const UPSTREAM_NAMES = ['idc', 'disklessd', 'guardiand', 'netbarui'];
-const BUSINESS_NAMES = ['billingd', 'shopd', 'clientmgrd', 'gamed', 'opsd', 'auditd', 'layer3d', 'patchd', 'cashierd'];
+// ---------- 主题：默认浅色，支持护眼 / 深色，选择存 localStorage ----------
+const THEME_KEY = 'netbar.dashboard.theme';
+const THEMES = [
+  { id: 'light', name: '浅色', icon: '☀' },
+  { id: 'eye', name: '护眼', icon: '◐' },
+  { id: 'dark', name: '深色', icon: '☾' },
+];
+function themeInfo(id) { return THEMES.find((t) => t.id === id) || THEMES[0]; }
+function loadTheme() {
+  let saved = '';
+  try { saved = localStorage.getItem(THEME_KEY) || ''; } catch (e) { saved = ''; }
+  return themeInfo(saved).id;
+}
+function applyTheme(id, persist) {
+  const theme = themeInfo(id);
+  state.theme = theme.id;
+  document.documentElement.dataset.theme = theme.id;
+  if (persist) { try { localStorage.setItem(THEME_KEY, theme.id); } catch (e) { /* 忽略存储失败 */ } }
+  const btn = $('themeBtn');
+  if (btn) {
+    btn.textContent = theme.icon + ' ' + theme.name;
+    btn.title = '切换主题（当前：' + theme.name + '）';
+  }
+  document.querySelectorAll('.theme-option').forEach((el) => {
+    const active = el.dataset.theme === theme.id;
+    el.classList.toggle('active', active);
+    el.setAttribute('aria-checked', active ? 'true' : 'false');
+  });
+}
+state.theme = loadTheme();
+applyTheme(state.theme);
+
+// 拓扑端点：用于服务状态列表对齐（与 /api/connections 的端点集合一致）。
+const SERVICE_ENDPOINTS = ['idc', 'billingd', 'clientmgrd', 'layer3d', 'disklessd', 'cashierd'];
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function fmtTime(s) { if (!s) return '-'; const d = new Date(s); return isNaN(d.getTime()) ? s : d.toLocaleTimeString('zh-CN', { hour12: false }); }
@@ -39,11 +70,6 @@ function metric(label, value, kind, opts) {
 
 function renderCards(html, cards) { $(html).innerHTML = cards.map((c) => metric(c[0], c[1], c[2], c[3])).join(''); }
 
-// 统计某组端点中“有数据”的连接数（name 出现在 endpoints 中即算一个连接）。
-function groupConnectionCount(names, eps) {
-  return names.filter((n) => n && eps[n]).length;
-}
-
 // ---------- Connection topology ----------
 // 内置 SVG glyph（无外链 / 无 CDN），坐标基于 24x24，描边由 CSS 控制。
 const ICONS = {
@@ -52,11 +78,7 @@ const ICONS = {
   guardiand: '<path d="M12 2l8 3v6c0 5-3.4 8.6-8 11-4.6-2.4-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/>',
   portald: '<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="3" r="1.5"/><circle cx="12" cy="21" r="1.5"/><circle cx="3" cy="12" r="1.5"/><circle cx="21" cy="12" r="1.5"/><path d="M12 4.5v4M12 15.5v4M4.5 12h4M15.5 12h4"/>',
   billingd: '<circle cx="12" cy="12" r="9"/><path d="M8 8h8M8 12h8M12 8v9M9 17h6"/>',
-  shopd: '<path d="M2 4h3l2.6 11h11L21 7H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/>',
   clientmgrd: '<rect x="2" y="3" width="13" height="10" rx="1"/><rect x="9" y="11" width="13" height="10" rx="1"/><path d="M8.5 13.5h3"/>',
-  gamed: '<path d="M7 8h10a4 4 0 0 1 4 4v1a3 3 0 0 1-5.2 2L14 14h-4l-1.8 1A3 3 0 0 1 3 13v-1a4 4 0 0 1 4-4z"/><line x1="7" y1="12" x2="10" y2="12"/><line x1="8.5" y1="10.5" x2="8.5" y2="13.5"/>',
-  opsd: '<path d="M14.5 3.5a5 5 0 0 0-5.8 6.3L3 15.5l3 3 5.7-5.7a5 5 0 0 0 6.3-5.8l-3 3-2.4-.6-.6-2.4z"/>',
-  auditd: '<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v5h4M9 12h6M9 16h6"/>',
   layer3d: '<circle cx="12" cy="4" r="2"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="19" r="2"/><path d="M11 6L5 17M13 6l6 11M6 19h12"/>',
   patchd: '<rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><circle cx="9" cy="9" r="0.9"/><circle cx="12" cy="12" r="0.9"/><circle cx="15" cy="15" r="0.9"/>',
   cashierd: '<rect x="3" y="3" width="18" height="14" rx="2"/><path d="M7 7h10M7 11h6M8 21h8"/>',
@@ -71,107 +93,253 @@ function tName(id, fallback) {
   return v || fallback || id || '';
 }
 
+// 各端节点布局：门户中心居中，数据中心在上、客户端在下；无盘 / 收银台 / 游戏更新环绕门户中心并直接相连。
 function topoNodes() {
   return [
-    { program: 'idc', cx: 130, cy: 160, sw: 172, sh: 50, name: 'idc' },
-    { program: 'disklessd', cx: 130, cy: 270, sw: 172, sh: 50, name: 'disklessd' },
-    { program: 'guardiand', cx: 130, cy: 380, sw: 172, sh: 50, name: 'guardiand' },
-    { program: 'netbarui', cx: 130, cy: 490, sw: 172, sh: 50, name: '' },
-    { program: 'portald', cx: 580, cy: 320, sw: 210, sh: 70, name: 'portald', center: true },
-    { program: 'billingd', cx: 1010, cy: 100, sw: 168, sh: 34, name: 'billingd' },
-    { program: 'shopd', cx: 1010, cy: 146, sw: 168, sh: 34, name: 'shopd' },
-    { program: 'clientmgrd', cx: 1010, cy: 192, sw: 168, sh: 34, name: 'clientmgrd' },
-    { program: 'gamed', cx: 1010, cy: 238, sw: 168, sh: 34, name: 'gamed' },
-    { program: 'opsd', cx: 1010, cy: 284, sw: 168, sh: 34, name: 'opsd' },
-    { program: 'auditd', cx: 1010, cy: 330, sw: 168, sh: 34, name: 'auditd' },
-    { program: 'layer3d', cx: 1010, cy: 376, sw: 168, sh: 34, name: 'layer3d' },
-    { program: 'patchd', cx: 1010, cy: 422, sw: 168, sh: 34, name: 'patchd' },
-    { program: 'cashierd', cx: 1010, cy: 468, sw: 168, sh: 34, name: 'cashierd' },
+    { program: 'idc', cx: 580, cy: 82, sw: 196, sh: 56, name: 'idc', label: '数据中心' },
+    { program: 'disklessd', cx: 168, cy: 296, sw: 176, sh: 52, name: 'disklessd', label: '无盘服务' },
+    { program: 'portald', cx: 580, cy: 296, sw: 292, sh: 132, name: 'portald', center: true, label: '门户中心' },
+    { program: 'cashierd', cx: 962, cy: 196, sw: 176, sh: 52, name: 'cashierd', label: '收银台' },
+    { program: 'layer3d', cx: 962, cy: 402, sw: 176, sh: 52, name: 'layer3d', label: '游戏更新' },
   ];
 }
 
-function computerNode(n, eps) {
-  const ep = n.name && eps[n.name] ? eps[n.name] : null;
-  const st = ep ? (ep.status || '') : '';
-  const cls = n.center ? 'center' : (st || 'none');
-  const label = tName(n.program);
-  const x = n.cx - n.sw / 2;
-  const screenTop = n.cy - n.sh / 2 - 10;
-  const screenBottom = screenTop + n.sh;
-  const gs = n.center ? 1.5 : (n.sh <= 40 ? 0.85 : 1.1);
-  const gx = n.cx - 12 * gs;
-  const gy = screenTop + 3;
-  const glyph = ICONS[n.program] || '';
-  // 右侧业务模块节点：label 放在屏幕内图标右侧同一行，彻底避开下方节点重叠。
-  const inline = !n.center && n.cx > 900;
-  const labelHtml = inline
-    ? '<text class="pc-label inline-label" x="' + (n.cx + 16) + '" y="' + (screenTop + n.sh / 2 + 4) + '" text-anchor="start">' + esc(label) + '</text>'
-    : '<text class="pc-label' + (n.center ? ' center-label' : '') + '" x="' + n.cx + '" y="' + (screenBottom + 26) + '" text-anchor="middle">' + esc(label) + '</text>';
-  // 中心节点加旋转光环（CSS 动画），并给所有节点 title 标注连接数。
-  const halo = n.center
-    ? '<circle class="portald-halo" cx="' + n.cx + '" cy="' + (screenTop + n.sh / 2) + '" r="' + (n.sw / 2 + 14) + '" />' +
-      '<circle class="portald-halo portald-halo-inner" cx="' + n.cx + '" cy="' + (screenTop + n.sh / 2) + '" r="' + (n.sw / 2 + 6) + '" />'
-    : '';
-  const connInfo = ep ? (' · 连接请求 ' + (ep.requests || 0)) : '';
-  return '<g class="topo-node ' + cls + '" data-program="' + esc(n.program) + '">' +
-    '<title>' + esc(label) + (n.name ? ' - ' + esc(st || 'unknown') + connInfo : '') + '</title>' + halo +
-    '<rect class="pc-glow" x="' + (x - 3) + '" y="' + (screenTop - 3) + '" width="' + (n.sw + 6) + '" height="' + (n.sh + 6) + '" rx="9" />' +
-    '<rect class="pc-screen' + (n.center ? ' center-screen' : '') + '" x="' + x + '" y="' + screenTop + '" width="' + n.sw + '" height="' + n.sh + '" rx="6" />' +
-    '<rect class="pc-display" x="' + (x + 5) + '" y="' + (screenTop + 5) + '" width="' + (n.sw - 10) + '" height="' + (n.sh - 10) + '" rx="3" />' +
-    '<g class="topo-glyph" transform="translate(' + gx + ',' + gy + ') scale(' + gs + ')">' + glyph + '</g>' +
-    '<path class="pc-stand" d="M' + (n.cx - 9) + ' ' + screenBottom + ' L' + (n.cx + 9) + ' ' + screenBottom +
-      ' L' + (n.cx + 14) + ' ' + (screenBottom + 10) + ' L' + (n.cx - 14) + ' ' + (screenBottom + 10) + ' Z" />' +
-    '<line class="pc-base" x1="' + (n.cx - 24) + '" y1="' + (screenBottom + 11) + '" x2="' + (n.cx + 24) + '" y2="' + (screenBottom + 11) + '" />' +
-    labelHtml + '</g>';
+function epState(ep) {
+  if (!ep) return 'idle';
+  const st = String(ep.status || '').toLowerCase();
+  if (st === 'online' || st === 'up' || st === 'ok' || st === 'done') return 'ok';
+  if (st === 'degraded' || st === 'warn' || st === 'warning' || st === 'syncing' || st === 'pending') return 'warn';
+  if (st === 'offline' || st === 'down' || st === 'failed' || st === 'error') return 'bad';
+  return 'idle';
 }
 
-function flowLine(x1, y1, x2, y2, name, dashed, eps) {
-  const e = name && eps[name] ? eps[name] : null;
-  const st = e ? (e.status || '') : '';
-  const cls = st || 'none';
-  let out = '<line class="topo-link ' + cls + (dashed ? ' dashed' : '') + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" />';
-  out += '<line class="topo-flow ' + cls + '" x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" />';
-  if (e) out += '<text class="latency" x="' + ((x1 + x2) / 2 - 14) + '" y="' + ((y1 + y2) / 2 - 8) + '">' + esc((e.latency_ms || 0) + 'ms') + '</text>';
+// 文本超长截断并追加省略号（按全角 / 半角估算宽度）。
+function truncateLabel(val, maxWidth, fontSize) {
+  const text = String(val == null ? '' : val);
+  if (!text) return '';
+  const charW = (ch) => (ch.codePointAt(0) < 0x2e80 ? fontSize * 0.58 : fontSize);
+  let total = 0;
+  for (const ch of text) total += charW(ch);
+  if (total <= maxWidth) return text;
+  let acc = charW('…'), out = '';
+  for (const ch of text) {
+    const w = charW(ch);
+    if (acc + w > maxWidth) break;
+    out += ch; acc += w;
+  }
+  return out.replace(/\s+$/, '') + '…';
+}
+
+// 客户端机器：≤3 台全部显示；>3 台显示前两台 + “…” + 最后一台。
+function topoClientItems(machines) {
+  const list = (machines || []).filter(Boolean).slice()
+    .sort((a, b) => String(a.id || '').localeCompare(String(b.id || '')));
+  const total = list.length;
+  const online = list.filter((m) => m && m.status === 'online').length;
+  const item = (m) => ({ kind: 'machine', id: String(m.id == null ? '' : m.id), status: m.status === 'online' ? 'online' : 'offline' });
+  let items;
+  if (!total) items = [{ kind: 'empty' }];
+  else if (total <= 3) items = list.map(item);
+  else items = [item(list[0]), item(list[1]), { kind: 'more', hidden: total - 3 }, item(list[total - 1])];
+  return { items, total, online };
+}
+
+function computerNode(n, eps, uid) {
+  const ep = n.name && eps[n.name] ? eps[n.name] : null;
+  const state = n.center && !ep ? 'ok' : epState(ep);
+  const label = n.label || tName(n.program);
+  const x = n.cx - n.sw / 2;
+  const screenTop = n.cy - n.sh / 2;
+  const screenBottom = screenTop + n.sh;
+  const gs = n.center ? 2 : 1.15;
+  const gx = n.cx - 12 * gs;
+  const gy = screenTop + (n.sh - 24 * gs) / 2;
+  const glyph = ICONS[n.program] || '';
+  const stInfo = ep ? (' · ' + (ep.status || 'unknown') + (ep.latency_ms != null ? ' · ' + ep.latency_ms + 'ms' : '') + ' · 请求 ' + (ep.requests || 0)) : '';
+  const ledX = x + n.sw - 7, ledY = screenTop + 7;
+  const scan = n.center
+    ? '<g clip-path="url(#scanClip-' + uid + ')"><rect class="center-scan" x="' + (x + 10) + '" y="' + (screenTop + 8) + '" width="' + (n.sw - 20) + '" height="3" rx="1.5" /></g>'
+    : '';
+  return '<g class="topo-node ep-' + esc(n.program) + ' st-' + state + (n.center ? ' center' : '') + '" data-program="' + esc(n.program) + '">' +
+    '<title>' + esc(label) + stInfo + '</title>' +
+    '<g class="node-body">' +
+      '<rect class="pc-glow" x="' + (x - 4) + '" y="' + (screenTop - 4) + '" width="' + (n.sw + 8) + '" height="' + (n.sh + 8) + '" rx="10" />' +
+      '<rect class="pc-screen' + (n.center ? ' center-screen' : '') + '" x="' + x + '" y="' + screenTop + '" width="' + n.sw + '" height="' + n.sh + '" rx="7"' +
+        (n.center ? ' style="fill:url(#pcCenter-' + uid + ')"' : '') + ' />' +
+      '<rect class="pc-display" x="' + (x + 6) + '" y="' + (screenTop + 6) + '" width="' + (n.sw - 12) + '" height="' + (n.sh - 12) + '" rx="4" />' +
+      '<g class="topo-glyph" transform="translate(' + gx + ',' + gy + ') scale(' + gs + ')">' + glyph + '</g>' +
+      '<path class="pc-stand" d="M' + (n.cx - 10) + ' ' + screenBottom + ' L' + (n.cx + 10) + ' ' + screenBottom +
+        ' L' + (n.cx + 16) + ' ' + (screenBottom + 9) + ' L' + (n.cx - 16) + ' ' + (screenBottom + 9) + ' Z" />' +
+      '<line class="pc-base" x1="' + (n.cx - 26) + '" y1="' + (screenBottom + 10) + '" x2="' + (n.cx + 26) + '" y2="' + (screenBottom + 10) + '" />' +
+      '<circle class="pc-led-ring" cx="' + ledX + '" cy="' + ledY + '" r="4" />' +
+      '<circle class="pc-led ' + state + '" cx="' + ledX + '" cy="' + ledY + '" r="4" />' +
+      scan +
+      (n.center ? '<rect class="center-label-bg" x="' + (n.cx - 48) + '" y="' + (screenBottom + 8) + '" width="96" height="26" rx="13" />' : '') +
+      '<text class="pc-label' + (n.center ? ' center-label' : '') + '" x="' + n.cx + '" y="' + (screenBottom + 26) + '" text-anchor="middle">' + esc(label) + '</text>' +
+    '</g></g>';
+}
+
+function topoLinkDefs(uid, links) {
+  return links.map((l, i) =>
+    '<linearGradient id="lg-' + uid + '-' + i + '" gradientUnits="userSpaceOnUse" x1="' + l.g.x1 + '" y1="' + l.g.y1 + '" x2="' + l.g.x2 + '" y2="' + l.g.y2 + '">' +
+      '<stop offset="0%" class="stop-' + l.key + '" />' +
+      '<stop offset="100%" class="stop-portald" />' +
+    '</linearGradient>').join('');
+}
+
+function linkMarkup(l, idx, uid) {
+  const grad = 'url(#lg-' + uid + '-' + idx + ')';
+  const st = l.state || 'idle';
+  const dur = l.dur || 3;
+  let out = '<g class="topo-link-group lc-' + l.key + '" data-link="' + esc(l.key) + '">' +
+    (l.title ? '<title>' + esc(l.title) + '</title>' : '') +
+    '<path class="topo-link st-' + st + '" d="' + l.d + '" stroke="' + grad + '" />' +
+    '<path class="topo-flow st-' + st + '" d="' + l.d + '" />';
+  if (st === 'ok' || st === 'warn') {
+    const packets = l.packets || 2;
+    for (let i = 0; i < packets; i++) {
+      const pd = dur * (1 + i * 0.28);
+      const begin = -(((l.delay || 0) + idx * 0.37 + i * dur / packets) % pd);
+      out += '<circle class="topo-pkt st-' + st + '" r="' + (i === 0 ? 3.4 : 2.5) + '">' +
+        '<animateMotion dur="' + pd.toFixed(2) + 's" begin="' + begin.toFixed(2) + 's" repeatCount="indefinite" path="' + l.d + '" /></circle>';
+    }
+  }
+  if (l.ports) {
+    out += '<circle class="topo-port" cx="' + l.ports[0][0] + '" cy="' + l.ports[0][1] + '" r="3.2" />' +
+      '<circle class="topo-port" cx="' + l.ports[1][0] + '" cy="' + l.ports[1][1] + '" r="3.2" />';
+  }
+  out += '</g>';
+  if (l.latency) {
+    out += '<text class="latency" x="' + l.latency[0] + '" y="' + l.latency[1] + '" text-anchor="middle">' + esc(l.latency[2]) + '</text>';
+  }
   return out;
 }
 
-// ---------- Connection topology ----------
-// 拓扑 SVG 内容由页面与大屏共用；compact 模式省略分区标题，只保留连接图。
-function topoSVGContent(snap, compact) {
-  const conns = snap.conns;
-  if (!conns) return '<text x="580" y="270" text-anchor="middle" class="section-title">连接状态不可用：' + esc(snap.conns_err || 'portald 未响应') + '</text>';
-  const eps = {};
-  for (const e of (conns.endpoints || [])) eps[e.name] = e;
-  const upConn = groupConnectionCount(UPSTREAM_NAMES, eps);
-  const bizConn = groupConnectionCount(BUSINESS_NAMES, eps) + (eps.portald ? 1 : 0);
-  const defs =
-    '<defs>' +
-      '<radialGradient id="pcCenter" cx="50%" cy="50%" r="50%">' +
-        '<stop offset="0%" stop-color="#3b82f6" stop-opacity=".9" />' +
-        '<stop offset="65%" stop-color="#1e3a8a" stop-opacity=".85" />' +
-        '<stop offset="100%" stop-color="#0b1120" stop-opacity=".95" />' +
-      '</radialGradient>' +
-      '<filter id="pcGlow" x="-70%" y="-70%" width="240%" height="240%">' +
-        '<feGaussianBlur stdDeviation="2.5" result="b" />' +
-        '<feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>' +
-      '</filter>' +
-    '</defs>';
-  const out = [];
-  const rightNodes = topoNodes().filter((n) => n.cx > 900);
-  out.push(flowLine(216, 152, 475, 300, 'idc', false, eps));
-  out.push(flowLine(216, 262, 475, 310, 'disklessd', false, eps));
-  out.push(flowLine(216, 372, 475, 318, 'guardiand', false, eps));
-  out.push(flowLine(216, 482, 475, 326, '', true, eps));
-  for (const n of rightNodes) out.push(flowLine(685, 316, 926, n.cy - 6, n.name, false, eps));
-  for (const n of topoNodes()) out.push(computerNode(n, eps));
-
-  return defs + (compact ? '' :
-    '<text class="section-title" x="40" y="96">上游 / 客户端 · ' + upConn + ' 个连接</text>' +
-    '<text class="section-title" x="520" y="96">门店中心</text>' +
-    '<text class="section-title" x="930" y="60">业务模块 · ' + bizConn + ' 个连接</text>') + out.join('');
+function clientNodeMarkup(item, cx, cy, sw, sh, idx) {
+  const x = cx - sw / 2, y = cy - sh / 2, bottom = y + sh;
+  if (item.kind === 'empty') {
+    return '<g class="topo-client client-empty ep-client" data-client="empty">' +
+      '<g class="node-body">' +
+        '<rect class="client-screen" x="' + x + '" y="' + y + '" width="' + sw + '" height="' + sh + '" rx="6" />' +
+        '<text class="client-name" x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle">暂无客户机</text>' +
+        '<path class="client-stand" d="M' + (cx - 7) + ' ' + bottom + ' L' + (cx + 7) + ' ' + bottom + ' L' + (cx + 11) + ' ' + (bottom + 7) + ' L' + (cx - 11) + ' ' + (bottom + 7) + ' Z" />' +
+        '<line class="client-base" x1="' + (cx - 18) + '" y1="' + (bottom + 8) + '" x2="' + (cx + 18) + '" y2="' + (bottom + 8) + '" />' +
+      '</g></g>';
+  }
+  if (item.kind === 'more') {
+    return '<g class="topo-client client-more ep-client" data-client="more" data-more="' + esc(item.hidden) + '">' +
+      '<title>还有 ' + esc(item.hidden) + ' 台客户机未显示</title>' +
+      '<g class="node-body">' +
+        '<rect class="more-box" x="' + x + '" y="' + y + '" width="' + sw + '" height="' + sh + '" rx="6" />' +
+        '<text class="client-name more-dots" x="' + cx + '" y="' + (cy + 7) + '" text-anchor="middle">…</text>' +
+      '</g></g>';
+  }
+  const online = item.status === 'online';
+  const name = truncateLabel(item.id, sw - 24, 11.5);
+  return '<g class="topo-client ep-client ' + (online ? 'online' : 'offline') + '" data-machine="' + esc(item.id) + '">' +
+    '<title>' + esc(item.id) + ' · ' + (online ? '在线' : '离线') + '</title>' +
+    '<g class="node-body">' +
+      '<rect class="client-glow" x="' + (x - 3) + '" y="' + (y - 3) + '" width="' + (sw + 6) + '" height="' + (sh + 6) + '" rx="9" />' +
+      '<rect class="client-screen" x="' + x + '" y="' + y + '" width="' + sw + '" height="' + sh + '" rx="6" />' +
+      '<text class="client-name" x="' + cx + '" y="' + (cy + 4) + '" text-anchor="middle">' + esc(name) + '</text>' +
+      '<path class="client-stand" d="M' + (cx - 7) + ' ' + bottom + ' L' + (cx + 7) + ' ' + bottom + ' L' + (cx + 11) + ' ' + (bottom + 7) + ' L' + (cx - 11) + ' ' + (bottom + 7) + ' Z" />' +
+      '<line class="client-base" x1="' + (cx - 18) + '" y1="' + (bottom + 8) + '" x2="' + (cx + 18) + '" y2="' + (bottom + 8) + '" />' +
+      '<circle class="client-led-ring" cx="' + (x + sw - 8) + '" cy="' + (y + 8) + '" r="3" />' +
+      '<circle class="client-led" cx="' + (x + sw - 8) + '" cy="' + (y + 8) + '" r="3" />' +
+    '</g></g>';
 }
 
-function renderTopology(snap) {
+// ---------- Connection topology ----------
+// 拓扑 SVG 内容由页面与大屏共用；uid 避免同时存在两份 SVG 时渐变 / 裁剪 id 冲突。
+function topoSVGContent(snap, compact) {
+  const uid = compact ? 'bs' : 'main';
+  const conns = snap.conns;
+  if (!conns) {
+    return '<text x="580" y="330" text-anchor="middle" class="topo-empty">连接状态不可用：' + esc(snap.conns_err || 'portald 未响应') + '</text>';
+  }
+  const eps = {};
+  for (const e of (conns.endpoints || [])) eps[e.name] = e;
+  const nodes = topoNodes();
+  const byProgram = {};
+  for (const n of nodes) byProgram[n.program] = n;
+  const clientInfo = topoClientItems(snap.machines);
+  const clientsOnline = Number(conns.clients_online != null ? conns.clients_online : clientInfo.online) || 0;
+  const mesh = [
+    {
+      key: 'idc', d: 'M 580 110 L 580 230', state: epState(eps.idc),
+      g: { x1: 580, y1: 110, x2: 580, y2: 230 }, ports: [[580, 110], [580, 230]],
+      dur: 2.8, packets: 2, delay: 0.3,
+      latency: eps.idc && eps.idc.latency_ms != null ? [612, 174, (eps.idc.latency_ms || 0) + 'ms'] : null,
+    },
+    {
+      key: 'diskless', d: 'M 256 296 L 434 296', state: epState(eps.disklessd),
+      g: { x1: 256, y1: 296, x2: 434, y2: 296 }, ports: [[256, 296], [434, 296]],
+      dur: 2.6, packets: 2, delay: 0.8,
+      latency: eps.disklessd && eps.disklessd.latency_ms != null ? [345, 285, (eps.disklessd.latency_ms || 0) + 'ms'] : null,
+    },
+    {
+      key: 'cashier', d: 'M 726 274 C 792 274, 808 196, 874 196', state: epState(eps.cashierd),
+      g: { x1: 726, y1: 274, x2: 874, y2: 196 }, ports: [[726, 274], [874, 196]],
+      dur: 2.4, packets: 2, delay: 0.4,
+      latency: eps.cashierd && eps.cashierd.latency_ms != null ? [800, 223, (eps.cashierd.latency_ms || 0) + 'ms'] : null,
+    },
+    {
+      key: 'layer', d: 'M 726 318 C 792 318, 808 402, 874 402', state: epState(eps.layer3d),
+      g: { x1: 726, y1: 318, x2: 874, y2: 402 }, ports: [[726, 318], [874, 402]],
+      dur: 2.4, packets: 2, delay: 0.6,
+      latency: eps.layer3d && eps.layer3d.latency_ms != null ? [800, 374, (eps.layer3d.latency_ms || 0) + 'ms'] : null,
+    },
+  ];
+  // 客户端多台展示：按机器列表渲染多台小电脑，并分别连到门户中心底部。
+  const row = { y: 552, sw: 112, sh: 42, gap: 26 };
+  const rowTop = row.y - row.sh / 2;
+  const items = clientInfo.items;
+  const totalW = items.length * row.sw + (items.length - 1) * row.gap;
+  const startX = 580 - totalW / 2 + row.sw / 2;
+  const clientSeats = items.map((it, i) => ({ it, cx: startX + i * (row.sw + row.gap), idx: i }));
+  for (const c of clientSeats) {
+    if (c.it.kind === 'empty') continue;
+    const linkState = c.it.kind === 'more' ? 'idle' : (c.it.status === 'online' ? 'ok' : 'bad');
+    mesh.push({
+      key: 'client', d: 'M 580 362 C 580 452, ' + c.cx.toFixed(1) + ' 448, ' + c.cx.toFixed(1) + ' ' + (rowTop - 3),
+      state: linkState, g: { x1: 580, y1: 362, x2: c.cx, y2: rowTop - 3 },
+      dur: 3.0, packets: 1, delay: 0.4 + c.idx * 0.35,
+    });
+  }
+  const centerN = byProgram.portald;
+  const defs = '<defs>' +
+    '<radialGradient id="pcCenter-' + uid + '" cx="50%" cy="45%" r="68%">' +
+      '<stop offset="0%" class="pc-stop-0" stop-opacity=".95" />' +
+      '<stop offset="62%" class="pc-stop-1" stop-opacity=".9" />' +
+      '<stop offset="100%" class="pc-stop-2" stop-opacity=".95" />' +
+    '</radialGradient>' +
+    '<clipPath id="scanClip-' + uid + '"><rect x="' + (centerN.cx - centerN.sw / 2 + 6) + '" y="' + (centerN.cy - centerN.sh / 2 + 6) + '" width="' + (centerN.sw - 12) + '" height="' + (centerN.sh - 12) + '" rx="4" /></clipPath>' +
+    topoLinkDefs(uid, mesh) +
+  '</defs>';
+  const out = [defs];
+  mesh.forEach((l, i) => out.push(linkMarkup(l, i, uid)));
+  for (const n of nodes) out.push(computerNode(n, eps, uid));
+  clientSeats.forEach((c) => out.push(clientNodeMarkup(c.it, c.cx, row.y, row.sw, row.sh, c.idx)));
+  const summary = snap.machines_err
+    ? '客户端 · 数据源异常'
+    : (clientInfo.total
+      ? '客户端 · <tspan class="num">' + clientInfo.online + ' / ' + clientInfo.total + '</tspan> 台在线'
+      : '客户端 · 暂无客户机');
+  out.push('<text class="client-summary" x="580" y="' + (row.y + row.sh / 2 + 48) + '" text-anchor="middle">' + summary + '</text>');
+  return out.join('');
+}
+
+let topoSig = '';
+function topologySignature(snap) {
+  const conns = snap.conns || {};
+  const eps = (conns.endpoints || []).map((e) => [e.name, e.status, e.latency_ms, e.requests, e.failures]);
+  const machines = (snap.machines || []).map((m) => [m && m.id, m && m.status]);
+  return JSON.stringify([state.lang, snap.conns_err || '', conns.clients_online || 0, snap.machines_err || '', eps, machines]);
+}
+function renderTopology(snap, force) {
+  const sig = topologySignature(snap);
+  if (!force && sig === topoSig) return;
+  topoSig = sig;
   $('topoSvg').innerHTML = topoSVGContent(snap, false);
 }
 
@@ -231,7 +399,7 @@ function renderBigScreen() {
   const topoBody = '<div class="bs-kvs">' + bsKV('在线连接', (s.online || 0) + ' / ' + (s.total || 0)) + bsKV('累计请求', s.requests || 0) +
     bsKV('失败请求', s.failures || 0, (s.failures || 0) ? 'bad' : 'good') + bsKV('异常端点', bad.length, bad.length ? 'warn' : 'good') + '</div>' +
     bsBar('连接在线率', connPct) + bsBar('端点健康率', epsPct) +
-    '<svg class="bs-topo-svg" viewBox="0 0 1160 560" preserveAspectRatio="xMidYMid meet">' + topoSVGContent(snap, true) + '</svg>';
+    '<svg class="bs-topo-svg" viewBox="0 0 1160 660" preserveAspectRatio="xMidYMid meet">' + topoSVGContent(snap, true) + '</svg>';
   const clientBody = '<div class="bs-kvs">' + bsKV('在线', online, 'good') + bsKV('离线', machines.length - online, machines.length - online ? 'warn' : 'good') +
     bsKV('总数', machines.length) + bsKV('数据源', snap.machines_err ? '异常' : '正常', snap.machines_err ? 'bad' : 'good') + '</div>' + bsBar('客户机在线率', clientPct);
   const updateBody = '<div class="bs-kvs">' + bsKV('完成', st.done, 'good') + bsKV('进行中', st.active, 'warn') +
@@ -368,8 +536,8 @@ function renderServices(snap) {
   const byName = {};
   for (const e of eps) byName[e.name] = e;
   const rows = eps.slice();
-  for (const n of topoNodes()) {
-    if (n.name && !byName[n.name]) rows.push({ name: n.name, missing: true });
+  for (const name of SERVICE_ENDPOINTS) {
+    if (!byName[name]) rows.push({ name, missing: true });
   }
   if (!rows.length) {
     tbody.innerHTML = '<tr class="empty-row"><td colspan="7">' + esc(snap.conns_err || '暂无服务端点数据') + '</td></tr>';
@@ -1189,11 +1357,41 @@ function bindEvents() {
   $('langBtn').addEventListener('click', toggleLang);
   $('serviceLangBtn').addEventListener('click', toggleLang);
 
+  // 右上角主题切换：点击展开菜单，选择后立即生效并本地保存。
+  const themeMenu = $('themeMenu');
+  const themeBtn = $('themeBtn');
+  const closeThemeMenu = () => {
+    if (!themeMenu || themeMenu.hidden) return;
+    themeMenu.hidden = true;
+    themeBtn.setAttribute('aria-expanded', 'false');
+  };
+  themeBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    themeMenu.hidden = !themeMenu.hidden;
+    themeBtn.setAttribute('aria-expanded', themeMenu.hidden ? 'false' : 'true');
+    if (!themeMenu.hidden) {
+      const active = themeMenu.querySelector('.theme-option.active') || themeMenu.querySelector('.theme-option');
+      if (active) active.focus();
+    }
+  });
+  themeMenu.addEventListener('click', (e) => {
+    const opt = e.target.closest('.theme-option');
+    if (!opt) return;
+    applyTheme(opt.dataset.theme, true);
+    closeThemeMenu();
+    themeBtn.focus();
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.theme-select')) closeThemeMenu();
+  });
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (state.bigScreen) toggleBigScreen(false);
+      if (themeMenu && !themeMenu.hidden) closeThemeMenu();
+      else if (state.bigScreen) toggleBigScreen(false);
       else if (!$('dataModal').hidden) hideModal();
       else if (!$('aboutModal').hidden) $('aboutClose').click();
+      else if (!$('qrModal').hidden) $('qrClose').click();
     }
   });
 
@@ -1248,6 +1446,16 @@ function bindEvents() {
 
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setView(Number(t.dataset.view))));
   $('refreshBtn').addEventListener('click', async () => { const s = await DASH.refresh(); if (s) renderSnapshot(s); });
+  const qrModal = $('qrModal');
+  const qrFrame = $('qrFrame');
+  const closeQr = () => { qrModal.hidden = true; qrFrame.src = 'about:blank'; };
+  $('qrClose').addEventListener('click', closeQr);
+  qrModal.addEventListener('click', (e) => { if (e.target === qrModal) closeQr(); });
+  $('qrBtn').addEventListener('click', () => {
+    const base = (state.cfg && state.cfg.endpoints && state.cfg.endpoints.portald) || 'http://127.0.0.1:19001';
+    qrFrame.src = base.replace(/\/$/, '') + '/qrshow?scene=staff_login&embed=1';
+    qrModal.hidden = false;
+  });
   document.addEventListener('keydown', (e) => {
     if (['1', '2', '3', '4', '5'].includes(e.key)) setView(Number(e.key) - 1);
   });

@@ -1,0 +1,12 @@
+<view class="container">
+  <view class="card">
+    <view class="title">欢迎光临</view>
+    <view class="sub" style="margin-top:12rpx">你是游客，登录后可使用完整服务</view>
+    <view class="btn-primary" style="margin-top:36rpx" bindtap="onLogin">登录 / 绑定手机号</view>
+  </view>
+  <view class="card">
+    <view class="muted" style="line-height:1.8">
+      游客可查看门店公开信息与上网须知，登录后可扫码上机、查余额、充值、续费、点单。
+    </view>
+  </view>
+</view>

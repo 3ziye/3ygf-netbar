@@ -76,6 +76,24 @@ CREATE TABLE IF NOT EXISTS renewals (
   amount     DOUBLE      NOT NULL,
   created_at VARCHAR(40) NOT NULL
 );
+CREATE TABLE IF NOT EXISTS members (
+  account    VARCHAR(128) PRIMARY KEY,
+  name       VARCHAR(128) NOT NULL DEFAULT '',
+  level      VARCHAR(32)  NOT NULL DEFAULT 'normal',
+  balance    DOUBLE       NOT NULL DEFAULT 0,
+  created_at VARCHAR(40)  NOT NULL,
+  updated_at VARCHAR(40)  NOT NULL
+);
+CREATE TABLE IF NOT EXISTS identity_logs (
+  id         VARCHAR(64)  PRIMARY KEY,
+  machine_id VARCHAR(64)  NOT NULL DEFAULT '',
+  account    VARCHAR(128) NOT NULL,
+  real_name  VARCHAR(128) NOT NULL DEFAULT '',
+  id_masked  VARCHAR(32)  NOT NULL DEFAULT '',
+  verified   INTEGER      NOT NULL DEFAULT 1,
+  created_at VARCHAR(40)  NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_identity_machine ON identity_logs(machine_id, created_at);
 `
 
 const defaultRuleID = "rule-standard"
@@ -133,6 +151,10 @@ func Open(sqlitePath, mysqlDSN string) (*Store, error) {
 		return nil, err
 	}
 	if _, err := d.Exec(schema); err != nil {
+		d.Close()
+		return nil, err
+	}
+	if _, err := d.Exec(cashierSchema); err != nil {
 		d.Close()
 		return nil, err
 	}
@@ -320,47 +342,6 @@ func (s *Store) ActiveSessions() ([]map[string]any, error) {
 		})
 	}
 	return out, rows.Err()
-}
-
-// Checkout ends a session and writes the transaction record.
-func (s *Store) Checkout(sessionID string) (*Session, error) {
-	tx, err := s.db.Begin()
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	q := `SELECT ` + sessionColumns + ` FROM sessions WHERE id=?`
-	if s.driver == "mysql" {
-		q += ` FOR UPDATE`
-	}
-	sess, err := scanSession(tx.QueryRow(q, sessionID))
-	if err != nil {
-		return nil, err
-	}
-	if sess == nil {
-		return nil, fmt.Errorf("会话 %s 不存在", sessionID)
-	}
-	if sess.Status != "active" {
-		return nil, fmt.Errorf("会话 %s 状态为 %s，不能重复结算", sessionID, sess.Status)
-	}
-	end := time.Now()
-	s.live(sess, end)
-	sess.Status = "ended"
-	sess.EndAt = end.Format(time.RFC3339)
-	if _, err := tx.Exec(`UPDATE sessions SET status='ended', end_at=?, charged=? WHERE id=? AND status='active'`,
-		sess.EndAt, sess.Charged, sess.ID); err != nil {
-		return nil, err
-	}
-	if _, err := tx.Exec(`INSERT INTO transactions (id, session_id, machine_id, kind, amount, created_at)
-		VALUES(?,?,?,?,?,?)`,
-		fmt.Sprintf("T-%d-%s", end.UnixMilli(), sess.MachineID), sess.ID, sess.MachineID,
-		"checkout", sess.Charged, nowStr()); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return sess, nil
 }
 
 // ListTransactions returns recent transactions, optionally for one machine, up to 100 records.
@@ -771,4 +752,100 @@ func (s *Store) UpsertPricingRule(r pricing.Rule) error {
 func (s *Store) DeletePricingRule(id string) error {
 	_, err := s.db.Exec(`DELETE FROM pricing_rules WHERE id=?`, id)
 	return err
+}
+
+// ---------- Members (member wallet; after shopd was removed, member accounts are consolidated into billing) ----------
+
+func scanMember(row rowScanner) (map[string]any, error) {
+	var account, name, level, createdAt string
+	var balance float64
+	if err := row.Scan(&account, &name, &level, &balance, &createdAt); err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"account": account, "name": name, "level": level, "balance": balance, "created_at": createdAt,
+	}, nil
+}
+
+const memberColumns = `account, name, level, balance, created_at`
+
+// UpsertMember creates or updates a member (opening a card / modifying info).
+func (s *Store) UpsertMember(account, name, level string) (map[string]any, error) {
+	now := nowStr()
+	if level == "" {
+		level = "normal"
+	}
+	var err error
+	if s.driver == "mysql" {
+		_, err = s.db.Exec(`INSERT INTO members (account, name, level, balance, created_at, updated_at)
+			VALUES(?,?,?,?,?,?)
+			ON DUPLICATE KEY UPDATE name=VALUES(name), level=VALUES(level), updated_at=VALUES(updated_at)`,
+			account, name, level, 0, now, now)
+	} else {
+		_, err = s.db.Exec(`INSERT INTO members (account, name, level, balance, created_at, updated_at)
+			VALUES(?,?,?,?,?,?)
+			ON CONFLICT(account) DO UPDATE SET name=excluded.name, level=excluded.level, updated_at=excluded.updated_at`,
+			account, name, level, 0, now, now)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.Member(account)
+}
+
+// Member queries one member.
+func (s *Store) Member(account string) (map[string]any, error) {
+	m, err := scanMember(s.db.QueryRow(`SELECT `+memberColumns+` FROM members WHERE account=?`, account))
+	if err != nil {
+		return nil, fmt.Errorf("member %s does not exist", account)
+	}
+	return m, nil
+}
+
+// ---------- Real-name verification records (after auditd was removed; public-security identity integration goes into billing) ----------
+
+// SaveIdentity archives a real-name verification result (only the masked ID number is stored).
+func (s *Store) SaveIdentity(machineID, account, realName, idMasked string, verified bool) (map[string]any, error) {
+	id := fmt.Sprintf("I-%d", time.Now().UnixNano())
+	v := 0
+	if verified {
+		v = 1
+	}
+	if _, err := s.db.Exec(`INSERT INTO identity_logs (id, machine_id, account, real_name, id_masked, verified, created_at)
+		VALUES(?,?,?,?,?,?,?)`, id, machineID, account, realName, idMasked, v, nowStr()); err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"id": id, "machine_id": machineID, "account": account,
+		"real_name": realName, "id_masked": idMasked, "verified": verified, "created_at": nowStr(),
+	}, nil
+}
+
+// IdentityLogs queries real-name verification records by machine (all records when empty).
+func (s *Store) IdentityLogs(machineID string) ([]map[string]any, error) {
+	q := `SELECT id, machine_id, account, real_name, id_masked, verified, created_at FROM identity_logs`
+	var rows *sql.Rows
+	var err error
+	if machineID == "" {
+		rows, err = s.db.Query(q + ` ORDER BY created_at DESC LIMIT 200`)
+	} else {
+		rows, err = s.db.Query(q+` WHERE machine_id=? ORDER BY created_at DESC LIMIT 200`, machineID)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []map[string]any{}
+	for rows.Next() {
+		var id, mid, account, realName, idMasked, createdAt string
+		var verified int
+		if err := rows.Scan(&id, &mid, &account, &realName, &idMasked, &verified, &createdAt); err != nil {
+			return nil, err
+		}
+		out = append(out, map[string]any{
+			"id": id, "machine_id": mid, "account": account, "real_name": realName,
+			"id_masked": idMasked, "verified": verified == 1, "created_at": createdAt,
+		})
+	}
+	return out, rows.Err()
 }

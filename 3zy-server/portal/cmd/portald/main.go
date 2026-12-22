@@ -1,9 +1,10 @@
 // portald is the sole connection point for client machines, aggregating menus/skins/OEM/languages/updates.
-// Client events are persisted (SQLite/MySQL) and forwarded to billing/clientmgr/audit and other business modules.
+// Client events are persisted (SQLite/MySQL) and forwarded to billing/clientmgr and other business modules.
 package main
 
 import (
 	"bytes"
+	"crypto/subtle"
 	"encoding/json"
 	"flag"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"netbar-common/config"
 	"netbar-common/httpclient"
 	"netbar-common/httpx"
+	"netbar-server/internal/auth"
 	"netbar-server/internal/idcreport"
 	"netbar-server/internal/portal"
 	"netbar-server/internal/store"
@@ -62,9 +64,6 @@ func main() {
 	dsn := flag.String("dsn", "", "MySQL DSN，非空时优先（生产模式）")
 	billingURL := flag.String("billing", "http://127.0.0.1:9101", "billing地址")
 	clientmgrURL := flag.String("clientmgr", "http://127.0.0.1:9103", "clientmgr服务地址")
-	shopURL := flag.String("shop", "http://127.0.0.1:9102", "shop服务地址（会员余额与订单）")
-	opsURL := flag.String("ops", "http://127.0.0.1:9106", "ops服务地址（开台放网/下机断网联动）")
-	auditURL := flag.String("audit", "http://127.0.0.1:9107", "audit服务地址（实名核验上报）")
 	cashierSecret := flag.String("cashier-secret", "", "收银端共享密钥；非空时 /api/cashier/* 要求 X-Cashier-Token")
 	// IDC server login and client status reporting (disabled when the server ID is empty).
 	serverID := flag.String("server-id", "", "本门店服务端编号（向 IDC 登录注册；留空禁用上报）")
@@ -72,6 +71,8 @@ func main() {
 	serverVersion := flag.String("server-version", "1.0.0", "服务端版本号")
 	serverSecret := flag.String("server-secret", "netbar", "服务端登录密钥（与 IDC -server-secrets 对应）")
 	reportInterval := flag.Duration("report-interval", 30*time.Second, "客户机状态上报 IDC 间隔")
+	authMode := flag.String("auth-mode", "compat", "鉴权模式：compat（无令牌放行，兼容旧客户端）| strict（全部要求令牌，见 docs/PORTAL-AUTH.md）")
+	qrBase := flag.String("qr-base", "", "二维码载荷的公网根地址（如 https://idc.example.com）；留空则随请求 Host 生成，适合局域网演示")
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录 portald.json；配置文件只对未在命令行显式给出的参数生效）")
 	flag.Parse()
 	config.Load(*configPath, "portald.json")
@@ -86,13 +87,25 @@ func main() {
 	}
 	defer st.Close()
 
+	// Identity core: tokens, grants, QR tickets. storeID follows the IDC server id
+	// (one portal = one store); in standalone mode it defaults to "local".
+	authStoreID := *serverID
+	if authStoreID == "" {
+		authStoreID = "local"
+	}
+	am := auth.New(st, authStoreID, *authMode)
+	am.SetQRBase(*qrBase)
+	log.Printf("[auth] 鉴权模式=%s，门店=%s，令牌与授权表已就绪，二维码根地址=%q", am.Mode(), authStoreID, *qrBase)
+
 	// Forwarder delivers client events to business modules (best-effort; failures do not affect persistence or report acknowledgment).
-	fw := &forwarder{billing: *billingURL, clientmgr: *clientmgrURL, shop: *shopURL, ops: *opsURL, audit: *auditURL, st: st}
+	fw := &forwarder{billing: *billingURL, clientmgr: *clientmgrURL, st: st}
 
 	// IDC server login + periodic client status reporting (degraded mode: failures do not affect the main flow).
 	reporter := idcreport.New(*idcURL, *serverID, *serverName, *serverVersion, *serverSecret, *clientmgrURL)
+	reporter.SetDispatcher(am) // IDC channel -> portal auth (qr.lookup/approve, mobile.call)
 	if reporter.Enabled() {
 		go reporter.Run(*reportInterval)
+		go reporter.RunChannel() // signed outbound channel for mobile/QR relay
 		// License check + ops heartbeat (component health comes from the module connection hub).
 		go reporter.RunOps(60*time.Second, func() *protocol.OpsHeartbeat {
 			hb := &protocol.OpsHeartbeat{Components: []protocol.ComponentHealth{}}
@@ -109,11 +122,14 @@ func main() {
 			}
 			return hb
 		})
-		// Daily stats: aggregate billing and shop, report every 6 hours (idempotent overwrite for the same day).
+		// Daily stats: aggregate billing, report every 6 hours (idempotent overwrite for the same day).
 		go reporter.RunStats(6*time.Hour, func() *protocol.StoreDailyStats {
-			return collectDailyStats(*billingURL, *shopURL, *clientmgrURL)
+			return collectDailyStats(*billingURL, *clientmgrURL)
 		})
 	}
+
+	// 授权闸门：授权无效时拒绝收银与会员充值（未启用 IDC 上报的单机模式不拦）。
+	licGate := func(h http.HandlerFunc) http.HandlerFunc { return licenseGate(reporter.License, h) }
 
 	// Sync IDC resources once at startup.
 	n, err := p.Sync()
@@ -123,12 +139,6 @@ func main() {
 		log.Printf("首次同步完成，新增/更新 %d 个资源", n)
 	}
 	cacheGamePool(st, p)
-	// Push IDC game resources to the game library (IDC → game library integration).
-	if n, err := p.SyncGamesToLibrary(); err == nil && n > 0 {
-		log.Printf("已向game同步 %d 个游戏条目", n)
-	} else if err != nil {
-		log.Printf("同步游戏库失败（稍后重试）: %v", err)
-	}
 
 	// Background incremental sync every 30 seconds (via layer3 middle layer).
 	go func() {
@@ -142,9 +152,6 @@ func main() {
 				// Refresh the group game pool on every successful sync, even when the
 				// manifest changed without new downloads (resources already cached).
 				cacheGamePool(st, p)
-				if gn, err := p.SyncGamesToLibrary(); err == nil && gn > 0 {
-					log.Printf("已向game同步 %d 个游戏条目", gn)
-				}
 			}
 			// Push billing alerts (low balance / low time) proactively to seats.
 			pushBillingAlerts(fw, st)
@@ -152,6 +159,8 @@ func main() {
 	}()
 
 	mux := http.NewServeMux()
+	// Auth endpoints (login, QR tickets, grants, end provisioning).
+	am.Register(mux)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		stt := p.Status()
 		stt["idc_report"] = reporter.Status()
@@ -392,11 +401,23 @@ func main() {
 	})
 	// Connection topology status: JSON API for testing, HTML page for an at-a-glance view of connections and counts.
 	mux.HandleFunc("GET /api/connections", func(w http.ResponseWriter, r *http.Request) {
-		httpx.WriteJSON(w, 200, p.Connections())
+		rep := p.Connections()
+		rep.ClientsOnline = p.ClientCount()
+		httpx.WriteJSON(w, 200, rep)
 	})
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write([]byte(webui.StatusPage()))
+	})
+	// Phone-side QR confirmation page: the URL embedded in every QR payload.
+	mux.HandleFunc("GET /qrlogin", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(webui.QRLoginPage()))
+	})
+	// On-screen QR display: shared by client UI, cashier, dashboard and console.
+	mux.HandleFunc("GET /qrshow", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(webui.QRShowPage()))
 	})
 	// Diskless program (disklessd) calls this endpoint before boot to verify seat authorization.
 	mux.HandleFunc("POST /api/diskless/auth", func(w http.ResponseWriter, r *http.Request) {
@@ -427,13 +448,9 @@ func main() {
 			httpx.WriteJSON(w, 500, map[string]any{"ok": false, "error": err.Error()})
 			return
 		}
-		// Refresh the group game pool and push IDC resources to the game library.
+		// Refresh the group game pool after sync.
 		cacheGamePool(st, p)
-		games, gerr := p.SyncGamesToLibrary()
-		if gerr != nil {
-			log.Printf("同步游戏库失败: %v", gerr)
-		}
-		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "downloaded": n, "games_synced": games})
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "downloaded": n})
 	})
 
 	// Client daemon reports events: persist + forward to business modules.
@@ -580,16 +597,16 @@ func main() {
 		httpx.WriteJSON(w, resp.StatusCode, out)
 	})
 
-	// Member proxy: cashier registration/recharge and client balance queries reach shop through this program.
+	// Member proxy: cashier registration/recharge and client balance queries reach billing through this program.
 	mux.HandleFunc("GET /api/member", func(w http.ResponseWriter, r *http.Request) {
 		account := r.URL.Query().Get("account")
 		if account == "" {
 			httpx.WriteJSON(w, 400, map[string]any{"error": "account 必填"})
 			return
 		}
-		resp, err := http.Get(*shopURL + "/api/members?account=" + url.QueryEscape(account))
+		resp, err := http.Get(*billingURL + "/api/members?account=" + url.QueryEscape(account))
 		if err != nil {
-			httpx.WriteJSON(w, 502, map[string]any{"error": "shop服务不可用: " + err.Error()})
+			httpx.WriteJSON(w, 502, map[string]any{"error": "billing不可用: " + err.Error()})
 			return
 		}
 		defer resp.Body.Close()
@@ -597,7 +614,7 @@ func main() {
 		_ = json.NewDecoder(resp.Body).Decode(&out)
 		httpx.WriteJSON(w, resp.StatusCode, out)
 	})
-	mux.HandleFunc("POST /api/member/recharge", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("POST /api/member/recharge", licGate(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Account string  `json:"account"`
 			Amount  float64 `json:"amount"`
@@ -608,17 +625,17 @@ func main() {
 			return
 		}
 		body, _ := json.Marshal(map[string]any{"amount": req.Amount, "memo": req.Memo})
-		resp, err := http.Post(fmt.Sprintf("%s/api/members/%s/recharge", *shopURL, url.PathEscape(req.Account)),
+		resp, err := http.Post(fmt.Sprintf("%s/api/members/%s/recharge", *billingURL, url.PathEscape(req.Account)),
 			"application/json", bytes.NewReader(body))
 		if err != nil {
-			httpx.WriteJSON(w, 502, map[string]any{"error": "shop服务不可用: " + err.Error()})
+			httpx.WriteJSON(w, 502, map[string]any{"error": "billing不可用: " + err.Error()})
 			return
 		}
 		defer resp.Body.Close()
 		var out map[string]any
 		_ = json.NewDecoder(resp.Body).Decode(&out)
-		// Renewal: extend an in-progress session by the topped-up amount. The shop
-		// transaction ID makes repeated notifications idempotent in billingd.
+		// Renewal: extend an in-progress session by the topped-up amount. The billing
+		// recharge reference makes repeated notifications idempotent in billingd.
 		if resp.StatusCode == http.StatusOK {
 			m, _ := out["member"].(map[string]any)
 			reference, _ := m["reference"].(string)
@@ -639,13 +656,13 @@ func main() {
 			}
 		}
 		httpx.WriteJSON(w, resp.StatusCode, out)
-	})
+	}))
 
 	// ---------------------------------------------------------------- Cashier proxy
 	// The cashier console never connects to MySQL or individual modules; it talks
 	// only to portald. A shared secret can be required for these endpoints.
 	cashierHTTP := httpclient.NoProxy(5 * time.Second)
-	gate := func(h http.HandlerFunc) http.HandlerFunc { return cashierGate(*cashierSecret, h) }
+	gate := func(h http.HandlerFunc) http.HandlerFunc { return licGate(cashierGate(*cashierSecret, h)) }
 	proxy := func(target string) http.HandlerFunc {
 		return gate(func(w http.ResponseWriter, r *http.Request) { proxyRequest(w, r, target, cashierHTTP) })
 	}
@@ -656,14 +673,12 @@ func main() {
 		body, _ := io.ReadAll(r.Body)
 		r.Body = io.NopCloser(bytes.NewReader(body))
 		proxyRequest(w, r, *billingURL+"/api/checkin", cashierHTTP)
-		// Front-desk check-in also triggers network allow + usage archiving (same orchestration as client events).
 		var req struct {
 			MachineID string `json:"machine_id"`
 			Account   string `json:"account"`
 		}
 		_ = json.Unmarshal(body, &req)
-		fw.network(req.MachineID, "allow")
-		fw.sessionLog(req.MachineID, req.Account, "checkin", 0)
+		fw.markHeartbeat(req.MachineID)
 	}))
 	mux.HandleFunc("POST /api/cashier/checkout", gate(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -674,8 +689,7 @@ func main() {
 			Account   string `json:"account"`
 		}
 		_ = json.Unmarshal(body, &req)
-		fw.network(req.MachineID, "deny")
-		fw.sessionLog(req.MachineID, req.Account, "checkout", 0)
+		fw.markHeartbeat(req.MachineID)
 	}))
 	mux.HandleFunc("POST /api/cashier/switch", gate(func(w http.ResponseWriter, r *http.Request) {
 		id := r.URL.Query().Get("session_id")
@@ -685,34 +699,43 @@ func main() {
 		}
 		proxyRequest(w, r, *billingURL+"/api/sessions/"+url.PathEscape(id)+"/switch", cashierHTTP)
 	}))
-	mux.HandleFunc("POST /api/cashier/member", proxy(*shopURL+"/api/members"))
+	mux.HandleFunc("POST /api/cashier/member", proxy(*billingURL+"/api/members"))
 	mux.HandleFunc("POST /api/cashier/recharge", gate(func(w http.ResponseWriter, r *http.Request) {
 		account := r.URL.Query().Get("account")
 		if account == "" {
 			httpx.WriteJSON(w, 400, map[string]any{"error": "account 必填"})
 			return
 		}
-		proxyRequest(w, r, *shopURL+"/api/members/"+url.PathEscape(account)+"/recharge", cashierHTTP)
+		proxyRequest(w, r, *billingURL+"/api/members/"+url.PathEscape(account)+"/recharge", cashierHTTP)
 	}))
-	mux.HandleFunc("GET /api/cashier/member-transactions", gate(func(w http.ResponseWriter, r *http.Request) {
-		account := r.URL.Query().Get("account")
-		if account == "" {
-			httpx.WriteJSON(w, 400, map[string]any{"error": "account 必填"})
-			return
-		}
-		proxyRequest(w, r, *shopURL+"/api/members/"+url.PathEscape(account)+"/transactions", cashierHTTP)
+	mux.HandleFunc("POST /api/cashier/identity", proxy(*billingURL+"/api/identity"))
+	mux.HandleFunc("GET /api/cashier/identity-logs", proxy(*billingURL+"/api/identity/logs"))
+	// P1 front-desk back office proxies (orders, ledger, deposits, shifts, reports).
+	mux.HandleFunc("GET /api/cashier/orders", proxy(*billingURL+"/api/orders"))
+	mux.HandleFunc("GET /api/cashier/orders/{id}", gate(func(w http.ResponseWriter, r *http.Request) {
+		proxyRequest(w, r, *billingURL+"/api/orders/"+url.PathEscape(r.PathValue("id")), cashierHTTP)
 	}))
-	mux.HandleFunc("POST /api/cashier/identity", proxy(*auditURL+"/api/identity"))
-	mux.HandleFunc("GET /api/cashier/audit-logs", proxy(*auditURL+"/api/logs"))
-	mux.HandleFunc("GET /api/cashier/products", proxy(*shopURL+"/api/products"))
-	mux.HandleFunc("POST /api/cashier/orders", proxy(*shopURL+"/api/orders"))
-	mux.HandleFunc("GET /api/cashier/orders", proxy(*shopURL+"/api/orders"))
-	mux.HandleFunc("POST /api/cashier/orders/{id}/pay", gate(func(w http.ResponseWriter, r *http.Request) {
-		proxyRequest(w, r, *shopURL+"/api/orders/"+url.PathEscape(r.PathValue("id"))+"/pay", cashierHTTP)
+	mux.HandleFunc("POST /api/cashier/orders/{id}/refund", gate(func(w http.ResponseWriter, r *http.Request) {
+		proxyRequest(w, r, *billingURL+"/api/orders/"+url.PathEscape(r.PathValue("id"))+"/refund", cashierHTTP)
 	}))
-	mux.HandleFunc("POST /api/cashier/orders/{id}/deliver", gate(func(w http.ResponseWriter, r *http.Request) {
-		proxyRequest(w, r, *shopURL+"/api/orders/"+url.PathEscape(r.PathValue("id"))+"/deliver", cashierHTTP)
+	mux.HandleFunc("POST /api/cashier/orders/{id}/settle", gate(func(w http.ResponseWriter, r *http.Request) {
+		proxyRequest(w, r, *billingURL+"/api/orders/"+url.PathEscape(r.PathValue("id"))+"/settle", cashierHTTP)
 	}))
+	mux.HandleFunc("GET /api/cashier/members/{account}/ledger", gate(func(w http.ResponseWriter, r *http.Request) {
+		proxyRequest(w, r, *billingURL+"/api/members/"+url.PathEscape(r.PathValue("account"))+"/ledger", cashierHTTP)
+	}))
+	mux.HandleFunc("POST /api/cashier/deposits", proxy(*billingURL+"/api/deposits"))
+	mux.HandleFunc("GET /api/cashier/deposits", proxy(*billingURL+"/api/deposits"))
+	mux.HandleFunc("POST /api/cashier/deposits/{id}/refund", gate(func(w http.ResponseWriter, r *http.Request) {
+		proxyRequest(w, r, *billingURL+"/api/deposits/"+url.PathEscape(r.PathValue("id"))+"/refund", cashierHTTP)
+	}))
+	mux.HandleFunc("POST /api/cashier/shifts/open", proxy(*billingURL+"/api/shifts/open"))
+	mux.HandleFunc("GET /api/cashier/shifts/current", proxy(*billingURL+"/api/shifts/current"))
+	mux.HandleFunc("POST /api/cashier/shifts/{id}/close", gate(func(w http.ResponseWriter, r *http.Request) {
+		proxyRequest(w, r, *billingURL+"/api/shifts/"+url.PathEscape(r.PathValue("id"))+"/close", cashierHTTP)
+	}))
+	mux.HandleFunc("GET /api/cashier/shifts", proxy(*billingURL+"/api/shifts"))
+	mux.HandleFunc("GET /api/cashier/reports/daily", proxy(*billingURL+"/api/reports/daily"))
 
 	mux.HandleFunc("GET /api/files/{id}", func(w http.ResponseWriter, r *http.Request) {
 		data, ok := p.LocalFile(r.PathValue("id"))
@@ -732,9 +755,6 @@ func main() {
 type forwarder struct {
 	billing   string
 	clientmgr string
-	shop      string
-	ops       string
-	audit     string
 	st        *store.Store
 	client    http.Client
 }
@@ -747,14 +767,10 @@ func (f *forwarder) dispatch(eventType string, payload map[string]any) {
 	case "checkin":
 		account, _ := payload["account"].(string)
 		f.checkin(machineID, account)
-		f.network(machineID, "allow")
-		f.sessionLog(machineID, account, "checkin", 0)
 		f.markHeartbeat(machineID)
 	case "checkout":
 		f.checkout(machineID)
 		f.markHeartbeat(machineID)
-	case "order":
-		f.forwardOrder(machineID, payload)
 	case "command_result":
 		f.forwardCommandResult(payload)
 	case "call":
@@ -852,19 +868,17 @@ func (f *forwarder) checkout(machineID string) {
 		log.Printf("转发计费下机失败: %v", err)
 		return
 	}
-	f.network(machineID, "deny")
 	sess, _ := resp["session"].(map[string]any)
 	if sess == nil {
 		return
 	}
 	account, _ := sess["account"].(string)
 	charged, _ := sess["charged"].(float64)
-	f.sessionLog(machineID, account, "checkout", charged)
 	if account == "" || charged <= 0 {
 		return
 	}
 	// Member deduction: log an error on insufficient balance (does not block checkout; reconciliation is authoritative).
-	if _, err := f.postJSON(fmt.Sprintf("%s/api/members/%s/consume", f.shop, account), map[string]any{
+	if _, err := f.postJSON(fmt.Sprintf("%s/api/members/%s/consume", f.billing, account), map[string]any{
 		"amount": charged,
 		"memo":   fmt.Sprintf("机位 %s 上机消费", machineID),
 	}); err != nil {
@@ -872,28 +886,9 @@ func (f *forwarder) checkout(machineID string) {
 	}
 }
 
-// forwardOrder forwards client orders to shop to create the order.
-func (f *forwarder) forwardOrder(machineID string, payload map[string]any) {
-	productID, _ := payload["product_id"].(string)
-	quantity := 1
-	if q, ok := payload["quantity"].(float64); ok && q > 0 {
-		quantity = int(q)
-	}
-	account, _ := payload["account"].(string)
-	if productID == "" {
-		return
-	}
-	if _, err := f.postJSON(f.shop+"/api/orders", map[string]any{
-		"product_id": productID, "machine_id": machineID,
-		"quantity": quantity, "account": account,
-	}); err != nil {
-		log.Printf("转发商品下单失败: %v", err)
-	}
-}
-
 // member queries a member's balance and tier; returns an error if the member does not exist.
 func (f *forwarder) member(account string) (map[string]any, error) {
-	resp, err := f.getJSON(fmt.Sprintf("%s/api/members?account=%s", f.shop, url.QueryEscape(account)))
+	resp, err := f.getJSON(fmt.Sprintf("%s/api/members?account=%s", f.billing, url.QueryEscape(account)))
 	if err != nil {
 		return nil, err
 	}
@@ -920,24 +915,6 @@ func (f *forwarder) markHeartbeat(machineID string) {
 			"machine_id": machineID,
 		}, "客户机心跳")
 	}
-}
-
-// network lets opsd allow/deny a machine's network access on check-in/check-out (production applies the real gateway change).
-func (f *forwarder) network(machineID, action string) {
-	if machineID == "" {
-		return
-	}
-	f.post(f.ops+"/api/network", map[string]any{"machine_id": machineID, "action": action}, "网络联动")
-}
-
-// sessionLog archives a check-in/check-out usage record to auditd for regulatory reporting.
-func (f *forwarder) sessionLog(machineID, account, action string, charged float64) {
-	if machineID == "" {
-		return
-	}
-	f.post(f.audit+"/api/session-log", map[string]any{
-		"machine_id": machineID, "account": account, "action": action, "charged": charged,
-	}, "审计上机记录")
 }
 
 // callStaff turns a customer call event into a workbench command so the network-staff side can see and close the loop.
@@ -996,11 +973,28 @@ func (f *forwarder) getJSON(url string) (map[string]any, error) {
 	return out, nil
 }
 
-// cashierGate enforces the optional shared secret on cashier proxy endpoints.
+// cashierGate enforces the shared secret on cashier proxy endpoints.
+// An empty secret disables the cashier API entirely: an open cashier API lets anyone on the LAN issue cards and top up balances.
 func cashierGate(secret string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if secret != "" && r.Header.Get("X-Cashier-Token") != secret {
+		if secret == "" {
+			httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "收银端未配置共享密钥（portald -cashier-secret），收银接口已停用"})
+			return
+		}
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-Cashier-Token")), []byte(secret)) != 1 {
 			httpx.WriteJSON(w, http.StatusUnauthorized, map[string]any{"error": "收银端令牌无效"})
+			return
+		}
+		next(w, r)
+	}
+}
+
+// licenseGate blocks money-moving endpoints when the store license is invalid.
+// Standalone mode (no -server-id, so no IDC reporting) reports a nil license and is not gated.
+func licenseGate(license func() *protocol.LicenseCheckResult, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if lic := license(); lic != nil && !lic.Allowed {
+			httpx.WriteJSON(w, http.StatusForbidden, map[string]any{"error": "门店授权无效：" + lic.Reason})
 			return
 		}
 		next(w, r)
@@ -1096,9 +1090,9 @@ func anyInt(m map[string]any, key string) int {
 	return 0
 }
 
-// collectDailyStats aggregates today's operational data: billing (billingd) + shop (shopd) + seat count (clientmgr).
+// collectDailyStats aggregates today's operational data: billing (billingd) + seat count (clientmgr).
 // Any unavailable module degrades to 0 without blocking the report.
-func collectDailyStats(billingURL, shopURL, clientmgrURL string) *protocol.StoreDailyStats {
+func collectDailyStats(billingURL, clientmgrURL string) *protocol.StoreDailyStats {
 	date := time.Now().Format("2006-01-02")
 	s := &protocol.StoreDailyStats{Date: date}
 	if m, err := fetchJSONMap(billingURL + "/api/stats/daily?date=" + date); err == nil {
@@ -1107,13 +1101,6 @@ func collectDailyStats(billingURL, shopURL, clientmgrURL string) *protocol.Store
 		s.SeatHours = anyFloat(m, "seat_hours")
 	} else {
 		log.Printf("[stats] 计费日报不可用: %v", err)
-	}
-	if m, err := fetchJSONMap(shopURL + "/api/stats/daily?date=" + date); err == nil {
-		s.ShopRevenue = anyFloat(m, "shop_revenue")
-		s.NewMembers = anyInt(m, "new_members")
-		s.ActiveMembers = anyInt(m, "active_members")
-	} else {
-		log.Printf("[stats] shop日报不可用: %v", err)
 	}
 	if machines, err := statsHTTP.Get(clientmgrURL + "/api/machines"); err == nil {
 		var list []map[string]any

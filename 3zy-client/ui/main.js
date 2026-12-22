@@ -38,6 +38,7 @@ function loadConfig() {
   const pick = (name, def) => (args[name] !== undefined ? args[name] : (fileCfg[name] !== undefined ? fileCfg[name] : def));
   return {
     base: String(pick('base', DEFAULT_BASE)),
+    portal: String(pick('portal', fileCfg.portal || 'http://127.0.0.1:19001')),
     tokenFile: String(pick('token-file', fileCfg['token-file'] || '')),
     logFile: String(pick('log-file', fileCfg['log-file'] || '')),
     width: Number(pick('width', fileCfg.width || 1280)),
@@ -175,6 +176,42 @@ async function apiCall(method, urlPath, body) {
   return r;
 }
 
+// ---------- Portal QR proxy: renderer never talks to the backend directly ----------
+// Used by the full-screen idle lock: create a phone-confirmable ticket and poll its result.
+function portalRequest(method, urlPath, body) {
+  return new Promise((resolve) => {
+    let target;
+    try { target = new URL(urlPath, CFG.portal); } catch (e) { resolve({ ok: false, status: 0, error: 'URL 无效: ' + e.message }); return; }
+    const mod = target.protocol === 'https:' ? https : http;
+    const payload = body === undefined || body === null ? null : Buffer.from(JSON.stringify(body), 'utf8');
+    const req = mod.request({
+      hostname: target.hostname,
+      port: target.port || (target.protocol === 'https:' ? 443 : 80),
+      path: target.pathname + target.search,
+      method: method || 'GET',
+      headers: Object.assign(
+        { 'Content-Type': 'application/json' },
+        payload ? { 'Content-Length': payload.length } : {}
+      ),
+      timeout: 3000,
+      agent: false,
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        let data = {};
+        if (raw) { try { data = JSON.parse(raw); } catch (_) { data = {}; } }
+        resolve({ ok: res.statusCode === 200, status: res.statusCode, data: data });
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('请求超时')));
+    req.on('error', (e) => resolve({ ok: false, status: 0, error: e.message }));
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
 // ---------- System tray: right-click menu shows live balance and remaining time ----------
 
 let tray = null;
@@ -290,6 +327,7 @@ ipcMain.handle('api', async (_e, method, urlPath, body) => apiCall(method, urlPa
 
 ipcMain.handle('config', () => ({
   base: CFG.base,
+  portal: CFG.portal,
   lang: CFG.lang,
   sidebar: CFG.sidebar,
   detail: CFG.detail,
@@ -313,8 +351,27 @@ ipcMain.handle('win', (_e, action) => {
     case 'hide': win.hide(); return { ok: true };
     case 'state': return { ok: true, maximized: win.isMaximized() };
     case 'devtools': win.webContents.toggleDevTools(); return { ok: true };
+    case 'fullscreen': if (!win.isFullScreen()) win.setFullScreen(true); return { ok: true, fullscreen: true };
+    case 'unfullscreen': if (win.isFullScreen()) win.setFullScreen(false); return { ok: true, fullscreen: false };
     default: return { ok: false, error: '未知窗口操作: ' + action };
   }
+});
+
+// QR tickets for the idle lock: create via the public scene, poll for phone approval.
+ipcMain.handle('qr', async (_e, action, payload) => {
+  const p = payload || {};
+  if (action === 'create') {
+    return portalRequest('POST', '/api/auth/qr/console', {
+      scene: p.scene || 'mobile_entry',
+      end_ref: p.end_ref || 'client',
+    });
+  }
+  if (action === 'poll') {
+    const ticket = String(p.ticket || '');
+    if (!/^[A-Za-z0-9_-]+$/.test(ticket)) return { ok: false, error: '票据无效' };
+    return portalRequest('GET', '/api/auth/qr/challenges/' + encodeURIComponent(ticket));
+  }
+  return { ok: false, error: '未知二维码操作: ' + action };
 });
 
 ipcMain.handle('open-external', async (_e, url) => {

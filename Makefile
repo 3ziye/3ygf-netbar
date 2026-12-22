@@ -7,9 +7,11 @@ SERVER_MODULES := 3zy-server/common 3zy-server/portal 3zy-server/billing \
                   3zy-server/audit 3zy-server/ops 3zy-server/layer3
 CLIENT_MODULES := 3zy-client/guardian 3zy-client/ui 3zy-client/patcher
 CASHIER_MODULES := 3zy-cashier
-ALL_MODULES := $(SERVER_MODULES) $(CLIENT_MODULES) $(CASHIER_MODULES) IDC
+SPIDER_MODULES := tools/idcspider
+TOOLS_MODULES := tools/icongen
+ALL_MODULES := $(SERVER_MODULES) $(CLIENT_MODULES) $(CASHIER_MODULES) IDC $(SPIDER_MODULES) $(TOOLS_MODULES)
 
-.PHONY: help sync build build-server build-client build-cashier build-idc test tidy clean
+.PHONY: help sync build build-server build-client build-cashier build-idc build-spider test tidy clean icons icons-preview
 
 help:
 	@echo "Targets:"
@@ -18,6 +20,9 @@ help:
 	@echo "  make build-server  - build server modules only"
 	@echo "  make build-client  - build client modules only"
 	@echo "  make build-idc     - build IDC module"
+	@echo "  make build-spider  - build idcspider module"
+	@echo "  make icons         - regenerate per-app icons (ruby/royal/slate/amber) from tools/icongen"
+	@echo "  make icons-preview - render all color-theme previews to docs/icon-themes/"
 	@echo "  make test          - run go test across all modules"
 	@echo "  make tidy          - go mod tidy in every module"
 	@echo "  make clean         - remove local build/data artifacts"
@@ -25,7 +30,13 @@ help:
 sync:
 	$(GO) work sync
 
-build: $(addprefix build-,server client cashier idc)
+icons:
+	@echo "==> icons (per-app themes)"; (cd tools/icongen && $(GO) run . -sync-apps)
+
+icons-preview:
+	@echo "==> icons-preview"; (cd tools/icongen && $(GO) run . -preview-all -out ../../docs/icon-themes)
+
+build: $(addprefix build-,server client cashier idc spider)
 
 build-server:
 	@for m in $(SERVER_MODULES); do echo "==> $$m"; (cd $$m && $(GO) build ./...) || exit 1; done
@@ -38,6 +49,9 @@ build-cashier:
 
 build-idc:
 	@echo "==> IDC"; (cd IDC && $(GO) build ./...)
+
+build-spider:
+	@echo "==> idcspider"; (cd tools/idcspider && $(GO) build ./...)
 
 test:
 	@for m in $(ALL_MODULES); do echo "==> $$m"; (cd $$m && $(GO) test ./...) || exit 1; done

@@ -21,6 +21,7 @@ npm-debug.log*
 
 # Runtime data and caches (never commit state)
 **/data/
+tools/spider/
 **/cache/
 *.db
 *.db-wal
@@ -41,3 +42,10 @@ boot.tmp.json
 boot2.json
 *.tmp
 *.bak
+
+# Local runtime / tooling artifacts
+.run/
+*.miora
+tools/icongen/icon-themes/
+tools/icongen/icon-themes.html
+3zy-wxapp/project.private.config.json

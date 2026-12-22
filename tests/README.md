@@ -14,8 +14,8 @@ tests/
   <endpoint>/e2e.sh        HTTP e2e checks for one endpoint
 ```
 
-Endpoints: `idcd`, `portald`, `billingd`, `shopd`, `clientmgrd`, `gamed`,
-`opsd`, `auditd`, `layer3d`, `patchd`, `guardiand`, `cashierd`,
+Endpoints: `idcd`, `portald`, `billingd`, `clientmgrd`,
+`layer3d`, `patchd`, `guardiand`, `cashierd`,
 `portal-dashboard`, `netbar-ui`.
 
 All scripts locate the repo root by walking upwards for `go.work`, so they work
@@ -47,6 +47,14 @@ APIs (`GET/POST /api/groups`, `/api/groups/games?query=`,
 `/api/groups/machine?machine_id=A01`), `GET /api/bootstrap?lang=zh-CN&machine_id=A01`
 and `POST /api/diskless/auth` with a `machine_id`. The POST uses a unique group
 name so repeated CI runs do not collide.
+
+`cashierd/e2e.sh` additionally checks the redesigned console page markers, local
+request validation, call-ack persistence (`POST /api/calls/{id}/ack`, restored to
+`pending` afterwards), and the P1 proxies (orders, member ledger, deposits,
+shifts, daily report). Those proxies sit behind portald's store license gate: a
+403 (invalid/missing license) is reported as a single `SKIP` instead of failing;
+`scripts/e2e.sh` issues a license and then exercises the full P0/P1 cashier flow
+(checkout discount/credit/settle/refund, deposits, shift summary, daily report).
 
 `portal-dashboard` and `netbar-ui` are Electron apps without their own HTTP
 port; their e2e checks the backend endpoints they consume (`portald` and
@@ -87,11 +95,7 @@ Defaults (override by exporting any of these before the script):
 | `IDC_URL` | `http://127.0.0.1:19000` | idcd |
 | `PORTALD_URL` | `http://127.0.0.1:19001` | portald / portal-dashboard |
 | `BILLINGD_URL` | `http://127.0.0.1:9101` | billingd |
-| `SHOPD_URL` | `http://127.0.0.1:9102` | shopd |
 | `CLIENTMGRD_URL` | `http://127.0.0.1:9103` | clientmgrd |
-| `GAMED_URL` | `http://127.0.0.1:9104` | gamed |
-| `OPSD_URL` | `http://127.0.0.1:9106` | opsd |
-| `AUDITD_URL` | `http://127.0.0.1:9107` | auditd |
 | `LAYER3D_URL` | `http://127.0.0.1:19220` | layer3d |
 | `PATCHD_URL` | `http://127.0.0.1:9190` | patchd |
 | `GUARDIAND_URL` | `http://127.0.0.1:19100` | guardiand / netbar-ui |

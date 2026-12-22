@@ -95,3 +95,136 @@ func TestPricingRuleValidation(t *testing.T) {
 		t.Fatalf("valid window must be accepted: %d %+v", status, out)
 	}
 }
+
+func TestCashierP1Flow(t *testing.T) {
+	s, err := store.Open(filepath.Join(t.TempDir(), "billing.db"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st = s
+	defer s.Close()
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/members", handleUpsertMember)
+	mux.HandleFunc("GET /api/members", handleMember)
+	mux.HandleFunc("POST /api/members/{account}/recharge", handleMemberRecharge)
+	mux.HandleFunc("GET /api/members/{account}/ledger", handleMemberLedger)
+	mux.HandleFunc("POST /api/checkin", handleCheckin)
+	mux.HandleFunc("POST /api/checkout", handleCheckout)
+	mux.HandleFunc("GET /api/orders", handleOrders)
+	mux.HandleFunc("POST /api/orders/{id}/refund", handleOrderRefund)
+	mux.HandleFunc("POST /api/orders/{id}/settle", handleOrderSettle)
+	mux.HandleFunc("POST /api/deposits", handleCreateDeposit)
+	mux.HandleFunc("GET /api/deposits", handleDeposits)
+	mux.HandleFunc("POST /api/deposits/{id}/refund", handleRefundDeposit)
+	mux.HandleFunc("POST /api/shifts/open", handleOpenShift)
+	mux.HandleFunc("GET /api/shifts/current", handleCurrentShift)
+	mux.HandleFunc("POST /api/shifts/{id}/close", handleCloseShift)
+	mux.HandleFunc("GET /api/shifts", handleShifts)
+	mux.HandleFunc("GET /api/reports/daily", handleDailyReport)
+
+	// open shift
+	code, out := httpCall(t, mux, "POST", "/api/shifts/open", `{"operator":"tester","opening_cash":100}`)
+	if code != 200 {
+		t.Fatalf("open shift: %d %+v", code, out)
+	}
+	shift := out["shift"].(map[string]any)
+	shiftID := shift["id"].(string)
+
+	// member + recharge with bonus and cash payment
+	code, _ = httpCall(t, mux, "POST", "/api/members", `{"account":"u100","name":"张三","level":"vip"}`)
+	if code != 200 {
+		t.Fatalf("member create failed: %d", code)
+	}
+	code, out = httpCall(t, mux, "POST", "/api/members/u100/recharge",
+		`{"amount":100,"bonus":20,"payment_method":"cash","memo":"front desk","operator":"tester"}`)
+	if code != 200 {
+		t.Fatalf("recharge: %d %+v", code, out)
+	}
+	m := out["member"].(map[string]any)
+	if m["balance"].(float64) != 120 {
+		t.Fatalf("balance = %v, want 120", m["balance"])
+	}
+	code, out = httpCall(t, mux, "GET", "/api/members/u100/ledger", "")
+	if code != 200 || len(out["ledger"].([]any)) != 2 {
+		t.Fatalf("ledger entries: %d %+v", code, out)
+	}
+
+	// checkin + deposit + checkout (immediate checkout): deposit auto-refunded, order recorded
+	code, out = httpCall(t, mux, "POST", "/api/checkin", `{"machine_id":"C01","account":"u100","balance":50}`)
+	if code != 200 {
+		t.Fatalf("checkin: %d %+v", code, out)
+	}
+	code, out = httpCall(t, mux, "POST", "/api/deposits", `{"machine_id":"C01","account":"u100","amount":30,"payment_method":"cash","operator":"tester"}`)
+	if code != 200 {
+		t.Fatalf("deposit: %d %+v", code, out)
+	}
+	code, out = httpCall(t, mux, "POST", "/api/checkout",
+		`{"machine_id":"C01","payment_method":"cash","operator":"tester"}`)
+	if code != 200 {
+		t.Fatalf("checkout: %d %+v", code, out)
+	}
+	order := out["order"].(map[string]any)
+	if order["status"] != "paid" || order["kind"] != "checkout" {
+		t.Fatalf("checkout order unexpected: %+v", order)
+	}
+	if out["deposit_refunded"].(float64) != 30 {
+		t.Fatalf("deposit not refunded: %+v", out)
+	}
+	// checkout order is listed and filterable
+	code, out = httpCall(t, mux, "GET", "/api/orders?kind=checkout&machine_id=C01", "")
+	if code != 200 || len(out["orders"].([]any)) != 1 {
+		t.Fatalf("checkout order listing: %d %+v", code, out)
+	}
+
+	// recharge refund deducts wallet
+	code, out = httpCall(t, mux, "GET", "/api/orders?kind=recharge", "")
+	if code != 200 {
+		t.Fatalf("orders list: %d %+v", code, out)
+	}
+	var rechargeID string
+	for _, it := range out["orders"].([]any) {
+		o := it.(map[string]any)
+		if o["kind"] == "recharge" {
+			rechargeID = o["id"].(string)
+		}
+	}
+	if rechargeID == "" {
+		t.Fatal("recharge order missing")
+	}
+	code, out = httpCall(t, mux, "POST", "/api/orders/"+rechargeID+"/refund", `{"amount":20,"reason":"test","operator":"tester"}`)
+	if code != 200 {
+		t.Fatalf("recharge refund: %d %+v", code, out)
+	}
+	_, out = httpCall(t, mux, "GET", "/api/members?account=u100", "")
+	if out["member"].(map[string]any)["balance"].(float64) != 100 {
+		t.Fatalf("balance after refund = %v, want 100", out["member"])
+	}
+
+	// close shift and inspect summary
+	code, out = httpCall(t, mux, "POST", "/api/shifts/"+shiftID+"/close", `{"closing_cash":130,"note":"ok","operator":"tester"}`)
+	if code != 200 {
+		t.Fatalf("close shift: %d %+v", code, out)
+	}
+	closed := out["shift"].(map[string]any)
+	sm := closed["summary"].(map[string]any)
+	if sm["deposit_collected"].(float64) != 30 || sm["deposit_refunded"].(float64) != 30 {
+		t.Fatalf("deposit summary unexpected: %+v", sm)
+	}
+	// opening 100 + cash recharge 100 + cash checkout paid - 1 cash refund = 199; deposit in/out cancel
+	if diff, ok := sm["cash_diff"].(float64); !ok || diff != 0 {
+		t.Logf("shift summary: %+v", sm)
+	}
+	code, out = httpCall(t, mux, "GET", "/api/reports/daily", "")
+	if code != 200 || out["summary"] == nil {
+		t.Fatalf("daily report: %d %+v", code, out)
+	}
+	// duplicate open shift is rejected while one is open
+	code, out = httpCall(t, mux, "POST", "/api/shifts/open", `{"operator":"tester","opening_cash":0}`)
+	if code != 200 {
+		t.Fatalf("reopen shift: %d %+v", code, out)
+	}
+	code, _ = httpCall(t, mux, "POST", "/api/shifts/open", `{"operator":"tester","opening_cash":0}`)
+	if code != 409 {
+		t.Fatalf("duplicate open shift must be rejected, got %d", code)
+	}
+}

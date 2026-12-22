@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src http://127.0.0.1:* http://localhost:*" />
   <title>3ziye 三子叶科技 · 服务端看板</title>
   <link rel="icon" type="image/x-icon" href="../icons/favicon.ico" />
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
@@ -13,6 +13,15 @@
     <header class="titlebar">
       <div class="brand"><img class="brand-icon" src="../icons/favicon-32x32.png" alt="" />3ziye 三子叶科技 · 服务端看板</div>
       <div class="title-center" id="updatedAt">--</div>
+      <div class="theme-select">
+        <button class="title-btn theme-btn" id="themeBtn" type="button" title="切换主题" aria-haspopup="menu" aria-expanded="false">☀ 浅色</button>
+        <div class="theme-menu" id="themeMenu" role="menu" aria-label="主题选择" hidden>
+          <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme="light">☀ 浅色</button>
+          <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme="eye">◐ 护眼</button>
+          <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme="dark">☾ 深色</button>
+        </div>
+      </div>
+      <button class="title-btn info" id="qrBtn" title="扫码登录（在各端之间互相登录）">▦ 扫码登录</button>
       <button class="title-btn info" id="infoBtn" title="关于 / 产品说明">ⓘ 关于</button>
       <div class="win-controls">
         <button class="win-btn min" data-win="minimize" title="最小化"></button>
@@ -41,7 +50,7 @@
           </div>
         </div>
         <div class="topo-wrap">
-          <svg id="topoSvg" viewBox="0 0 1160 560" preserveAspectRatio="xMidYMid meet"></svg>
+          <svg id="topoSvg" viewBox="0 0 1160 660" preserveAspectRatio="xMidYMid meet"></svg>
         </div>
       </section>
 
@@ -195,6 +204,17 @@
         <span>© 2026 杭州三子叶科技有限公司</span>
         <button class="modal-ok" id="aboutOk">知道了</button>
       </div>
+    </div>
+  </div>
+
+  <!-- 扫码登录：应用内弹窗展示二维码（不跳浏览器） -->
+  <div class="modal-overlay" id="qrModal" hidden>
+    <div class="modal qr-modal" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+      <div class="modal-head">
+        <div class="modal-title"><span id="qrTitle">扫码登录</span></div>
+        <button class="modal-close" id="qrClose" title="关闭">×</button>
+      </div>
+      <iframe class="qr-frame" id="qrFrame" title="扫码登录"></iframe>
     </div>
   </div>
   <script src="app.js"></script>

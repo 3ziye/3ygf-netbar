@@ -161,3 +161,44 @@ func TestRechargeAndStateUsePortaldProxy(t *testing.T) {
 		}
 	}
 }
+
+func TestP1ProxiesAndCallAck(t *testing.T) {
+	_, calls, mu := setup(t)
+	h := newMux()
+	status, out := postJSON(t, h, "/api/checkout", `{"machine_id":"A01","payment_method":"cash","discount":2,"credit":1,"memo":"m","operator":"tester"}`)
+	if status != 200 {
+		t.Fatalf("checkout proxy failed: %d %+v", status, out)
+	}
+	mu.Lock()
+	last := (*calls)[len(*calls)-1]
+	mu.Unlock()
+	if last.Path != "/api/cashier/checkout" || last.Token != "test-secret" ||
+		last.Body["payment_method"] != "cash" || last.Body["discount"] != float64(2) || last.Body["credit"] != float64(1) {
+		t.Fatalf("checkout settlement fields not forwarded: %+v", last)
+	}
+	// orders proxy keeps query filters
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/orders?kind=checkout&status=paid", nil))
+	if rr.Code != 200 {
+		t.Fatalf("orders proxy: %d %s", rr.Code, rr.Body.String())
+	}
+	mu.Lock()
+	for _, c := range *calls {
+		if c.Path == "/api/cashier/orders" && c.Query == "kind=checkout&status=paid" {
+			mu.Unlock()
+			goto okOrders
+		}
+	}
+	mu.Unlock()
+	t.Fatalf("orders proxy did not forward filters: %+v", *calls)
+okOrders:
+	// call acknowledgement is persisted locally
+	status, out = postJSON(t, h, "/api/calls/evt-1/ack", `{"status":"handled","operator":"tester"}`)
+	if status != 200 || out["ok"] != true {
+		t.Fatalf("call ack failed: %d %+v", status, out)
+	}
+	acks, err := st.CallAcks()
+	if err != nil || acks["evt-1"]["status"] != "handled" || acks["evt-1"]["operator"] != "tester" {
+		t.Fatalf("call ack not stored: %+v %v", acks, err)
+	}
+}

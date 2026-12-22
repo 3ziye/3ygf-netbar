@@ -1,7 +1,6 @@
 package portal
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -175,7 +174,7 @@ func (p *Portal) rebuild(m *protocol.Manifest) {
 				}
 				i18n[lang] = dict
 			}
-		case protocol.KindSkin, protocol.KindTheme:
+		case protocol.KindSkin:
 			var skin protocol.Skin
 			if json.Unmarshal(data, &skin) == nil {
 				if skin.ID == "" {
@@ -329,7 +328,14 @@ func (p *Portal) buildBoot(lang string) BootResponse {
 			if res.Kind == protocol.KindGame {
 				games = append(games, item)
 			}
-			list = append(list, item)
+			// update_list drives the client's "更新任务" counter, so it must only
+			// contain entries that actually need a local download/update (file
+			// launch). URL/web entries open directly and need no client-side sync;
+			// listing every catalog item here made all web games look like pending
+			// update tasks.
+			if res.LaunchType != protocol.LaunchURL {
+				list = append(list, item)
+			}
 		}
 	}
 	revision := ""
@@ -346,54 +352,31 @@ func (p *Portal) buildBoot(lang string) BootResponse {
 	}
 }
 
-// Modules returns the connection status of each backend program for ops troubleshooting.
+// Modules returns the connection status of each backend program for troubleshooting.
 func (p *Portal) Modules() map[string]string {
 	return p.modules.Snapshot().Status
-}
-
-// SyncGamesToLibrary pushes cached game and common-software resources to the game library
-// (IDC → game library integration). Software packages are registered too, for unified querying and stats.
-// Returns the number of entries pushed.
-func (p *Portal) SyncGamesToLibrary() (int, error) {
-	p.mu.RLock()
-	var items []map[string]any
-	if p.manifest != nil {
-		for _, res := range p.manifest.Resources {
-			if res.Kind != protocol.KindGame && res.Kind != protocol.KindApp {
-				continue
-			}
-			category := res.Category
-			if category == "" {
-				category = "IDC 同步"
-			}
-			items = append(items, map[string]any{
-				"id": res.ID, "code": res.Code, "name": res.Name, "version": res.Version,
-				"hash": res.Hash, "size": res.Size, "category": category,
-			})
-		}
-	}
-	p.mu.RUnlock()
-	if len(items) == 0 {
-		return 0, nil
-	}
-	body, err := json.Marshal(map[string]any{"games": items})
-	if err != nil {
-		return 0, err
-	}
-	// Go through the unified module connection hub (supports NETBAR_GAMED_URL override).
-	var out struct {
-		Synced int `json:"synced"`
-	}
-	err = p.modules.Post("gamed", "/api/games/batch", bytes.NewReader(body), &out)
-	if err != nil {
-		return 0, err
-	}
-	return out.Synced, nil
 }
 
 // Connections actively probes all HTTP connections and returns topology status and count summary.
 func (p *Portal) Connections() clients.ConnectionReport {
 	return p.modules.Probe()
+}
+
+// ClientCount returns the number of customer machines whose heartbeats are online (client = Net cafe client + client machine daemon).
+func (p *Portal) ClientCount() int {
+	var machines []struct {
+		Status string `json:"status"`
+	}
+	if err := p.modules.Call("clientmgrd", "/api/machines", &machines); err != nil {
+		return 0
+	}
+	n := 0
+	for _, m := range machines {
+		if m.Status == "online" {
+			n++
+		}
+	}
+	return n
 }
 
 // LocalFile returns the bytes of a locally cached resource.

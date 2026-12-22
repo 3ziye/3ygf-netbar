@@ -1,0 +1,34 @@
+<view class="container">
+  <block wx:if="{{logged}}">
+    <view class="card">
+      <view class="row">
+        <view>
+          <view class="sub">会员 {{account || maskedPhone}}</view>
+          <view class="title" style="margin-top:10rpx">¥ {{balance}}</view>
+        </view>
+        <view class="muted" bindtap="refresh">刷新</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="title" style="font-size:30rpx">快捷操作</view>
+      <view class="divider" />
+      <view class="row" style="margin-bottom:24rpx"><text>上机状态</text><text class="sub">{{sessionStatus}}</text></view>
+      <view class="btn-primary" bindtap="onRenew">续费</view>
+      <view class="btn-ghost" style="margin-top:20rpx" bindtap="onRecharge">充值</view>
+      <view class="btn-ghost" style="margin-top:20rpx" bindtap="onOrder">点单</view>
+    </view>
+
+    <view class="card">
+      <view class="btn-ghost" bindtap="onLogout">退出登录</view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="card">
+      <view class="title">未登录</view>
+      <view class="sub" style="margin-top:12rpx">登录后查看余额、充值、续费、点单</view>
+      <view class="btn-primary" style="margin-top:30rpx" bindtap="onLogin">登录</view>
+    </view>
+  </block>
+</view>

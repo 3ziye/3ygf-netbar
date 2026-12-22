@@ -3,6 +3,7 @@ module netbar-server
 go 1.26.0
 
 require (
+	github.com/skip2/go-qrcode v0.0.0-20200617195104-da1b6568686e
 	netbar-common v0.0.0
 	netbar-idc v0.0.0
 )
@@ -24,4 +25,4 @@ require (
 
 replace netbar-common => ../common
 
-replace netbar-idc => ../../IDC
+replace netbar-idc => ../../3zy-IDC

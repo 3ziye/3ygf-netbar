@@ -1,0 +1,22 @@
+<view class="container">
+  <view class="card">
+    <view class="title">{{appName}}</view>
+    <view class="sub" style="margin-top:10rpx" wx:if="{{logged}}">已登录：{{maskedPhone}}</view>
+    <view class="sub" style="margin-top:10rpx" wx:else>游客模式 · 未登录</view>
+
+    <view class="btn-primary" style="margin-top:36rpx" bindtap="onScan">扫一扫</view>
+    <view class="btn-ghost" style="margin-top:20rpx" wx:if="{{logged}}" bindtap="onMember">我的会员</view>
+    <view class="btn-ghost" style="margin-top:20rpx" wx:else bindtap="onLogin">登录 / 绑定手机号</view>
+  </view>
+
+  <view class="card">
+    <view class="title" style="font-size:30rpx">使用说明</view>
+    <view class="muted" style="margin-top:14rpx;line-height:1.8">
+      扫客户端屏幕上的二维码：\n
+      · 上机码 → 确认后开台\n
+      · 员工码 → 店长/收银员登录\n
+      · 手机端码 → 进入本店会员页\n
+      未登录时只能看到公开信息。
+    </view>
+  </view>
+</view>

@@ -2,7 +2,7 @@
 
 本文件描述客户端游戏菜单的数据格式：参照 `https://www.17yoo.cn/` 的左侧导航，采用「左侧一级菜单 + 下方分类菜单 + 中间内容区依次对应」的结构。一级入口固定为 **首页 / 最近玩过 / 热门游戏 / 游戏大全** 四项。
 
-协议定义在 `IDC/protocol/model.go` 的 `MenuNode`；默认数据在 `IDC/internal/store/menu.go` 的 `EnsureDefaultMenu()`；客户端渲染在 `3zy-client/ui/renderer/app.js`。
+协议定义在 `3zy-IDC/protocol/model.go` 的 `MenuNode`；默认数据在 `3zy-IDC/internal/store/menu.go` 的 `EnsureDefaultMenu()`；客户端渲染在 `3zy-client/ui/renderer/app.js`。
 
 ## 1. 数据链路
 
@@ -107,18 +107,22 @@ IDC.idc_kv (menu:node:<id>)  --GetMenuTree()-->  manifest.menu_tree
   - `home`：`submenuBar` 为空，网格显示精选游戏。
   - `recent`：`submenuBar` 为空，网格显示本机点击历史。
   - `hot`：`submenuBar` 为空，网格显示按分类分组的排行榜（`rank` 样式）。
-  - `all`：`submenuBar` 显示 7 个分类 pill，默认选中第一个分类；切换 pill 只刷新网格，左侧选中态不变。
+  - `all`：`submenuBar` 显示「游戏大全」下的全部分类 pill（每个分类对应一个 `all` 的 `list` 子节点，`filter_cats` 与资源 `category` 一一对应，按资源数量排序），默认选中第一个分类；切换 pill 只刷新网格，左侧选中态不变。
 - 点击游戏卡片打开详情会调用 `bumpClick(id)`；点击「启动游戏」时再次 `bumpClick(id)`，体现实际游玩。`clicks` 写入本机 `ui-config.json`，供「最近玩过」与排行榜排序使用。
 - 排序键统一为 `hot_score > sales > 本地 clicks > 原始顺序`（`rankSort()`）。
 - 图片图标一律走本地代理 URL；加载失败时 `<img>` 隐藏并回退到内置 glyph，不出现破图。
 - 搜索、详情浮层、启动游戏、关于面板、窗口控制、快照 `--snapshot=`、`NET.trayUpdate` 计费上报均保持不变；界面不显示计费数据。
 
+- 卡片网格为自适应多列（`.games-grid`，`repeat(auto-fill, minmax(160px, 1fr))`），游戏图标统一按 1:1 正方形展示（`aspect-ratio: 1 / 1` + `object-fit: cover`），同时兼容 17yoo 的 1024×1024 图标与 4399 的 72×72 图标。
+
 ## 7. 升级与兼容
 
-`EnsureDefaultMenu()` **只在菜单树为空时播种**：已有数据库不会自动切换到这套新菜单（这是既有行为，未做破坏性改动）。要把已有环境切到新结构，需要清空 `menu:node:*` 记录后重启 idcd，或在 IDC 后台手动编辑/重建菜单节点。
+- `EnsureDefaultMenu()` 只在菜单树为空时播种四个一级入口（`home` / `recent` / `hot` / `all`）。
+- `EnsureMenuCategories()` 每次 idcd 启动时执行：扫描已导入资源的 `category`，为「游戏大全」（`all`）补齐缺失的分类子节点（已有节点不覆盖，保留后台编辑），因此新抓取/新导入的分类重启后会自动出现在二级菜单中。常见分类使用固定 ID（`all_action` / `all_casual` / `all_role` …），其余使用稳定的 `all_cat_<fnv32>`。
+- 旧数据库中名称过时或指向不存在分类的节点（例如旧 `all_role` 的「角色」）不会自动删除，可在 IDC 后台删除或用 `DELETE /api/menu/{id}` 清理。
 
 客户端对旧菜单树保持兼容：仍支持 `group` / `list` / `web` 三种类型与 `layout.sidebar` 回退，因此即使某台机器仍是旧数据，界面也不会报错。
 
 ## 8. 协议变更
 
-无。`IDC/protocol/model.go` 未新增字段；`home` / `recent` / `hot` / `all` 的语义由固定 `id` 约定表达，分类过滤复用 `filter_cats`。
+无。`3zy-IDC/protocol/model.go` 未新增字段；`home` / `recent` / `hot` / `all` 的语义由固定 `id` 约定表达，分类过滤复用 `filter_cats`。

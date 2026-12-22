@@ -39,12 +39,12 @@ func TestCashierGateAndProxy(t *testing.T) {
 	if err := json.Unmarshal(rr.Body.Bytes(), &out); err != nil || out["path"] != "/api/cashier/session" {
 		t.Fatalf("unexpected proxy response: %s %v", rr.Body.String(), err)
 	}
-	// Empty secret disables the gate (backwards-compatible local development).
+	// An unconfigured secret disables the cashier API instead of leaving it open to the LAN.
 	open := cashierGate("", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) })
 	rr = httptest.NewRecorder()
 	open(rr, httptest.NewRequest("GET", "/api/cashier/session", nil))
-	if rr.Code != 204 {
-		t.Fatalf("empty secret should allow local access: %d", rr.Code)
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("empty secret must disable the cashier API: %d", rr.Code)
 	}
 }
 

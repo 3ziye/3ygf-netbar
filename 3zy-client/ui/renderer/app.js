@@ -46,8 +46,13 @@ const state = {
   activeGameIDs: [],
   activeSubID: '',
   subLinks: [],
-  display: 'grid',   // 内容展现形式：grid=卡片网格 / rank=分类排行榜（菜单节点 display 字段）
+  display: 'grid',   // 内容展现形式：grid=卡片网格 / rank=热门排行榜（菜单节点 display 字段）
+  rankBoard: 'day',  // 热门榜：day=日榜 / week=周榜 / month=月榜 / hot=热搜
+  rankScope: 'cat',  // 热门榜范围：cat=大类热门 / game=游戏热门
+  rankStyle: 'card', // 热门榜显示风格：card=卡片榜 / list=列表榜 / grid=网格
+  rankKeyword: '',   // 热搜词筛选
   webTarget: '',
+  page: 1,          // 当前页码（按菜单/分类/搜索重置，刷新数据时保持）
   query: '',
   activeKeyword: '',
   detailItem: null,
@@ -107,13 +112,13 @@ function setStatus(msg, warn) {
 }
 
 // ---------- 主题 ----------
-const WELCOME_DEFAULT = '欢迎光临，游戏愉快';
+const SLOGAN_DEFAULT = '打开即玩，快乐不止一局';
 
-// 欢迎语不展示任何计费/上下机信息，服务端若下发相关内容则回退到中性文案。
+// 顶部只展示品牌标语：不展示欢迎语，也不展示任何计费/上下机信息。
 function safeWelcome(text) {
   const s = String(text == null ? '' : text).trim();
-  if (!s) return WELCOME_DEFAULT;
-  if (/(余额|剩余|时长|上机|下机|计费|充值|会员|账户|¥|元)/.test(s)) return WELCOME_DEFAULT;
+  if (!s) return SLOGAN_DEFAULT;
+  if (/(欢迎|余额|剩余|时长|上机|下机|计费|充值|会员|账户|¥|元)/.test(s)) return SLOGAN_DEFAULT;
   return s;
 }
 
@@ -141,7 +146,7 @@ function applyTheme(layout) {
   const s = (layout && layout.search) || {};
   const f = (layout && layout.footer) || {};
   $('logo').textContent = val(h, 'logo', '游戏菜单');
-  $('welcome').textContent = safeWelcome(val(h, 'welcome', WELCOME_DEFAULT));
+  $('welcome').textContent = safeWelcome(val(h, 'welcome', SLOGAN_DEFAULT));
   $('searchInput').placeholder = val(s, 'placeholder', '搜索游戏 / 软件');
   $('searchBtn').textContent = val(s, 'button', '搜 索');
   document.title = val(h, 'logo', '游戏菜单');
@@ -281,6 +286,7 @@ function onMenuNode(node) {
   state.activeFilters = [];
   state.activeGameIDs = [];
   state.activeSubID = '';
+  state.page = 1;
   state.subLinks = [];
   state.webTarget = '';
   state.display = node.display === 'rank' ? 'rank' : 'grid';
@@ -308,12 +314,21 @@ function onMenuNode(node) {
       }
       break;
     default: // list
-      state.activeFilters = arr(node.filter_cats);
-      state.activeGameIDs = arr(node.game_ids);
-      // 一级入口的内建视图由固定 id 约定，无需新增协议字段：
-      // home=精选（按分类抽取头部游戏），recent=本机点击历史。
-      if (node.id === 'home') state.viewMode = 'home';
-      else if (node.id === 'recent') state.viewMode = 'recent';
+      if (node.id === 'hot') {
+        // 热门游戏：完整榜单页（日榜/周榜/月榜/热搜），不按菜单 filter_cats 限制分类。
+        state.viewMode = 'hotrank';
+        state.activeFilters = [];
+        state.activeGameIDs = [];
+        state.rankKeyword = '';
+        state.rankBoard = 'day';
+      } else {
+        state.activeFilters = arr(node.filter_cats);
+        state.activeGameIDs = arr(node.game_ids);
+        // 一级入口的内建视图由固定 id 约定，无需新增协议字段：
+        // home=精选（按分类抽取头部游戏），recent=本机点击历史。
+        if (node.id === 'home') state.viewMode = 'home';
+        else if (node.id === 'recent') state.viewMode = 'recent';
+      }
       break;
   }
   renderSidebar(); renderSubmenu(); renderGrid();
@@ -321,6 +336,7 @@ function onMenuNode(node) {
 
 function onSubNode(node) {
   state.activeSubID = node.id;
+  state.page = 1;
   state.viewMode = '';
   state.activeFilters = arr(node.filter_cats);
   state.activeGameIDs = arr(node.game_ids);
@@ -411,11 +427,64 @@ function coverHTML(item) {
   return '<div class="game-cover-fallback">' + escapeHtml(String(item.name || '?')[0]) + '</div>';
 }
 
+// 分页：每页卡片/排行榜条数。状态保留在 state.page，切换菜单/分类/搜索时回到第 1 页。
+const PAGE_SIZE_GRID = 60;
+
+function paginate(list, size) {
+  const total = list.length;
+  const pages = Math.max(1, Math.ceil(total / size));
+  if (state.page > pages) state.page = pages;
+  if (state.page < 1) state.page = 1;
+  const start = (state.page - 1) * size;
+  return { items: list.slice(start, start + size), total, pages, start };
+}
+
+function renderPager(total, pages, unit) {
+  const bar = $('pager');
+  if (!bar) return;
+  if (state.webTarget || total <= 0 || pages <= 1) {
+    bar.hidden = true;
+    bar.innerHTML = '';
+    return;
+  }
+  const page = state.page;
+  const nums = [];
+  const push = (n) => { if (n >= 1 && n <= pages && !nums.includes(n)) nums.push(n); };
+  push(1);
+  for (let n = page - 1; n <= page + 1; n++) push(n);
+  push(pages);
+  nums.sort((a, b) => a - b);
+  let mid = '';
+  let prev = 0;
+  for (const n of nums) {
+    if (prev && n - prev > 1) mid += '<span class="pager-ellipsis">…</span>';
+    mid += '<button class="pager-btn' + (n === page ? ' active' : '') + '" data-page="' + n + '">' + n + '</button>';
+    prev = n;
+  }
+  bar.hidden = false;
+  bar.innerHTML = '<span class="pager-info">共 ' + total + ' ' + (unit || '款') + ' · 第 ' + page + ' / ' + pages + ' 页</span>' +
+    '<div class="pager-actions">' +
+    '<button class="pager-btn pager-nav" data-page="' + (page - 1) + '"' + (page <= 1 ? ' disabled' : '') + '>上一页</button>' +
+    mid +
+    '<button class="pager-btn pager-nav" data-page="' + (page + 1) + '"' + (page >= pages ? ' disabled' : '') + '>下一页</button>' +
+    '</div>';
+  bar.querySelectorAll('button[data-page]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const p = Number(b.dataset.page);
+      if (!p || p < 1 || p > pages || p === state.page) return;
+      state.page = p;
+      renderGrid();
+      const sc = $('contentScroll');
+      if (sc) sc.scrollTop = 0;
+    });
+  });
+}
+
 function renderGrid() {
   const grid = $('gamesGrid');
   const empty = $('emptyState');
   grid.innerHTML = '';
-  grid.className = state.display === 'rank' ? 'rank-wrap' : '';
+  grid.className = state.display === 'rank' ? 'rank-wrap' : 'games-grid';
 
   if (state.webTarget) {
     grid.innerHTML = '<div class="web-entry"><div class="web-card">' +
@@ -425,13 +494,20 @@ function renderGrid() {
       '</div></div>';
     $('webOpenBtn').addEventListener('click', () => openTarget(state.webTarget));
     empty.hidden = true;
+    renderPager(0, 1);
     return;
   }
 
   const list = visibleItems();
-  if (state.display === 'rank') { renderRank(grid, list); empty.hidden = list.length > 0; return; }
+  if (state.display === 'rank') {
+    const shown = renderRankBoard(grid, list);
+    empty.hidden = shown > 0;
+    return;
+  }
 
-  for (const item of list) {
+  const pg = paginate(list, PAGE_SIZE_GRID);
+  renderPager(pg.total, pg.pages);
+  for (const item of pg.items) {
     const card = document.createElement('div');
     card.className = 'game-card';
     const tags = arr(item.tags).slice(0, 2).map((t) => '<span class="game-tag">' + escapeHtml(t) + '</span>').join('');
@@ -446,60 +522,371 @@ function renderGrid() {
     card.addEventListener('click', () => openDetail(item));
     grid.appendChild(card);
   }
-  empty.hidden = list.length > 0;
+  empty.hidden = pg.total > 0;
 }
 
-// ---------- 分类排行榜展现（display=rank） ----------
-// 按分类分组，每分类一个排行榜区块：名次徽章 + 封面 + 名称 + 标签。
-// 分类顺序：优先 activeFilters / 二级菜单 filter_cats 的配置顺序，其余按出现顺序。
-function renderRank(grid, list) {
-  const order = [];
-  if (state.activeFilters.length) order.push(...state.activeFilters);
-  else for (const sl of state.subLinks) for (const c of arr(sl.filter_cats)) if (!order.includes(c)) order.push(c);
+// ---------- 热门游戏榜（display=rank，仿 17yoo 排行榜） ----------
+// 日榜 / 周榜 / 月榜 / 热搜 四个榜单；每个榜单可切换「大类热门 / 游戏热门」与
+// 「卡片榜 / 列表榜 / 网格」三种显示风格。排序基于资源字段 + 周期种子，不新增服务端字段。
+const RANK_BOARDS = [
+  { id: 'day', label: '日榜', tip: '每日更新的小游戏热门排行榜！精选当下最热门、最上头的趣味小游戏，让你随时掌握最新游戏动态～' },
+  { id: 'week', label: '周榜', tip: '本周人气最高的小游戏排行榜！一周热度尽收眼底，轻松找到属于你的快乐源泉～' },
+  { id: 'month', label: '月榜', tip: '本月最受欢迎的小游戏排行榜！长期霸榜的口碑之作都在这里～' },
+  { id: 'hot', label: '热搜', tip: '大家都在搜的热门关键词与热门游戏，实时掌握游戏风向～' },
+];
+const RANK_SCOPES = [{ id: 'cat', label: '大类热门' }, { id: 'game', label: '游戏热门' }];
+const RANK_STYLES = [{ id: 'card', label: '卡片榜' }, { id: 'list', label: '列表榜' }, { id: 'grid', label: '网格' }];
+// 分页规格：大类热门按「每页分类数 + 每类展示款数」，游戏热门按每页款数。
+const RB_SPEC = {
+  cat: { card: { cats: 9, top: 10 }, list: { cats: 12, top: 8 }, grid: { cats: 6, top: 6 } },
+  game: { card: 30, list: 40, grid: 60 },
+};
 
-  const groups = new Map();
-  for (const item of list) {
-    const cat = item.category || '网吧游戏';
-    if (!groups.has(cat)) groups.set(cat, []);
-    groups.get(cat).push(item);
+function fnv1a(str) {
+  let h = 0x811c9dc5;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
   }
-  const cats = [...groups.keys()].sort((a, b) => {
-    const ia = order.indexOf(a); const ib = order.indexOf(b);
-    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+  return h >>> 0;
+}
+function hashUnit(seed) {
+  let x = seed >>> 0;
+  x ^= x >>> 15; x = Math.imul(x, 2246822507);
+  x ^= x >>> 13; x = Math.imul(x, 3266489909);
+  x ^= x >>> 16;
+  return (x >>> 0) / 4294967296;
+}
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+// 周期键：同一天/周/月内排序稳定，切换周期后热度波动。
+function rankPeriodKey(board) {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = d.getMonth() + 1;
+  if (board === 'day' || board === 'hot') return y + '-' + pad2(m) + '-' + pad2(d.getDate());
+  if (board === 'month') return y + '-' + pad2(m);
+  const t = new Date(Date.UTC(y, d.getMonth(), d.getDate()));
+  const wd = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - wd);
+  const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((t - yearStart) / 86400000) + 1) / 7);
+  return t.getUTCFullYear() + '-W' + pad2(week);
+}
+function rankHeat(item, board, key) {
+  const id = String(item.id || item.code || item.name || '');
+  const wave = hashUnit(fnv1a(id + '|' + board + '|' + key)) * 1000;
+  const clicks = ((state.uiConfig.clicks || {})[item.id] || 0);
+  const base = (Number(item.hot_score) || 0) * 10000 + (Number(item.sales) || 0) * 100;
+  if (board === 'hot') return clicks * 600 + arr(item.tags).length * 15 + wave * 0.6;
+  return base + clicks * 300 + wave;
+}
+function rankSortHeat(list, heat) {
+  return list.slice().sort((a, b) => {
+    const d = (heat.get(b) || 0) - (heat.get(a) || 0);
+    if (d) return d;
+    return String(a.id || '').localeCompare(String(b.id || ''));
   });
-
-  for (const cat of cats) {
-    // 分类内按 热度 > 销量 > 点击量 排出真实名次
-    const items = rankSort(groups.get(cat));
-    const sec = document.createElement('div');
-    sec.className = 'rank-section';
-    sec.innerHTML = '<div class="rank-head"><span class="rank-head-line"></span>' +
-      '<span class="rank-head-name">' + escapeHtml(cat) + '</span>' +
-      '<span class="rank-head-line long"></span></div>';
-    const body = document.createElement('div');
-    body.className = 'rank-list';
-    items.forEach((item, i) => {
-      const row = document.createElement('div');
-      row.className = 'rank-row' + (i < 3 ? ' top' : '');
-      const tags = arr(item.tags).slice(0, 2).map((t) => '<span class="game-tag">' + escapeHtml(t) + '</span>').join('');
-      const src = item.cover || (isImageURL(item.icon) ? item.icon : '') || (arr(item.screenshots)[0]);
-      const letter = escapeHtml(String(item.name || '?')[0]);
-      const cover = isImageURL(src)
-        ? '<span class="rank-cover-wrap">' +
-          '<span class="rank-cover rank-cover-fb">' + letter + '</span>' +
-          '<img class="rank-cover rank-cover-img" src="' + escapeHtml(src) + '" loading="lazy" ' +
-          'onerror="this.style.display=\'none\'" /></span>'
-        : '<div class="rank-cover rank-cover-fb">' + letter + '</div>';
-      row.innerHTML = '<div class="rank-no r' + Math.min(i + 1, 4) + '">' + (i + 1) + '</div>' + cover +
-        '<div class="rank-info"><div class="rank-name" title="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</div>' +
-        (tags ? '<div class="game-tags">' + tags + '</div>' : '') + '</div>' +
-        '<div class="rank-cat">' + escapeHtml(item.category || '') + '</div>';
-      row.addEventListener('click', () => openDetail(item));
-      body.appendChild(row);
-    });
-    sec.appendChild(body);
-    grid.appendChild(sec);
+}
+// 分类顺序：沿用 IDC「游戏大全」子菜单顺序（按数量排序），其余分类按数量补在后面。
+function categoryOrder() {
+  const order = [];
+  const allNode = enabledNodes(state.menuTree).find((n) => n.id === 'all');
+  if (allNode) {
+    for (const c of enabledNodes(allNode.children)) {
+      const cat = arr(c.filter_cats)[0] || c.label;
+      if (cat && !order.includes(cat)) order.push(cat);
+    }
   }
+  const counts = {};
+  for (const it of state.items) {
+    const cat = it.category || '网吧游戏';
+    counts[cat] = (counts[cat] || 0) + 1;
+  }
+  const rest = Object.keys(counts).filter((c) => !order.includes(c)).sort((a, b) => counts[b] - counts[a]);
+  return order.concat(rest);
+}
+function matchRankKeyword(e, kw) {
+  const k = String(kw || '').toLowerCase();
+  if (!k) return true;
+  return String(e.name || '').toLowerCase().includes(k) ||
+    String(e.description || '').toLowerCase().includes(k) ||
+    String(e.category || '').toLowerCase().includes(k) ||
+    arr(e.tags).some((t) => String(t).toLowerCase().includes(k));
+}
+function hotKeywords(list) {
+  const freq = new Map();
+  for (const it of list) {
+    for (const t of arr(it.tags)) {
+      const w = String(t || '').trim();
+      if (w.length < 2 || w.length > 12) continue;
+      freq.set(w, (freq.get(w) || 0) + 1);
+    }
+  }
+  return [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 16).map((x) => x[0]);
+}
+// 正方形图标容器：图标/封面均按 1:1 裁切展示，加载失败显示首字占位。
+function squareCoverHTML(item, cls) {
+  const src = item.cover || (isImageURL(item.icon) ? item.icon : '') || arr(item.screenshots)[0] || '';
+  const letter = escapeHtml(String(item.name || '?')[0]);
+  if (isImageURL(src)) {
+    return '<span class="' + cls + '"><span class="rb-fb">' + letter + '</span>' +
+      '<img src="' + escapeHtml(src) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'" /></span>';
+  }
+  return '<span class="' + cls + '"><span class="rb-fb">' + letter + '</span></span>';
+}
+// 榜单简介：过滤 17yoo 的 SEO 模板文案；标签只有分类时给一句通用简介，避免卡片只剩两个字。
+function rankDesc(item) {
+  const d = String(item.description || '').trim();
+  const tags = arr(item.tags).map(String).filter((t) => t && t !== item.category);
+  if (!d || /17yoo为您提供|在线免费玩\s*[,，].*下载/.test(d)) {
+    const bits = [];
+    if (item.category) bits.push(item.category);
+    for (const t of tags) if (!bits.includes(t)) bits.push(t);
+    if (bits.length > 1) return bits.slice(0, 5).join(' / ');
+    return (item.category || '热门') + '分类热门小游戏，点击秒玩立即开玩';
+  }
+  return d;
+}
+function rbRowHTML(item, rankNo, ri, compact) {
+  let desc;
+  if (compact) {
+    const bits = [];
+    if (item.category) bits.push(item.category);
+    for (const t of arr(item.tags).map(String).slice(0, 2)) {
+      if (t && t !== item.category && !bits.includes(t)) bits.push(t);
+    }
+    if (bits.length === 1 && item.developer) bits.push(String(item.developer));
+    desc = bits.join(' · ');
+  } else {
+    desc = rankDesc(item);
+  }
+  const bg = item.cover || (isImageURL(item.icon) ? item.icon : '');
+  return '<div class="rb-row' + (compact ? ' compact' : '') + '" data-ri="' + ri + '" title="' + escapeHtml(item.name) + '">' +
+    (!compact && isImageURL(bg) ? '<img class="rb-row-bg" src="' + escapeHtml(bg) + '" alt="" loading="lazy" onerror="this.remove()" />' : '') +
+    '<div class="rb-rank r' + Math.min(rankNo, 4) + '">' + rankNo + '</div>' +
+    squareCoverHTML(item, 'rb-cover') +
+    '<div class="rb-info"><div class="rb-name">' + escapeHtml(item.name || '未命名') + '</div>' +
+    '<div class="rb-desc">' + escapeHtml(desc) + '</div></div>' +
+    '<button class="rb-play" type="button" data-play="' + ri + '">秒玩</button>' +
+    '</div>';
+}
+function rbTileHTML(item, rankNo, ri) {
+  return '<div class="rb-tile" data-ri="' + ri + '" title="' + escapeHtml(item.name) + '">' +
+    squareCoverHTML(item, 'rb-cover rb-cover-tile') +
+    '<span class="rb-tile-rank r' + Math.min(rankNo, 4) + '">' + rankNo + '</span>' +
+    '<button class="rb-play rb-tile-play" type="button" data-play="' + ri + '">秒玩</button>' +
+    '<div class="rb-tile-info"><div class="rb-tile-name">' + escapeHtml(item.name || '未命名') + '</div>' +
+    '<div class="rb-tile-meta">' + escapeHtml(item.category || '') + '</div></div>' +
+    '</div>';
+}
+function rbCardHeadHTML(title, cat) {
+  return '<div class="rb-card-head"><span class="rb-head-deco">✦</span>' +
+    '<h2 class="rb-card-title">' + escapeHtml(title) + '</h2>' +
+    '<span class="rb-head-deco">✦</span>' +
+    (cat ? '<button class="rb-more" type="button" data-cat="' + escapeHtml(cat) + '">更多 ›</button>' : '') +
+    '</div>';
+}
+function rbSectionHeadHTML(cat) {
+  return '<div class="rb-section-head"><span class="rb-section-line left"></span>' +
+    '<h3 class="rb-section-title">' + escapeHtml(cat) + '排行榜</h3>' +
+    '<span class="rb-section-line"></span>' +
+    '<button class="rb-more" type="button" data-cat="' + escapeHtml(cat) + '">更多 ›</button></div>';
+}
+function quickPlay(item) {
+  state.detailItem = item;
+  launchCurrent(); // 内部会累加点击统计并调用 /api/games/launch
+}
+// 点击分类标题「更多」：跳到游戏大全对应分类网格（复用现有 all 节点与二级菜单）。
+function openCategory(cat) {
+  const allNode = enabledNodes(state.menuTree).find((n) => n.id === 'all');
+  if (!allNode) return;
+  state.activeNodeID = 'all';
+  state.viewMode = '';
+  state.activeFilters = [cat];
+  state.activeGameIDs = [];
+  state.activeCategory = '';
+  state.subLinks = enabledNodes(allNode.children);
+  const child = state.subLinks.find((n) => arr(n.filter_cats).includes(cat));
+  state.activeSubID = child ? child.id : '';
+  state.webTarget = '';
+  state.rankKeyword = '';
+  state.display = 'grid';
+  state.page = 1;
+  renderSidebar(); renderSubmenu(); renderGrid();
+  const sc = $('contentScroll'); if (sc) sc.scrollTop = 0;
+}
+
+function bindRankItems(root, rendered) {
+  root.querySelectorAll('.rb-row, .rb-tile').forEach((row) => {
+    const it = rendered[Number(row.dataset.ri)];
+    if (!it) return;
+    row.addEventListener('click', () => openDetail(it));
+  });
+  root.querySelectorAll('[data-play]').forEach((btn) => {
+    const it = rendered[Number(btn.dataset.play)];
+    if (!it) return;
+    btn.addEventListener('click', (e) => { e.stopPropagation(); quickPlay(it); });
+  });
+  root.querySelectorAll('.rb-more').forEach((btn) => {
+    const cat = btn.dataset.cat;
+    btn.addEventListener('click', (e) => { e.stopPropagation(); if (cat) openCategory(cat); });
+  });
+}
+
+// 渲染热门游戏榜；返回当前页展示的条目数（用于空状态判断）。
+function renderRankBoard(grid, list) {
+  grid.className = 'rank-board';
+  const board = RANK_BOARDS.find((b) => b.id === state.rankBoard) || RANK_BOARDS[0];
+  const scope = state.rankScope === 'game' ? 'game' : 'cat';
+  const style = RANK_STYLES.some((s) => s.id === state.rankStyle) ? state.rankStyle : 'card';
+  const periodKey = rankPeriodKey(board.id);
+  const heat = new Map();
+  for (const it of list) heat.set(it, rankHeat(it, board.id, periodKey));
+  const kw = state.rankKeyword || '';
+  const filtered = kw ? list.filter((e) => matchRankKeyword(e, kw)) : list;
+
+  const tabs = RANK_BOARDS.map((b) =>
+    '<button class="rb-tab' + (b.id === board.id ? ' active' : '') + '" type="button" data-board="' + b.id + '">' +
+    (b.id === 'hot' ? '🔥 ' : '') + escapeHtml(b.label) + '</button>').join('');
+  const scopes = RANK_SCOPES.map((s) =>
+    '<button class="rb-seg-btn' + (s.id === scope ? ' active' : '') + '" type="button" data-scope="' + s.id + '">' + s.label + '</button>').join('');
+  const styles = RANK_STYLES.map((s) =>
+    '<button class="rb-seg-btn' + (s.id === style ? ' active' : '') + '" type="button" data-style="' + s.id + '">' + s.label + '</button>').join('');
+  grid.innerHTML =
+    '<div class="rb-toolbar">' +
+      '<div class="rb-tabs">' + tabs + '</div>' +
+      '<div class="rb-controls">' +
+        '<div class="rb-seg" title="大类热门 / 游戏热门">' + scopes + '</div>' +
+        '<div class="rb-seg" title="显示风格">' + styles + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="rb-tip">' + escapeHtml(board.tip) + (kw ? '（当前筛选：' + escapeHtml(kw) + '）' : '') + '</div>';
+
+  const resetAndRender = () => {
+    state.page = 1;
+    renderGrid();
+    const sc = $('contentScroll'); if (sc) sc.scrollTop = 0;
+  };
+  grid.querySelectorAll('[data-board]').forEach((btn) => btn.addEventListener('click', () => {
+    state.rankBoard = btn.dataset.board;
+    state.rankKeyword = '';
+    resetAndRender();
+  }));
+  grid.querySelectorAll('[data-scope]').forEach((btn) => btn.addEventListener('click', () => {
+    state.rankScope = btn.dataset.scope === 'game' ? 'game' : 'cat';
+    saveUi({ rankScope: state.rankScope });
+    resetAndRender();
+  }));
+  grid.querySelectorAll('[data-style]').forEach((btn) => btn.addEventListener('click', () => {
+    state.rankStyle = btn.dataset.style;
+    saveUi({ rankStyle: state.rankStyle });
+    resetAndRender();
+  }));
+
+  // 热搜词条（热搜榜专属，点击筛选当前榜单）
+  if (board.id === 'hot') {
+    const words = hotKeywords(list);
+    if (words.length) {
+      const box = document.createElement('div');
+      box.className = 'rb-hotwords';
+      box.innerHTML = '<div class="rb-hotwords-title">🔥 热搜词</div><div class="rb-hotwords-list">' +
+        words.map((w, i) => '<button class="rb-hotword' + (kw === w ? ' active' : '') + '" type="button" data-kw="' + escapeHtml(w) + '">' +
+          '<span class="rb-hotword-no' + (i < 3 ? ' n' + (i + 1) : '') + '">' + (i + 1) + '</span>' + escapeHtml(w) + '</button>').join('') +
+        (kw ? '<button class="rb-hotword" type="button" data-kw=""><span class="rb-hotword-no">×</span>清除筛选</button>' : '') +
+        '</div>';
+      grid.appendChild(box);
+      box.querySelectorAll('[data-kw]').forEach((btn) => btn.addEventListener('click', () => {
+        const w = btn.dataset.kw || '';
+        state.rankKeyword = (w && state.rankKeyword === w) ? '' : w;
+        resetAndRender();
+      }));
+    }
+  }
+
+  const content = document.createElement('div');
+  content.className = 'rb-content';
+  grid.appendChild(content);
+  const rendered = [];
+  const addItem = (it) => { rendered.push(it); return rendered.length - 1; };
+
+  if (scope === 'cat') {
+    const catOrder = categoryOrder();
+    const groups = [];
+    for (const cat of catOrder) {
+      const items = filtered.filter((e) => (e.category || '网吧游戏') === cat);
+      if (!items.length) continue;
+      groups.push({ cat, items: rankSortHeat(items, heat) });
+    }
+    const spec = RB_SPEC.cat[style];
+    const pg = paginate(groups, spec.cats);
+    renderPager(groups.length, pg.pages, '个分类');
+    if (style === 'card') {
+      const gridEl = document.createElement('div');
+      gridEl.className = 'rb-cat-grid';
+      for (const g of pg.items) {
+        const card = document.createElement('div');
+        card.className = 'rb-card';
+        const rows = g.items.slice(0, spec.top).map((it, i) => rbRowHTML(it, i + 1, addItem(it), false)).join('');
+        card.innerHTML = rbCardHeadHTML(g.cat + '排行榜', g.cat) + '<div class="rb-card-body">' + rows + '</div>';
+        gridEl.appendChild(card);
+      }
+      content.appendChild(gridEl);
+    } else if (style === 'list') {
+      const wrap = document.createElement('div');
+      wrap.className = 'rb-list-grid';
+      for (const g of pg.items) {
+        const sec = document.createElement('section');
+        sec.className = 'rb-section';
+        const rows = g.items.slice(0, spec.top).map((it, i) => rbRowHTML(it, i + 1, addItem(it), true)).join('');
+        sec.innerHTML = rbSectionHeadHTML(g.cat) + '<div class="rb-two-col">' + rows + '</div>';
+        wrap.appendChild(sec);
+      }
+      content.appendChild(wrap);
+    } else {
+      const wrap = document.createElement('div');
+      wrap.className = 'rb-tile-sections';
+      for (const g of pg.items) {
+        const sec = document.createElement('section');
+        sec.className = 'rb-tile-section';
+        sec.innerHTML = rbSectionHeadHTML(g.cat) +
+          '<div class="rb-tile-grid">' + g.items.slice(0, spec.top).map((it, i) => rbTileHTML(it, i + 1, addItem(it))).join('') + '</div>';
+        wrap.appendChild(sec);
+      }
+      content.appendChild(wrap);
+    }
+    bindRankItems(content, rendered);
+    return rendered.length;
+  }
+
+  // 游戏热门：全站游戏总榜
+  const sorted = rankSortHeat(filtered, heat);
+  const size = RB_SPEC.game[style];
+  const pg = paginate(sorted, size);
+  renderPager(sorted.length, pg.pages, '款');
+  const startRank = pg.start;
+  if (style === 'card') {
+    const card = document.createElement('div');
+    card.className = 'rb-card rb-card-wide';
+    const rows = pg.items.map((it, i) => rbRowHTML(it, startRank + i + 1, addItem(it), false)).join('');
+    card.innerHTML = rbCardHeadHTML('游戏热门排行榜', '') + '<div class="rb-card-body"><div class="rb-two-col">' + rows + '</div></div>';
+    content.appendChild(card);
+  } else if (style === 'list') {
+    const sec = document.createElement('section');
+    sec.className = 'rb-section';
+    const rows = pg.items.map((it, i) => rbRowHTML(it, startRank + i + 1, addItem(it), true)).join('');
+    sec.innerHTML = '<div class="rb-section-head"><span class="rb-section-line left"></span>' +
+      '<h3 class="rb-section-title">游戏热门排行榜</h3><span class="rb-section-line"></span></div>' +
+      '<div class="rb-two-col">' + rows + '</div>';
+    content.appendChild(sec);
+  } else {
+    const gridEl = document.createElement('div');
+    gridEl.className = 'rb-tile-grid rb-tile-grid-lg';
+    gridEl.innerHTML = pg.items.map((it, i) => rbTileHTML(it, startRank + i + 1, addItem(it))).join('');
+    content.appendChild(gridEl);
+  }
+  bindRankItems(content, rendered);
+  return rendered.length;
 }
 
 // ---------- 详情 ----------
@@ -567,6 +954,9 @@ async function poll() {
   const bootR = await apiGet('/api/bootstrap?lang=' + encodeURIComponent(state.lang));
   if (bootR.ok && bootR.data && Object.keys(bootR.data).length) {
     const firstBoot = !state.boot;
+    const rev = String(bootR.data.idc_revision || '');
+    const dataChanged = !firstBoot && state.rev !== rev;
+    state.rev = rev;
     state.boot = bootR.data;
     state.layout = bootR.data.layout || state.layout;
     state.menuTree = arr(bootR.data.menu_tree);
@@ -586,7 +976,8 @@ async function poll() {
       }
       await login();
       await maybeSnapshot();
-    } else {
+    } else if (dataChanged) {
+      // 仅在资源版本变化时重绘，避免每 5 秒轮询重建整个分页网格（引起图片闪烁与选中丢失）。
       renderSidebar(); renderSubmenu(); renderGrid();
     }
     state.connected = true;
@@ -632,6 +1023,7 @@ async function pollSession() {
   const low = balance < 5 || (s.status === 'active' && remain < 300);
   // 系统托盘右键菜单仍需要计费与时长数据；界面本身不再展示这些信息。
   NET.trayUpdate && NET.trayUpdate({ balance: balanceText, time: timeText, low, account: val(s, 'account', '') });
+  if (!$('billingMask').hidden) renderBillingInfo();
 }
 
 async function pollCommands() {
@@ -690,6 +1082,280 @@ function closeSettings() { $('settingsMask').hidden = true; }
 function openAbout() { $('aboutMask').hidden = false; }
 function closeAbout() { $('aboutMask').hidden = true; }
 
+// ---------- 扫码登录（应用内弹窗，不跳浏览器） ----------
+function openQr() {
+  $('qrFrame').src = 'http://127.0.0.1:19001/qrshow?scene=seat_login&embed=1';
+  $('qrMask').hidden = false;
+}
+function closeQr() {
+  $('qrMask').hidden = true;
+  $('qrFrame').src = 'about:blank';
+}
+
+// ---------- 呼叫网管：标题栏图标 + 应用内弹窗 ----------
+function openCallStaff() {
+  $('callStaffInput').value = '';
+  updateCallStaffCount();
+  document.querySelectorAll('.call-chip').forEach((c) => c.classList.remove('active'));
+  $('callStaffMask').hidden = false;
+  setTimeout(() => $('callStaffInput').focus(), 0);
+}
+
+function closeCallStaff() {
+  $('callStaffMask').hidden = true;
+}
+
+// ---------- 计费信息：标题栏图标 + 会话余额/时长 ----------
+function formatRemain(seconds) {
+  const n = Math.max(0, Number(seconds) || 0);
+  const h = Math.floor(n / 3600);
+  const m = Math.floor((n % 3600) / 60);
+  const s = n % 60;
+  return [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
+}
+
+function renderBillingInfo() {
+  const s = state.session || {};
+  const active = s.status === 'active';
+  const status = $('billingStatus');
+  status.textContent = active ? '计费中' : (s.status === 'locked' ? '已锁定' : '未上机');
+  status.classList.toggle('offline', !active);
+  $('billingBalance').textContent = '¥' + Number(s.balance || 0).toFixed(2);
+  $('billingTime').textContent = active ? formatRemain(s.remaining_seconds) : '--:--:--';
+  $('billingAccount').textContent = val(s, 'account', '--') || '--';
+  $('billingMachine').textContent = val(s, 'machine_id', '--') || '--';
+  $('billingSession').textContent = val(s, 'session_id', '--') || '--';
+  $('billingUpdated').textContent = val(s, 'last_seen', '--') || '--';
+}
+
+async function refreshBilling() {
+  const btn = $('billingRefresh');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const r = await apiGet('/api/session');
+    if (r.ok && r.data) {
+      state.session = r.data;
+      renderBillingInfo();
+    }
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function openBilling() {
+  renderBillingInfo();
+  $('billingMask').hidden = false;
+  await refreshBilling();
+}
+
+function closeBilling() {
+  $('billingMask').hidden = true;
+}
+
+function updateCallStaffCount() {
+  $('callStaffCount').textContent = $('callStaffInput').value.length + ' / 100';
+}
+
+async function sendCallStaff() {
+  const btn = $('callStaffSend');
+  if (btn.disabled) return;
+  const message = $('callStaffInput').value.trim() || '顾客呼叫网管';
+  btn.disabled = true;
+  try {
+    const r = await apiPost('/api/call', { message });
+    if (!r.ok) { toast('呼叫失败：' + r.error, true); return; }
+    const brief = message.length > 18 ? message.slice(0, 18) + '…' : message;
+    toast('已呼叫网管：' + brief);
+    closeCallStaff();
+  } catch (err) {
+    toast('呼叫失败：' + (err && err.message ? err.message : err), true);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ---------- 挂机锁：全屏锁定 + 密码 / 手机扫码解锁或登录 ----------
+const LOCK = { active: false, mode: 'unlock', ticket: '', timer: null, clock: null, machineID: '' };
+
+function lockHash(pin) {
+  const s = '3ziye-lock:' + String(pin);
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < s.length; i++) {
+    h1 = Math.imul(h1 ^ s.charCodeAt(i), 16777619) >>> 0;
+    h2 = Math.imul(h2 + s.charCodeAt(i), 2246822519) >>> 0;
+  }
+  return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+}
+
+function setLockQrState(text, cls) {
+  const el = $('lockQrState');
+  el.textContent = text;
+  el.className = 'lock-qr-state' + (cls ? ' ' + cls : '');
+}
+
+function stopLockQr() {
+  if (LOCK.timer) { clearInterval(LOCK.timer); LOCK.timer = null; }
+  LOCK.ticket = '';
+}
+
+function updateLockClock() {
+  const d = new Date();
+  $('lockClock').textContent = d.toLocaleTimeString('zh-CN', { hour12: false });
+  $('lockDate').textContent = d.toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'long' });
+}
+
+// 点击挂机锁：先输入/确认解锁密码，确认后才真正进入全屏锁屏。
+function requestLock() {
+  if (LOCK.active) return;
+  const hasPin = !!state.uiConfig.lockPinHash;
+  $('lockSetupNewFields').hidden = hasPin;
+  $('lockSetupVerifyField').hidden = !hasPin;
+  $('lockSetupDesc').textContent = hasPin
+    ? '输入当前解锁密码验证后，立即锁定本机。'
+    : '设置解锁密码后，离开时本机将保持锁定状态。';
+  $('lockSetupNew').value = '';
+  $('lockSetupConfirm').value = '';
+  $('lockSetupCurrent').value = '';
+  $('lockSetupMask').hidden = false;
+  setTimeout(() => { $(hasPin ? 'lockSetupCurrent' : 'lockSetupNew').focus(); }, 80);
+}
+
+function cancelLockSetup() { $('lockSetupMask').hidden = true; }
+
+function confirmLock() {
+  const hasPin = !!state.uiConfig.lockPinHash;
+  if (hasPin) {
+    const pin = $('lockSetupCurrent').value.trim();
+    if (!pin) { toast('请输入解锁密码', true); $('lockSetupCurrent').focus(); return; }
+    if (lockHash(pin) !== state.uiConfig.lockPinHash) {
+      toast('密码错误，无法锁定', true);
+      $('lockSetupCurrent').value = '';
+      $('lockSetupCurrent').focus();
+      return;
+    }
+  } else {
+    const a = $('lockSetupNew').value.trim(), b = $('lockSetupConfirm').value.trim();
+    if (a.length < 4 || a.length > 20) { toast('密码长度需 4-20 位', true); $('lockSetupNew').focus(); return; }
+    if (a !== b) { toast('两次输入不一致', true); $('lockSetupConfirm').value = ''; $('lockSetupConfirm').focus(); return; }
+    saveUi({ lockPinHash: lockHash(a) });
+  }
+  cancelLockSetup();
+  enterLockScreen();
+}
+
+function enterLockScreen() {
+  if (LOCK.active) return;
+  LOCK.active = true;
+  $('lockScreen').hidden = false;
+  // 锁屏时关闭其他弹窗，底层界面不再可操作。
+  ['qrMask', 'aboutMask', 'settingsMask', 'detailMask'].forEach((id) => { $(id).hidden = true; });
+  updateLockClock();
+  LOCK.clock = setInterval(updateLockClock, 1000);
+  const s = state.session || {};
+  $('lockAccount').textContent = '当前会话：' + (s.account || '未登录') + (s.status === 'active' ? ' · 计费中' : '');
+  $('lockPinHint').textContent = state.uiConfig.lockPinHash
+    ? '输入挂机锁密码解锁本机'
+    : '尚未设置密码，可先设置密码或用手机扫码解锁';
+  $('lockPinSetupBox').hidden = true;
+  $('lockPinInput').value = '';
+  if (NET.win) NET.win('fullscreen');
+  const beginQr = () => startLockQr();
+  apiGet('/health').then((h) => {
+    LOCK.machineID = (h && h.ok && h.data && h.data.machine_id) ? String(h.data.machine_id) : 'client';
+    beginQr();
+  }).catch(() => { LOCK.machineID = 'client'; beginQr(); });
+  setTimeout(() => { if (LOCK.active) $('lockPinInput').focus(); }, 120);
+}
+
+function closeLock() {
+  if (!LOCK.active) return;
+  LOCK.active = false;
+  stopLockQr();
+  if (LOCK.clock) { clearInterval(LOCK.clock); LOCK.clock = null; }
+  $('lockScreen').hidden = true;
+  $('lockQrImg').removeAttribute('src');
+  if (NET.win) NET.win('unfullscreen');
+}
+
+function unlockDone(message) {
+  closeLock();
+  toast(message || '已解锁');
+}
+
+function verifyPin() {
+  const pin = $('lockPinInput').value.trim();
+  const hash = state.uiConfig.lockPinHash;
+  if (!hash) {
+    toast('请先设置挂机锁密码，或使用扫码解锁', true);
+    $('lockPinSetupBox').hidden = false;
+    return;
+  }
+  if (!pin) { toast('请输入密码', true); return; }
+  if (lockHash(pin) === hash) unlockDone('密码正确，已解锁');
+  else { toast('密码错误', true); $('lockPinInput').value = ''; $('lockPinInput').focus(); }
+}
+
+function savePin() {
+  const a = $('lockPinNew').value.trim(), b = $('lockPinConfirm').value.trim();
+  if (a.length < 4 || a.length > 20) { toast('密码长度需 4-20 位', true); return; }
+  if (a !== b) { toast('两次输入不一致', true); return; }
+  saveUi({ lockPinHash: lockHash(a) });
+  $('lockPinSetupBox').hidden = true;
+  $('lockPinNew').value = ''; $('lockPinConfirm').value = '';
+  $('lockPinHint').textContent = '密码已设置，输入密码解锁本机';
+  toast('挂机锁密码已保存');
+}
+
+async function startLockQr() {
+  stopLockQr();
+  setLockQrState('正在生成二维码…');
+  $('lockQrImg').removeAttribute('src');
+  const mode = LOCK.mode;
+  const endRef = 'lock-' + (LOCK.machineID || 'client') + '-' + mode;
+  const r = await NET.qr('create', { scene: 'mobile_entry', end_ref: endRef });
+  if (!r || !r.ok || !r.data || !r.data.ticket) {
+    setLockQrState('出码失败：' + ((r && r.error) || '服务未就绪'), 'err');
+    return;
+  }
+  LOCK.ticket = r.data.ticket;
+  const portal = ((state.cfg && state.cfg.portal) || 'http://127.0.0.1:19001').replace(/\/$/, '');
+  $('lockQrImg').src = portal + '/api/auth/qr/png?ticket=' + encodeURIComponent(LOCK.ticket);
+  setLockQrState('待手机扫码确认 · 120 秒有效');
+  const deadline = Date.now() + 120000;
+  let done = false;
+  LOCK.timer = setInterval(async () => {
+    if (!LOCK.active || done || !LOCK.ticket) { stopLockQr(); return; }
+    if (Date.now() > deadline) { setLockQrState('二维码已过期，请换一张', 'err'); stopLockQr(); return; }
+    const p = await NET.qr('poll', { ticket: LOCK.ticket });
+    if (!p || !p.ok || !p.data) return;
+    if (p.data.status === 'approved') {
+      done = true;
+      const ticket = LOCK.ticket;
+      stopLockQr();
+      if (mode === 'login') {
+        const uid = p.data.user_id || 'guest';
+        const lr = await apiPost('/api/session/login', { machine_id: LOCK.machineID, account: uid, ticket: ticket });
+        if (!lr.ok) { setLockQrState('登录失败：' + lr.error, 'err'); return; }
+        state.loggedIn = true;
+        await pollSession();
+        unlockDone('扫码登录成功，已解锁');
+      } else {
+        unlockDone('扫码确认成功，已解锁');
+      }
+    } else if (p.data.status === 'expired' || p.data.status === 'consumed') {
+      setLockQrState('二维码已失效，请换一张', 'err');
+      stopLockQr();
+    }
+  }, 2000);
+}
+
+function switchLockMode(mode) {
+  LOCK.mode = mode;
+  document.querySelectorAll('.lock-tab').forEach((b) => b.classList.toggle('active', b.dataset.lockMode === mode));
+  startLockQr();
+}
+
 // ---------- 事件绑定 ----------
 function bindEvents() {
   document.querySelectorAll('[data-win]').forEach((b) => {
@@ -706,6 +1372,7 @@ function bindEvents() {
   $('searchBtn').addEventListener('click', () => {
     state.query = $('searchInput').value.trim();
     state.activeKeyword = '';
+    state.page = 1;
     renderGrid();
   });
   $('searchInput').addEventListener('keydown', (e) => {
@@ -731,6 +1398,27 @@ function bindEvents() {
   $('setTouch').addEventListener('change', (e) => saveUi({ touchMode: e.target.checked }));
   $('setBigFont').addEventListener('change', (e) => saveUi({ bigFont: e.target.checked }));
 
+  // 挂机锁：标题栏按钮、全屏锁屏、密码与扫码解锁/登录。
+  $('lockBtn').addEventListener('click', requestLock);
+  $('lockSetupConfirmBtn').addEventListener('click', confirmLock);
+  $('lockSetupCancel').addEventListener('click', cancelLockSetup);
+  $('lockSetupCancel2').addEventListener('click', cancelLockSetup);
+  ['lockSetupNew', 'lockSetupConfirm', 'lockSetupCurrent'].forEach((id) => {
+    $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmLock(); });
+  });
+  $('lockPinUnlock').addEventListener('click', verifyPin);
+  $('lockPinInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') verifyPin(); });
+  $('lockPinSetup').addEventListener('click', () => { $('lockPinSetupBox').hidden = !$('lockPinSetupBox').hidden; });
+  $('lockPinSave').addEventListener('click', savePin);
+  $('lockQrRefresh').addEventListener('click', startLockQr);
+  document.querySelectorAll('.lock-tab').forEach((b) => {
+    b.addEventListener('click', () => switchLockMode(b.dataset.lockMode));
+  });
+
+  // 扫码登录 / 扫码上机：应用内弹窗展示二维码。
+  $('qrBtn').addEventListener('click', openQr);
+  $('qrClose').addEventListener('click', closeQr);
+  $('qrMask').addEventListener('click', (e) => { if (e.target === $('qrMask')) closeQr(); });
   // 关于 / 产品说明
   $('infoBtn').addEventListener('click', openAbout);
   $('aboutClose').addEventListener('click', closeAbout);
@@ -741,9 +1429,35 @@ function bindEvents() {
     NET.openExternal('https://3ziye.com');
   });
 
-  $('callStaffBtn').addEventListener('click', async () => {
-    const r = await apiPost('/api/call', { message: '顾客呼叫网管' });
-    toast(r.ok ? '已呼叫网管' : ('呼叫失败：' + r.error), !r.ok);
+  // 呼叫网管：标题栏图标打开弹窗，支持快捷留言与自定义留言。
+  $('callStaffBtn').addEventListener('click', openCallStaff);
+  $('callStaffClose').addEventListener('click', closeCallStaff);
+  $('callStaffCancel').addEventListener('click', closeCallStaff);
+  $('callStaffMask').addEventListener('click', (e) => {
+    if (e.target === $('callStaffMask')) closeCallStaff();
+  });
+  $('callStaffSend').addEventListener('click', sendCallStaff);
+  $('callStaffInput').addEventListener('input', updateCallStaffCount);
+  $('callStaffInput').addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') sendCallStaff();
+  });
+  document.querySelectorAll('.call-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.call-chip').forEach((c) => c.classList.remove('active'));
+      chip.classList.add('active');
+      $('callStaffInput').value = chip.dataset.message || '';
+      updateCallStaffCount();
+      $('callStaffInput').focus();
+    });
+  });
+
+  // 计费信息：标题栏图标打开弹窗，打开时立即拉取一次会话数据。
+  $('billingBtn').addEventListener('click', openBilling);
+  $('billingClose').addEventListener('click', closeBilling);
+  $('billingDone').addEventListener('click', closeBilling);
+  $('billingRefresh').addEventListener('click', refreshBilling);
+  $('billingMask').addEventListener('click', (e) => {
+    if (e.target === $('billingMask')) closeBilling();
   });
 
   $('detailClose').addEventListener('click', closeDetail);
@@ -762,8 +1476,20 @@ function bindEvents() {
   });
 
   document.addEventListener('keydown', (e) => {
+    if (LOCK.active) {
+      // 锁屏期间禁止 Esc 退出、刷新与开发者快捷键；密码输入框仍可正常输入。
+      if (e.key === 'Escape' || e.key === 'F5' ||
+          ((e.ctrlKey || e.metaKey) && /^[rRtTlLwW]$/.test(e.key))) {
+        e.preventDefault();
+        return;
+      }
+    }
+    if (e.key === 'Escape' && !$('lockSetupMask').hidden) { cancelLockSetup(); return; }
     if (e.key === 'Escape') {
-      if (!$('aboutMask').hidden) closeAbout();
+      if (!$('qrMask').hidden) closeQr();
+      else       if (!$('callStaffMask').hidden) closeCallStaff();
+      else if (!$('billingMask').hidden) closeBilling();
+      else if (!$('aboutMask').hidden) closeAbout();
       else if (!$('settingsMask').hidden) closeSettings();
       else if (!$('detailMask').hidden) closeDetail();
     }
@@ -780,6 +1506,9 @@ async function main() {
     touchMode: ui.touchMode !== undefined ? !!ui.touchMode : (navigator.maxTouchPoints > 0),
     bigFont: !!ui.bigFont,
     clicks: ui.clicks || {},
+    rankStyle: RANK_STYLES.some((s) => s.id === ui.rankStyle) ? ui.rankStyle : 'card',
+    rankScope: ui.rankScope === 'game' ? 'game' : 'cat',
+    lockPinHash: typeof ui.lockPinHash === 'string' ? ui.lockPinHash : '',
   };
   state.lang = ui.lang || state.cfg.lang || 'zh-CN';
   state.snapshotPath = state.cfg.snapshot || '';

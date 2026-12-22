@@ -4,6 +4,8 @@ IDC、服务端、游戏同步、无盘、客户端、收银端各端的发布�
 
 每个大目录（`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/`）就是可直接拷贝运行的**绿色版目录**：程序 + 同目录 JSON 配置，Electron 界面打包成便携产物放在同目录（不需要 `ui/` 或 `node_modules/`）。Windows 下 Go exe 与界面 exe 都带版本资源，右键 → 属性 → 详细信息可见版本号；另有 `dist/installers/` 下的安装包（Windows NSIS / Linux deb / macOS dmg）与 `dist/packages/` 下按大目录整包的更新包 zip。
 
+GitHub Release 最终附件的命名、格式、内容清单、校验和与 IDC 部署约定见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。
+
 ## 1. 一键打包
 
 ```bash
@@ -18,7 +20,7 @@ bash scripts/package.sh
 | `GOARCH` | 本机架构 | `amd64` / `arm64`（windows 另支持 `386`）。交叉架构需 `SKIP_INSTALLERS=1` |
 | `DIST_DIR` | `dist` | 输出目录（交叉验证时可指到别处，避免覆盖 `dist/`） |
 | `SKIP_WEB` | `0` | 设为 `1` 跳过 `npm run build`，直接使用现有 `3zy-IDC/web/dist` |
-| `SKIP_INSTALLERS` | `0` | 设为 `1` 跳过 Electron 界面打包（只出 Go 程序 + 配置 + 更新包 zip） |
+| `SKIP_INSTALLERS` | `0` | 设为 `1` 跳过 Electron 界面打包（只出 Go 程序 + 配置 + 6 类组件归档；不生成桌面安装包或 dashboard 便携包） |
 | `NETBAR_CERT_FILE` | `certs/netbar-codesign.pfx` | **Windows** 代码签名证书；不存在时自动调用 `scripts/sign-cert.ps1` 生成开发自签名证书 |
 | `NETBAR_CERT_PASSWORD` | `netbar-dev` | 证书密码（与开发证书一致） |
 | `GO` / `PYTHON` | `go` / 自动探测 | 指定 go / python 可执行文件 |
@@ -31,7 +33,7 @@ bash scripts/package.sh
 - **Electron 与 electron-builder**：三个界面目录（`3zy-client/ui`、`3zy-server/portal`、`3zy-cashier/ui`）已安装 `node_modules/electron` 与 `node_modules/electron-builder`（`npm install` 即得）；electron-builder 使用本机缓存，Electron 运行时通过 `electronDist: node_modules/electron/dist` 直接取本地（与本机系统/架构一致），不联网下载。
 - **PowerShell**（仅 Windows：生成开发用签名证书、校验安装包/便携版签名、自检 exe 版本资源）。
 
-脚本流程：清空并重建输出目录 → 构建 IDC 管理后台 `web/dist` → 编译 9 个 Go 程序（Windows 下 `tools/winres` 注入 VERSIONINFO 版本资源；`-trimpath -ldflags "-s -w"`；`idcd` 内嵌 `web/dist`，`cashierd` 内嵌收银台网页）→ 拷贝各程序 JSON 配置到程序同目录 → electron-builder 打三个界面的便携产物（Windows `NetBarUI.exe` 等 / Linux `NetBarUI.AppImage` 等 / macOS `NetBarUI.zip` 等，移入各自大目录）与安装包（Windows NSIS 签名校验 / Linux deb / macOS dmg）→ 按大目录生成 6 个更新包 zip（整目录，含便携产物）→ 写 `dist/README.md` → 自检产物齐全、zip 含便携产物、Windows 下核对 9 个 Go exe 的版本资源与 `VERSION` 一致。任一编译/打包/拷贝失败即中止（`set -euo pipefail`）。
+脚本流程：清空并重建输出目录 → 构建 IDC 管理后台 `web/dist` → 编译 9 个 Go 程序（Windows 下 `tools/winres` 注入 VERSIONINFO 版本资源；`-trimpath -ldflags "-s -w"`；`idcd` 内嵌 `web/dist`，`cashierd` 内嵌收银台网页）→ 拷贝各程序 JSON 配置到程序同目录 → electron-builder 打三个界面的便携产物与安装包 → 按大目录生成 6 个内部更新包 zip → 在 `dist/` 根目录生成规范化组件归档、桌面安装包、dashboard 便携包和 `SHA256SUMS.txt` → 写 `dist/README.md` → 自检产物、归档内容、校验和及 Windows 下 9 个 Go exe 的版本资源。Release workflow 仅上传根目录的规范化文件，具体命名见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。任一编译/打包/拷贝失败即中止（`set -euo pipefail`）。
 
 ## 2. 产物结构
 
@@ -40,6 +42,8 @@ bash scripts/package.sh
 ```
 dist/
 ├── README.md                              # 自动生成：结构表 + 快速启动命令 + 更新包说明
+├── SHA256SUMS.txt                         # 根目录规范化发布文件的 SHA-256 清单
+├── netbar-<组件>-<版本>-windows-amd64...  # 规范化 Release 附件；命名和完整矩阵见 RELEASE_PACKAGING.md
 ├── idc/                                   # IDC（中心机房）  版本 0.1.0
 │   ├── idcd.exe                           # 内嵌管理后台前端（web/dist）
 │   └── idcd.json                          # IDC 配置（端口、数据目录、dsn、管理员、server-secrets、微信等）
@@ -187,9 +191,9 @@ curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
 
 - **ci.yml**：持续集成总入口（push `main` / PR / 手动），调用可复用的 `test.yml` 与 `build.yml`。
 - **test.yml**：ubuntu-latest 上 `bash -n` 检查全部脚本、`make test` 跑全部 Go 模块单元测试、`npm ci && npm run build` 重建 `3zy-IDC/web/dist` 并校验与仓库提交的内嵌前端一致。
-- **build.yml**：`cross` 矩阵（ubuntu-latest，7 个）：`SKIP_WEB=1 SKIP_INSTALLERS=1 TARGET_OS=<os> GOARCH=<arch> bash scripts/package.sh`，产出 `windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}` 的 Go 程序 + 配置 + 更新包 zip，上传 artifact `netbar-<os>-<arch>-go`；`package` 矩阵（原生运行器）：`windows-latest`（`windows/amd64`，含自签名证书与 NSIS）、`ubuntu-latest`（`linux/amd64`，AppImage + deb）、`macos-latest`（`darwin/arm64`，dmg + zip）分别执行完整 `bash scripts/package.sh`，上传 artifact `netbar-<os>-<arch>`。注意：Electron 打包要求 `TARGET_OS/GOARCH` 与本机一致，脚本会在不一致时报错退出。
-- **release.yml**：推送 `v*` 标签或手动指定标签 → 三平台原生打包 → 归档安装包、便携产物与按平台加后缀的更新包 `netbar-<target>-<version>-<os>-<arch>.zip` → 创建 GitHub Release 并 `gh release upload`。
-- **deploy.yml**：Release 发布后（或手动 `workflow_dispatch`，可选平台与 `dry_run`）→ 从 Release 下载对应平台更新包 → 登录 IDC 上传到 `/api/packages`（`id=target`、`version=<version>`）→ 触发 `POST /api/sync`。需在仓库 Secrets 配置 `IDC_URL`、`IDC_ADMIN_USER`、`IDC_ADMIN_PASS`（`production` 环境）。
+- **build.yml**：`cross` 矩阵（ubuntu-latest，7 个）：`SKIP_WEB=1 SKIP_INSTALLERS=1 TARGET_OS=<os> GOARCH=<arch> bash scripts/package.sh`，产出 `windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}` 的 Go 程序 + 配置 + 更新包及规范化组件归档，上传 artifact `netbar-<os>-<arch>-go`；`package` 矩阵（原生运行器）：`windows-latest`（`windows/amd64`，含自签名证书与 NSIS）、`ubuntu-latest`（`linux/amd64`，AppImage + deb）、`macos-15`（`darwin/arm64`，dmg + zip）分别执行完整 `bash scripts/package.sh`，上传 artifact `netbar-<os>-<arch>`。注意：Electron 打包要求 `TARGET_OS/GOARCH` 与本机一致，脚本会在不一致时报错退出。
+- **release.yml**：推送 `v*` 标签或手动指定标签 → 三平台原生打包 → 只汇总 `dist/` 根目录的规范化发布附件 → 校验附件数量、唯一性并生成 `SHA256SUMS.txt` → 上传 GitHub Release；重发时删除旧格式附件，避免新旧命名并存。文件清单见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。
+- **deploy.yml**：Release 发布后（或手动 `workflow_dispatch`，可选平台与 `dry_run`）→ 下载对应平台的组件包（Linux `.tar.gz`，Windows/macOS `.zip`）→ Linux 包在上传前转换为 IDC 接口需要的 ZIP → 登录 IDC 上传到 `/api/packages`（`id=target`、`version=<version>`）→ 触发 `POST /api/sync`。需在仓库 Secrets 配置 `IDC_URL`、`IDC_ADMIN_USER`、`IDC_ADMIN_PASS`（`production` 环境）。
 - **security.yml**：`govulncheck` 逐个扫描 13 个 Go 模块、PR 上 `dependency-review-action`（高危失败）、每周一 `npm audit --omit=dev`（非阻塞）。
 - **复合 Action** `.github/actions/setup-env`：安装 Go（版本取自 `go.work`）与 Node 22，启用 Go 模块与 4 个 `package-lock.json` 的 npm 缓存，供各工作流复用。
 - **dependabot.yml** 每周检查 github-actions / 13 个 gomod 模块 / 4 个 npm 前端目录；**CODEOWNERS** 默认 `@3ziye`；Issue / Discussion 模板与 PR 模板在 `.github/` 下。

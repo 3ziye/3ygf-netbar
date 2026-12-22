@@ -16,6 +16,7 @@
 #   （Windows: 便携 exe + NSIS；Linux: AppImage + deb；macOS: dmg + zip），要求 TARGET_OS/GOARCH 与本机一致。
 #   Windows 下 Go exe 由 tools/winres 注入 VERSIONINFO 版本资源（右键属性 → 详细信息可见版本号），
 #   版本号取自各工程源码里的 VERSION（编译内嵌，/health 的 version）。
+#   dist/ 根目录另生成符合 docs/RELEASE_PACKAGING.md 的规范化附件及 SHA256SUMS.txt。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -259,6 +260,113 @@ zip_dir "$DIST/diskless" "$DIST/packages/netbar-diskless-$DISKLESS_VERSION.zip"
 zip_dir "$DIST/client"   "$DIST/packages/netbar-client-$CLIENT_VERSION.zip"
 zip_dir "$DIST/cashier"  "$DIST/packages/netbar-cashier-$CASHIER_VERSION.zip"
 
+echo "==> 生成规范化发布文件（dist/ 根目录）"
+tar_gz_dir() { # $1 源目录  $2 输出 tar.gz
+  "$PYTHON" - "$1" "$2" <<'PY'
+import os, sys, tarfile
+src, out = sys.argv[1], sys.argv[2]
+with tarfile.open(out, "w:gz") as archive:
+    for root, dirs, files in os.walk(src):
+        dirs.sort()
+        for name in sorted(files):
+            full = os.path.join(root, name)
+            archive.add(full, os.path.relpath(full, src).replace(os.sep, "/"), recursive=False)
+PY
+}
+zip_files() { # $1 源目录  $2 输出 zip  $3... 相对文件名
+  "$PYTHON" - "$1" "$2" "${@:3}" <<'PY'
+import os, sys, zipfile
+src, out, names = sys.argv[1], sys.argv[2], sys.argv[3:]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+    for name in names:
+        archive.write(os.path.join(src, name), name)
+PY
+}
+tar_gz_files() { # $1 源目录  $2 输出 tar.gz  $3... 相对文件名
+  "$PYTHON" - "$1" "$2" "${@:3}" <<'PY'
+import os, sys, tarfile
+src, out, names = sys.argv[1], sys.argv[2], sys.argv[3:]
+with tarfile.open(out, "w:gz") as archive:
+    for name in names:
+        archive.add(os.path.join(src, name), name, recursive=False)
+PY
+}
+
+for spec in \
+  "idc|$IDC_VERSION" \
+  "server|$SERVER_VERSION" \
+  "layer3|$LAYER3_VERSION" \
+  "diskless|$DISKLESS_VERSION" \
+  "client|$CLIENT_VERSION" \
+  "cashier|$CASHIER_VERSION"; do
+  component="${spec%%|*}"
+  version="${spec#*|}"
+  if [ "$TARGET_OS" = "linux" ]; then
+    tar_gz_dir "$DIST/$component" "$DIST/netbar-$component-$version-$TARGET_OS-$ARCH.tar.gz"
+  else
+    cp -f "$DIST/packages/netbar-$component-$version.zip" \
+      "$DIST/netbar-$component-$version-$TARGET_OS-$ARCH.zip"
+  fi
+done
+
+if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
+  for spec in \
+    "client|$CLIENT_VERSION" \
+    "dashboard|$SERVER_VERSION" \
+    "cashier|$CASHIER_VERSION"; do
+    component="${spec%%|*}"
+    version="${spec#*|}"
+    installer_dir="$DIST/installers/$component"
+    case "$TARGET_OS" in
+      windows)
+        cp -f "$installer_dir/netbar-$component-setup-$version.exe" \
+          "$DIST/netbar-$component-$version-$TARGET_OS-$ARCH-setup.exe"
+        ;;
+      linux)
+        cp -f "$installer_dir/netbar-$component-$version-$ARCH.deb" \
+          "$DIST/netbar-$component-$version-$TARGET_OS-$ARCH.deb"
+        ;;
+      darwin)
+        cp -f "$installer_dir/netbar-$component-$version-$ARCH.dmg" \
+          "$DIST/netbar-$component-$version-$TARGET_OS-$ARCH.dmg"
+        ;;
+    esac
+  done
+
+  case "$TARGET_OS" in
+    windows)
+      zip_files "$DIST/server" "$DIST/netbar-dashboard-$SERVER_VERSION-$TARGET_OS-$ARCH.zip" \
+        NetBarDashboard.exe portaldgui.json
+      ;;
+    linux)
+      tar_gz_files "$DIST/server" "$DIST/netbar-dashboard-$SERVER_VERSION-$TARGET_OS-$ARCH.tar.gz" \
+        NetBarDashboard.AppImage portaldgui.json
+      ;;
+    darwin)
+      cp -f "$DIST/server/NetBarDashboard.zip" \
+        "$DIST/netbar-dashboard-$SERVER_VERSION-$TARGET_OS-$ARCH.zip"
+      ;;
+  esac
+fi
+
+"$PYTHON" - "$DIST" <<'PY'
+import hashlib, os, sys
+root = sys.argv[1]
+names = sorted(
+    name for name in os.listdir(root)
+    if name.startswith("netbar-") and os.path.isfile(os.path.join(root, name))
+)
+if not names:
+    raise SystemExit("没有生成规范化发布文件")
+with open(os.path.join(root, "SHA256SUMS.txt"), "w", encoding="ascii", newline="\n") as sums:
+    for name in names:
+        digest = hashlib.sha256()
+        with open(os.path.join(root, name), "rb") as artifact:
+            for block in iter(lambda: artifact.read(1024 * 1024), b""):
+                digest.update(block)
+        sums.write("{}  {}\n".format(digest.hexdigest(), name))
+PY
+
 echo "==> 写入 dist/README.md"
 case "$TARGET_OS" in
   windows)
@@ -301,6 +409,8 @@ Go 程序编译时内嵌 \`VERSION\`（\`/health\` 的 \`version\` 与界面「�
 | \`cashier/\` | 收银机 | \`cashierd$BIN_EXT\`（内嵌收银台网页）+ \`cashierd.json\`、\`${UI_CASH}\`（便携版收银台）+ \`CashierUI.json\` | $CASHIER_VERSION |
 | \`installers/\` | Electron 安装包 | $INSTALLER_DESC | $CLIENT_VERSION / $SERVER_VERSION / $CASHIER_VERSION |
 | \`packages/\` | 更新包 zip | \`netbar-{idc,server,layer3,diskless,client,cashier}-<版本>.zip\`（按大目录整包，含便携版界面产物） | 各目录版本 |
+| 根目录发布文件 | 规范化 Release 附件 | \`netbar-<组件>-<版本>-$TARGET_OS-$ARCH.<扩展名>\`；含平台安装包与组件归档 | 各目录版本 |
+| \`SHA256SUMS.txt\` | 校验和清单 | 根目录规范化发布文件的 SHA-256（不含本清单） | — |
 
 ## 快速启动
 
@@ -352,6 +462,19 @@ import sys, zipfile
 sys.exit(0 if sys.argv[2] in zipfile.ZipFile(sys.argv[1]).namelist() else 1)
 PY
 }
+check_release_archive_has() { # $1 zip/tar.gz  $2 内部路径
+  "$PYTHON" - "$1" "$2" <<'PY' || { echo "发布归档缺少 $2: $1" >&2; exit 1; }
+import sys, tarfile, zipfile
+path, expected = sys.argv[1:]
+if path.endswith(".tar.gz"):
+    with tarfile.open(path, "r:gz") as archive:
+        names = archive.getnames()
+else:
+    with zipfile.ZipFile(path) as archive:
+        names = archive.namelist()
+sys.exit(0 if expected in names else 1)
+PY
+}
 for f in "idc/idcd$BIN_EXT" idc/idcd.json "server/portald$BIN_EXT" server/portald.json "server/billingd$BIN_EXT" server/billingd.json \
          "server/clientmgrd$BIN_EXT" server/clientmgrd.json server/portaldgui.json \
          "layer3/layer3d$BIN_EXT" layer3/layer3d.json "diskless/disklessd$BIN_EXT" diskless/disklessd.json \
@@ -362,15 +485,67 @@ for f in "idc/idcd$BIN_EXT" idc/idcd.json "server/portald$BIN_EXT" server/portal
          "packages/netbar-client-$CLIENT_VERSION.zip" "packages/netbar-cashier-$CASHIER_VERSION.zip" README.md; do
   [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
 done
+release_files=("$DIST"/netbar-*)
+[ -e "${release_files[0]}" ] || { echo "缺少规范化发布文件: dist/netbar-*" >&2; exit 1; }
+expected_release_count=6
+if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then expected_release_count=10; fi
+[ ${#release_files[@]} -eq "$expected_release_count" ] || {
+  echo "规范化发布文件数量错误: ${#release_files[@]}（期望 $expected_release_count）" >&2
+  exit 1
+}
+[ -s "$DIST/SHA256SUMS.txt" ] || { echo "缺少发布校验和: dist/SHA256SUMS.txt" >&2; exit 1; }
+"$PYTHON" - "$DIST" "$expected_release_count" <<'PY'
+import hashlib, os, sys
+root = sys.argv[1]
+expected_count = int(sys.argv[2])
+with open(os.path.join(root, "SHA256SUMS.txt"), encoding="ascii") as sums:
+    entries = [line.rstrip("\n").split("  ", 1) for line in sums if line.strip()]
+if len(entries) != expected_count:
+    raise SystemExit("SHA256SUMS.txt 项数错误: {}（期望 {}）".format(len(entries), expected_count))
+for expected, name in entries:
+    path = os.path.join(root, name)
+    if os.path.basename(name) != name or not os.path.isfile(path):
+        raise SystemExit("校验和清单中的文件不存在或路径无效: " + name)
+    digest = hashlib.sha256()
+    with open(path, "rb") as artifact:
+        for block in iter(lambda: artifact.read(1024 * 1024), b""):
+            digest.update(block)
+    if digest.hexdigest() != expected:
+        raise SystemExit("校验和不匹配: " + name)
+PY
+for spec in \
+  "idc|$IDC_VERSION|idcd$BIN_EXT" \
+  "server|$SERVER_VERSION|portald$BIN_EXT" \
+  "layer3|$LAYER3_VERSION|layer3d$BIN_EXT" \
+  "diskless|$DISKLESS_VERSION|disklessd$BIN_EXT" \
+  "client|$CLIENT_VERSION|guardiand$BIN_EXT" \
+  "cashier|$CASHIER_VERSION|cashierd$BIN_EXT"; do
+  component="${spec%%|*}"
+  rest="${spec#*|}"
+  version="${rest%%|*}"
+  binary="${rest#*|}"
+  if [ "$TARGET_OS" = "linux" ]; then
+    archive="$DIST/netbar-$component-$version-$TARGET_OS-$ARCH.tar.gz"
+  else
+    archive="$DIST/netbar-$component-$version-$TARGET_OS-$ARCH.zip"
+  fi
+  [ -s "$archive" ] || { echo "缺少规范化组件包: $archive" >&2; exit 1; }
+  check_release_archive_has "$archive" "$binary"
+done
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   case "$TARGET_OS" in
     windows)
       for f in client/NetBarUI.exe server/NetBarDashboard.exe cashier/NetBarCashier.exe \
                "installers/client/netbar-client-setup-$CLIENT_VERSION.exe" \
                "installers/dashboard/netbar-dashboard-setup-$SERVER_VERSION.exe" \
-               "installers/cashier/netbar-cashier-setup-$CASHIER_VERSION.exe"; do
+               "installers/cashier/netbar-cashier-setup-$CASHIER_VERSION.exe" \
+               "netbar-client-$CLIENT_VERSION-windows-$ARCH-setup.exe" \
+               "netbar-dashboard-$SERVER_VERSION-windows-$ARCH-setup.exe" \
+               "netbar-cashier-$CASHIER_VERSION-windows-$ARCH-setup.exe"; do
         [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
       done
+      check_release_archive_has "$DIST/netbar-dashboard-$SERVER_VERSION-windows-$ARCH.zip" NetBarDashboard.exe
+      check_release_archive_has "$DIST/netbar-dashboard-$SERVER_VERSION-windows-$ARCH.zip" portaldgui.json
       check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" NetBarUI.exe
       check_zip_has "$DIST/packages/netbar-server-$SERVER_VERSION.zip" NetBarDashboard.exe
       check_zip_has "$DIST/packages/netbar-cashier-$CASHIER_VERSION.zip" NetBarCashier.exe
@@ -385,6 +560,19 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
         [ ${#debs[@]} -gt 0 ] || { echo "缺少 deb 安装包: dist/installers/$sub/*.deb" >&2; exit 1; }
       done
       shopt -u nullglob
+      for spec in \
+        "client|$CLIENT_VERSION" \
+        "dashboard|$SERVER_VERSION" \
+        "cashier|$CASHIER_VERSION"; do
+        component="${spec%%|*}"
+        version="${spec#*|}"
+        [ -s "$DIST/netbar-$component-$version-linux-$ARCH.deb" ] || {
+          echo "缺少规范化 deb 安装包: dist/netbar-$component-$version-linux-$ARCH.deb" >&2
+          exit 1
+        }
+      done
+      check_release_archive_has "$DIST/netbar-dashboard-$SERVER_VERSION-linux-$ARCH.tar.gz" NetBarDashboard.AppImage
+      check_release_archive_has "$DIST/netbar-dashboard-$SERVER_VERSION-linux-$ARCH.tar.gz" portaldgui.json
       check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" NetBarUI.AppImage
       check_zip_has "$DIST/packages/netbar-server-$SERVER_VERSION.zip" NetBarDashboard.AppImage
       check_zip_has "$DIST/packages/netbar-cashier-$CASHIER_VERSION.zip" NetBarCashier.AppImage
@@ -402,6 +590,19 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
         [ ${#dmgs[@]} -gt 0 ] || { echo "缺少 dmg 安装包: dist/installers/$sub/*.dmg" >&2; exit 1; }
       done
       shopt -u nullglob
+      for spec in \
+        "client|$CLIENT_VERSION" \
+        "dashboard|$SERVER_VERSION" \
+        "cashier|$CASHIER_VERSION"; do
+        component="${spec%%|*}"
+        version="${spec#*|}"
+        [ -s "$DIST/netbar-$component-$version-darwin-$ARCH.dmg" ] || {
+          echo "缺少规范化 dmg 安装包: dist/netbar-$component-$version-darwin-$ARCH.dmg" >&2
+          exit 1
+        }
+      done
+      check_release_archive_has "$DIST/netbar-dashboard-$SERVER_VERSION-darwin-$ARCH.zip" \
+        "NetBarDashboard.app/Contents/Info.plist"
       check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" NetBarUI.zip
       check_zip_has "$DIST/packages/netbar-server-$SERVER_VERSION.zip" NetBarDashboard.zip
       check_zip_has "$DIST/packages/netbar-cashier-$CASHIER_VERSION.zip" NetBarCashier.zip

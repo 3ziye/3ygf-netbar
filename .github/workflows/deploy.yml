@@ -1,7 +1,7 @@
 name: Deploy
 
-# 将 Release 中的更新包（netbar-<target>-<version>-<platform>.zip）上传到 IDC「特殊资源 → 更新包」，
-# 由 portald 同步到各门店并按端自动升级（详见 docs/PACKAGING.md、docs/SPECIAL-RESOURCES.md）。
+# 将 Release 中的更新包上传到 IDC「特殊资源 → 更新包」；Linux tar.gz 在上传前转换为 IDC 所需的 ZIP。
+# 由 portald 同步到各门店并按端自动升级（详见 docs/RELEASE_PACKAGING.md、docs/SPECIAL-RESOURCES.md）。
 # 需要在仓库 Secrets 中配置：IDC_URL（如 https://idc.example.com）、IDC_ADMIN_USER、IDC_ADMIN_PASS。
 
 on:
@@ -56,35 +56,83 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p assets
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "netbar-*-${PLATFORM}.zip" --dir assets --clobber
+          extension=zip
+          if [ "$PLATFORM" = "linux-amd64" ]; then
+            extension=tar.gz
+          fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
+            --pattern "netbar-*-${PLATFORM}.${extension}" --dir assets --clobber
           ls -la assets
       - name: 上传到 IDC（解析 target 与 version）
         run: |
           set -euo pipefail
+          extension=zip
+          if [ "$PLATFORM" = "linux-amd64" ]; then
+            extension=tar.gz
+          fi
+          shopt -s nullglob
+          files=(assets/netbar-*-"$PLATFORM".$extension)
+          [ ${#files[@]} -gt 0 ] || { echo "::error::未找到 $PLATFORM 的更新包"; exit 1; }
+          upload_tmp=$(mktemp -d)
+          trap 'rm -rf "$upload_tmp"' EXIT
           login=$(curl -sf -X POST -H 'Content-Type: application/json' \
             -d "{\"username\":\"$IDC_ADMIN_USER\",\"password\":\"$IDC_ADMIN_PASS\"}" \
             "$IDC_URL/api/login")
           token=$(printf '%s' "$login" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
           count=0
-          for f in assets/netbar-*.zip; do
-            [ -f "$f" ] || { echo "::error::未找到 $PLATFORM 的更新包"; exit 1; }
-            base=$(basename "$f" .zip)          # netbar-<target>-<version>-<platform>
+          for f in "${files[@]}"; do
+            filename=$(basename "$f")
+            if [ "$extension" = "tar.gz" ]; then
+              base=${filename%.tar.gz}
+            else
+              base=${filename%.zip}
+            fi
             core=${base#netbar-}; core=${core%-$PLATFORM}
             target=${core%%-*}
             version=${core#*-}
             case "$target" in
               idc|server|layer3|diskless|client|cashier) ;;
+              dashboard) echo "跳过独立桌面应用 $base"; continue ;;
               *) echo "::warning::跳过未知目标 $base"; continue ;;
             esac
             if [ "$DRY_RUN" = "true" ]; then
-              echo "dry-run: 将上传 $f（target=$target version=$version platform=$PLATFORM）到 $IDC_URL"
+              echo "dry-run: 将上传 $f（target=$target version=$version platform=$PLATFORM）到 $IDC_URL/api/packages"
               count=$((count+1))
               continue
+            fi
+            upload_file="$f"
+            if [ "$extension" = "tar.gz" ]; then
+              upload_file="$upload_tmp/$base.zip"
+              python3 - "$f" "$upload_file" <<'PY'
+          import pathlib, sys, tarfile, zipfile
+          source, destination = sys.argv[1:]
+          with tarfile.open(source, "r:gz") as archive, zipfile.ZipFile(destination, "w") as output:
+              seen = set()
+              for member in archive.getmembers():
+                  if not member.isfile():
+                      continue
+                  name = member.name
+                  while name.startswith("./"):
+                      name = name[2:]
+                  path = pathlib.PurePosixPath(name)
+                  if not name or path.is_absolute() or ".." in path.parts:
+                      raise SystemExit("Unsafe path in release archive: " + member.name)
+                  if name in seen:
+                      raise SystemExit("Duplicate path in release archive: " + name)
+                  seen.add(name)
+                  stream = archive.extractfile(member)
+                  if stream is None:
+                      raise SystemExit("Unable to read release archive member: " + name)
+                  info = zipfile.ZipInfo(name)
+                  info.create_system = 3
+                  info.external_attr = (member.mode & 0xFFFF) << 16
+                  output.writestr(info, stream.read(), compress_type=zipfile.ZIP_DEFLATED)
+          PY
             fi
             echo "上传 $f（target=$target version=$version）"
             curl -sf -X POST -H "X-Admin-Token: $token" \
               -F "id=$target" -F "name=netbar $target $version" -F "target=$target" \
-              -F "version=$version" -F enabled=1 -F "file=@$f" \
+              -F "version=$version" -F enabled=1 -F "file=@$upload_file" \
               "$IDC_URL/api/packages" > /dev/null
             count=$((count+1))
           done

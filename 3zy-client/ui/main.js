@@ -14,7 +14,14 @@ const path = require('path');
 const APP_DIR = __dirname;
 const DEFAULT_BASE = 'http://127.0.0.1:19100';
 
-// ---------- Config (CLI args > NetBarUI.json next to the exe > defaults) ----------
+// ---------- Config (--config > NetBarUI.json next to the exe > defaults) ----------
+// 便携版 exe（PORTABLE_EXECUTABLE_DIR）/ AppImage（APPIMAGE）取自身同目录；macOS 配置在 .app/Contents；其余安装版取 exe 同目录。
+function configDir() {
+  if (process.env.PORTABLE_EXECUTABLE_DIR) return process.env.PORTABLE_EXECUTABLE_DIR;
+  if (process.env.APPIMAGE) return path.dirname(process.env.APPIMAGE);
+  if (app.isPackaged) return process.platform === 'darwin' ? path.join(path.dirname(process.execPath), '..') : path.dirname(process.execPath);
+  return APP_DIR;
+}
 
 function parseArgs() {
   const out = {};
@@ -28,7 +35,7 @@ function parseArgs() {
 
 function loadConfig() {
   const args = parseArgs();
-  const cfgPath = args.config || path.join(app.isPackaged ? path.dirname(process.execPath) : APP_DIR, 'NetBarUI.json');
+  const cfgPath = args.config || path.join(configDir(), 'NetBarUI.json');
   let fileCfg = {};
   try {
     if (fs.existsSync(cfgPath)) fileCfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));

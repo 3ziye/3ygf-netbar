@@ -1,13 +1,13 @@
 {
   "name": "netbar-ui",
-  "version": "1.1.0",
+  "version": "0.1.0",
   "description": "网吧顾客机界面（Electron 版），只连接本机 guardiand :19100",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
     "snapshot": "node tools/snapshot.js",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win"
   },
   "devDependencies": {
     "electron": "^45.6.1",
@@ -37,9 +37,18 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "icons/favicon.ico"
+    },
+    "portable": {
+      "artifactName": "NetBarUI.exe"
     },
     "nsis": {
       "oneClick": false,
@@ -48,6 +57,25 @@
       "createStartMenuShortcut": true,
       "shortcutName": "NetBarUI",
       "artifactName": "netbar-client-setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "icons/android-chrome-512x512.png",
+      "category": "Game",
+      "artifactName": "netbar-client-${version}-${arch}.${ext}",
+      "maintainer": "3ziye <dev@3ziye.com>"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "icons/android-chrome-512x512.png",
+      "category": "public.app-category.games",
+      "artifactName": "netbar-client-${version}-${arch}.${ext}"
     }
   }
 }

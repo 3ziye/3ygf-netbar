@@ -13,4 +13,5 @@ use (
 	./3zy-server/portal
 	./tools/icongen
 	./tools/idcspider
+	./tools/winres
 )

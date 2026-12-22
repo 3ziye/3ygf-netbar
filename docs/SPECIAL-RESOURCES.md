@@ -58,18 +58,18 @@ IDC 后台左侧原「补丁管理」「网吧营销」「OEM配置」三个入�
 
 ## 4. 各端版本
 
-每个工程根目录有 `VERSION` 文件作为唯一版本源；Go 程序编译时内嵌（`version.go` 的 `//go:embed VERSION`），`GET /health` 的 `version` 字段返回；界面「关于」弹窗读取 `/health` 展示；Electron 界面 `package.json` 的 `version` 用 `scripts/version.sh` 同步（安装包文件名用）。
+每个工程根目录有 `VERSION` 文件作为唯一版本源；Go 程序编译时内嵌（`version.go` 的 `//go:embed VERSION`），`GET /health` 的 `version` 字段返回；界面「关于」弹窗读取 `/health` 展示；Electron 界面 `package.json` 的 `version` 用 `scripts/version.sh` 同步（便携版/安装包 exe 的版本资源与文件名用）；打包时 `tools/winres` 把 `VERSION` 写入 Go exe 的 Windows 版本资源（右键属性 → 详细信息可见）。
 
 | 端 | 程序 | 版本文件 | 当前版本 | 展示位置 |
 |---|---|---|---|---|
-| IDC | `idcd` | `3zy-IDC/VERSION` | 1.0.0 | `GET /health` → `version`；IDC 后台「关于」 |
-| 门店服务端 | `portald` / `billingd` / `clientmgrd` | `3zy-server/{portal,billing,clientmgr}/VERSION` | 1.0.0 | 各自 `/health` → `version`；看板「关于」 |
-| 游戏同步 | `layer3d` | `3zy-layer3/VERSION` | 1.0.0 | `GET /health` → `version` |
-| 无盘 | `disklessd` | `3zy-diskless/VERSION` | 1.0.0 | `GET /health` → `version` |
-| 客户端守护 / 补丁 | `guardiand` / `patchd` | `3zy-client/{guardian,patcher}/VERSION` | 1.1.0 / 1.0.0 | `GET /health` → `version`；客户端界面「关于」 |
-| 收银端 | `cashierd` | `3zy-cashier/VERSION` | 2.0.0 | `GET /health` → `version`；收银台界面「关于」 |
+| IDC | `idcd` | `3zy-IDC/VERSION` | 0.1.0 | `GET /health` → `version`；IDC 后台「关于」 |
+| 门店服务端 | `portald` / `billingd` / `clientmgrd` | `3zy-server/{portal,billing,clientmgr}/VERSION` | 0.1.0 | 各自 `/health` → `version`；看板「关于」 |
+| 游戏同步 | `layer3d` | `3zy-layer3/VERSION` | 0.1.0 | `GET /health` → `version` |
+| 无盘 | `disklessd` | `3zy-diskless/VERSION` | 0.1.0 | `GET /health` → `version` |
+| 客户端守护 / 补丁 | `guardiand` / `patchd` | `3zy-client/{guardian,patcher}/VERSION` | 0.1.0 / 0.1.0 | `GET /health` → `version`；客户端界面「关于」 |
+| 收银端 | `cashierd` | `3zy-cashier/VERSION` | 0.1.0 | `GET /health` → `version`；收银台界面「关于」 |
 
-改版本：`bash scripts/version.sh set <工程> <x.y.z>`（或 `set all <x.y.z>`），重新编译后生效；更新包的 `version` 与该端程序版本对应（如 `dist/packages/netbar-client-1.2.0.zip` 来自 `guardian VERSION=1.2.0`），服务端只按更新包自身的版本号比较升级。
+改版本：`bash scripts/version.sh set <工程> <x.y.z>`（或 `set all <x.y.z>`），重新编译后生效；更新包的 `version` 与该端程序版本对应（如 `dist/packages/netbar-client-0.1.0.zip` 来自 `guardian VERSION=0.1.0`），服务端只按更新包自身的版本号比较升级。
 
 ## 5. 后台页面
 

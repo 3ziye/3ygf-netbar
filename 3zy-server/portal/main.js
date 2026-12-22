@@ -28,7 +28,13 @@ function parseArgs() {
 
 function loadConfig() {
   const args = parseArgs();
-  const cfgPath = args.config || path.join(app.isPackaged ? path.dirname(process.execPath) : APP_DIR, 'portaldgui.json');
+  // 便携版 exe（PORTABLE_EXECUTABLE_DIR）/ AppImage（APPIMAGE）取自身同目录；macOS 配置在 .app/Contents；其余安装版取 exe 同目录；开发取源码目录。
+  let cfgDir;
+  if (process.env.PORTABLE_EXECUTABLE_DIR) cfgDir = process.env.PORTABLE_EXECUTABLE_DIR;
+  else if (process.env.APPIMAGE) cfgDir = path.dirname(process.env.APPIMAGE);
+  else if (app.isPackaged) cfgDir = process.platform === 'darwin' ? path.join(path.dirname(process.execPath), '..') : path.dirname(process.execPath);
+  else cfgDir = APP_DIR;
+  const cfgPath = args.config || path.join(cfgDir, 'portaldgui.json');
   let f = {};
   try { if (fs.existsSync(cfgPath)) f = JSON.parse(fs.readFileSync(cfgPath, 'utf8')); }
   catch (e) { console.error('配置解析失败: ' + e.message); }

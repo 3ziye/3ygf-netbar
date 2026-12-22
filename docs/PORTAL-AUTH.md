@@ -288,7 +288,7 @@ POST /api/auth/qr/approve/{ticket}   { confirm: true }                   校验�
 
 ```
 POST https://idc/api/server/login
-{ "server_id":"store-001", "name":"XX 网咖一店", "version":"1.0.0", "ts":1766100000,
+{ "server_id":"store-001", "name":"XX 网咖一店", "version":"0.1.0", "ts":1766100000,
   "nonce":"b7d1c0e2…", "sig":"HMAC-SHA256(server_secret, \"login\\nstore-001\\n1766100000\\nb7d1c0e2…\")" }
 → 200 { access_token, expires_at(1h), channel_url, heartbeat_s:15, license:{state, expires_at} }
 ```

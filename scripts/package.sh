@@ -2,20 +2,70 @@
 # 打包各端发布产物到仓库根目录 dist/（不入库）。结构与说明见 docs/PACKAGING.md。
 #
 # 用法：bash scripts/package.sh
-#   GOARCH=amd64|386       目标 Windows 架构（默认 amd64；本机 Go 工具链不是 amd64 也能交叉编出）
-#   SKIP_WEB=1             跳过 IDC 管理后台构建（npm run build），直接使用现有 3zy-IDC/web/dist（idcd 编译时内嵌它）
-#   WITH_ELECTRON=1|0      是否拷贝 Electron 运行时到 dist 的界面目录（默认 1，使 dist 内界面可直接运行）
-#   SKIP_INSTALLERS=1      跳过 Electron 安装包（NSIS）打包与签名
-#   NETBAR_CERT_FILE       代码签名证书（默认 certs/netbar-codesign.pfx，不存在时自动用 scripts/sign-cert.ps1 生成开发自签名证书）
-#   NETBAR_CERT_PASSWORD   证书密码（默认 netbar-dev，与开发证书一致）
+#   TARGET_OS=windows|linux|darwin  目标系统（默认按本机 uname 自动识别；windows 产物带 .exe 与版本资源）
+#   GOARCH=amd64|arm64|386          目标架构（默认本机架构；linux/darwin 常用 amd64 / arm64，windows 另支持 386）
+#   DIST_DIR=<目录>                 输出目录（默认仓库根 dist/；交叉验证时可指到别处，避免覆盖 dist）
+#   SKIP_WEB=1                      跳过 IDC 管理后台构建（npm run build），直接使用现有 3zy-IDC/web/dist（idcd 编译时内嵌它）
+#   SKIP_INSTALLERS=1               跳过 Electron 界面打包（不生成便携版/安装包；Go 跨平台/跨架构交叉编译时使用）
+#   NETBAR_CERT_FILE                Windows 代码签名证书（默认 certs/netbar-codesign.pfx，不存在时自动用 scripts/sign-cert.ps1 生成开发自签名证书）
+#   NETBAR_CERT_PASSWORD            证书密码（默认 netbar-dev，与开发证书一致）
+#
+# 产物形态：每个大目录（idc/server/layer3/diskless/client/cashier）就是可直接运行的绿色版目录：
+#   程序（Windows 为 .exe，Linux/macOS 无后缀）+ 同目录 JSON 配置 + Electron 界面的便携产物（放在同目录）。
+#   Go 程序可用 GOOS/GOARCH 交叉编译到任意 TARGET_OS/GOARCH；Electron 界面由 electron-builder 在目标系统本机打包
+#   （Windows: 便携 exe + NSIS；Linux: AppImage + deb；macOS: dmg + zip），要求 TARGET_OS/GOARCH 与本机一致。
+#   Windows 下 Go exe 由 tools/winres 注入 VERSIONINFO 版本资源（右键属性 → 详细信息可见版本号），
+#   版本号取自各工程源码里的 VERSION（编译内嵌，/health 的 version）。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DIST="$ROOT/dist"
+DIST="${DIST_DIR:-$ROOT/dist}"
+case "$DIST" in
+  /*|[A-Za-z]:*) ;;
+  *) DIST="$ROOT/$DIST" ;;
+esac
 GO="${GO:-go}"
-ARCH="${GOARCH:-amd64}"
-export GOOS=windows GOARCH="$ARCH" CGO_ENABLED=0
+
+# 本机系统 / 架构（默认目标取本机；设置 TARGET_OS / GOARCH 可交叉编译 Go 程序）
+HOST_OS="$(uname -s)"
+case "$HOST_OS" in
+  MINGW*|MSYS*|CYGWIN*) HOST_OS=windows ;;
+  Linux*) HOST_OS=linux ;;
+  Darwin*) HOST_OS=darwin ;;
+  *) HOST_OS=unknown ;;
+esac
+HOST_MACHINE="$(uname -m)"
+case "$HOST_MACHINE" in
+  x86_64|amd64) HOST_ARCH=amd64 ;;
+  aarch64|arm64) HOST_ARCH=arm64 ;;
+  i386|i686) HOST_ARCH=386 ;;
+  *) HOST_ARCH="$HOST_MACHINE" ;;
+esac
+TARGET_OS="${TARGET_OS:-$HOST_OS}"
+[ "$TARGET_OS" = "auto" ] && TARGET_OS="$HOST_OS"
+ARCH="${GOARCH:-$HOST_ARCH}"
+case "$TARGET_OS" in
+  windows) BIN_EXT=".exe" ;;
+  linux|darwin) BIN_EXT="" ;;
+  *) echo "TARGET_OS 仅支持 windows / linux / darwin（当前: $TARGET_OS）" >&2; exit 1 ;;
+esac
+export GOOS="$TARGET_OS" GOARCH="$ARCH" CGO_ENABLED=0
 cd "$ROOT"
+if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
+  if [ "$TARGET_OS" != "$HOST_OS" ] || [ "$ARCH" != "$HOST_ARCH" ]; then
+    echo "错误：Electron 界面只能在目标系统本机打包（本机 $HOST_OS/$HOST_ARCH，目标 $TARGET_OS/$ARCH）；交叉打包 Go 程序请设 SKIP_INSTALLERS=1" >&2
+    exit 1
+  fi
+fi
+
+PYTHON="${PYTHON:-}"
+if [ -z "$PYTHON" ]; then
+  # Windows 的 python3 可能只是应用商店占位符，逐个试跑确认可用。
+  for c in python3 python; do
+    if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys' >/dev/null 2>&1; then PYTHON="$(command -v "$c")"; break; fi
+  done
+fi
+[ -n "$PYTHON" ] || { echo "缺少 Python 3（生成/校验 zip 需要）" >&2; exit 1; }
 
 ver_of() { tr -d ' \r\n' < "$ROOT/$1/VERSION"; }
 IDC_VERSION="$(ver_of 3zy-IDC)"
@@ -28,7 +78,7 @@ CLIENT_VERSION="$(ver_of 3zy-client/guardian)"
 PATCH_VERSION="$(ver_of 3zy-client/patcher)"
 CASHIER_VERSION="$(ver_of 3zy-cashier)"
 
-echo "==> 清理 dist/（GOOS=windows GOARCH=$ARCH）"
+echo "==> 清理 dist（$DIST；TARGET_OS=$TARGET_OS GOARCH=$ARCH，本机 $HOST_OS/$HOST_ARCH）"
 rm -rf "$DIST"
 mkdir -p "$DIST"
 
@@ -42,98 +92,64 @@ if [ "${SKIP_WEB:-0}" != "1" ]; then
 fi
 [ -f "$ROOT/3zy-IDC/web/dist/index.html" ] || { echo "缺少 3zy-IDC/web/dist：请先在 3zy-IDC/web 执行 npm install && npm run build"; exit 1; }
 
-build() { # $1 模块目录（相对仓库根）  $2 cmd 名  $3 输出（相对 dist/）
-  echo "  构建 $3"
-  mkdir -p "$DIST/$(dirname "$3")"
-  (cd "$ROOT/$1" && $GO build -trimpath -ldflags "-s -w" -o "$DIST/$3" "./cmd/$2")
+build() { # $1 模块目录（相对仓库根）  $2 cmd 名  $3 输出（相对 dist/）  $4 产品名  $5 文件说明  $6 版本
+  local mod="$1" cmd="$2" out="$3" product="$4" desc="$5" ver="$6"
+  echo "  构建 $out（版本 $ver）"
+  mkdir -p "$DIST/$(dirname "$out")"
+  local syso="$ROOT/$mod/cmd/$cmd/resource_windows_$ARCH.syso"
+  if [ "$TARGET_OS" = "windows" ]; then
+    rm -f "$syso"
+    GOOS= GOARCH= CGO_ENABLED=0 $GO run ./tools/winres -o "$syso" -arch "$ARCH" \
+      -product-name "$product" -file-description "$desc" -file-version "$ver" \
+      -internal-name "$cmd" -original-filename "$(basename "$out")"
+  fi
+  (cd "$ROOT/$mod" && $GO build -trimpath -ldflags "-s -w" -o "$DIST/$out" "./cmd/$cmd")
+  if [ "$TARGET_OS" = "windows" ]; then rm -f "$syso"; fi
 }
 
-echo "==> 构建 Go 程序（$IDC_VERSION / $SERVER_VERSION / $LAYER3_VERSION / $DISKLESS_VERSION / $CLIENT_VERSION / $PATCH_VERSION / $CASHIER_VERSION）"
-build 3zy-IDC              idcd        idc/idcd.exe
-build 3zy-server/portal    portald     server/portald.exe
-build 3zy-server/billing   billingd    server/billingd.exe
-build 3zy-server/clientmgr clientmgrd  server/clientmgrd.exe
-build 3zy-layer3           layer3d     layer3/layer3d.exe
-build 3zy-diskless         disklessd   diskless/disklessd.exe
-build 3zy-client/guardian  guardiand   client/bin/guardiand.exe
-build 3zy-client/patcher   patchd      client/bin/patchd.exe
-build 3zy-cashier          cashierd    cashier/bin/cashierd.exe
+echo "==> 构建 Go 程序（$IDC_VERSION / $SERVER_VERSION / $BILLING_VERSION / $CLIENTMGR_VERSION / $LAYER3_VERSION / $DISKLESS_VERSION / $CLIENT_VERSION / $PATCH_VERSION / $CASHIER_VERSION）"
+build 3zy-IDC              idcd        "idc/idcd$BIN_EXT"                "NetBarIDC"            "IDC 资源管理服务（内嵌管理后台）"       "$IDC_VERSION"
+build 3zy-server/portal    portald     "server/portald$BIN_EXT"          "NetBarPortal"         "门店服务端 portal（同步/聚合/自动更新）" "$SERVER_VERSION"
+build 3zy-server/billing   billingd    "server/billingd$BIN_EXT"         "NetBarBilling"        "门店计费服务"                           "$BILLING_VERSION"
+build 3zy-server/clientmgr clientmgrd  "server/clientmgrd$BIN_EXT"       "NetBarClientMgr"      "门店客户机管理服务"                     "$CLIENTMGR_VERSION"
+build 3zy-layer3           layer3d     "layer3/layer3d$BIN_EXT"          "NetBarLayer3"         "游戏同步服务器"                         "$LAYER3_VERSION"
+build 3zy-diskless         disklessd   "diskless/disklessd$BIN_EXT"      "NetBarDiskless"       "无盘服务器"                             "$DISKLESS_VERSION"
+build 3zy-client/guardian  guardiand   "client/guardiand$BIN_EXT"        "NetBarGuardian"       "顾客机守护服务"                         "$CLIENT_VERSION"
+build 3zy-client/patcher   patchd      "client/patchd$BIN_EXT"           "NetBarPatcher"        "顾客机更新服务"                         "$PATCH_VERSION"
+build 3zy-cashier          cashierd    "cashier/cashierd$BIN_EXT"        "NetBarCashierService" "收银服务（内嵌收银台网页）"             "$CASHIER_VERSION"
 
 cp_file() { # $1 源（相对仓库根）  $2 目标（相对 dist/）
   mkdir -p "$DIST/$(dirname "$2")"
   cp "$ROOT/$1" "$DIST/$2"
 }
 
-echo "==> 配置文件与版本文件（与程序同目录，程序启动时自动读取）"
+echo "==> JSON 配置（与程序同目录，程序启动时自动读取）"
 cp_file 3zy-IDC/idcd.json                     idc/idcd.json
-cp_file 3zy-IDC/VERSION                       idc/VERSION
 cp_file 3zy-server/portal/portald.json        server/portald.json
-cp_file 3zy-server/portal/VERSION             server/VERSION
 cp_file 3zy-server/billing/billingd.json      server/billingd.json
-cp_file 3zy-server/billing/VERSION            server/VERSION.billing
 cp_file 3zy-server/clientmgr/clientmgrd.json  server/clientmgrd.json
-cp_file 3zy-server/clientmgr/VERSION          server/VERSION.clientmgr
-cp_file 3zy-server/portal/portaldgui.json     server/dashboard/portaldgui.json
+cp_file 3zy-server/portal/portaldgui.json     server/portaldgui.json
 cp_file 3zy-layer3/layer3d.json               layer3/layer3d.json
-cp_file 3zy-layer3/VERSION                    layer3/VERSION
 cp_file 3zy-diskless/disklessd.json           diskless/disklessd.json
-cp_file 3zy-diskless/VERSION                  diskless/VERSION
-cp_file 3zy-client/guardian/guardiand.json    client/bin/guardiand.json
-cp_file 3zy-client/guardian/VERSION           client/bin/VERSION
-cp_file 3zy-client/patcher/patchd.json        client/bin/patchd.json
-cp_file 3zy-client/patcher/VERSION            client/bin/VERSION.patchd
-cp_file 3zy-cashier/cashierd.json             cashier/bin/cashierd.json
-cp_file 3zy-cashier/VERSION                   cashier/bin/VERSION
+cp_file 3zy-client/guardian/guardiand.json    client/guardiand.json
+cp_file 3zy-client/patcher/patchd.json        client/patchd.json
+cp_file 3zy-client/ui/NetBarUI.json           client/NetBarUI.json
+cp_file 3zy-cashier/cashierd.json             cashier/cashierd.json
+cp_file 3zy-cashier/ui/CashierUI.json         cashier/CashierUI.json
 
-copy_ui() { # $1 源目录（相对仓库根）  $2 dist 内目标目录  其余 = 需要拷贝的文件/子目录
-  local src="$1" dst="$2"; shift 2
-  mkdir -p "$dst"
-  for item in "$@"; do cp -r "$ROOT/$src/$item" "$dst/"; done
+# ---------- Electron 界面：便携产物（进各大目录）+ 安装包（dist/installers/） ----------
+# 便携产物按系统：Windows 便携 exe / Linux AppImage / macOS zip（解压得 .app）；安装包：Windows NSIS / Linux deb / macOS dmg。
+ui_name() { # $1 productName → 放在各端的便携产物文件名
+  case "$TARGET_OS" in
+    windows) echo "$1.exe" ;;
+    linux)   echo "$1.AppImage" ;;
+    darwin)  echo "$1.zip" ;;
+  esac
 }
-echo "==> Electron 界面（源码 + 配置；不含 node_modules）"
-copy_ui 3zy-client/ui     "$DIST/client/ui"        main.js preload.js renderer assets icons package.json NetBarUI.json
-copy_ui 3zy-cashier/ui    "$DIST/cashier/ui"       main.js package.json icon.ico icon.png CashierUI.json
-copy_ui 3zy-server/portal "$DIST/server/dashboard" main.js preload.js renderer icons package.json
+UI_CLIENT="$(ui_name NetBarUI)"
+UI_DASH="$(ui_name NetBarDashboard)"
+UI_CASH="$(ui_name NetBarCashier)"
 
-if [ "${WITH_ELECTRON:-1}" = "1" ]; then
-  echo "==> 拷贝 Electron 运行时（WITH_ELECTRON=0 可跳过）"
-  for spec in "3zy-client/ui|client/ui" "3zy-cashier/ui|cashier/ui" "3zy-server/portal|server/dashboard"; do
-    src="${spec%%|*}"; dst="${spec##*|}"
-    if [ -d "$ROOT/$src/node_modules/electron/dist" ]; then
-      mkdir -p "$DIST/$dst/node_modules"
-      cp -r "$ROOT/$src/node_modules/electron" "$DIST/$dst/node_modules/electron"
-    else
-      echo "    警告：$src/node_modules/electron 不存在，dist/$dst 不自带 Electron（需在该目录 npm install）"
-    fi
-  done
-fi
-
-echo "==> 生成更新包 zip（dist/packages/，可上传到 IDC 特殊资源 → 更新包）"
-mkdir -p "$DIST/packages"
-zip_dir() { # $1 源目录（相对仓库根）  $2 输出 zip（相对仓库根）  其余 = 排除的相对路径前缀
-  local src="$1" out="$2"; shift 2
-  (cd "$ROOT" && python - "$src" "$out" "$@" <<'PY'
-import os, sys, zipfile
-src, out, excludes = sys.argv[1], sys.argv[2], set(sys.argv[3:])
-with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-    for root, dirs, files in os.walk(src):
-        rel = os.path.relpath(root, src).replace(os.sep, "/")
-        dirs[:] = sorted(d for d in dirs if (d if rel == "." else rel + "/" + d) not in excludes)
-        for name in sorted(files):
-            full = os.path.join(root, name)
-            z.write(full, os.path.relpath(full, src).replace(os.sep, "/"))
-PY
-  )
-}
-# 按大目录各打一个 zip：target 与目录名一致（idc / server / layer3 / diskless / client / cashier）。
-zip_dir dist/idc      "dist/packages/netbar-idc-$IDC_VERSION.zip"           ""
-zip_dir dist/server   "dist/packages/netbar-server-$SERVER_VERSION.zip"     "dashboard/node_modules"
-zip_dir dist/layer3   "dist/packages/netbar-layer3-$LAYER3_VERSION.zip"     ""
-zip_dir dist/diskless "dist/packages/netbar-diskless-$DISKLESS_VERSION.zip" ""
-zip_dir dist/client   "dist/packages/netbar-client-$CLIENT_VERSION.zip"     "ui/node_modules"
-zip_dir dist/cashier  "dist/packages/netbar-cashier-$CASHIER_VERSION.zip"   "ui/node_modules"
-
-# ---------- Electron 安装包（NSIS）与代码签名 ----------
 check_ui_version() { # $1 UI 目录  $2 期望版本（来自 VERSION）
   local v
   v="$(node -p "require('./$1/package.json').version" 2>/dev/null || true)"
@@ -142,101 +158,179 @@ check_ui_version() { # $1 UI 目录  $2 期望版本（来自 VERSION）
     exit 1
   fi
 }
-verify_signed() { # $1 安装包路径；打印 OK 或 BAD:<状态>
+verify_signed() { # $1 安装包/便携版 exe 路径；打印 OK 或 BAD:<状态>
   local f; f="$(cygpath -w "$1" 2>/dev/null || echo "$1")"
   powershell -NoProfile -Command "\$s = Get-AuthenticodeSignature -LiteralPath '$f'; if (\$s.SignerCertificate -and \$s.Status -ne 'NotSigned' -and \$s.Status -ne 'HashMismatch') { 'OK' } else { 'BAD:' + \$s.Status }" 2>/dev/null | tr -d '\r'
 }
-build_installer() { # $1 UI 目录（相对仓库根）  $2 输出子目录（dist/installers/ 下）  $3 安装包文件名
-  local dir="$1" sub="$2" artifact="$3"
+build_ui() { # $1 UI 目录（相对仓库根）  $2 输出子目录（dist/installers/ 下）  $3 产品名  $4 安装包基础名  $5 版本  $6 dist 大目录
+  local dir="$1" sub="$2" product="$3" base="$4" ver="$5" bigdir="$6"
   local out="$DIST/installers/$sub"
   local outwin; outwin="$(cygpath -m "$out" 2>/dev/null || echo "$out")"
-  mkdir -p "$out"
-  echo "  打包 $sub/$artifact"
-  if ! (cd "$ROOT/$dir" && npx electron-builder --win nsis -c.directories.output="$outwin" > "$out/.build.log" 2>&1); then
+  mkdir -p "$out" "$DIST/$bigdir"
+  local ebflag archflag=""
+  case "$TARGET_OS" in windows) ebflag="--win" ;; linux) ebflag="--linux" ;; darwin) ebflag="--mac" ;; esac
+  if [ "$TARGET_OS" = "darwin" ]; then
+    if [ "$ARCH" = "arm64" ]; then archflag="--arm64"; else archflag="--x64"; fi
+  fi
+  echo "  打包 $sub（$TARGET_OS/$ARCH）→ dist/$bigdir/ 与 dist/installers/$sub/"
+  if ! (cd "$ROOT/$dir" && npx electron-builder "$ebflag" ${archflag:+"$archflag"} -c.directories.output="$outwin" > "$out/.build.log" 2>&1); then
     echo "  electron-builder 失败，日志末尾：" >&2
     tail -15 "$out/.build.log" >&2
     exit 1
   fi
-  rm -rf "$out/win-unpacked" "$out"/*.blockmap "$out/builder-debug.yml" "$out/builder-effective-config.yaml" "$out/.build.log"
-  [ -s "$out/$artifact" ] || { echo "缺少安装包: $out/$artifact" >&2; exit 1; }
-  local sig; sig="$(verify_signed "$out/$artifact")"
-  [ "$sig" = "OK" ] || { echo "安装包签名校验失败: $sub/$artifact ($sig)" >&2; exit 1; }
+  shopt -s nullglob
+  case "$TARGET_OS" in
+    windows)
+      local artifact="netbar-$base-setup-$ver.exe" portable="$product.exe"
+      rm -rf "$out/win-unpacked" "$out"/*.blockmap "$out/builder-debug.yml" "$out/builder-effective-config.yaml" "$out/.build.log"
+      [ -s "$out/$artifact" ] || { echo "缺少安装包: $out/$artifact" >&2; exit 1; }
+      [ -s "$out/$portable" ] || { echo "缺少便携版 exe: $out/$portable（electron-builder 未产出 portable 目标）" >&2; exit 1; }
+      mv -f "$out/$portable" "$DIST/$bigdir/$portable"
+      local sig psig
+      sig="$(verify_signed "$out/$artifact")"
+      [ "$sig" = "OK" ] || { echo "安装包签名校验失败: $sub/$artifact ($sig)" >&2; exit 1; }
+      psig="$(verify_signed "$DIST/$bigdir/$portable")"
+      [ "$psig" = "OK" ] || { echo "便携版签名校验失败: $bigdir/$portable ($psig)" >&2; exit 1; }
+      ;;
+    linux)
+      appimages=("$out"/*.AppImage); debs=("$out"/*.deb)
+      rm -rf "$out/linux-unpacked" "$out"/*.blockmap "$out/builder-debug.yml" "$out/builder-effective-config.yaml" "$out/.build.log"
+      [ ${#appimages[@]} -gt 0 ] || { echo "缺少 AppImage: $out/*.AppImage" >&2; exit 1; }
+      [ ${#debs[@]} -gt 0 ] || { echo "缺少 deb: $out/*.deb" >&2; exit 1; }
+      mv -f "${appimages[0]}" "$DIST/$bigdir/$product.AppImage"
+      ;;
+    darwin)
+      dmgs=("$out"/*.dmg); zips=("$out"/*.zip)
+      [ ${#dmgs[@]} -gt 0 ] || { echo "缺少 dmg: $out/*.dmg" >&2; exit 1; }
+      [ ${#zips[@]} -gt 0 ] || { echo "缺少 zip: $out/*.zip" >&2; exit 1; }
+      cp -f "${zips[0]}" "$DIST/$bigdir/$product.zip"
+      rm -rf "$out"/mac "$out"/mac-* "$out"/*.blockmap "$out/builder-debug.yml" "$out/builder-effective-config.yaml" "$out/.build.log"
+      ;;
+  esac
+  shopt -u nullglob
 }
 
-INSTALLER_CLIENT="netbar-client-setup-$CLIENT_VERSION.exe"
-INSTALLER_DASHBOARD="netbar-dashboard-setup-$SERVER_VERSION.exe"
-INSTALLER_CASHIER="netbar-cashier-setup-$CASHIER_VERSION.exe"
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   for spec in "3zy-client/ui|$CLIENT_VERSION" "3zy-server/portal|$SERVER_VERSION" "3zy-cashier/ui|$CASHIER_VERSION"; do
     check_ui_version "${spec%%|*}" "${spec##*|}"
   done
-  CERT_FILE="${NETBAR_CERT_FILE:-$ROOT/certs/netbar-codesign.pfx}"
-  CERT_PASS="${NETBAR_CERT_PASSWORD:-netbar-dev}"
-  if [ ! -f "$CERT_FILE" ]; then
-    echo "==> 未找到签名证书，生成开发用自签名证书（scripts/sign-cert.ps1）"
-    NETBAR_CERT_PASSWORD="$CERT_PASS" powershell -NoProfile -ExecutionPolicy Bypass -File "$ROOT/scripts/sign-cert.ps1"
+  if [ "$TARGET_OS" = "windows" ]; then
+    CERT_FILE="${NETBAR_CERT_FILE:-$ROOT/certs/netbar-codesign.pfx}"
+    CERT_PASS="${NETBAR_CERT_PASSWORD:-netbar-dev}"
+    if [ ! -f "$CERT_FILE" ]; then
+      echo "==> 未找到签名证书，生成开发用自签名证书（scripts/sign-cert.ps1）"
+      NETBAR_CERT_PASSWORD="$CERT_PASS" powershell -NoProfile -ExecutionPolicy Bypass -File "$ROOT/scripts/sign-cert.ps1"
+    fi
+    export CSC_LINK="$(cygpath -w "$CERT_FILE" 2>/dev/null || echo "$CERT_FILE")"
+    export CSC_KEY_PASSWORD="$CERT_PASS"
+    export CSC_IDENTITY_AUTO_DISCOVERY=false
+    echo "==> Electron 便携版 exe + NSIS 安装包（代码签名，证书 $(basename "$CERT_FILE")）"
+  elif [ "$TARGET_OS" = "linux" ]; then
+    echo "==> Electron AppImage + deb（不签名）"
+  else
+    echo "==> Electron dmg + zip（有可用签名身份时自动签名，否则按 electron-builder 默认处理）"
   fi
-  export CSC_LINK="$(cygpath -w "$CERT_FILE" 2>/dev/null || echo "$CERT_FILE")"
-  export CSC_KEY_PASSWORD="$CERT_PASS"
-  export CSC_IDENTITY_AUTO_DISCOVERY=false
-  echo "==> Electron 安装包（NSIS + 代码签名，证书 $(basename "$CERT_FILE")）"
-  build_installer 3zy-client/ui     client    "$INSTALLER_CLIENT"
-  build_installer 3zy-server/portal dashboard "$INSTALLER_DASHBOARD"
-  build_installer 3zy-cashier/ui    cashier   "$INSTALLER_CASHIER"
+  build_ui 3zy-client/ui      client    NetBarUI        client    "$CLIENT_VERSION"  client
+  build_ui 3zy-server/portal  dashboard NetBarDashboard dashboard "$SERVER_VERSION"  server
+  build_ui 3zy-cashier/ui     cashier   NetBarCashier   cashier   "$CASHIER_VERSION" cashier
 else
-  echo "==> 跳过 Electron 安装包（SKIP_INSTALLERS=1）"
+  echo "==> 跳过 Electron 界面打包（SKIP_INSTALLERS=1：不生成便携产物与安装包）"
 fi
 
+echo "==> 生成更新包 zip（dist/packages/，可上传到 IDC 特殊资源 → 更新包）"
+mkdir -p "$DIST/packages"
+zip_dir() { # $1 源目录  $2 输出 zip
+  "$PYTHON" - "$1" "$2" <<'PY'
+import os, sys, zipfile
+src, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+    for root, dirs, files in os.walk(src):
+        dirs.sort()
+        for name in sorted(files):
+            full = os.path.join(root, name)
+            z.write(full, os.path.relpath(full, src).replace(os.sep, "/"))
+PY
+}
+# 按大目录各打一个 zip（整目录：程序 + 配置 + 便携界面产物），target 与目录名一致。
+zip_dir "$DIST/idc"      "$DIST/packages/netbar-idc-$IDC_VERSION.zip"
+zip_dir "$DIST/server"   "$DIST/packages/netbar-server-$SERVER_VERSION.zip"
+zip_dir "$DIST/layer3"   "$DIST/packages/netbar-layer3-$LAYER3_VERSION.zip"
+zip_dir "$DIST/diskless" "$DIST/packages/netbar-diskless-$DISKLESS_VERSION.zip"
+zip_dir "$DIST/client"   "$DIST/packages/netbar-client-$CLIENT_VERSION.zip"
+zip_dir "$DIST/cashier"  "$DIST/packages/netbar-cashier-$CASHIER_VERSION.zip"
+
 echo "==> 写入 dist/README.md"
+case "$TARGET_OS" in
+  windows)
+    INSTALLER_DESC='`client/`、`dashboard/`、`cashier/` 下的 NSIS 安装包（已代码签名）'
+    UI_NOTE='便携版是单个 exe；NSIS 安装包装到别处后读安装目录的 JSON。'
+    RUN_UI_CLIENT='./NetBarUI.exe             # 顾客机界面（便携版，配置 NetBarUI.json）'
+    RUN_UI_DASH='./NetBarDashboard.exe      # 服务端看板（便携版，配置 portaldgui.json）'
+    RUN_UI_CASH='./NetBarCashier.exe        # 收银台界面（便携版，配置 CashierUI.json）'
+    ;;
+  linux)
+    INSTALLER_DESC='`client/`、`dashboard/`、`cashier/` 下的 deb 安装包（同目录另留一份 AppImage）'
+    UI_NOTE='便携版是单个 AppImage（chmod +x 后直接运行）；deb 用 `sudo dpkg -i` 安装。'
+    RUN_UI_CLIENT='./NetBarUI.AppImage        # 顾客机界面（便携版，配置 NetBarUI.json）'
+    RUN_UI_DASH='./NetBarDashboard.AppImage # 服务端看板（便携版，配置 portaldgui.json）'
+    RUN_UI_CASH='./NetBarCashier.AppImage   # 收银台界面（便携版，配置 CashierUI.json）'
+    ;;
+  darwin)
+    INSTALLER_DESC='`client/`、`dashboard/`、`cashier/` 下的 dmg 与 zip（zip 与各端目录里的便携产物相同）'
+    UI_NOTE='便携产物是 zip（解压得 .app，双击运行）；配置文件随包放在 NetBarUI.app/Contents/ 等同目录。'
+    RUN_UI_CLIENT='unzip -o NetBarUI.zip       # 解压出 NetBarUI.app，双击运行（配置在 .app/Contents/NetBarUI.json）'
+    RUN_UI_DASH='unzip -o NetBarDashboard.zip  # 解压出 NetBarDashboard.app（配置在 .app/Contents/portaldgui.json）'
+    RUN_UI_CASH='unzip -o NetBarCashier.zip  # 解压出 NetBarCashier.app（配置在 .app/Contents/CashierUI.json）'
+    ;;
+esac
 cat > "$DIST/README.md" <<EOF
 # netbar dist（发布产物）
 
-由 \`bash scripts/package.sh\` 生成（不入库）。打包说明见 \`docs/PACKAGING.md\`，运行与端口说明见 \`docs/RUNNING.md\`。
-版本号来自各工程 \`VERSION\` 文件（\`bash scripts/version.sh\` 查看/修改），已内嵌进程序并随目录附带 \`VERSION\`。
+由 \`bash scripts/package.sh\` 生成（不入库；本次目标 $TARGET_OS/$ARCH）。打包说明见 \`docs/PACKAGING.md\`，运行与端口说明见 \`docs/RUNNING.md\`。
+每个大目录都是可直接拷贝运行的绿色版：程序 + 同目录 JSON 配置（另含 Electron 界面的便携产物 ${UI_CLIENT} / ${UI_DASH} / ${UI_CASH}）。
+Go 程序编译时内嵌 \`VERSION\`（\`/health\` 的 \`version\` 与界面「关于」）；Windows 下 exe 右键 → 属性 → 详细信息可见版本号。
+版本号来源是各工程源码里的 \`VERSION\` / \`package.json\`（\`bash scripts/version.sh\` 查看/修改）。
 
 | 目录 | 端 | 内容 | 版本 |
 |---|---|---|---|
-| \`idc/\` | IDC | \`idcd.exe\`（内嵌管理后台前端）、\`idcd.json\`、\`VERSION\` | $IDC_VERSION |
-| \`server/\` | 门店服务端 | \`portald.exe\` + \`portald.json\`、\`billingd.exe\` + \`billingd.json\`、\`clientmgrd.exe\` + \`clientmgrd.json\`、\`dashboard/\`（Electron 看板 + \`portaldgui.json\`） | portald $SERVER_VERSION / billingd $BILLING_VERSION / clientmgrd $CLIENTMGR_VERSION |
-| \`layer3/\` | 游戏同步服务器 | \`layer3d.exe\`、\`layer3d.json\`、\`VERSION\` | $LAYER3_VERSION |
-| \`diskless/\` | 无盘服务器 | \`disklessd.exe\`、\`disklessd.json\`、\`VERSION\` | $DISKLESS_VERSION |
-| \`client/\` | 顾客机 | \`bin/guardiand.exe\` + \`guardiand.json\`、\`bin/patchd.exe\` + \`patchd.json\`、\`ui/\`（Electron 界面 + \`NetBarUI.json\`） | guardiand $CLIENT_VERSION / patchd $PATCH_VERSION |
-| \`cashier/\` | 收银机 | \`bin/cashierd.exe\`（内嵌收银台网页）+ \`cashierd.json\`、\`ui/\`（Electron 收银台 + \`CashierUI.json\`） | $CASHIER_VERSION |
-| \`installers/\` | Electron 安装包 | \`client/\`、\`dashboard/\`、\`cashier/\` 下的 NSIS 安装包（已代码签名） | $CLIENT_VERSION / $SERVER_VERSION / $CASHIER_VERSION |
-| \`packages/\` | 更新包 zip | \`netbar-{idc,server,layer3,diskless,client,cashier}-<版本>.zip\`（按大目录，不含 Electron 运行时） | 各目录版本 |
+| \`idc/\` | IDC | \`idcd$BIN_EXT\`（内嵌管理后台前端）、\`idcd.json\` | $IDC_VERSION |
+| \`server/\` | 门店服务端 | \`portald$BIN_EXT\` + \`portald.json\`、\`billingd$BIN_EXT\` + \`billingd.json\`、\`clientmgrd$BIN_EXT\` + \`clientmgrd.json\`、\`${UI_DASH}\`（便携版看板）+ \`portaldgui.json\` | portald $SERVER_VERSION / billingd $BILLING_VERSION / clientmgrd $CLIENTMGR_VERSION |
+| \`layer3/\` | 游戏同步服务器 | \`layer3d$BIN_EXT\`、\`layer3d.json\` | $LAYER3_VERSION |
+| \`diskless/\` | 无盘服务器 | \`disklessd$BIN_EXT\`、\`disklessd.json\` | $DISKLESS_VERSION |
+| \`client/\` | 顾客机 | \`guardiand$BIN_EXT\` + \`guardiand.json\`、\`patchd$BIN_EXT\` + \`patchd.json\`、\`${UI_CLIENT}\`（便携版界面）+ \`NetBarUI.json\` | guardiand $CLIENT_VERSION / patchd $PATCH_VERSION |
+| \`cashier/\` | 收银机 | \`cashierd$BIN_EXT\`（内嵌收银台网页）+ \`cashierd.json\`、\`${UI_CASH}\`（便携版收银台）+ \`CashierUI.json\` | $CASHIER_VERSION |
+| \`installers/\` | Electron 安装包 | $INSTALLER_DESC | $CLIENT_VERSION / $SERVER_VERSION / $CASHIER_VERSION |
+| \`packages/\` | 更新包 zip | \`netbar-{idc,server,layer3,diskless,client,cashier}-<版本>.zip\`（按大目录整包，含便携版界面产物） | 各目录版本 |
 
 ## 快速启动
 
-所有程序只认 JSON 配置文件：默认读取程序同目录的 \`<程序>.json\`（如 \`idcd.json\`、\`portald.json\`），也可用 \`-config <文件>\` 指定。
+所有程序只认 JSON 配置文件：默认读取程序同目录的 \`<程序>.json\`（如 \`idcd.json\`、\`portald.json\`、\`NetBarUI.json\`），也可用 \`-config <文件>\` / \`--config=<文件>\` 指定。
 默认 SQLite、首次启动自动建库；数据、缓存、日志在各自运行目录下生成。按需分别在不同机器上运行：
 
 \`\`\`bash
 # IDC（管理后台 http://127.0.0.1:19000/ 由 idcd 内嵌提供，默认账号 admin / admin123）
-cd idc && ./idcd.exe
+cd idc && ./idcd$BIN_EXT
 
 # 门店服务端（billingd :9101、clientmgrd :9103、portald :19001）
-cd server && ./billingd.exe & ./clientmgrd.exe & ./portald.exe &
-#   服务端看板（可选）：直接运行 dist 内的界面，或安装 installers/dashboard/netbar-dashboard-setup-*.exe（安装目录下编辑 portaldgui.json）
-cd dashboard && ./node_modules/electron/dist/electron.exe .
+cd server && ./billingd$BIN_EXT & ./clientmgrd$BIN_EXT & ./portald$BIN_EXT &
+$RUN_UI_DASH
 
 # 游戏同步服务器 / 无盘服务器
-cd layer3   && ./layer3d.exe
-cd diskless && ./disklessd.exe
+cd layer3   && ./layer3d$BIN_EXT
+cd diskless && ./disklessd$BIN_EXT
 
 # 顾客机（guardiand :19100、patchd :19210）
-cd client/bin && ./guardiand.exe & ./patchd.exe &
-#   顾客机界面：直接运行或安装 installers/client/netbar-client-setup-*.exe（安装目录下编辑 NetBarUI.json）
-cd ../ui && ./node_modules/electron/dist/electron.exe .
+cd client && ./guardiand$BIN_EXT & ./patchd$BIN_EXT &
+$RUN_UI_CLIENT
 
 # 收银机（cashierd :19300，收银台网页内嵌在程序里）
-cd cashier/bin && ./cashierd.exe &
-#   收银台界面：直接运行或安装 installers/cashier/netbar-cashier-setup-*.exe（安装目录下编辑 CashierUI.json）
-cd ../ui && ./node_modules/electron/dist/electron.exe .
+cd cashier && ./cashierd$BIN_EXT &
+$RUN_UI_CASH
 \`\`\`
 
+$UI_NOTE
 接口地址、端口、密钥等都在各自的 \`.json\` 配置里改，例如 \`server/portald.json\` 的 \`idc\`、\`server-id\`、\`server-secret\`，\`layer3/layer3d.json\` 的 \`idc\`、\`server-id\`、\`secret\`。
-\`guardiand.exe\` 与 \`patchd.exe\` 同在 \`client/bin/\`：守护看门狗默认拉起同目录的 \`patchd.exe\` 和 \`../ui/node_modules/electron/dist/electron.exe\`；
-若顾客机界面用安装包装到别处，把 \`guardiand.json\` 的 \`watch-netbarui\` / \`watch-ui-dir\` 指到安装目录的 \`NetBarUI.exe\` 及其目录。
+便携版界面读自身同目录的 JSON（Linux AppImage 读 AppImage 同目录，macOS 读 \`.app/Contents/\`）；\`guardiand\` 的看门狗默认守护同目录的界面与 \`patchd\`（界面单独装到别处时，把 \`guardiand.json\` 的 \`watch-netbarui\` / \`watch-ui-dir\` 指到界面程序及其目录）。
 各程序 \`/health\` 的 \`version\` 字段与界面「关于」展示内嵌的 \`VERSION\`。
 
 ## 更新包（packages/）
@@ -246,23 +340,87 @@ cd ../ui && ./node_modules/electron/dist/electron.exe .
 EOF
 
 echo "==> 自检"
-for f in idc/idcd.exe idc/idcd.json server/portald.exe server/portald.json server/billingd.exe server/billingd.json \
-         server/clientmgrd.exe server/clientmgrd.json server/dashboard/main.js server/dashboard/portaldgui.json \
-         layer3/layer3d.exe layer3/layer3d.json diskless/disklessd.exe diskless/disklessd.json \
-         client/bin/guardiand.exe client/bin/guardiand.json client/bin/patchd.exe client/bin/patchd.json \
-         client/ui/main.js client/ui/NetBarUI.json cashier/bin/cashierd.exe cashier/bin/cashierd.json \
-         cashier/ui/main.js cashier/ui/CashierUI.json \
+check_file_version() { # $1 exe（相对 dist）  $2 期望版本
+  local f got
+  f="$(cygpath -w "$DIST/$1" 2>/dev/null || echo "$DIST/$1")"
+  got="$(powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.Encoding]::UTF8; (Get-Item -LiteralPath '$f').VersionInfo.FileVersion" 2>/dev/null | tr -d '\r')"
+  [ "$got" = "$2" ] || { echo "版本资源不符: dist/$1 FileVersion='$got'，期望 $2" >&2; exit 1; }
+}
+check_zip_has() { # $1 zip  $2 内部路径
+  "$PYTHON" - "$1" "$2" <<'PY' || { echo "zip 缺少 $2: $1" >&2; exit 1; }
+import sys, zipfile
+sys.exit(0 if sys.argv[2] in zipfile.ZipFile(sys.argv[1]).namelist() else 1)
+PY
+}
+for f in "idc/idcd$BIN_EXT" idc/idcd.json "server/portald$BIN_EXT" server/portald.json "server/billingd$BIN_EXT" server/billingd.json \
+         "server/clientmgrd$BIN_EXT" server/clientmgrd.json server/portaldgui.json \
+         "layer3/layer3d$BIN_EXT" layer3/layer3d.json "diskless/disklessd$BIN_EXT" diskless/disklessd.json \
+         "client/guardiand$BIN_EXT" client/guardiand.json "client/patchd$BIN_EXT" client/patchd.json client/NetBarUI.json \
+         "cashier/cashierd$BIN_EXT" cashier/cashierd.json cashier/CashierUI.json \
          "packages/netbar-idc-$IDC_VERSION.zip" "packages/netbar-server-$SERVER_VERSION.zip" \
          "packages/netbar-layer3-$LAYER3_VERSION.zip" "packages/netbar-diskless-$DISKLESS_VERSION.zip" \
          "packages/netbar-client-$CLIENT_VERSION.zip" "packages/netbar-cashier-$CASHIER_VERSION.zip" README.md; do
   [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
 done
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
-  for f in "installers/client/$INSTALLER_CLIENT" "installers/dashboard/$INSTALLER_DASHBOARD" "installers/cashier/$INSTALLER_CASHIER"; do
-    [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
-  done
+  case "$TARGET_OS" in
+    windows)
+      for f in client/NetBarUI.exe server/NetBarDashboard.exe cashier/NetBarCashier.exe \
+               "installers/client/netbar-client-setup-$CLIENT_VERSION.exe" \
+               "installers/dashboard/netbar-dashboard-setup-$SERVER_VERSION.exe" \
+               "installers/cashier/netbar-cashier-setup-$CASHIER_VERSION.exe"; do
+        [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
+      done
+      check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" NetBarUI.exe
+      check_zip_has "$DIST/packages/netbar-server-$SERVER_VERSION.zip" NetBarDashboard.exe
+      check_zip_has "$DIST/packages/netbar-cashier-$CASHIER_VERSION.zip" NetBarCashier.exe
+      ;;
+    linux)
+      for f in client/NetBarUI.AppImage server/NetBarDashboard.AppImage cashier/NetBarCashier.AppImage; do
+        [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
+      done
+      shopt -s nullglob
+      for sub in client dashboard cashier; do
+        debs=("$DIST/installers/$sub"/*.deb)
+        [ ${#debs[@]} -gt 0 ] || { echo "缺少 deb 安装包: dist/installers/$sub/*.deb" >&2; exit 1; }
+      done
+      shopt -u nullglob
+      check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" NetBarUI.AppImage
+      check_zip_has "$DIST/packages/netbar-server-$SERVER_VERSION.zip" NetBarDashboard.AppImage
+      check_zip_has "$DIST/packages/netbar-cashier-$CASHIER_VERSION.zip" NetBarCashier.AppImage
+      ;;
+    darwin)
+      for f in client/NetBarUI.zip server/NetBarDashboard.zip cashier/NetBarCashier.zip; do
+        [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
+      done
+      check_zip_has "$DIST/client/NetBarUI.zip" "NetBarUI.app/Contents/Info.plist"
+      check_zip_has "$DIST/server/NetBarDashboard.zip" "NetBarDashboard.app/Contents/Info.plist"
+      check_zip_has "$DIST/cashier/NetBarCashier.zip" "NetBarCashier.app/Contents/Info.plist"
+      shopt -s nullglob
+      for sub in client dashboard cashier; do
+        dmgs=("$DIST/installers/$sub"/*.dmg)
+        [ ${#dmgs[@]} -gt 0 ] || { echo "缺少 dmg 安装包: dist/installers/$sub/*.dmg" >&2; exit 1; }
+      done
+      shopt -u nullglob
+      check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" NetBarUI.zip
+      check_zip_has "$DIST/packages/netbar-server-$SERVER_VERSION.zip" NetBarDashboard.zip
+      check_zip_has "$DIST/packages/netbar-cashier-$CASHIER_VERSION.zip" NetBarCashier.zip
+      ;;
+  esac
+fi
+if [ "$TARGET_OS" = "windows" ]; then
+  echo "    校验 exe 版本资源（右键属性 → 详细信息）"
+  check_file_version "idc/idcd$BIN_EXT"             "$IDC_VERSION"
+  check_file_version "server/portald$BIN_EXT"       "$SERVER_VERSION"
+  check_file_version "server/billingd$BIN_EXT"      "$BILLING_VERSION"
+  check_file_version "server/clientmgrd$BIN_EXT"    "$CLIENTMGR_VERSION"
+  check_file_version "layer3/layer3d$BIN_EXT"       "$LAYER3_VERSION"
+  check_file_version "diskless/disklessd$BIN_EXT"   "$DISKLESS_VERSION"
+  check_file_version "client/guardiand$BIN_EXT"     "$CLIENT_VERSION"
+  check_file_version "client/patchd$BIN_EXT"        "$PATCH_VERSION"
+  check_file_version "cashier/cashierd$BIN_EXT"     "$CASHIER_VERSION"
 fi
 
 echo
-echo "==> 完成，产物在 dist/："
+echo "==> 完成，产物在 $DIST："
 ls -1 "$DIST"

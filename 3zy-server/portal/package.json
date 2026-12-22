@@ -1,13 +1,13 @@
 {
   "name": "netbar-dashboard",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "3ziye 三子叶科技 · 网咖服务端管理看板（Electron 版），聚合 portald / clientmgrd / layer3d 状态",
   "main": "main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
     "snapshot": "node tools/snapshot.js",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win"
   },
   "devDependencies": {
     "electron": "^45.6.1",
@@ -36,9 +36,18 @@
           "arch": [
             "x64"
           ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "icon": "icons/favicon.ico"
+    },
+    "portable": {
+      "artifactName": "NetBarDashboard.exe"
     },
     "nsis": {
       "oneClick": false,
@@ -47,6 +56,25 @@
       "createStartMenuShortcut": true,
       "shortcutName": "NetBarDashboard",
       "artifactName": "netbar-dashboard-setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "icons/android-chrome-512x512.png",
+      "category": "Utility",
+      "artifactName": "netbar-dashboard-${version}-${arch}.${ext}",
+      "maintainer": "3ziye <dev@3ziye.com>"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "icons/android-chrome-512x512.png",
+      "category": "public.app-category.utilities",
+      "artifactName": "netbar-dashboard-${version}-${arch}.${ext}"
     }
   }
 }

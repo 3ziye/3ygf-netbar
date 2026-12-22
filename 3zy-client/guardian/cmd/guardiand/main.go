@@ -169,11 +169,8 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			uiPath := o.watchNetBarUI
 			uiDir := o.watchUIDir
 			if uiPath == "" {
-				// Electron UI：默认约定位置 ../ui/node_modules/electron/dist/electron.exe，工作目录 ../ui
-				uiPath = filepath.Join(dir, "..", "ui", "node_modules", "electron", "dist", "electron.exe")
-				if uiDir == "" {
-					uiDir = filepath.Join(dir, "..", "ui")
-				}
+				// 便携版界面 NetBarUI.exe 与 guardiand.exe 同目录（dist/client 绿色版布局）
+				uiPath = filepath.Join(dir, "NetBarUI.exe")
 			}
 			if _, err := os.Stat(uiPath); err == nil {
 				if uiDir == "" {

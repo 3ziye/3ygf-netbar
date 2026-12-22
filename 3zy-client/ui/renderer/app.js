@@ -996,6 +996,8 @@ async function poll() {
     state.menuTree = arr(bootR.data.menu_tree);
     state.items = buildItems(bootR.data);
     applyTheme(state.layout);
+    state.connected = true;
+    $('titleStatus').textContent = '守护服务已连接 · ' + (bootR.data.idc_revision || '本地数据');
     if (firstBoot) {
       renderSidebar();
       // 默认选中第一个一级菜单；验证参数可指定任一菜单
@@ -1012,12 +1014,10 @@ async function poll() {
       await maybeSnapshot();
     } else if (dataChanged) {
       // 仅在资源版本变化时重绘，避免每 5 秒轮询重建整个分页网格（引起图片闪烁与选中丢失）。
-      // 菜单同步后子类可能增删改：先按新菜单树刷新当前选中项，再重绘。
+      // 菜单同步后子类可能增删改：按新菜单树刷新当前选中项后重绘。
       refreshActiveNode();
       renderSidebar(); renderSubmenu(); renderGrid();
     }
-    state.connected = true;
-    $('titleStatus').textContent = '守护服务已连接 · ' + (bootR.data.idc_revision || '本地数据');
   } else {
     state.connected = false;
     state.tokenErr = bootR.error || '';
@@ -1100,7 +1100,7 @@ function logDebug(msg) {
 async function maybeSnapshot() {
   if (!state.snapshotPath) return;
   // 快照需等异步封面图加载完（lazy loading），否则截到占位符。
-  await new Promise((r) => setTimeout(r, 2500));
+  await new Promise((r) => setTimeout(r, 4500));
   await NET.snapshotReady(state.snapshotPath);
 }
 

@@ -57,3 +57,6 @@ tools/icongen/icon-themes.html
 certs/
 *.pfx
 *.p12
+
+# 打包时临时生成的 Windows 版本资源（tools/winres 产出，放 cmd/<程序>/ 供 go build 链接）
+*.syso

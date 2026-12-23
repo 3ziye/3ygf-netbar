@@ -50,10 +50,10 @@ go run . -theme leaf-small -sync # 小叶
 go run . -theme forest -leaf-color '#FFD76A' -sync
 go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 
-# 生成全部主题的分组场景图到 docs/icon-themes/<主题>/ 并重写 icon-themes.html
+# 生成全部主题的分组场景图到 tools/icongen/icon-themes/<主题>/ 并重写 icon-themes.html
 # 在仓库根执行：make icons-preview
-# 等价：go run . -preview-all -out ../../docs/icon-themes
-# 批量预览同一叶色/叶形：go run . -preview-all -leaf-color '#FFD76A' -leaf-scale 0.8 -out ../../docs/icon-themes
+# 等价：go run . -preview-all（预览页固定输出 tools/icongen/icon-themes.html，docs 不存放预览产物）
+# 批量预览同一叶色/叶形：go run . -preview-all -leaf-color '#FFD76A' -leaf-scale 0.8
 ```
 
 参数：
@@ -68,7 +68,7 @@ go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 | `-sync` | `false` | 把当前单个主题同步到所有端（会覆盖按端分配） |
 | `-sync-apps` | `false` | 按端主题一次性生成并同步：ruby / royal / slate / amber |
 | `-preview-only` | `false` | 只输出浅色/深色/任务栏/多尺寸对照图 `preview.png` |
-| `-preview-all` | `false` | 生成全部主题的分组场景图（每主题 4 张）与 `icon-themes.html` |
+| `-preview-all` | `false` | 生成全部主题的分组场景图（每主题 4 张）与 `icon-themes.html`（固定在 `tools/icongen/` 下） |
 | `-list-themes` | `false` | 分组列出全部主题并退出 |
 
 ## 输出物与使用场景
@@ -96,9 +96,28 @@ go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 
 `-sync` 是旧行为：把 `-theme` 指定的单一主题写到上述所有端目录。
 
+## icongen.exe 命令行
+
+预览开发机以外也可编译成独立 exe 使用（在 `tools/icongen` 下）：
+
+```bash
+go build -o icongen.exe .
+
+icongen.exe -list-themes                 # 查看全部主题
+icongen.exe -theme ruby -sync            # 单主题生成并同步到各端
+icongen.exe -sync-apps                   # 按端主题一键同步（推荐）
+icongen.exe -banner                      # 生成 README 横幅并同步 docs/images/
+icongen.exe -preview-all                 # 生成全部主题场景图与预览页
+icongen.exe -theme amber -leaf-color '#FFD76A'   # 临时换叶色
+icongen.exe -theme amber -leaf-scale 0.8         # 临时换叶片大小
+icongen.exe -preview-only -out preview.png       # 单主题对比预览图
+```
+
+参数与上表一致；仓库根的 `make icons` / `make icons-preview` / `make icons-banner` 是上述命令的等价入口。
+
 ## 主题与预览
 
-预览页 [docs/icon-themes.html](icon-themes.html) 按组展示：每组顶部有该组所有主题的独立图标条，每组下有多张主题卡片，每张卡片下是这一主题的 4 张场景图（浅色背景、深色背景、任务栏、满版/小程序）以及 6 张可直接取用的单张图标（`icon-32/64/128/256/512.png`、`maskable-512.png`），便于直接拿某一颜色的图标去用。场景图在 `docs/icon-themes/<主题>/{light,dark,taskbar,full}.png`，独立图标同目录。
+预览页 [tools/icongen/icon-themes.html](../tools/icongen/icon-themes.html) 按组展示，页面包含：官网风格品牌横幅、各端应用展现（客户端 / 服务端 / IDC / 收银端当前实际图标）、每个主题的「使用中 / 未使用」状态标注与已用/未用配色汇总、`icongen.exe` 命令使用说明。每组顶部有该组所有主题的独立图标条，每组下有多张主题卡片，每张卡片下是这一主题的 4 张场景图（浅色背景、深色背景、任务栏、满版/小程序）以及 6 张可直接取用的单张图标（`icon-32/64/128/256/512.png`、`maskable-512.png`），便于直接拿某一颜色的图标去用。场景图在 `tools/icongen/icon-themes/<主题>/{light,dark,taskbar,full}.png`，独立图标同目录（docs 不存放预览产物）。
 
 | 分组 | `-theme` | 名称 | 底板渐变 / 叶片 | 气质 |
 | --- | --- | --- | --- | --- |

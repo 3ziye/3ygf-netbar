@@ -61,7 +61,7 @@ type Summary struct {
 type ConnectionReport struct {
 	GeneratedAt   string           `json:"generated_at"`
 	Center        string           `json:"center"`
-	ClientsOnline int              `json:"clients_online"` // 心跳在线的客户机数量（客户端 = 网咖客户端 + 客户机守护）
+	ClientsOnline int              `json:"clients_online"` // 心跳在线的客户机数量（客户端 = 顾客客户端 + 客户机守护）
 	Summary       Summary          `json:"summary"`
 	Endpoints     []EndpointStatus `json:"endpoints"`
 }

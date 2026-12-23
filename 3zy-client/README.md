@@ -1,4 +1,4 @@
-# 3zy-client · 网咖客户端
+# 3zy-client · 顾客客户端
 
 ## 定位
 

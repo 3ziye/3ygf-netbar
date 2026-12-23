@@ -131,7 +131,7 @@ const BUILTIN_TRANSLATIONS = {
   layer3d: { zh: '游戏分发', en: 'Game Distribution' },
   patchd: { zh: '补丁服务', en: 'patchd' },
   cashierd: { zh: '收银服务', en: 'cashierd' },
-  netbarui: { zh: '网咖客户端', en: 'NetBarUI' },
+  netbarui: { zh: '顾客客户端', en: 'NetBarUI' },
 };
 
 async function pollOnce() {

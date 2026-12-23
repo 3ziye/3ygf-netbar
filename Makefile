@@ -18,7 +18,7 @@ help:
 	@echo "  make build         - 编译全部 Go 模块（当前系统/架构）"
 	@echo "  make build-idc     - 编译 IDC 模块（3zy-IDC）"
 	@echo "  make build-server  - 仅编译服务端模块"
-	@echo "  make build-client  - 仅编译网咖客户端模块（守护程序、补丁通道）"
+	@echo "  make build-client  - 仅编译顾客客户端模块（守护程序、补丁通道）"
 	@echo "  make build-cashier - 编译收银端模块"
 	@echo "  make build-layer   - 编译游戏更新与无盘模块"
 	@echo "  make build-tools   - 编译 idcspider、icongen、winres"
@@ -27,7 +27,7 @@ help:
 	@echo "  make e2e           - 执行端到端测试（scripts/e2e.sh）"
 	@echo "  make tidy          - 对全部模块执行 go mod tidy"
 	@echo "  make icons         - 从 tools/icongen 重新生成各应用图标"
-	@echo "  make icons-preview - 生成全部配色预览到 docs/icon-themes/"
+	@echo "  make icons-preview - 生成全部配色预览到 tools/icongen/icon-themes/"
 	@echo "  make icons-banner  - 生成三叶芽 README 横幅到 docs/images/banner.png"
 	@echo "  make clean         - 清理本地构建与数据产物"
 
@@ -38,7 +38,7 @@ icons:
 	@echo "==> icons (per-app themes)"; (cd tools/icongen && $(GO) run . -sync-apps)
 
 icons-preview:
-	@echo "==> icons-preview"; (cd tools/icongen && $(GO) run . -preview-all -out ../../docs/icon-themes)
+	@echo "==> icons-preview"; (cd tools/icongen && $(GO) run . -preview-all)
 
 icons-banner:
 	@echo "==> icons-banner"; (cd tools/icongen && $(GO) run . -banner)

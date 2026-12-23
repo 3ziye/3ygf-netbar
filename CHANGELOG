@@ -28,6 +28,13 @@
 - `tools/icongen`：图形源与全部生成产物统一收进 `tools/icongen/`（原 `tools/icons/` 主副本并入 `tools/icongen/icons/`）；
   新增 `go run . -banner`（或 `make icons-banner`）生成三叶芽横向横幅（760×120 小图，含品牌名与副标题文字），
   同步到 `docs/images/banner.png` 并在 README 顶部展示。
+- `tools/icongen` 横幅重绘为官网风格：深藏青渐变底板 + 荧光青薄荷绿点缀 + 玻璃拟态胶囊标签
+  （IDC 中心机房 / 门店服务端 / 顾客客户端）。
+- `tools/icongen` 预览页迁移并增强：`icon-themes.html` 与场景图固定输出到 `tools/icongen/`（`docs/` 不再存放预览产物，
+  `make icons-preview` 无需 `-out`）；页面新增品牌横幅展示、各端应用展现（客户端 / 服务端 / IDC / 收银端实际图标）、
+  主题「使用中 / 未使用」状态标注与已用/未用配色汇总、`icongen.exe` 命令使用说明。
+- 文案统一：「网咖客户端 / 网咖顾客机客户端」改为「顾客客户端」（产品不只面向网咖），
+  涉及 README、客户端与看板关于页、IDC 状态页拓扑、`docs/translations.json` 等。
 - `3zy-server/y-server-plugin`：`plugind` 补丁与营销服务（`/health`、`/api/patches/config`、
   `/api/marketing/overview`、`/api/marketing/ad-slots`），默认端口 `:9106`。
 - `3zy-server/portal/cmd/portald/overview.go`：`GET /api/overview`，并发汇总四块核心业务模块状态与指标。

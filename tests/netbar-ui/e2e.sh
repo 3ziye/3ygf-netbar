@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E2E for the netbar-ui Electron client. It talks to guardiand locally:
+# E2E for the netbar-ui Electron client. It talks to guardian locally:
 # verify the guardian endpoints the UI consumes via GUARDIAND_URL.
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
@@ -7,7 +7,7 @@ NB_NAME="netbar-ui/e2e"
 URL="$GUARDIAND_URL"
 
 rc=0
-nb_require_service "$URL" "netbar-ui (guardiand)" || rc=$?
+nb_require_service "$URL" "netbar-ui (guardian)" || rc=$?
 if [ "$rc" -ne 0 ]; then
   nb_summary
   exit $?

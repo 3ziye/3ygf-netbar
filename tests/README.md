@@ -14,9 +14,10 @@ tests/
   <endpoint>/e2e.sh        HTTP e2e checks for one endpoint
 ```
 
-Endpoints: `3zy-IDC`, `portal`, `y-server-cashier`, `y-server-clientmgr`,
-`y-server-resource-layer3`, `patcher`, `guardian`, `y-client-cashier`,
-`portal-dashboard`, `netbar-ui`.
+Endpoints (directory names under `tests/`, same as the Go module directory
+names): `3zy-IDC`, `portal`, `auth`, `y-server-cashier`, `y-server-clientmgr`,
+`y-server-diskless`, `y-server-resource-layer3`, `y-client-patcher`, `y-client-guardian`,
+`y-client-cashier`, `portal-ui`, `netbar-ui`.
 
 All scripts locate the repo root by walking upwards for `go.work`, so they work
 from any current directory. All paths are relative to that root.
@@ -24,11 +25,11 @@ from any current directory. All paths are relative to that root.
 ## Run one endpoint
 
 ```bash
-bash tests/idcd/unit.sh
-bash tests/idcd/e2e.sh
+bash tests/3zy-IDC/unit.sh
+bash tests/3zy-IDC/e2e.sh
 
-bash tests/portald/unit.sh
-bash tests/portald/e2e.sh
+bash tests/portal/unit.sh
+bash tests/portal/e2e.sh
 ```
 
 Or let `run-all.sh` filter:
@@ -42,13 +43,13 @@ endpoints have no Go module: their `unit.sh` runs `node --check` on the renderer
 (and main / preload) JavaScript instead.
 
 `e2e.sh` preflights the endpoint, then checks `/health` plus 1-3 key HTTP
-endpoints with `check_http`. `portald/e2e.sh` additionally covers the group
+endpoints with `check_http`. `portal/e2e.sh` additionally covers the group
 APIs (`GET/POST /api/groups`, `/api/groups/games?query=`,
 `/api/groups/machine?machine_id=A01`), `GET /api/bootstrap?lang=zh-CN&machine_id=A01`
 and `POST /api/diskless/auth` with a `machine_id`. The POST uses a unique group
 name so repeated CI runs do not collide.
 
-`cashierd/e2e.sh` additionally checks the redesigned console page markers, local
+`y-client-cashier/e2e.sh` additionally checks the redesigned console page markers, local
 request validation, call-ack persistence (`POST /api/calls/{id}/ack`, restored to
 `pending` afterwards), and the P1 proxies (orders, member ledger, deposits,
 shifts, daily report). Those proxies sit behind portal's store license gate: a
@@ -56,7 +57,7 @@ shifts, daily report). Those proxies sit behind portal's store license gate: a
 `scripts/e2e.sh` issues a license and then exercises the full P0/P1 cashier flow
 (checkout discount/credit/settle/refund, deposits, shift summary, daily report).
 
-`portal-dashboard` and `netbar-ui` are Electron apps without their own HTTP
+`portal-ui` and `netbar-ui` are Electron apps without their own HTTP
 port; their e2e checks the backend endpoints they consume (`portal` and
 `guardian` respectively).
 
@@ -93,18 +94,18 @@ Defaults (override by exporting any of these before the script):
 | Variable | Default URL | Endpoint |
 | --- | --- | --- |
 | `IDC_URL` | `http://127.0.0.1:19000` | 3zy-IDC |
-| `PORTALD_URL` | `http://127.0.0.1:19001` | portal / portal-dashboard |
+| `PORTALD_URL` | `http://127.0.0.1:19001` | portal / portal-ui |
 | `BILLINGD_URL` | `http://127.0.0.1:9101` | y-server-cashier |
 | `CLIENTMGRD_URL` | `http://127.0.0.1:9103` | y-server-clientmgr |
 | `LAYER3D_URL` | `http://127.0.0.1:19220` | y-server-resource-layer3 |
-| `PATCHD_URL` | `http://127.0.0.1:9190` | patcher |
-| `GUARDIAND_URL` | `http://127.0.0.1:19100` | guardian / netbar-ui |
-| `CASHIERD_URL` | `http://127.0.0.1:19120` | y-client-cashier |
+| `PATCHD_URL` | `http://127.0.0.1:19210` | y-client-patcher |
+| `GUARDIAND_URL` | `http://127.0.0.1:19100` | y-client-guardian / netbar-ui |
+| `CASHIERD_URL` | `http://127.0.0.1:19300` | y-client-cashier |
 
 Example:
 
 ```bash
-IDC_URL=http://10.0.0.8:19000 bash tests/idcd/e2e.sh
+IDC_URL=http://10.0.0.8:19000 bash tests/3zy-IDC/e2e.sh
 ```
 
 Other knobs:

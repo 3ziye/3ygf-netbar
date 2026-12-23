@@ -64,7 +64,7 @@
       "icon": "icon-512.png",
       "category": "Finance",
       "artifactName": "netbar-cashier-${version}-${arch}.${ext}",
-      "maintainer": "3ziye <dev@3ziye.com>"
+      "maintainer": "3ziye <team@3ziye.com>"
     },
     "mac": {
       "target": [

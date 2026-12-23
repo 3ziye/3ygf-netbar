@@ -25,6 +25,9 @@
 
 ### 新增
 
+- `tools/icongen`：图形源与全部生成产物统一收进 `tools/icongen/`（原 `tools/icons/` 主副本并入 `tools/icongen/icons/`）；
+  新增 `go run . -banner`（或 `make icons-banner`）生成三叶芽横向横幅（760×120 小图，含品牌名与副标题文字），
+  同步到 `docs/images/banner.png` 并在 README 顶部展示。
 - `3zy-server/y-server-plugin`：`plugind` 补丁与营销服务（`/health`、`/api/patches/config`、
   `/api/marketing/overview`、`/api/marketing/ad-slots`），默认端口 `:9106`。
 - `3zy-server/portal/cmd/portald/overview.go`：`GET /api/overview`，并发汇总四块核心业务模块状态与指标。
@@ -68,6 +71,12 @@
 | `3zy-client/y-client-cashier/` | `cashierd.exe` | `y-client-cashier.exe` |
 
 - `guardian` 的 Windows 服务安装改用 `os.Executable()`，看门狗目标改为同目录 `patcher.exe`；`start.sh` / `stop.sh` / `e2e.sh` 同时清理旧命名残留进程，避免端口被占用。
+- `tests/` 目录按最新工程目录结构重命名：`idcd→3zy-IDC`、`portald→portal`、`billingd→y-server-cashier`、
+  `clientmgrd→y-server-clientmgr`、`layer3d→y-server-resource-layer3`、`disklessd→y-server-diskless`、
+  `patchd→y-client-patcher`、`guardiand→y-client-guardian`、`cashierd→y-client-cashier`、`portal-dashboard→portal-ui`；
+  `run-all.sh` 端点清单、各脚本标签与 `tests/README.md` 同步更新。
+- `scripts/e2e.sh` 按最新 10 个 Go 程序执行：健康检查与版本检查覆盖全部端（新增 `y-server-plugin`），
+  新增广告位更新与补丁配置代理检查，共 113 项。
 
 ### 文档与测试
 

@@ -9,6 +9,10 @@
 ![Version](https://img.shields.io/badge/version-0.2.0-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+<p align="center">
+  <img src="docs/images/banner.png" alt="三叶芽 · 三叶工坊软件套件" width="420" />
+</p>
+
 > 当前版本 **v0.2.0**：目录与模块按职责统一命名，门户中心汇总四块核心业务数据。变更原因与明细见 [CHANGELOG](CHANGELOG)。
 
 ## 目录
@@ -134,7 +138,7 @@ cd 3zy-IDC/web && npm ci && npm run build && cd ../..
 # 本机启动整套服务（开发模式）
 bash scripts/start.sh          # Linux / macOS / Git Bash；Windows 可用 scripts/start.ps1
 
-# 端到端自检（108 项检查）
+# 端到端自检（113 项检查）
 bash scripts/e2e.sh
 
 # 单元测试与分端测试
@@ -267,7 +271,7 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 
 - **GitHub Discussions**：[创意讨论](https://github.com/3ziye/3ygf-netbar/discussions/categories/ideas) / [问答](https://github.com/3ziye/3ygf-netbar/discussions/categories/q-a)，适合交流想法与部署问题。
 - **Issues**：[提交 Bug](https://github.com/3ziye/3ygf-netbar/issues/new/choose)、[功能需求](https://github.com/3ziye/3ygf-netbar/issues/new?template=feature_request.md) 或 [文档问题](https://github.com/3ziye/3ygf-netbar/issues/new?template=documentation.md)；提交前请先搜索已有议题。
-- **邮件**：开发与合作 `dev@3ziye.com`；安全漏洞请使用 `security@3ziye.com`（详见 [SECURITY.md](SECURITY.md)）。
+- **邮件**：开发与合作 `team@3ziye.com`；安全漏洞请使用 `security@3ziye.com`（详见 [SECURITY.md](SECURITY.md)）。
 - 社区行为请遵循 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
 
 ---

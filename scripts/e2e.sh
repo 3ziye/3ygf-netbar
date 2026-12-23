@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Full end-to-end check: IDC + 8 server programs + guardian + cashier.
+# Full end-to-end check: all 10 Go programs (IDC, portal, 4 server business
+# modules + y-server-plugin, guardian, patcher, cashier).
 # Usage: bash scripts/e2e.sh
 # All services are started in this one shell invocation so they are reaped on exit.
 set -u
@@ -60,6 +61,9 @@ JSON
 write_cfg "$ROOT/3zy-server/y-server-diskless/data/e2e-disklessd.json" <<'JSON'
 {"addr":":9105","portal":"http://127.0.0.1:19001","data":"data","chunk":4,"strict-auth":false}
 JSON
+write_cfg "$ROOT/3zy-server/y-server-plugin/data/e2e-plugind.json" <<'JSON'
+{"addr":":9106","portald":"http://127.0.0.1:19001","ad_slots":[{"id":"desktop-wallpaper","name":"桌面壁纸","placement":"client_desktop","content":"","status":"idle"},{"id":"popup-banner","name":"弹窗横幅","placement":"client_login","content":"","status":"idle"},{"id":"menu-banner","name":"游戏菜单横幅","placement":"game_menu","content":"","status":"idle"}]}
+JSON
 write_cfg "$ROOT/3zy-client/y-client-netbar-user/guardian/data/e2e-guardiand.json" <<'JSON'
 {"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-netbarui":"","watch-ui-dir":"","watch-patchd":""}
 JSON
@@ -83,8 +87,14 @@ $CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN_EARLY" -H 'Content-Type: applicati
   -d '{"server_id":"server-01","store_name":"e2e 演示店","seats":200,"valid_until":"2099-12-31"}' \
   http://127.0.0.1:19000/api/licenses > /dev/null
 
-echo "==> 启动服务端 6 个业务模块 + layer3 (:19220)"
-for spec in "y-server-cashier|billingd" "y-server-clientmgr|clientmgrd"; do
+echo "==> 启动服务端业务模块（计费/客户机/补丁与营销）+ 游戏同步 (:19220)"
+for spec in "y-server-cashier|billingd" "y-server-clientmgr|clientmgrd" "y-server-plugin|plugind"; do
+  dir="${spec%%|*}"; cmd="${spec##*|}"
+  if [ ! -x "$ROOT/3zy-server/$dir/bin/$dir.exe" ]; then
+    (cd "$ROOT/3zy-server/$dir" && go build -o "bin/$dir.exe" "./cmd/$cmd") || echo "    $dir 构建失败"
+  fi
+done
+for spec in "y-server-cashier|billingd" "y-server-clientmgr|clientmgrd" "y-server-plugin|plugind"; do
   dir="${spec%%|*}"; cmd="${spec##*|}"
   (cd "$ROOT/3zy-server/$dir" && ./bin/$dir.exe -config "data/e2e-$cmd.json" > "$LOG/$dir.log" 2>&1 &)
 done
@@ -116,18 +126,26 @@ sleep 4
 
 echo
 echo "==> [1] 各端健康状态"
-for spec in "IDC:19000" "billing:9101" "clientmgr:9103" \
-            "layer3:19220" "diskless:9105" "portal:19001" "guardian:19100" "cashier:19300"; do
+for spec in "3zy-IDC:19000" "y-server-cashier:9101" "y-server-clientmgr:9103" "y-server-plugin:9106" \
+            "y-server-resource-layer3:19220" "y-server-diskless:9105" "portal:19001" "guardian:19100" "y-client-cashier:19300"; do
   name="${spec%%:*}"; port="${spec##*:}"
-  case "$name" in
-    IDC) path=/health ;; portal) path=/health ;; guardian) path=/health ;; cashier) path=/health ;;
-    layer3) path=/health ;; *) path=/health ;;
-  esac
-  code=$($CURL -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path")
+  code=$($CURL -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health")
   check "$name :$port" "$([ "$code" = "200" ] && echo 1 || echo 0)"
 done
 OVERVIEW=$($CURL "http://127.0.0.1:19001/api/overview")
 check "门户中心四块业务汇总 /api/overview" "$(echo "$OVERVIEW" | json_get "1 if len(d.get('blocks',[]))==4 and all(b.get('online') for b in d['blocks']) else 0")"
+
+# 补丁与营销服务 y-server-plugin（IDC「营销」模块数据源；不参与门户四块汇总）
+PLUGIN="http://127.0.0.1:9106"
+MKT=$($CURL "$PLUGIN/api/marketing/overview")
+check "y-server-plugin 营销汇总可见默认广告位" "$(echo "$MKT" | json_get "1 if d.get('total_slots',0)>=3 else 0")"
+$CURL -X POST -H 'Content-Type: application/json' \
+  -d '{"id":"desktop-wallpaper","name":"桌面壁纸","placement":"client_desktop","content":"e2e-banner.png","status":"active"}' \
+  "$PLUGIN/api/marketing/ad-slots" > /dev/null
+MKT2=$($CURL "$PLUGIN/api/marketing/overview")
+check "y-server-plugin 广告位更新生效（active +1）" "$(echo "$MKT2" | json_get "1 if d.get('active_slots',0)>=1 and any(s.get('id')=='desktop-wallpaper' and s.get('status')=='active' for s in d.get('ad_slots',[])) else 0")"
+PCC_CODE=$($CURL -o /dev/null -w '%{http_code}' "$PLUGIN/api/patches/config")
+check "y-server-plugin 补丁配置代理可达 portal" "$([ "$PCC_CODE" = "200" ] && echo 1 || echo 0)"
 
 echo
 echo "==> [2] 计费费率规则 + 收银闭环"
@@ -263,7 +281,7 @@ BOOT=$($CURL "http://127.0.0.1:19001/api/bootstrap?lang=zh-CN")
 check "bootstrap 聚合可用" "$(echo "$BOOT" | json_get "1 if 'menu' in d else 0")"
 
 echo
-echo "==> [4b] 无盘服务 disklessd"
+echo "==> [4b] 无盘服务 y-server-diskless"
 check "diskless 状态可读" "$($CURL http://127.0.0.1:9105/api/status | json_get "1 if 'images' in d else 0")"
 $CURL -X POST http://127.0.0.1:9105/api/images -d '{"name":"e2e-img","size_gb":1}' > /dev/null
 DSESSION=$($CURL -X POST http://127.0.0.1:9105/api/session -d '{"machine_id":"E2E-PC-01"}')
@@ -567,9 +585,11 @@ ver_of() { tr -d ' \r\n' < "$ROOT/$1/VERSION"; }
 GUARD_VER=$(ver_of 3zy-client/y-client-netbar-user/guardian); PATCH_VER_NUM=$(ver_of 3zy-client/y-client-netbar-user/patcher)
 CASH_VER=$(ver_of 3zy-client/y-client-cashier); SERVER_VER=$(ver_of 3zy-server/portal)
 IDC_VER=$(ver_of 3zy-IDC); LAYER3_VER=$(ver_of 3zy-server/y-server-resource-layer3); DISKLESS_VER=$(ver_of 3zy-server/y-server-diskless)
+PLUGIN_VER=$(ver_of 3zy-server/y-server-plugin)
 check "各端版本：IDC /health version=$IDC_VER" "$($CURL http://127.0.0.1:19000/health | json_get "1 if d.get('version')=='$IDC_VER' else 0")"
 check "各端版本：y-server-resource-layer3 /health version=$LAYER3_VER" "$($CURL http://127.0.0.1:19220/health | json_get "1 if d.get('version')=='$LAYER3_VER' else 0")"
 check "各端版本：y-server-diskless /health version=$DISKLESS_VER" "$($CURL http://127.0.0.1:9105/health | json_get "1 if d.get('version')=='$DISKLESS_VER' else 0")"
+check "各端版本：y-server-plugin /health version=$PLUGIN_VER" "$($CURL http://127.0.0.1:9106/health | json_get "1 if d.get('version')=='$PLUGIN_VER' else 0")"
 check "各端版本：guardian /health version=$GUARD_VER" "$($CURL http://127.0.0.1:19100/health | json_get "1 if d.get('version')=='$GUARD_VER' else 0")"
 check "各端版本：y-client-cashier /health version=$CASH_VER" "$($CURL "$CASHIER/health" | json_get "1 if d.get('version')=='$CASH_VER' else 0")"
 check "各端版本：portal /health version=$SERVER_VER" "$($CURL "$PORTAL/health" | json_get "1 if d.get('version')=='$SERVER_VER' else 0")"

@@ -1,6 +1,6 @@
 # 品牌图标生成工具（icongen）
 
-`tools/icongen` 是仓库唯一的图标生成入口，也是唯一需要进入的目录：图形源 `tools/icongen/favicon.png`（内含 256px PNG 的 ICO）随工具一起存放，直接在该目录运行 `go run .` 即可生成。默认按端使用不同主题同步：客户端 ruby、服务端 royal、IDC slate、收银端 amber；`tools/icons/` 保留 green 作为默认主副本。
+`tools/icongen` 是仓库唯一的图标生成入口，也是唯一需要进入的目录：图形源 `tools/icongen/favicon.png`（内含 256px PNG 的 ICO）随工具一起存放，直接在该目录运行 `go run .` 即可生成。默认按端使用不同主题同步：客户端 ruby、服务端 royal、IDC slate、收银端 amber；`tools/icongen/icons/` 为 green 默认主副本（图形源与生成产物统一存放在 icongen 内）。
 
 ## 为什么重做旧图标
 
@@ -33,6 +33,10 @@ go run . -theme forest -sync
 
 # 查看全部主题（分组列出）
 go run . -list-themes
+
+# 生成三叶芽横向横幅（GitHub README 顶部展示，760×120 小图）
+# 写入 tools/icongen/icons/banner.png，并同步到 docs/images/banner.png
+go run . -banner
 
 # 切换主题：自然绿 / 科技风 / 暖色 / 叶色 / 叶形
 go run . -theme sprout -sync     # 嫩叶绿
@@ -84,7 +88,7 @@ go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 
 | 端 | 主题 | 目标目录 |
 | --- | --- | --- |
-| 主副本 | `green` 三叶青 | `tools/icons/`（仓库内） |
+| 主副本 | `green` 三叶青 | `tools/icongen/icons/`（仓库内） |
 | 客户端 | `ruby` 宝石红 | `3zy-client/y-client-netbar-user/ui/icons/` |
 | 服务端 | `royal` 皇家紫 | `3zy-server/portal-ui/icons/` |
 | IDC | `slate` 石墨蓝灰 | `3zy-IDC/web/public/icons/`、`3zy-IDC/web/dist/icons/` |

@@ -195,7 +195,7 @@ check_http() {
   return 1
 }
 
-# Guardian local API token: guardiand writes it to %APPDATA%/netbar/guardian.token
+# Guardian local API token: guardian writes it to %APPDATA%/netbar/guardian.token
 # and requires the X-NetBar-Token header on every /api/* endpoint.
 nb_guardian_token() {
   local f="${NETBAR_TOKEN_FILE:-}"

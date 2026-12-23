@@ -10,7 +10,7 @@ LAYER_MODULES := 3zy-server/y-server-resource-layer3 3zy-server/y-server-diskles
 TOOLS_MODULES := tools/idcspider tools/icongen tools/winres
 ALL_MODULES := $(IDC_MODULES) $(SERVER_MODULES) $(CLIENT_MODULES) $(CASHIER_MODULES) $(LAYER_MODULES) $(TOOLS_MODULES)
 
-.PHONY: help sync build build-idc build-server build-client build-cashier build-layer build-tools test package e2e tidy clean icons icons-preview
+.PHONY: help sync build build-idc build-server build-client build-cashier build-layer build-tools test package e2e tidy clean icons icons-preview icons-banner
 
 help:
 	@echo "可用任务："
@@ -28,6 +28,7 @@ help:
 	@echo "  make tidy          - 对全部模块执行 go mod tidy"
 	@echo "  make icons         - 从 tools/icongen 重新生成各应用图标"
 	@echo "  make icons-preview - 生成全部配色预览到 docs/icon-themes/"
+	@echo "  make icons-banner  - 生成三叶芽 README 横幅到 docs/images/banner.png"
 	@echo "  make clean         - 清理本地构建与数据产物"
 
 sync:
@@ -38,6 +39,9 @@ icons:
 
 icons-preview:
 	@echo "==> icons-preview"; (cd tools/icongen && $(GO) run . -preview-all -out ../../docs/icon-themes)
+
+icons-banner:
+	@echo "==> icons-banner"; (cd tools/icongen && $(GO) run . -banner)
 
 build: build-idc build-server build-client build-cashier build-layer build-tools
 

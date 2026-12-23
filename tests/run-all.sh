@@ -9,7 +9,7 @@ set -u
 NB_NAME="run-all"
 
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ENDPOINTS="3zy-IDC portal auth y-server-cashier y-server-clientmgr y-server-resource-layer3 y-server-diskless y-client-patcher y-client-guardian y-client-cashier portal-ui netbar-ui"
+ENDPOINTS="3zy-IDC portal auth y-server-cashier y-server-clientmgr y-server-resource-layer3 y-server-diskless y-client-netbar-user-patcher y-client-netbar-user-guardian y-client-cashier portal-ui y-client-netbar-user-ui"
 
 TOTAL_PASS=0
 TOTAL_FAIL=0

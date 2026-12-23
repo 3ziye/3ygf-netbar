@@ -2,11 +2,11 @@
 # Standalone e2e for guardiand. URL override: GUARDIAND_URL
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
-NB_NAME="y-client-guardian/e2e"
+NB_NAME="y-client-netbar-user-guardian/e2e"
 URL="$GUARDIAND_URL"
 
 rc=0
-nb_require_service "$URL" "y-client-guardian" || rc=$?
+nb_require_service "$URL" "y-client-netbar-user-guardian" || rc=$?
 if [ "$rc" -ne 0 ]; then
   nb_summary
   exit $?

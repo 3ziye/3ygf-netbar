@@ -16,8 +16,8 @@ tests/
 
 Endpoints (directory names under `tests/`, same as the Go module directory
 names): `3zy-IDC`, `portal`, `auth`, `y-server-cashier`, `y-server-clientmgr`,
-`y-server-diskless`, `y-server-resource-layer3`, `y-client-patcher`, `y-client-guardian`,
-`y-client-cashier`, `portal-ui`, `netbar-ui`.
+`y-server-diskless`, `y-server-resource-layer3`, `y-client-netbar-user-patcher`, `y-client-netbar-user-guardian`,
+`y-client-cashier`, `portal-ui`, `y-client-netbar-user-ui`.
 
 All scripts locate the repo root by walking upwards for `go.work`, so they work
 from any current directory. All paths are relative to that root.
@@ -57,7 +57,7 @@ shifts, daily report). Those proxies sit behind portal's store license gate: a
 `scripts/e2e.sh` issues a license and then exercises the full P0/P1 cashier flow
 (checkout discount/credit/settle/refund, deposits, shift summary, daily report).
 
-`portal-ui` and `netbar-ui` are Electron apps without their own HTTP
+`portal-ui` and `y-client-netbar-user-ui` are Electron apps without their own HTTP
 port; their e2e checks the backend endpoints they consume (`portal` and
 `guardian` respectively).
 
@@ -98,8 +98,8 @@ Defaults (override by exporting any of these before the script):
 | `BILLINGD_URL` | `http://127.0.0.1:9101` | y-server-cashier |
 | `CLIENTMGRD_URL` | `http://127.0.0.1:9103` | y-server-clientmgr |
 | `LAYER3D_URL` | `http://127.0.0.1:19220` | y-server-resource-layer3 |
-| `PATCHD_URL` | `http://127.0.0.1:19210` | y-client-patcher |
-| `GUARDIAND_URL` | `http://127.0.0.1:19100` | y-client-guardian / netbar-ui |
+| `PATCHD_URL` | `http://127.0.0.1:19210` | y-client-netbar-user-patcher |
+| `GUARDIAND_URL` | `http://127.0.0.1:19100` | y-client-netbar-user-guardian / y-client-netbar-user-ui |
 | `CASHIERD_URL` | `http://127.0.0.1:19300` | y-client-cashier |
 
 Example:

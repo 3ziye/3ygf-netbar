@@ -1,44 +1,44 @@
-# Billing Service
+# y-server-cashier · 计费服务
 
-## Purpose
+## 定位
 
-The core business service of the internet cafe: manages machine seats, rates, timing, and charging.
+网咖核心业务服务：管理机位、费率、计时与收费。
 
-## Tech
+## 技术
 
-Go + MySQL. Check-in uses `SELECT ... FOR UPDATE` to guarantee atomic seat assignment; charging uses a Go ticker plus transactions to accrue periodically. Real-time push uses an in-process WebSocket hub, with no Redis.
+Go + MySQL。上机用 `SELECT ... FOR UPDATE` 保证机位分配原子性；计费用 Go ticker + 事务周期累加。实时推送用进程内 WebSocket hub，不依赖 Redis。
 
-## Responsibilities
+## 职责
 
-- Check-in, check-out, seat switching, idle/hang mode, private-room billing, and time-of-day rates.
-- Member balance deduction, low-balance alerts, and forced check-out.
-- Updates a seat's billing status on check-in / check-out; client online status and heartbeats are maintained by clientmgr.
-- Pushes balance and countdown to the client UI.
-- Stores real-name verification records (masked ID numbers) and the member wallet; the future public-security identity integration plugs in here (shop/audit services were removed on 2026-12-21 and their responsibilities moved into this program).
+- 上机、下机、换机、空闲/挂账模式、包厢计费与分时段费率。
+- 会员余额扣减、余额不足提醒与强制下机。
+- 上机/下机时更新机位计费状态；客户机在线状态与心跳由 clientmgr 维护。
+- 向客户端 UI 推送余额与倒计时。
+- 保存实名核验记录（脱敏号码）与会员钱包；后续公安身份体系对接也在此接入（商城/审计服务已于 2026-12-21 移除，职责并入本程序）。
 
-## Conventions
+## 约定
 
-- Never power off a client directly; commands are sent to the client's resident service for execution.
-- Does not store regulatory audit data, only business transactions.
-- Timing is accurate to the second; disconnects must be flagged as abnormal.
+- 绝不直接给客户机断电；指令发给客户机常驻服务执行。
+- 不保存监管审计数据，只存业务流水。
+- 计时精确到秒；断连必须标记为异常。
 
-## Implemented
+## 已实现
 
-`go.mod` (module `netbar-billing`) + `cmd/billingd/main.go` + `internal/store/`. Listens on `:9101` by default; configured by `billingd.json` (`addr`, `db` for SQLite, `dsn` to switch to MySQL in production); version from `3zy-server/y-server-cashier/VERSION` (`GET /health` → `version`). Tables: `billing_rules`, `sessions`, `transactions`, `billing_details` (per-minute charge details), `alerts` (balance / time alerts; dialect-compatible schema, one DDL for both databases).
+`go.mod`（模块 `netbar-billing`）+ `cmd/billingd/main.go` + `internal/store/`。默认监听 `:9101`；配置 `billingd.json`（`addr`、SQLite 用 `db`、生产切 MySQL 用 `dsn`）；版本来自 `3zy-server/y-server-cashier/VERSION`（`GET /health` → `version`）。表：`billing_rules`、`sessions`、`transactions`、`billing_details`（按分钟计费明细）、`alerts`（余额/时长提醒；方言兼容建表，两库共用一份 DDL）。
 
-Members and real-name records: `POST /api/members` (open/update card), `GET /api/members?account=`, `POST /api/members/{account}/recharge` (returns a `reference` used by `/api/session/renew` for idempotent renewal), `POST /api/members/{account}/consume` (402 on insufficient balance), `POST /api/identity` (archives a verification result, masked ID only), `GET /api/identity/logs?machine_id=`.
+会员与实名记录：`POST /api/members`（开卡/更新）、`GET /api/members?account=`、`POST /api/members/{account}/recharge`（返回 `reference`，供 `/api/session/renew` 幂等续费）、`POST /api/members/{account}/consume`（余额不足返回 402）、`POST /api/identity`（归档核验结果，仅存脱敏号码）、`GET /api/identity/logs?machine_id=`。
 
-Endpoints: `GET /health`, `POST /api/checkin` (starts a session; accepts `member_level` / `room_type` / `at` and locks the selected rate; returns 409 if the machine already has an active session), `GET /api/session?machine_id=` (real-time balance and remaining seconds), `GET /api/sessions` (all active sessions, for portal probing / aggregation), `POST /api/checkout` (settles on check-out and writes a transaction), `POST /api/sessions/{id}/switch` (machine switch, carries the unused balance over), `POST /api/session/renew` (extends active sessions after a member top-up, idempotent by `reference`), `GET /api/transactions?machine_id=` (transaction query), `GET/POST /api/rules` (rate rules), `GET/POST /api/pricing-rules` and `DELETE /api/pricing-rules/{id}` (rules with scope `time` / `member` / `room`, priority and daily cap).
-- Charge details and alerts: `GET /api/details?session_id=&machine_id=` (details list), `GET /api/alerts?machine_id=` (alerts list), `POST /api/tick` (manually trigger one billing tick, useful for testing and backfilling).
-- Automatic tick every minute: writes one `billing_details` row per minute for each active session; raises `alerts` when the balance drops below 5 or fewer than 5 minutes remain (at most one alert per session and kind).
+接口：`GET /health`、`POST /api/checkin`（开启会话；接受 `member_level` / `room_type` / `at` 并锁定所选费率；机位已有活动会话返回 409）、`GET /api/session?machine_id=`（实时余额与剩余秒数）、`GET /api/sessions`（全部活动会话，供 portal 探测/汇总）、`POST /api/checkout`（下机结算并写交易）、`POST /api/sessions/{id}/switch`（换机，结转未用余额）、`POST /api/session/renew`（会员充值后延长活动会话，按 `reference` 幂等）、`GET /api/transactions?machine_id=`（交易查询）、`GET/POST /api/rules`（费率规则）、`GET/POST /api/pricing-rules` 与 `DELETE /api/pricing-rules/{id}`（scope 为 `time` / `member` / `room` 的规则，带优先级与单日封顶）。
+- 计费明细与提醒：`GET /api/details?session_id=&machine_id=`（明细列表）、`GET /api/alerts?machine_id=`（提醒列表）、`POST /api/tick`（手动触发一次计费 tick，测试与补数用）。
+- 每分钟自动 tick：为每个活动会话每分钟写一条 `billing_details`；余额低于 5 或剩余不足 5 分钟时产生 `alerts`（每会话每类最多一条）。
 
-Charging model: computed in real time from the start time (duration × hourly rate, rounded to cents, capped by `daily_cap`), with details persisted per minute. Pricing rules are evaluated **at check-in** (and copied into the session), so a session never changes price mid-use; matching order is highest `priority`, then room > member > time, then rule ID. Machine switch and checkout use transactions with `SELECT ... FOR UPDATE` on MySQL to avoid double settlement. After a member recharge, portal calls `/api/session/renew` with the shop transaction ID so in-progress sessions are extended exactly once.
+计费模型：按开始时间实时计算（时长 × 时价，四舍五入到分，受 `daily_cap` 封顶），明细按分钟落库。计价规则在**上机时**评估（并复制进会话），会话使用中不改价；匹配顺序为 `priority` 最高优先，其次 room > member > time，再按规则 ID。换机与结账在 MySQL 上用 `SELECT ... FOR UPDATE` 事务避免双重结算。会员充值后，portal 携带商城交易 ID 调 `/api/session/renew`，确保进行中的会话恰好延长一次。
 
-### Cashier back office (P1)
+### 收银后台（P1）
 
-Front-desk business data lives in y-server-cashier so all cashier terminals share one source of truth: tables `orders` (checkout/recharge/refund, discount, payable/paid/credit, payment method, operator, shift), `member_ledger`, `deposits`, `order_settlements`, `shifts`.
+前台业务数据存 y-server-cashier，让所有收银端共享同一事实来源：表 `orders`（结账/充值/退款、折扣、应付/实收/挂账、支付方式、操作员、班次）、`member_ledger`、`deposits`、`order_settlements`、`shifts`。
 
-Endpoints: `GET /api/orders` (filters `kind`, `status`, `account`, `machine_id`, `shift_id`, `date`), `GET /api/orders/{id}`, `POST /api/orders/{id}/refund` (partial/full refund; recharge refunds deduct the member wallet, balance-paid consumption refunds return to wallet), `POST /api/orders/{id}/settle` (collect credit), `GET /api/members/{account}/ledger`, `POST/GET /api/deposits`, `POST /api/deposits/{id}/refund`, `POST /api/shifts/open`, `GET /api/shifts/current`, `POST /api/shifts/{id}/close`, `GET /api/shifts`, `GET /api/reports/daily?date=`. `POST /api/checkout` accepts `payment_method`, `discount`, `credit`, `memo`, `operator`; it records a checkout order and auto-refunds open deposits for the seat in the same transaction. `POST /api/members/{account}/recharge` accepts `bonus`, `payment_method`, `operator` and writes ledger + recharge order.
+接口：`GET /api/orders`（过滤 `kind`、`status`、`account`、`machine_id`、`shift_id`、`date`）、`GET /api/orders/{id}`、`POST /api/orders/{id}/refund`（部分/全额退款；充值退款扣减会员钱包，余额支付的消费退款退回钱包）、`POST /api/orders/{id}/settle`（挂账收款）、`GET /api/members/{account}/ledger`、`POST/GET /api/deposits`、`POST /api/deposits/{id}/refund`、`POST /api/shifts/open`、`GET /api/shifts/current`、`POST /api/shifts/{id}/close`、`GET /api/shifts`、`GET /api/reports/daily?date=`。`POST /api/checkout` 接受 `payment_method`、`discount`、`credit`、`memo`、`operator`；记录结账订单并在同一事务中自动退还该机位的未退押金。`POST /api/members/{account}/recharge` 接受 `bonus`、`payment_method`、`operator`，写流水 + 充值订单。
 
 ## TODO
 

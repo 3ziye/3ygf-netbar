@@ -98,7 +98,7 @@ IDC(3zy-IDC)（资源中心/客户机/收银/无盘/营销）
 ### 核心机制
 
 - **上报体系**：客户机 `guardian` 启动时及每 30 秒向 `portal` 上报运行机器与客户端版本（`POST /api/agent/machine`）→ `portal` 附上来源 IP 转发到 `y-server-clientmgr` 心跳（`POST /api/machines/heartbeat`）→ `portal` 每 `report-interval`（默认 30 秒）向 IDC 上报客户机列表（`POST /api/server/machines`）。服务端看板与 IDC「网吧服务端 → 查看客户机」显示机器名 / IP / 客户端版本 / 状态 / 最后心跳。详见 [docs/REPORTING.md](docs/REPORTING.md)。
-- **三层更新与游戏软件同步**：`tools/idcspider` 从 4399 与 17yoo.cn 抓取游戏资源到 `tools/spider/`，`./scripts/spider.sh crawl|import|sync`（默认 `sync`）抓取并导入 IDC（按 `code` 幂等）；`y-server-resource-layer3` 负责 IDC → 门店缓存 → 客户端补丁通道的三层分发、分块续传与 P2P 共享。最新同步报告见 [docs/SPIDER-SYNC-REPORT.md](docs/SPIDER-SYNC-REPORT.md)，资源格式见 [docs/GAME-RESOURCE-FORMAT.md](docs/GAME-RESOURCE-FORMAT.md)。
+- **三层更新与游戏软件同步**：`tools/idcspider` 从 4399 与 17yoo.cn 抓取游戏资源到 `tools/spider/`，`./scripts/spider.sh crawl|import|sync`（默认 `sync`）抓取并导入 IDC（按 `code` 幂等）；`y-server-resource-layer3` 负责 IDC → 门店缓存 → 客户端补丁通道的三层分发、分块续传与 P2P 共享。资源格式与抓取用法见 [docs/GAME-RESOURCE-FORMAT.md](docs/GAME-RESOURCE-FORMAT.md)。
 - **客户机分组**：每个分组拥有一个无盘系统镜像和有序游戏列表，每台机器最多属于一个分组；客户端 UI 通过 `/api/bootstrap?machine_id=...` 只拿到所属分组的游戏与镜像。
 - **技术约定**：服务端与客户端逻辑为 **Go**（默认 SQLite 兜底，可切换 MySQL；无 Redis/MongoDB）；界面为 **Electron**（仅负责展示，不承载安全逻辑；主进程代理本机守护服务的 HTTP 请求，令牌不进渲染进程）；端到端 HTTP/JSON 通信，`portal` 的 `/status` 页面实时展示连接拓扑与连接计数；资源编码 `<前缀>-<8 位可读字符>`（`GAME / APP / MOV / WEB / SKIN / I18N / OEM / THEME / LAYOUT / PATCH / CFG`）跨模块透传；无盘 PXE/iSCSI 与差分回写保留给独立驱动层（C++ / WDK）。
 
@@ -216,7 +216,6 @@ bash scripts/stop.sh
 | [docs/MENU-FORMAT.md](docs/MENU-FORMAT.md) | 菜单/布局格式 |
 | [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md) / [docs/translations.json](docs/translations.json) | 程序名中英文对照 |
 | [docs/ICONS.md](docs/ICONS.md) | 各端图标与主题色（`make icons` / `make icons-preview`） |
-| [docs/SOFTWARE-INVENTORY.md](docs/SOFTWARE-INVENTORY.md) | 软件清单 |
 | [CHANGELOG](CHANGELOG) | 整体版本变更记录（含 v0.2.0 重构原因） |
 | [HISTORY.md](HISTORY.md) | 项目里程碑 |
 | [TODO.md](TODO.md) | 全项目统一待办 |

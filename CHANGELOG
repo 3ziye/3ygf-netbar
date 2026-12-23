@@ -35,6 +35,13 @@
   主题「使用中 / 未使用」状态标注与已用/未用配色汇总、`icongen.exe` 命令使用说明。
 - 文案统一：「网咖客户端 / 网咖顾客机客户端」改为「顾客客户端」（产品不只面向网咖），
   涉及 README、客户端与看板关于页、IDC 状态页拓扑、`docs/translations.json` 等。
+- 文档整理：全仓文档统一为中文——重写 `tests/README.md` 与 3zy-IDC、guardian（含 protocol.md）、
+  patcher、客户端 ui、common、y-server-cashier、y-server-clientmgr、y-server-resource-layer3、
+  `deploy/README.md` 的英文文档；删除一次性爬虫同步报告 `docs/SPIDER-SYNC-REPORT.md`
+  （可由 `scripts/spider.sh` 再生成）与第三方通用清单 `docs/SOFTWARE-INVENTORY.md`；
+  修正过时路径引用（`tests/cashierd` → `tests/y-client-cashier`、`3zy-client\ui` →
+  `3zy-client\y-client-netbar-user\ui`、`replace netbar-idc => ../../IDC` → `../../3zy-IDC`）；
+  `docs/RELEASE_PACKAGING.md` 标题改为「三叶芽发布打包规范」。
 - `3zy-server/y-server-plugin`：`plugind` 补丁与营销服务（`/health`、`/api/patches/config`、
   `/api/marketing/overview`、`/api/marketing/ad-slots`），默认端口 `:9106`。
 - `3zy-server/portal/cmd/portald/overview.go`：`GET /api/overview`，并发汇总四块核心业务模块状态与指标。

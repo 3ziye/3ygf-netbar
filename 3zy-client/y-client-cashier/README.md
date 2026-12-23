@@ -1,4 +1,4 @@
-# 3zy Cashier（收银端）
+# y-client-cashier · 收银端
 
 前台开卡、充值、上机/下机、换机与实名核验的服务、页面与 Electron 收银台窗口。
 
@@ -66,12 +66,12 @@ cd 3zy-client/y-client-cashier/ui && npm install && npm start
 
 ```bash
 cd 3zy-client/y-client-cashier && go test ./...
-bash tests/cashierd/e2e.sh     # 对运行中的 y-client-cashier；P1 代理受门店授权门禁时自动 SKIP
+bash tests/y-client-cashier/e2e.sh     # 对运行中的 y-client-cashier；P1 代理受门店授权门禁时自动 SKIP
 bash scripts/e2e.sh            # 全链路（含收银台 P0/P1 订单/押金/交接班/报表流程）
 ```
 
 单测覆盖：实名核验上报、核验失败阻断、一次性凭证、开卡链路、充值代理与令牌传递、本机日志不泄漏身份证号、状态聚合、结账结算字段转发、订单筛选代理与呼叫处理标记。
 
-`tests/cashierd/e2e.sh` 覆盖收银台页面标记、本地参数校验、呼叫处理状态持久化，以及授权有效时的订单/会员流水/押金/班次/日报代理；`scripts/e2e.sh` 的 `[7]` 段会开班后完整走一遍开卡充值、结账（减免/挂账/收款）、部分与全额退款、充值退款扣余额、押金收取与自动/部分/全额退还、交班汇总与日结报表。
+`tests/y-client-cashier/e2e.sh` 覆盖收银台页面标记、本地参数校验、呼叫处理状态持久化，以及授权有效时的订单/会员流水/押金/班次/日报代理；`scripts/e2e.sh` 的 `[7]` 段会开班后完整走一遍开卡充值、结账（减免/挂账/收款）、部分与全额退款、充值退款扣余额、押金收取与自动/部分/全额退还、交班汇总与日结报表。
 
 

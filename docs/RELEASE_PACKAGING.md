@@ -1,4 +1,4 @@
-# NetBar 发布打包规范
+# 三叶芽发布打包规范
 
 本文规定 GitHub Release 最终附件的命名、格式、内容和校验要求。Release 附件在页面上以扁平列表呈现；构建时的 `dist/` 可以保留中间目录，但 Release 只上传本规范列出的最终文件和 `SHA256SUMS.txt`。
 

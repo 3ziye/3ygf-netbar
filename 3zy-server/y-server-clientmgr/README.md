@@ -1,32 +1,32 @@
-# clientmgr Service
+# y-server-clientmgr · 客户机管理服务
 
-## Purpose
+## 定位
 
-Maintains the list, status, and remote command channel for all client machines. The "machine list" in 3zy-server is provided by this service.
+维护全部客户机的列表、状态与远程指令通道。服务端的「机器列表」由本服务提供。
 
-## Tech
+## 技术
 
-Go + MySQL; the `machines` table stores machine id, IP, MAC, group, billing status, online status, `last_heartbeat`, and hardware info; an in-process `sync.Map` caches heartbeats and writes them back to MySQL periodically; talks to client machines over HTTP/JSON via portal, and exposes list APIs to the cashier and admin UIs.
+Go + MySQL；`machines` 表存机器 id、IP、MAC、分组、计费状态、在线状态、`last_heartbeat` 与硬件信息；进程内 `sync.Map` 缓存心跳并周期回写 MySQL；经 portal 与客户机 HTTP/JSON 通信，向收银端与管理后台暴露列表接口。
 
-## Responsibilities
+## 职责
 
-- Machine list: add / remove / group / rename / bind IP and MAC.
-- Online status: receives heartbeats from the client daemon and determines online, offline, or abnormal.
-- Remote command channel: lock, check out, restart, message broadcast, screen capture.
-- Hardware inventory: CPU / GPU / NIC / driver versions, for diskless PNP and troubleshooting.
-- Marks a seat as occupied on check-in and releases it on check-out; billing status changes are consumed by the billing service.
+- 机器列表：新增 / 移除 / 分组 / 改名 / 绑定 IP 与 MAC。
+- 在线状态：接收客户机守护服务心跳，判定在线、离线或异常。
+- 远程指令通道：锁机、结账下机、重启、消息广播、截屏。
+- 硬件信息：CPU / GPU / 网卡 / 驱动版本，供无盘 PNP 与排障。
+- 上机时把机位标记为占用、下机时释放；计费状态变更由计费服务消费。
 
-## Conventions
+## 约定
 
-- Online status of client machines is maintained here; the billing service only reads and writes the billing status field.
-- Never write to a client's local disk directly; commands are executed by the client's Go daemon.
-- Does not store customer identity information.
+- 客户机在线状态由本服务维护；计费服务只读写计费状态字段。
+- 绝不直写客户机本地磁盘；指令由客户机的 Go 守护服务执行。
+- 不保存顾客身份信息。
 
-## Implemented
+## 已实现
 
-`go.mod` (module `netbar-clientmgr`) + `cmd/clientmgrd/main.go` + `internal/store/`. Listens on `:9103` by default; configured by `clientmgrd.json` (`addr`, `db` for SQLite, `dsn` to switch to MySQL); version from `3zy-server/y-server-clientmgr/VERSION` (`GET /health` → `version`). Tables: `machines`, `commands` (seeds A01/A02 demo machines on first start).
+`go.mod`（模块 `netbar-clientmgr`）+ `cmd/clientmgrd/main.go` + `internal/store/`。默认监听 `:9103`；配置 `clientmgrd.json`（`addr`、SQLite 用 `db`、生产切 MySQL 用 `dsn`）；版本来自 `3zy-server/y-server-clientmgr/VERSION`（`GET /health` → `version`）。表：`machines`、`commands`（首次启动播种 A01/A02 演示机）。
 
-Endpoints: `GET /health`, `GET /api/commands/stats` (categorised command outcomes), `GET /api/machines` (a heartbeat within 60 seconds counts as online; each machine carries `id`/`ip`/`version`/`status`/`last_heartbeat`), `POST /api/machines/heartbeat` (`{machine_id, ip, version}`; unknown machines are auto-registered; empty `ip`/`version` keep the stored values; older databases get the `version` column automatically via `EnsureColumns`), `POST /api/commands` (create a remote command, may carry an `id` to stay in sync with portal), `GET /api/commands?machine_id=` (full command history for a machine, including results) or `?status=pending` (filter by status), `POST /api/commands/{id}/ack` (acknowledgement), `POST /api/commands/{id}/result` (**execution result write-back**: done / failed plus a result message). portal forwards the daemon's machine report (`POST /api/agent/machine`) and checkin / heartbeat events as heartbeats here, bringing machines online automatically and recording the client version; remote commands are mirrored here on creation (same ID), and client execution results are forwarded back by portald.
+接口：`GET /health`、`GET /api/commands/stats`（指令结果分类统计）、`GET /api/machines`（60 秒内有心跳视为在线；每台机器带 `id`/`ip`/`version`/`status`/`last_heartbeat`）、`POST /api/machines/heartbeat`（`{machine_id, ip, version}`；未知机器自动注册；`ip`/`version` 为空则保留原值；旧库经 `EnsureColumns` 自动补 `version` 列）、`POST /api/commands`（创建远程指令，可携带 `id` 与 portal 保持同步）、`GET /api/commands?machine_id=`（单机全部指令历史含结果）或 `?status=pending`（按状态过滤）、`POST /api/commands/{id}/ack`（确认）、`POST /api/commands/{id}/result`（**执行结果回写**：done / failed 加结果消息）。portal 把守护服务的机器上报（`POST /api/agent/machine`）与 checkin / heartbeat 事件作为心跳转发到这里，机器自动上线并记录客户端版本；远程指令在创建时镜像到这里（同 ID），客户机执行结果由 portald 转发回来。
 
 ## TODO
 

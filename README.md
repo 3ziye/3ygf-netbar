@@ -4,17 +4,12 @@
 [![Release](https://github.com/3ziye/3ygf-netbar/actions/workflows/release.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/release.yml)
 [![Deploy](https://github.com/3ziye/3ygf-netbar/actions/workflows/deploy.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/deploy.yml)
 [![Security](https://github.com/3ziye/3ygf-netbar/actions/workflows/security.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/security.yml)
-![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
-![Node](https://img.shields.io/badge/Node-22-5FA04E?logo=nodedotjs&logoColor=white)
-![Electron](https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white)
-![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-默认存储-003B57?logo=sqlite&logoColor=white)
-![MySQL](https://img.shields.io/badge/MySQL-可选切换-4479A1?logo=mysql&logoColor=white)
-![Platform](https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-amd64%20%7C%20arm64-4c6ef5)
-![Version](https://img.shields.io/badge/version-0.2.0-orange)
-![GitHub Release](https://img.shields.io/github/v/release/3ziye/3ygf-netbar?label=latest%20release)
-![License](https://img.shields.io/badge/license-MIT-green)
+![Code Lines](https://tokei.rs/b1/github/3ziye/3ygf-netbar?category=code&label=Code%20Lines)
+![Repo Size](https://img.shields.io/github/repo-size/3ziye/3ygf-netbar?logo=github&label=Repo%20Size)
+![Top Language](https://img.shields.io/github/languages/top/3ziye/3ygf-netbar?logo=github&label=Top%20Language)
+![Languages](https://img.shields.io/github/languages-count/3ziye/3ygf-netbar?logo=github&label=Languages)
+![Latest Release](https://img.shields.io/github/v/release/3ziye/3ygf-netbar?label=Latest%20Release)
+![License](https://img.shields.io/github/license/3ziye/3ygf-netbar?logo=github&label=License)
 
 ![Stars](https://img.shields.io/github/stars/3ziye/3ygf-netbar?logo=github&label=Stars)
 ![Forks](https://img.shields.io/github/forks/3ziye/3ygf-netbar?logo=github&label=Forks)
@@ -24,6 +19,14 @@
 ![Last Commit](https://img.shields.io/github/last-commit/3ziye/3ygf-netbar?logo=github&label=Last%20Commit)
 [![Discussions](https://img.shields.io/badge/Discussions-欢迎交流-4EA6EA?logo=github)](https://github.com/3ziye/3ygf-netbar/discussions)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](https://github.com/3ziye/3ygf-netbar/pulls)
+
+[![It Works On My Machine](https://img.shields.io/badge/It%20Works%20On-My%20Machine-4EA6EA)](https://github.com/3ziye/3ygf-netbar/actions)
+[![Powered By](https://img.shields.io/badge/Powered%20By-Coffee-8A5A08?logo=buymeacoffee&logoColor=white)](https://github.com/3ziye/3ygf-netbar)
+[![Bug Free](https://img.shields.io/badge/99.9%25-Bug%20Free-brightgreen)](https://github.com/3ziye/3ygf-netbar/issues)
+[![Features](https://img.shields.io/badge/No%20Bugs-Just%20Features-orange)](https://github.com/3ziye/3ygf-netbar/issues)
+[![Status](https://img.shields.io/badge/Status-积极开发中-blue)](https://github.com/3ziye/3ygf-netbar/commits)
+[![Ctrl C](https://img.shields.io/badge/Tech-Ctrl%2BC%20%2F%20Ctrl%2BV-9C46C4)](https://github.com/3ziye/3ygf-netbar/graphs/contributors)
+[![Made With](https://img.shields.io/badge/Made%20With-%E2%9D%A4%EF%B8%8F%20and%20%E4%B8%89%E5%8F%B6%E8%8A%BD-red)](https://github.com/3ziye/3ygf-netbar)
 
 <p align="center">
   <img src="docs/images/banner.png" alt="三叶芽 · 三叶工坊软件套件" width="420" />

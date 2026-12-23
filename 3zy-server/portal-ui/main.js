@@ -123,15 +123,18 @@ function fetchJSON(url, timeoutMs) {
 // 程序名中英文显示的内置回退副本；唯一来源为 docs/translations.json。
 const BUILTIN_TRANSLATIONS = {
   idc: { zh: '数据中心', en: 'IDC' },
-  disklessd: { zh: '无盘服务', en: 'disklessd' },
+  disklessd: { zh: '无盘服务', en: 'Diskless Service' },
   guardiand: { zh: '顾客机守护', en: 'guardiand' },
   portald: { zh: '门户中心', en: 'portald' },
   billingd: { zh: '计费服务', en: 'billingd' },
   clientmgrd: { zh: '客户机管理', en: 'clientmgrd' },
-  layer3d: { zh: '游戏分发', en: 'Game Distribution' },
+  layer3d: { zh: '游戏更新服务', en: 'Game Update Service' },
   patchd: { zh: '补丁服务', en: 'patchd' },
-  cashierd: { zh: '收银服务', en: 'cashierd' },
+  cashierd: { zh: '收银台服务端', en: 'Cashier Server' },
   netbarui: { zh: '顾客客户端', en: 'NetBarUI' },
+  cashierui: { zh: '收银台', en: 'Cashier Terminal' },
+  wxapp: { zh: '移动端', en: 'Mobile' },
+  clients: { zh: '客户机', en: 'Clients' },
 };
 
 async function pollOnce() {

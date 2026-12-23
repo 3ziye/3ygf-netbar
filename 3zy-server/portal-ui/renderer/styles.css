@@ -18,9 +18,10 @@
   --bs-panel-a: rgba(255,255,255,.97); --bs-panel-b: rgba(238,244,251,.97);
   --bs-cell-bg: rgba(241,246,252,.92); --bs-cell-bg-soft: rgba(241,246,252,.85);
   --qr-frame-bg: #ffffff;
-  /* 拓扑：各端独立配色（门户中心紫 / 客户端绯红 / 收银橙 / IDC 银白 / 无盘青绿 / 游戏更新蓝） */
+  /* 拓扑：各端独立配色（门户中心紫 / 客户端绯红 / 收银橙 / IDC 银白 / 无盘青绿 / 游戏更新蓝 / 收银台终端橙红 / 移动端自然绿） */
   --c-idc: #7b8ca3; --c-diskless: #0d9488; --c-portal: #7c3aed;
   --c-cashier: #ea580c; --c-layer: #2563eb; --c-client: #dc143c;
+  --c-cashierterm: #e0492e; --c-wxapp: #1a9556;
   --pc-center-0: #c4b5fd; --pc-center-1: #ede9fe; --pc-center-2: #fbfaff;
 }
 :root[data-theme="eye"] {
@@ -44,6 +45,7 @@
   --qr-frame-bg: #fffdf7;
   --c-idc: #8a8272; --c-diskless: #0f766e; --c-portal: #6d28d9;
   --c-cashier: #c2410c; --c-layer: #1d4ed8; --c-client: #be123c;
+  --c-cashierterm: #c23e22; --c-wxapp: #177f4a;
   --pc-center-0: #c4b5fd; --pc-center-1: #ede9fe; --pc-center-2: #fbf7ec;
 }
 :root[data-theme="dark"] {
@@ -67,6 +69,7 @@
   --qr-frame-bg: #111b2e;
   --c-idc: #d5dde8; --c-diskless: #2dd4bf; --c-portal: #c084fc;
   --c-cashier: #fb923c; --c-layer: #60a5fa; --c-client: #f43f5e;
+  --c-cashierterm: #ff7a52; --c-wxapp: #3ecf7a;
   --pc-center-0: #8b5cf6; --pc-center-1: #4c1d95; --pc-center-2: #0b1120;
 }
 
@@ -223,11 +226,15 @@ button.metric { width: 100%; text-align: left; color: inherit; font-family: inhe
 .lc-cashier { --lc: var(--c-cashier); }
 .lc-layer { --lc: var(--c-layer); }
 .lc-client { --lc: var(--c-client); }
+.lc-cashierterm { --lc: var(--c-cashierterm); }
+.lc-wxapp { --lc: var(--c-wxapp); }
 .stop-idc { stop-color: var(--c-idc); }
 .stop-diskless { stop-color: var(--c-diskless); }
 .stop-cashier { stop-color: var(--c-cashier); }
 .stop-layer { stop-color: var(--c-layer); }
 .stop-client { stop-color: var(--c-client); }
+.stop-cashierterm { stop-color: var(--c-cashierterm); }
+.stop-wxapp { stop-color: var(--c-wxapp); }
 .stop-portald { stop-color: var(--c-portal); }
 .topo-empty { fill: var(--sub); font-size: 14px; font-family: inherit; }
 
@@ -311,6 +318,19 @@ button.metric { width: 100%; text-align: left; color: inherit; font-family: inhe
 .client-empty .client-screen { fill: var(--panel-hi); stroke: var(--sub); stroke-dasharray: 5 4; }
 .client-summary { fill: var(--sub); font-size: 11px; font-family: inherit; letter-spacing: .5px; }
 .client-summary .num { fill: var(--c-client); font-weight: 700; }
+
+/* 底部虚线分组框（收银台 / 客户机 / 移动端）与框内终端节点 */
+.topo-frame.fr-cashier { --fc: var(--c-cashierterm); }
+.topo-frame.fr-clients { --fc: var(--c-client); }
+.topo-frame.fr-mobile { --fc: var(--c-wxapp); }
+.topo-frame .frame-box { fill: color-mix(in srgb, var(--fc) 4%, transparent); stroke: var(--fc); stroke-width: 1.3; stroke-dasharray: 7 6; opacity: .7; }
+.topo-frame .frame-title { fill: var(--fc); font-size: 12.5px; font-weight: 700; font-family: inherit; letter-spacing: 1px; }
+.frame-caption { fill: var(--fc); font-size: 11px; font-family: inherit; opacity: .75; letter-spacing: .5px; }
+.topo-client.term-cashier { --nc: var(--c-cashierterm); }
+.topo-client.term-mobile { --nc: var(--c-wxapp); }
+.topo-client .topo-glyph { fill: none; stroke: var(--nc); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.topo-client .term-img { filter: drop-shadow(0 0 5px var(--nc)); }
+.topo-client .term-name { fill: color-mix(in srgb, var(--nc) 70%, var(--text)); font-weight: 700; }
 
 @keyframes topoFlow { to { stroke-dashoffset: -28; } }
 @keyframes topoPulse { 0%, 100% { opacity: .45; stroke-width: 2.6; } 50% { opacity: .95; stroke-width: 4; } }

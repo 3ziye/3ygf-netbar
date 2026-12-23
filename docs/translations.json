@@ -5,7 +5,7 @@
   },
   "disklessd": {
     "zh": "无盘服务",
-    "en": "disklessd"
+    "en": "Diskless Service"
   },
   "guardiand": {
     "zh": "顾客机守护",
@@ -24,19 +24,31 @@
     "en": "clientmgrd"
   },
   "layer3d": {
-    "zh": "游戏分发",
-    "en": "Game Distribution"
+    "zh": "游戏更新服务",
+    "en": "Game Update Service"
   },
   "patchd": {
     "zh": "补丁服务",
     "en": "patchd"
   },
   "cashierd": {
-    "zh": "收银服务",
-    "en": "cashierd"
+    "zh": "收银台服务端",
+    "en": "Cashier Server"
   },
   "netbarui": {
     "zh": "顾客客户端",
     "en": "NetBarUI"
+  },
+  "cashierui": {
+    "zh": "收银台",
+    "en": "Cashier Terminal"
+  },
+  "wxapp": {
+    "zh": "移动端",
+    "en": "Mobile"
+  },
+  "clients": {
+    "zh": "客户机",
+    "en": "Clients"
   }
 }

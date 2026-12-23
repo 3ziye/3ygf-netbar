@@ -61,7 +61,7 @@ func main() {
 	syncApps := flag.Bool("sync-apps", false, "按端分配主题同步：ruby 客户端 / royal 服务端 / slate IDC / amber 收银端")
 	previewOnly := flag.Bool("preview-only", false, "只生成预览图 preview.png（用于对比配色）")
 	previewAll := flag.Bool("preview-all", false, "生成全部主题的分组多图预览到 <out>/<theme>/ 与 icon-themes.html")
-	banner := flag.Bool("banner", false, "生成三叶芽横向横幅 banner.png（小尺寸，GitHub README 展示）")
+	banner := flag.Bool("banner", false, "生成三叶芽横向横幅 banner.png（官网风格 1200×400，GitHub README 展示）")
 	listThemes := flag.Bool("list-themes", false, "列出全部主题并退出")
 	flag.Parse()
 
@@ -1182,155 +1182,169 @@ func blendIcon(dst *image.RGBA, src *image.NRGBA, x0, y0 int) {
 	draw.Draw(dst, r, src, image.Point{}, draw.Over)
 }
 
-// buildBanner 生成三叶芽横向横幅（官网风格）：深藏青渐变底板 + 荧光青薄荷绿点缀 +
-// 玻璃拟态胶囊标签（各端定位）+ 三叶图标与品牌名。尺寸刻意保持较小（760×120），
-// 便于 GitHub README 快速加载展示。
+// buildBanner 生成三叶芽横向横幅（官网风格，1200×400）：深藏青 → 青绿对角渐变底板、
+// 左侧发光浅色图标卡（绿→蓝渐变叶片）+ 品牌大标题、青色副标题与一行产品描述、
+// 右侧网络节点点缀，简约大方，用于 GitHub README 顶部展示。
 func buildBanner(g *glyph) (image.Image, error) {
-	const w, h = 760, 120
+	const w, h = 1200, 400
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 
-	// 官网配色：深藏青底 + 荧光青薄荷绿点缀。
-	navyTop := [3]float64{0x0a / 255.0, 0x14 / 255.0, 0x28 / 255.0} // #0A1428
-	navyBot := [3]float64{0x10 / 255.0, 0x20 / 255.0, 0x3d / 255.0} // #10203D
-	mint := [3]float64{0x35, 0xe8, 0xc8}    // 荧光青薄荷绿
+	// 官网配色：左上深藏青 → 中段深青 → 右下青绿，右上荧光青柔光。
+	navy := [3]float64{0x0a / 255.0, 0x14 / 255.0, 0x28 / 255.0}     // #0A1428
+	deepTeal := [3]float64{0x0e / 255.0, 0x3c / 255.0, 0x4a / 255.0} // #0E3C4A
+	teal := [3]float64{0x21 / 255.0, 0x7d / 255.0, 0x72 / 255.0}     // #217D72
+	mint := [3]float64{0x35, 0xe8, 0xc8}                             // 荧光青薄荷绿
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {
 			u := (float64(x) + 0.5) / w
 			v := (float64(y) + 0.5) / h
-			a := roundedRectAlphaRect(u, v, w, h, 24)
-			if a <= 0 {
-				continue // RGBA 零值即透明
+			// 对角三段渐变。
+			t := clamp01(u*0.62 + v*0.52 - 0.08)
+			var r, gg, b float64
+			if t < 0.5 {
+				k := t / 0.5
+				r = lerp(navy[0], deepTeal[0], k)
+				gg = lerp(navy[1], deepTeal[1], k)
+				b = lerp(navy[2], deepTeal[2], k)
+			} else {
+				k := (t - 0.5) / 0.5
+				r = lerp(deepTeal[0], teal[0], k)
+				gg = lerp(deepTeal[1], teal[1], k)
+				b = lerp(deepTeal[2], teal[2], k)
 			}
-			// 对角深藏青渐变。
-			t := clamp01((u+v)/2*1.25 - 0.1)
-			r := lerp(navyTop[0], navyBot[0], t)
-			gg := lerp(navyTop[1], navyBot[1], t)
-			b := lerp(navyTop[2], navyBot[2], t)
 			// 右上角荧光青柔光泛光。
-			dx, dy := u-0.9, v-0.05
-			d := math.Sqrt(dx*dx+dy*dy) / 0.6
+			dx, dy := u-0.88, v-0.08
+			d := math.Sqrt(dx*dx+dy*dy) / 0.55
 			if d < 1 {
-				k := (1 - d) * (1 - d) * 0.28
+				k := (1 - d) * (1 - d) * 0.30
 				r = lerp(r, mint[0]/255, k)
 				gg = lerp(gg, mint[1]/255, k)
 				b = lerp(b, mint[2]/255, k)
 			}
+			// 图标后方柔光晕，让浅色图标卡从深色底上「浮」出来。
+			hx, hy := (u*w-210)/190, (v*h-198)/190
+			hd := math.Sqrt(hx*hx + hy*hy)
+			if hd < 1 {
+				k := (1 - hd) * (1 - hd) * 0.10
+				r = lerp(r, 0.86, k)
+				gg = lerp(gg, 0.99, k)
+				b = lerp(b, 0.95, k)
+			}
 			// 左下角压暗，增强层次。
-			dx, dy = u-0.05, v-1.05
-			d = math.Sqrt(dx*dx+dy*dy) / 0.7
+			dx, dy = u-0.02, v-1.1
+			d = math.Sqrt(dx*dx+dy*dy) / 0.75
 			if d < 1 {
-				k := (1 - d) * (1 - d) * 0.35
+				k := (1 - d) * (1 - d) * 0.30
 				r = lerp(r, 0, k)
 				gg = lerp(gg, 0.02, k)
 				b = lerp(b, 0.06, k)
 			}
-			// 玻璃拟态：顶部内缘高光。
-			topLight := clamp01(1-v*7) * 0.08
-			r = lerp(r, 1, topLight)
-			gg = lerp(gg, 1, topLight)
-			b = lerp(b, 1, topLight)
 			img.SetRGBA(x, y, color.RGBA{
 				uint8(clamp01(r)*255 + 0.5),
 				uint8(clamp01(gg)*255 + 0.5),
 				uint8(clamp01(b)*255 + 0.5),
-				uint8(a*255 + 0.5),
+				255,
 			})
 		}
 	}
 
-	// 玻璃胶囊：半透明底 + 荧光青描边（玻璃拟态标签）。
-	glassCapsule := func(x0, y0, cw, ch int, radius float64) {
-		for y := y0; y < y0+ch; y++ {
-			for x := x0; x < x0+cw; x++ {
-				uu := (float64(x-x0) + 0.5) / float64(cw)
-				vv := (float64(y-y0) + 0.5) / float64(ch)
-				ca := roundedRectAlphaRect(uu, vv, cw, ch, radius)
-				if ca <= 0 {
+	// 局部混色小工具：把 (x,y) 像素向目标色按系数 k 混合。
+	mix := func(x, y int, tr, tg, tb, k float64) {
+		c := img.RGBAAt(x, y)
+		img.SetRGBA(x, y, color.RGBA{
+			uint8(clamp01(lerp(float64(c.R)/255, tr, k))*255 + 0.5),
+			uint8(clamp01(lerp(float64(c.G)/255, tg, k))*255 + 0.5),
+			uint8(clamp01(lerp(float64(c.B)/255, tb, k))*255 + 0.5),
+			c.A,
+		})
+	}
+
+	// 右上角网络节点点缀：细连线 + 发光圆点（低透明度，不抢主体）。
+	type netPt struct{ x, y float64 }
+	nodes := []netPt{{760, 74}, {905, 98}, {985, 58}, {1066, 40}, {1148, 92}, {1034, 134}, {1184, 164}, {1106, 196}}
+	edges := [][2]int{{2, 1}, {1, 0}, {2, 3}, {3, 4}, {2, 5}, {5, 6}, {6, 4}, {5, 7}, {7, 6}}
+	for _, e := range edges {
+		a, bpt := nodes[e[0]], nodes[e[1]]
+		vx, vy := bpt.x-a.x, bpt.y-a.y
+		l2 := vx*vx + vy*vy
+		minx, maxx := math.Min(a.x, bpt.x), math.Max(a.x, bpt.x)
+		miny, maxy := math.Min(a.y, bpt.y), math.Max(a.y, bpt.y)
+		for y := int(miny) - 1; y <= int(maxy) + 1; y++ {
+			for x := int(minx) - 1; x <= int(maxx) + 1; x++ {
+				if x < 0 || y < 0 || x >= w || y >= h {
 					continue
 				}
-				c := img.RGBAAt(x, y)
-				fr, fg, fb := float64(c.R)/255, float64(c.G)/255, float64(c.B)/255
-				// 半透明白色玻璃底。
-				k := 0.07 * ca
-				nr, ng, nb := lerp(fr, 1, k), lerp(fg, 1, k), lerp(fb, 1, k)
-				// 边缘 1px 荧光青描边（越靠近边界越亮）。
-				edge := clamp01(1 - ca/0.35)
-				if edge > 0 {
-					ek := edge * 0.85
-					nr = lerp(nr, mint[0]/255, ek)
-					ng = lerp(ng, mint[1]/255, ek)
-					nb = lerp(nb, mint[2]/255, ek)
+				px, py := float64(x)+0.5, float64(y)+0.5
+				tt := clamp01(((px-a.x)*vx + (py-a.y)*vy) / l2)
+				cx, cy := a.x+tt*vx, a.y+tt*vy
+				if math.Sqrt((px-cx)*(px-cx)+(py-cy)*(py-cy)) <= 0.7 {
+					mix(x, y, 1, 1, 1, 0.10)
 				}
-				img.SetRGBA(x, y, color.RGBA{
-					uint8(clamp01(nr)*255 + 0.5),
-					uint8(clamp01(ng)*255 + 0.5),
-					uint8(clamp01(nb)*255 + 0.5),
-					c.A,
-				})
+			}
+		}
+	}
+	for i, npt := range nodes {
+		r := 2.6
+		col := [3]float64{1, 1, 1}
+		k := 0.42
+		if i%3 == 0 {
+			col = [3]float64{mint[0] / 255, mint[1] / 255, mint[2] / 255}
+			k = 0.62
+		}
+		for y := int(npt.y) - 5; y <= int(npt.y) + 5; y++ {
+			for x := int(npt.x) - 5; x <= int(npt.x) + 5; x++ {
+				if x < 0 || y < 0 || x >= w || y >= h {
+					continue
+				}
+				dx, dy := float64(x)+0.5-npt.x, float64(y)+0.5-npt.y
+				d := math.Sqrt(dx*dx + dy*dy)
+				if d <= r {
+					mix(x, y, col[0], col[1], col[2], k)
+				} else if d <= r+2.2 { // 柔光外圈
+					mix(x, y, col[0], col[1], col[2], (1-(d-r)/2.2)*0.18)
+				}
 			}
 		}
 	}
 
-	// 左侧主图标。
-	blendIcon(img, renderIcon(g, 84, modeTile), 18, 18)
+	// 左侧主图标：浅青白圆角底板 + 绿→蓝渐变叶片（官网卡片样式），置于柔光晕中心。
+	saved := pal
+	pal = palette{
+		name: "banner", label: "横幅图标",
+		stops:    [3]rgb{hexRGB(0xF4FFFC), hexRGB(0xE2F8F2), hexRGB(0xD6F1EA)},
+		glyphTop: hexRGB(0x82D96B), glyphBot: hexRGB(0x3E9FD8), sheen: 0.22,
+	}
+	iconImg := renderIcon(g, 220, modeTile)
+	pal = saved
+	blendIcon(img, iconImg, 100, 88)
 
-	// 品牌文字：主名称「三叶芽」+ 副标题「三叶工坊软件套件」。
+	// 品牌文字：主名称「三叶芽」+ 副标题「三叶工坊软件套件」+ 一行产品描述。
 	reg, bold := loadCJKFonts()
 	if reg == nil {
 		fmt.Println("未找到系统中文字体，横幅仅含图形（无文字）")
 		return img, nil
 	}
-	titleFace, err := opentype.NewFace(bold, &opentype.FaceOptions{Size: 42, DPI: 72})
+	titleFace, err := opentype.NewFace(bold, &opentype.FaceOptions{Size: 104, DPI: 72})
 	if err != nil {
 		return nil, err
 	}
-	subFace, err := opentype.NewFace(reg, &opentype.FaceOptions{Size: 18, DPI: 72})
+	subFace, err := opentype.NewFace(reg, &opentype.FaceOptions{Size: 40, DPI: 72})
 	if err != nil {
 		return nil, err
 	}
-	tagFace, err := opentype.NewFace(reg, &opentype.FaceOptions{Size: 13, DPI: 72})
+	descFace, err := opentype.NewFace(reg, &opentype.FaceOptions{Size: 21, DPI: 72})
 	if err != nil {
 		return nil, err
 	}
-	title := &font.Drawer{Dst: img, Src: image.NewUniform(color.RGBA{R: 240, G: 250, B: 252, A: 255}), Face: titleFace}
-	title.Dot = fixed.P(118, 60)
+	title := &font.Drawer{Dst: img, Src: image.NewUniform(color.RGBA{R: 242, G: 251, B: 255, A: 255}), Face: titleFace}
+	title.Dot = fixed.P(400, 193)
 	title.DrawString("三叶芽")
 	sub := &font.Drawer{Dst: img, Src: image.NewUniform(color.RGBA{R: 124, G: 242, B: 220, A: 255}), Face: subFace}
-	sub.Dot = fixed.P(120, 92)
+	sub.Dot = fixed.P(404, 255)
 	sub.DrawString("三叶工坊软件套件")
-
-	// 右侧各端玻璃胶囊标签：IDC 中心机房 / 门店服务端 / 顾客客户端。
-	labels := []string{"IDC 中心机房", "门店服务端", "顾客客户端"}
-	measure := func(s string) int {
-		d := &font.Drawer{Face: tagFace}
-		return d.MeasureString(s).Round()
-	}
-	const padX, dotW, gapT, gapG, capH = 16, 14, 6, 10, 32
-	total := 0
-	for _, s := range labels {
-		total += padX + dotW + gapT + measure(s) + padX
-	}
-	total += gapG * (len(labels) - 1)
-	cx := w - 22 - total
-	cy := h/2 - capH/2
-	for _, s := range labels {
-		cw := padX + dotW + gapT + measure(s) + padX
-		glassCapsule(cx, cy, cw, capH, capH/2)
-		// 荧光青圆点。
-		dotCx, dotCy, dotR := float64(cx+padX+dotW/2), float64(cy+capH/2), 3.0
-		for y := cy; y < cy+capH; y++ {
-			for x := cx; x < cx+dotW+8; x++ {
-				dx, dy := float64(x)+0.5-dotCx, float64(y)+0.5-float64(dotCy)
-				if math.Sqrt(dx*dx+dy*dy) <= dotR {
-					img.SetRGBA(x, y, color.RGBA{R: 53, G: 232, B: 200, A: 255})
-				}
-			}
-		}
-		tag := &font.Drawer{Dst: img, Src: image.NewUniform(color.RGBA{R: 158, G: 245, B: 229, A: 255}), Face: tagFace}
-		tag.Dot = fixed.P(cx+padX+dotW+gapT, cy+capH/2+5)
-		tag.DrawString(s)
-		cx += cw + gapG
-	}
+	desc := &font.Drawer{Dst: img, Src: image.NewUniform(color.RGBA{R: 191, G: 217, B: 230, A: 255}), Face: descFace}
+	desc.Dot = fixed.P(404, 292)
+	desc.DrawString("面向网咖、网吧与电竞场馆的一体化软件套件 · 三层更新架构全链路")
 	return img, nil
 }
 
@@ -1714,7 +1728,7 @@ func buildThemesHTML(imageBase string) string {
   .tag.leaf { background:#fff6df; color:#8a5a12; }
   .tag.unused { background:#eef1f6; color:#8a94a6; }
   .banner-box { margin-top:20px; background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:18px; box-shadow:0 8px 24px rgba(23,32,51,.05); }
-  .banner-box img { display:block; width:100%; max-width:760px; height:auto; border-radius:12px; }
+  .banner-box img { display:block; width:100%; height:auto; border-radius:12px; }
   .apps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-top:16px; }
   @media (max-width:900px) { .apps { grid-template-columns:1fr 1fr; } }
   .app-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; text-align:center; }
@@ -1834,7 +1848,7 @@ go build -o icongen.exe .
 <span class="cm"># 按端分配主题一键同步：ruby 客户端 / royal 服务端 / slate IDC / amber 收银端（green 写入主副本 tools/icongen/icons/）</span>
 <span class="c">icongen.exe</span> -sync-apps
 
-<span class="cm"># 生成 README 横幅（760×120）并同步 docs/images/banner.png</span>
+<span class="cm"># 生成 README 横幅（1200×400）并同步 docs/images/banner.png</span>
 <span class="c">icongen.exe</span> -banner
 
 <span class="cm"># 生成全部主题场景图与本预览页（tools/icongen/icon-themes/）</span>

@@ -1,5 +1,4 @@
 # 三叶芽
-<sub>三叶工坊软件套件</sub>
 
 [![CI](https://github.com/3ziye/3ygf-netbar/actions/workflows/ci.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/ci.yml)
 ![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)

@@ -34,7 +34,7 @@ go run . -theme forest -sync
 # 查看全部主题（分组列出）
 go run . -list-themes
 
-# 生成三叶芽横向横幅（GitHub README 顶部展示，760×120 小图）
+# 生成三叶芽横向横幅（GitHub README 顶部展示，官网风格 1200×400）
 # 写入 tools/icongen/icons/banner.png，并同步到 docs/images/banner.png
 go run . -banner
 

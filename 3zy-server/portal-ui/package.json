@@ -1,7 +1,7 @@
 {
   "name": "netbar-dashboard",
   "version": "0.2.0",
-  "description": "三叶芽（三叶工坊软件套件）· 网咖服务端管理看板（portal-ui），汇总门户中心四块核心业务数据与连接拓扑",
+  "description": "三叶芽（三叶工坊软件套件）· 管理看板（portal-ui），汇总门户中心四块核心业务数据与连接拓扑",
   "homepage": "https://github.com/3ziye/3ygf-netbar",
   "main": "main.js",
   "private": true,
@@ -56,7 +56,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "NetBarDashboard",
-      "artifactName": "netbar-dashboard-setup-${version}.${ext}"
+      "artifactName": "netbar-server-dashboard-setup-${version}.${ext}"
     },
     "linux": {
       "target": [
@@ -65,7 +65,7 @@
       ],
       "icon": "icons/android-chrome-512x512.png",
       "category": "Utility",
-      "artifactName": "netbar-dashboard-${version}-${arch}.${ext}",
+      "artifactName": "netbar-server-dashboard-${version}-${arch}.${ext}",
       "maintainer": "3ziye <team@3ziye.com>"
     },
     "mac": {
@@ -75,7 +75,7 @@
       ],
       "icon": "icons/android-chrome-512x512.png",
       "category": "public.app-category.utilities",
-      "artifactName": "netbar-dashboard-${version}-${arch}.${ext}"
+      "artifactName": "netbar-server-dashboard-${version}-${arch}.${ext}"
     }
   }
 }

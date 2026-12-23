@@ -5,6 +5,33 @@
 
 ---
 
+## v0.3.0（未发布）
+
+### 发布架构归并
+
+1. **发布产物收敛为四大目录**：`scripts/package.sh` 重写，dist 顶层只保留
+   `3zy-IDC/ 3zy-client/ 3zy-server/ 3zy-wxapp/`（子目录名与工程目录名一致，参考 `tests/` 组织），
+   服务端各业务程序（billingd/clientmgrd/plugind）统一放进 `3zy-server/portal/`；
+   规范文档 `docs/RELEASE_PACKAGING.md` 按新结构重写，`docs/PACKAGING.md`、README 与相关引用同步更新。
+2. **跨端公共代码提取到 `common/`**：原 `3zy-server/common` 迁移为顶层 `common/go/`（模块名 `netbar-common` 不变），
+   `go.work` 与 10 个 `go.mod` 的 replace 路径、dependabot/security CI、相关文档同步更新；
+   `common/` 按语言分目录，后续扩展 `common/js` 等。
+3. **安装包按端细分**：客户端拆分为 client-ui（顾客端）与 client-cashier（收银端）两个安装包，
+   服务端为 server-dashboard（看板），命名 `netbar-<component>-<端>-<version>-<os>-<arch>-setup(.exe/.deb/.dmg)`；
+   electron-builder artifactName 同步更新。
+4. **移动端扩展纳入打包**：新增 `3zy-wxapp/` 工程（含 `VERSION`），
+   `scripts/version.sh` 注册 wxapp，打包产出平台无关 `netbar-wxapp-<version>.zip`。
+5. **IDC 更新包 target 收敛**：`packageTargets` 由 6 个收敛为 `idc / server / client` 三种
+   （与四大发布目录对应），`SpecialResources.jsx` 目标端选项与 `deploy.yml` target 解析同步更新。
+
+### 新增
+
+- `tools/testdata`：测试数据模拟工具——向 IDC / 计费 / 客户机管理 / 收银 / 营销各服务
+  的 HTTP API 批量灌入带统一前缀的演示数据（资源、会员、实名、计费会话、在线客户机、
+  收银开卡充值上机闭环、广告位），用于联调、演示与压测准备（详见 `tools/testdata/README.md`）。
+
+---
+
 ## v0.2.0（2026-12-23）
 
 ### 本次修改的原因

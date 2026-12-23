@@ -58,7 +58,7 @@ body:
     attributes:
       label: 复现步骤
       placeholder: |
-        1. 启动 3zy-IDC：cd dist/idc && ./3zy-IDC.exe
+        1. 启动 3zy-IDC：cd dist/3zy-IDC && ./3zy-IDC.exe
         2. ...
         3. ...
     validations:

@@ -1,4 +1,4 @@
-# common · 服务端公共包（netbar-common）
+# common · 跨端公共包（common/go，模块 netbar-common）
 
 ## 定位
 

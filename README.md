@@ -69,7 +69,7 @@ IDC(3zy-IDC)（资源中心/客户机/收银/无盘/营销）
 | 服务端 | `3zy-server/y-server-cashier` | `y-server-cashier`：上机/下机、按时计费、会员钱包、实名记录、收银 P0/P1 |
 | 服务端 | `3zy-server/y-server-clientmgr` | `y-server-clientmgr`：客户机列表、心跳、远程指令 |
 | 服务端 | `3zy-server/y-server-plugin` | `y-server-plugin`：补丁配置代理与网吧客户端广告位/营销汇总 |
-| 服务端 | `3zy-server/common` | 公共库（SQLite/MySQL 打开逻辑等） |
+| 公共 | `common/go` | 跨端公共 Go 包（SQLite/MySQL 打开逻辑等；后续可扩展 common/js 等其他语言） |
 | 游戏软件同步 | `3zy-server/y-server-resource-layer3` | `y-server-resource-layer3`：三层更新下载、分块续传、节点 P2P |
 | 无盘 | `3zy-server/y-server-diskless` | `y-server-diskless`：只读基础镜像共享、差分回写、还原、机位授权 |
 | 顾客机 | `3zy-client/y-client-netbar-user/ui` | Electron 游戏菜单（锁屏、游戏列表、皮肤、多语言、扫码登录） |

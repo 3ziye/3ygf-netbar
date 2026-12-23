@@ -13,7 +13,7 @@ updates:
   - package-ecosystem: gomod
     directories:
       - /3zy-IDC
-      - /3zy-server/common
+      - /common/go
       - /3zy-server/portal-ui
       - /3zy-server/y-server-cashier
       - /3zy-server/y-server-clientmgr

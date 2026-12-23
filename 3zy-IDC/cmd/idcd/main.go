@@ -851,10 +851,11 @@ func handleDeletePatch(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, 200, map[string]bool{"ok": true})
 }
 
-// ===== Special resources: update packages (idc / server / layer3 / diskless / client / cashier) =====
+// ===== Special resources: update packages (idc / server / client) =====
 
-// packageTargets is the set of ends an update package can target (各端，对应仓库大目录).
-var packageTargets = map[string]bool{"idc": true, "server": true, "layer3": true, "diskless": true, "client": true, "cashier": true}
+// packageTargets is the set of ends an update package can target（组件大目录：idc / server / client；
+// wxapp 等移动端扩展走微信平台发布，不作为 IDC 更新目标）.
+var packageTargets = map[string]bool{"idc": true, "server": true, "client": true}
 
 func handleListPackages(w http.ResponseWriter, r *http.Request) {
 	pkgs, err := st.ListPackages()

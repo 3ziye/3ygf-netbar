@@ -19,4 +19,4 @@ require (
 	modernc.org/sqlite v1.64.0 // indirect
 )
 
-replace netbar-common => ../../3zy-server/common
+replace netbar-common => ../../common/go

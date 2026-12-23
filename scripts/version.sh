@@ -23,10 +23,11 @@ projects() {
     guardian)  echo "3zy-client/y-client-netbar-user/guardian" ;;
     patcher)   echo "3zy-client/y-client-netbar-user/patcher" ;;
     cashier)   echo "3zy-client/y-client-cashier" ;;
+    wxapp)     echo "3zy-wxapp" ;;
     *) return 1 ;;
   esac
 }
-ALL="idc portal billing clientmgr layer3 diskless plugin guardian patcher cashier"
+ALL="idc portal billing clientmgr layer3 diskless plugin guardian patcher cashier wxapp"
 
 # 界面 package.json 跟随工程版本（安装包文件名/版本用）。
 sync_pkg() { # $1 工程名  $2 版本

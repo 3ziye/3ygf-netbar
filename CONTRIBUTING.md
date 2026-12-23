@@ -54,7 +54,7 @@ bash scripts/version.sh # 查看各工程版本
 - 所有程序使用 **JSON 配置文件**（程序同目录 `<程序>.json`，或 `-config <路径>`），不要新增命令行参数承载业务配置。
 - 服务端/客户端逻辑用 Go，界面逻辑用 Electron；界面只负责展示，不承载安全逻辑，令牌不进入渲染进程。
 - 请求/响应使用 HTTP/JSON，所有接口都应能用 `curl` 测试；新增接口请同步补充 e2e 检查（`scripts/e2e.sh`）或单元测试。
-- 公共能力优先复用 `3zy-server/common`（`config`、`httpx`、`httpclient`、`db`、`archive`、`authkit`），不重复造轮子，不引入不需要的依赖。
+- 公共能力优先复用 `common/go`（跨端公共 Go 包）（`config`、`httpx`、`httpclient`、`db`、`archive`、`authkit`），不重复造轮子，不引入不需要的依赖。
 - 代码注释和开发者文档使用中文；面向顾客的界面文案按需保持中文。
 - Go 代码提交前执行 `gofmt`；新增非平凡逻辑请附带小测试。
 - 修改 `3zy-IDC/web` 源码后，运行 `npm run build` 并把生成的 `3zy-IDC/web/dist` 一并提交（该目录入库并被 `3zy-IDC` 内嵌，CI 会校验一致）。

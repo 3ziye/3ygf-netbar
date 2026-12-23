@@ -54,7 +54,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "NetBarCashier",
-      "artifactName": "netbar-cashier-setup-${version}.${ext}"
+      "artifactName": "netbar-client-cashier-setup-${version}.${ext}"
     },
     "linux": {
       "target": [
@@ -63,7 +63,7 @@
       ],
       "icon": "icon-512.png",
       "category": "Finance",
-      "artifactName": "netbar-cashier-${version}-${arch}.${ext}",
+      "artifactName": "netbar-client-cashier-${version}-${arch}.${ext}",
       "maintainer": "3ziye <team@3ziye.com>"
     },
     "mac": {
@@ -73,7 +73,7 @@
       ],
       "icon": "icon-512.png",
       "category": "public.app-category.finance",
-      "artifactName": "netbar-cashier-${version}-${arch}.${ext}"
+      "artifactName": "netbar-client-cashier-${version}-${arch}.${ext}"
     }
   }
 }

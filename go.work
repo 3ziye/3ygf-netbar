@@ -5,7 +5,7 @@ use (
 	./3zy-client/y-client-cashier
 	./3zy-client/y-client-netbar-user/guardian
 	./3zy-client/y-client-netbar-user/patcher
-	./3zy-server/common
+	./common/go
 	./3zy-server/portal
 	./3zy-server/y-server-cashier
 	./3zy-server/y-server-clientmgr
@@ -14,5 +14,6 @@ use (
 	./3zy-server/y-server-resource-layer3
 	./tools/icongen
 	./tools/idcspider
+	./tools/testdata
 	./tools/winres
 )

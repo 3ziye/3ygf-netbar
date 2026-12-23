@@ -91,8 +91,8 @@ jobs:
             target=${core%%-*}
             version=${core#*-}
             case "$target" in
-              idc|server|layer3|diskless|client|cashier) ;;
-              dashboard) echo "跳过独立桌面应用 $base"; continue ;;
+              idc|server|client) ;;
+              wxapp) echo "跳过移动端扩展 $base（走微信平台发布）"; continue ;;
               *) echo "::warning::跳过未知目标 $base"; continue ;;
             esac
             if [ "$DRY_RUN" = "true" ]; then

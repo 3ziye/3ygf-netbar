@@ -57,7 +57,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "NetBarUI",
-      "artifactName": "netbar-client-setup-${version}.${ext}"
+      "artifactName": "netbar-client-ui-setup-${version}.${ext}"
     },
     "linux": {
       "target": [
@@ -66,7 +66,7 @@
       ],
       "icon": "icons/android-chrome-512x512.png",
       "category": "Game",
-      "artifactName": "netbar-client-${version}-${arch}.${ext}",
+      "artifactName": "netbar-client-ui-${version}-${arch}.${ext}",
       "maintainer": "3ziye <team@3ziye.com>"
     },
     "mac": {
@@ -76,7 +76,7 @@
       ],
       "icon": "icons/android-chrome-512x512.png",
       "category": "public.app-category.games",
-      "artifactName": "netbar-client-${version}-${arch}.${ext}"
+      "artifactName": "netbar-client-ui-${version}-${arch}.${ext}"
     }
   }
 }

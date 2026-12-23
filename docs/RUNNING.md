@@ -254,7 +254,7 @@ curl -s -H "X-Admin-Token: $TOKEN" http://127.0.0.1:19000/api/ops/alerts   # 告
 # 1. 用目标 DSN 启动各程序一次，在 MySQL 中自动建表（每个模块一个库）
 
 # 2. 用迁移工具迁移 SQLite 数据
-cd 3zy-server/common
+cd common/go
 go run ./cmd/dbmigrate -from ../y-server-cashier/data/billingd.db \
   -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true"
 # 可选：-tables 限制表、-truncate 先清空目标表、-dry-run 只统计不写入

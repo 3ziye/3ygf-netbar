@@ -40,8 +40,8 @@ guardian（顾客机）
 
 ## 存储与升级
 
-- y-server-clientmgr `machines` 表新增 `version VARCHAR(32) NOT NULL DEFAULT ''`；老库启动时由 `db.EnsureColumns` 自动 `ALTER TABLE ADD COLUMN`，无需重建（SQLite / MySQL 通用）。
-- IDC 侧客户机以 KV 记录 `mach:<server_id>:<machine_id>` 保存整条 `MachineState` JSON，无需改表或迁移；旧记录无 `version` 时界面显示 `-`。
+- y-server-clientmgr `machines` 表新增 `version VARCHAR(32) NOT NULL DEFAULT ''`；已有库启动时由 `db.EnsureColumns` 自动 `ALTER TABLE ADD COLUMN`，无需重建（SQLite / MySQL 通用）。
+- IDC 侧客户机以 KV 记录 `mach:<server_id>:<machine_id>` 保存整条 `MachineState` JSON，无需改表；记录缺少 `version` 字段时界面显示 `-`。
 - 上机会话（checkin / heartbeat 事件）仍走原有 `markHeartbeat` 路径，不带版本也会正常上线；版本由 `ReportMachine` 独立补全。
 
 ## 频率与降级

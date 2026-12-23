@@ -116,7 +116,7 @@ IDC_URL=http://10.0.0.8:19000 bash tests/3zy-IDC/e2e.sh
 - `go_unit <module>`——在 `<仓库根>/<module>` 里执行 `go test ./...`。
 - `nb_pass` / `nb_fail` / `nb_skip` / `nb_summary`——统一的输出与退出状态。
 
-## 兼容性
+## 运行环境
 
 `#!/usr/bin/env bash`；在 Windows Git Bash 上验证过。脚本只依赖 `bash`、`curl`
 （启动时检查）与标准 coreutils；不使用 `timeout` 命令，也不需要 `jq` 或 `python`。

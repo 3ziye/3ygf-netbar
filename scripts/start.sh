@@ -195,10 +195,11 @@ if [ "$NO_UI" = "0" ]; then
   sleep 3
 fi
 
-CURL="curl -s -m 10 --noproxy '*'"
+# 用函数保证 --noproxy '*' 引号在展开后仍生效（无 NO_PROXY 环境下不会被代理拦截）
+curlx() { curl -s -m 10 --noproxy '*' "$@"; }
 echo
 echo "==> 服务端模块连接状态"
-$CURL http://127.0.0.1:19001/api/modules
+curlx http://127.0.0.1:19001/api/modules
 echo
 echo
 echo "==> 完成。"

@@ -152,7 +152,7 @@ cd tools/idcspider && go run . -out D:/F/netbar/tools
 
 17yoo 的 404 详情（多来自首页轮播推荐里的已下架/未上线卡片）按“失效卡片”跳过并汇总计数；4399 返回 403 的个别详情也跳过。并发由 `-workers` 控制，**默认 0 = `runtime.NumCPU()`（本机 20）**，每个 worker 独立按 `-sleep` 限速，理论峰值约 `workers/sleep` 请求/秒；如担心对端限流可用 `SPIDER_WORKERS` 调低或加 `-sleep`。
 
-等价旧入口 `./scripts/import-spider-data.sh` 仍可用，它等价于 `scripts/spider.sh import`。
+导入入口为 `scripts/spider.sh import`（`scripts/import-spider-data.sh` 是它的直调别名）。
 
 常用参数：
 

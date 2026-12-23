@@ -2,16 +2,9 @@
 
 `tools/icongen` 是仓库唯一的图标生成入口，也是唯一需要进入的目录：图形源 `tools/icongen/favicon.png`（内含 256px PNG 的 ICO）随工具一起存放，直接在该目录运行 `go run .` 即可生成。默认按端使用不同主题同步：客户端 ruby、服务端 royal、IDC slate、收银端 amber；`tools/icongen/icons/` 为 green 默认主副本（图形源与生成产物统一存放在 icongen 内）。
 
-## 为什么重做旧图标
+## 图标设计要点
 
-旧 `icons/` 的问题：
-
-1. **毛刺与色带**：旧 PNG 大多被量化成 8 位调色板（`colorType=3`）并带抖动，渐变叶面上出现颗粒；源图 `icon-source.png` 的透明通道是 0/255 二值边缘，缩放后直接产生锯齿。
-2. **深浅背景看不清**：旧图形只有深藏青叶子 + 透明底，在深色主题、深色任务栏和深色壁纸上几乎消失；在白色界面上也缺少边界。
-
-新方案的解决方式：
-
-- 从 `favicon.png` 的白底抗锯齿版本反解每个像素的覆盖率，Catmull-Rom 上采样后做轮廓锐化重建，再按目标尺寸 4×4 超采样合成，输出 **8 位真彩 + Alpha（colorType=6）**，不再使用调色板。
+- 从 `favicon.png` 的白底抗锯齿版本反解每个像素的覆盖率，Catmull-Rom 上采样后做轮廓锐化重建，再按目标尺寸 4×4 超采样合成，输出 **8 位真彩 + Alpha（colorType=6）**，不使用调色板，避免量化毛刺与色带。
 - 图标采用 **渐变底板 + 三叶图形**：默认白叶，也可选嫩芽绿、冰蓝、金色、珊瑚等叶色；底板与叶色保证足够对比度，在浅色界面、深色界面、深色/浅色任务栏、手机桌面都能看清。
 - 小尺寸（16 / 20 / 24 / 32px）自动放大并微调图形粗细，保证 Windows 任务栏与浏览器标签页可辨认。
 
@@ -94,7 +87,7 @@ go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 | IDC | `slate` 石墨蓝灰 | `3zy-IDC/web/public/icons/`、`3zy-IDC/web/dist/icons/` |
 | 收银端 | `amber` 琥珀棕 | `3zy-client/y-client-cashier/cmd/y-client-cashier/web/icons/` |
 
-`-sync` 是旧行为：把 `-theme` 指定的单一主题写到上述所有端目录。
+`-sync` 把 `-theme` 指定的单一主题写到上述所有端目录。
 
 ## icongen.exe 命令行
 

@@ -73,6 +73,16 @@
   - 各界面 npm 包名与 `package-lock.json` 同步；NSIS 安装包名（`netbar-client-*-setup-*`）与
     Windows 服务名 `NetBarGuardian` 保持不变。
 
+### 修复
+
+- `scripts/e2e.sh` / `start.sh` 请求卡住：`CURL="curl --noproxy '*'"` 无引号展开时星号携带字面引号，
+  环境无 `NO_PROXY` 时所有请求走系统代理逐个超时（全程静默，形似卡死）——改为 `curlx()` 函数统一
+  `curl -s -m 10 --noproxy '*'`；`start.sh` 对 guardian / patcher / layer3 补齐缺失时自动构建
+  （此前仅有构建产物检查，清理 exe 后静默启动失败），并修正 patcher 运行命令旧名。
+- `scripts/e2e.sh` 与最新设计对齐：呼叫确认改为校验接口返回 ok（收银端不落盘，列表保持 pending，
+  不再断言 handled / acked_at 持久化）；游戏更新包上传 target 收敛为 `idc / server`
+  （IDC `packageTargets` 已拒绝其他端，同步删除 cashier 相关上传断言）。
+
 ---
 
 ## v0.2.0（2026-12-23）

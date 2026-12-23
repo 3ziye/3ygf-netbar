@@ -220,7 +220,7 @@ bash scripts/stop.sh
 | [docs/MENU-FORMAT.md](docs/MENU-FORMAT.md) | 菜单/布局格式 |
 | [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md) / [docs/translations.json](docs/translations.json) | 程序名中英文对照 |
 | [docs/ICONS.md](docs/ICONS.md) | 各端图标与主题色（`make icons` / `make icons-preview`） |
-| [CHANGELOG](CHANGELOG) | 整体版本变更记录（含 v0.2.0 重构原因） |
+| [CHANGELOG](CHANGELOG) | 整体版本变更记录 |
 | [HISTORY.md](HISTORY.md) | 项目里程碑 |
 | [TODO.md](TODO.md) | 全项目统一待办 |
 

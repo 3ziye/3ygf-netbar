@@ -26,7 +26,7 @@ Go + MySQL；`machines` 表存机器 id、IP、MAC、分组、计费状态、在
 
 `go.mod`（模块 `netbar-clientmgr`）+ `cmd/clientmgrd/main.go` + `internal/store/`。默认监听 `:9103`；配置 `clientmgrd.json`（`addr`、SQLite 用 `db`、生产切 MySQL 用 `dsn`）；版本来自 `3zy-server/y-server-clientmgr/VERSION`（`GET /health` → `version`）。表：`machines`、`commands`（首次启动播种 A01/A02 演示机）。
 
-接口：`GET /health`、`GET /api/commands/stats`（指令结果分类统计）、`GET /api/machines`（60 秒内有心跳视为在线；每台机器带 `id`/`ip`/`version`/`status`/`last_heartbeat`）、`POST /api/machines/heartbeat`（`{machine_id, ip, version}`；未知机器自动注册；`ip`/`version` 为空则保留原值；旧库经 `EnsureColumns` 自动补 `version` 列）、`POST /api/commands`（创建远程指令，可携带 `id` 与 portal 保持同步）、`GET /api/commands?machine_id=`（单机全部指令历史含结果）或 `?status=pending`（按状态过滤）、`POST /api/commands/{id}/ack`（确认）、`POST /api/commands/{id}/result`（**执行结果回写**：done / failed 加结果消息）。portal 把守护服务的机器上报（`POST /api/agent/machine`）与 checkin / heartbeat 事件作为心跳转发到这里，机器自动上线并记录客户端版本；远程指令在创建时镜像到这里（同 ID），客户机执行结果由 portald 转发回来。
+接口：`GET /health`、`GET /api/commands/stats`（指令结果分类统计）、`GET /api/machines`（60 秒内有心跳视为在线；每台机器带 `id`/`ip`/`version`/`status`/`last_heartbeat`）、`POST /api/machines/heartbeat`（`{machine_id, ip, version}`；未知机器自动注册；`ip`/`version` 为空则保留原值；已有库经 `EnsureColumns` 自动补 `version` 列）、`POST /api/commands`（创建远程指令，可携带 `id` 与 portal 保持同步）、`GET /api/commands?machine_id=`（单机全部指令历史含结果）或 `?status=pending`（按状态过滤）、`POST /api/commands/{id}/ack`（确认）、`POST /api/commands/{id}/result`（**执行结果回写**：done / failed 加结果消息）。portal 把守护服务的机器上报（`POST /api/agent/machine`）与 checkin / heartbeat 事件作为心跳转发到这里，机器自动上线并记录客户端版本；远程指令在创建时镜像到这里（同 ID），客户机执行结果由 portald 转发回来。
 
 ## TODO
 

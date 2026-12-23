@@ -3,6 +3,6 @@
 本目录的 `translations.json` 是**程序名称中英文显示的唯一来源**。
 
 - 看板拓扑中各服务端节点的显示名称（中文 / English）只读取该文件，由主进程经 `DASH.translations()` 提供给渲染层。
-- 键为程序 id（如 `idc`、`y-server-diskless`、`portal`、`netbarui` 等），值为 `{"zh": "中文名", "en": "English Name"}`。
+- 键为程序 id（如 `idc`、`y-server-diskless`、`portal`、`y-client-netbar-user-ui` 等），值为 `{"zh": "中文名", "en": "English Name"}`。
 - 渲染层的「中 / EN」切换**仅改变显示名称**：不改动任何后端标识、API 路径、配置键、日志名或文件名。程序 id 始终保持不变，仅用于显示映射。
 - 若该文件缺失或解析失败，主进程会回退到内置的同名副本，界面不会因翻译文件损坏而中断；新增 / 修改名称请编辑本文件，不要修改内置副本或其它文档。

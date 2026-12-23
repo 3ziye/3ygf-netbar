@@ -106,9 +106,9 @@ sha256sum --check SHA256SUMS.txt
 
 Windows 可使用 Git Bash、WSL 或其他兼容 SHA-256 清单格式的工具进行校验。
 
-## IDC 更新包兼容性
+## IDC 更新包格式
 
-IDC `/api/packages` 接收 ZIP 更新包，`target` 仅接受 `idc`、`server`、`client` 三个组件（与 `packageTargets` 一致）；`wxapp` 走微信平台发布，不是 IDC 更新目标。Release 采用本规范后，Deploy workflow 必须在上传前将 Linux `.tar.gz` 转换为 ZIP，并保留归档内相对路径和文件权限；Windows/macOS 的 `.zip` 可直接上传。转换后的临时 ZIP 不是额外的 Release 附件。
+IDC `/api/packages` 接收 ZIP 更新包，`target` 仅接受 `idc`、`server`、`client` 三个组件（与 `packageTargets` 一致）；`wxapp` 走微信平台发布，不是 IDC 更新目标。Deploy workflow 在上传前将 Linux `.tar.gz` 转换为 ZIP，并保留归档内相对路径和文件权限；Windows/macOS 的 `.zip` 可直接上传。转换后的临时 ZIP 不是额外的 Release 附件。
 
 Deploy 只上传 `idc`、`server`、`client` 三类更新包；分端安装包（`-setup.exe` / `.deb` / `.dmg`）与 `wxapp` 源码包不会被当作更新包上传。
 
@@ -121,12 +121,12 @@ Release 附件必须满足以下条件：
 3. 不混用 `NetBar*`、`netbar-*` 大小写风格；Release 文件名全部以小写 `netbar-` 开头。
 4. 每个组件归档文件名均包含组件、组件版本、操作系统和架构；`wxapp` 为平台无关命名；分端安装包额外携带端名并以 `-setup.exe` / `.deb` / `.dmg` 结尾。
 5. Release 附件齐全后再生成 `SHA256SUMS.txt`，并检查清单中的每个文件都存在且校验通过。
-6. 同一 Release 重发新格式附件时，应移除旧格式附件，避免新旧命名并存。
+6. 同一 Release 重发时，应移除不符合本规范命名的附件，避免同一产物以多个文件名并存。
 
 ## 发布流程说明
 
 `docs/PACKAGING.md` 说明本地 `dist/` 的构建结构和运行方式；本文件定义 GitHub Release 的最终附件契约。Release 与 Deploy workflow 按本规范筛选、命名和上传文件，不能直接将所有构建目录内容复制到 Release。
 
-Release workflow 从每个平台构建产生的 `dist/` 根目录收集规范化文件（3 份组件归档 + 1 份 wxapp 源码包 + 3 份分端安装包），合并后生成唯一的 `SHA256SUMS.txt`，检查附件数量及重复内容，再上传。更新已有 Release 时会覆盖同名规范附件并移除旧格式附件。
+Release workflow 从每个平台构建产生的 `dist/` 根目录收集规范化文件（3 份组件归档 + 1 份 wxapp 源码包 + 3 份分端安装包），合并后生成唯一的 `SHA256SUMS.txt`，检查附件数量及重复内容，再上传。更新已有 Release 时会覆盖同名规范附件并移除不符合本规范命名的附件。
 
 Deploy workflow 只选择 `idc`、`server`、`client` 三类更新目标，不会将分端安装包或 `wxapp` 当作更新包上传；Linux 归档在提交给 IDC 前转换为 ZIP。

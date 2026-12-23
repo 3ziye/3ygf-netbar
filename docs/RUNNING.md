@@ -70,7 +70,7 @@ cd 3zy-IDC && ./bin/3zy-IDC.exe                 # 读取 ./idcd.json
 | 无盘 | 无盘系统汇总（`y-server-diskless`、更新包与游戏分发进度） |
 | 营销 | 通过补丁（`y-server-plugin`）汇总补丁与网吧客户端广告位投放状态 |
 
-除五大一级菜单外，侧边栏还保留：总览（含五大模块入口与浅色/深色切换）、资源中心 · 明细（游戏与菜单、特殊资源）、门店与分发（网吧服务端、游戏分发）、运营与授权（授权管理、运营报表、远程运维）、系统与工具。旧的「补丁管理」「网吧营销」「OEM 配置」已合并进「特殊资源」，旧 `#patch`/`#marketing`/`#oem` 书签中 `patch`/`oem` 重定向到 `special`，`marketing` 现在对应一级菜单。
+除五大一级菜单外，侧边栏还保留：总览（含五大模块入口与浅色/深色切换）、资源中心 · 明细（游戏与菜单、特殊资源）、门店与分发（网吧服务端、游戏分发）、运营与授权（授权管理、运营报表、远程运维）、系统与工具。补丁管理、网吧营销与 OEM 配置统一在「特殊资源」中管理。
 
 接口：
 
@@ -97,13 +97,13 @@ cd 3zy-IDC && ./bin/3zy-IDC.exe                 # 读取 ./idcd.json
 
 - 格式：`<前缀>-<8 位可读字符>`，固定前缀：`GAME`、`APP`、`MOV`、`WEB`、`SKIN`、`I18N`、`OEM`、`THEME`、`LAYOUT`、`PATCH`、`PKG`、`CFG`。
 - URL/网页条目固定使用 `WEB-...`；区域配置固定为 `CFG-LAYOUT / CFG-OEM / CFG-MARKETING / CFG-MENU / CFG-I18N`。
-- 未填编码时自动生成；同一资源的不同版本共享一个编码。启动时 `3zy-IDC` 会自动补齐旧库中的空编码。
+- 未填编码时自动生成；同一资源的不同版本共享一个编码。启动时 `3zy-IDC` 会自动补齐空编码。
 - 上传时可自定义编码，`PATCH /api/resources/{id}` 也可修改（冲突时给出明确错误）。
 - 编码贯穿全链路：IDC manifest → `portal` bootstrap → `guardian` / 界面卡片、`y-server-resource-layer3` 更新进度、`patcher` 应用记录、IDC 分发页面。
 
 ### 区域配置与界面布局（五大区域 + 全局配色）
 
-配置有两种存储方式：**区域配置** `/api/config/{name}`（单例，推荐；管理模块保存后立即生效）与**游戏/软件资源** `/api/resources`。portal 每 30 秒同步一次（也可 `curl -X POST http://127.0.0.1:19001/api/sync` 强制同步，或从 IDC 点击「同步到客户端」执行 `curl -X POST -H "X-Admin-Token: …" http://127.0.0.1:19000/api/sync`）；优先使用配置单例，同时兼容旧的 `kind=layout/oem/i18n` 资源。注意：`portal` 用 35 秒超时的 HTTP 客户端轮询 IDC 签名通道（长轮询保持 25 秒），推送约 1 秒内可达。
+配置有两种存储方式：**区域配置** `/api/config/{name}`（单例，推荐；管理模块保存后立即生效）与**游戏/软件资源** `/api/resources`。portal 每 30 秒同步一次（也可 `curl -X POST http://127.0.0.1:19001/api/sync` 强制同步，或从 IDC 点击「同步到客户端」执行 `curl -X POST -H "X-Admin-Token: …" http://127.0.0.1:19000/api/sync`）；优先使用配置单例，同时也支持 `kind=layout/oem/i18n` 资源。注意：`portal` 用 35 秒超时的 HTTP 客户端轮询 IDC 签名通道（长轮询保持 25 秒），推送约 1 秒内可达。
 
 布局 JSON（`layout` 配置）结构：
 
@@ -180,7 +180,7 @@ cd ../portal-ui                         && npm start              # Electron 服
 
 **服务端看板 `portal-ui`（可选）**：在 `3zy-server/portal-ui/` 执行 `npm install` 后 `npm start`。它以门户中心为枢纽展示连接拓扑（IDC、无盘、收银台、游戏更新、客户端全部连向门户中心；节点独立配色与状态灯、渐变链路与流动光点；客户端 ≤3 台全部显示，>3 台显示前两台 + `…` + 最后一台，屏幕中间为机器名且过长省略）、客户机列表、游戏分发进度、服务状态、客户机分组与「业务汇总」四块核心指标。拓扑节点无抖动，门户中心保留扫描刷新。数据源为 `portal /api/connections` 与 `/api/overview`，每 2 秒刷新；右上角可切换浅色（默认）/护眼/深色主题并本地持久化；`--snapshot x.png` 截图校验、`--debug` 打开 DevTools；托盘可查看整体状态。最终打包对象即 `portal-ui`。
 
-所有服务端程序与 IDC 默认使用 **SQLite**（JSON 配置的 `db` 指定路径；首次启动自动建表并保留数据）；配置 `dsn`（或 IDC 的 `NETBAR_MYSQL_DSN`）即可切到 **MySQL**（生产模式）。升级新增字段时会自动执行 `ALTER TABLE ADD COLUMN`，无需重建旧库。
+所有服务端程序与 IDC 默认使用 **SQLite**（JSON 配置的 `db` 指定路径；首次启动自动建表并保留数据）；配置 `dsn`（或 IDC 的 `NETBAR_MYSQL_DSN`）即可切到 **MySQL**（生产模式）。新增字段时会自动执行 `ALTER TABLE ADD COLUMN`，无需重建数据库。
 
 `portal` 作为业务编排枢纽：
 - 上机 → 向 `y-server-cashier` 查询会员余额（会员用余额开台，非会员用默认余额）→ 创建 `y-server-cashier` 会话；
@@ -215,7 +215,7 @@ curl -X POST http://127.0.0.1:9101/api/pricing-rules -H 'Content-Type: applicati
 
 ## 5. 授权 / 运营报表 / 远程运维（IDC 内置）
 
-IDC 只有 `3zy-IDC` 一个主程序，原授权服务 / 运营报表 / 远程运维已合并其中（旧 `idc/` 目录已移除，程序位于根目录 `3zy-IDC/`）。
+IDC 只有 `3zy-IDC` 一个主程序，授权服务 / 运营报表 / 远程运维内置其中（程序位于仓库根目录 `3zy-IDC/`）。
 
 **授权管理**：在管理后台「授权管理」或 curl 签发门店授权，`portal` 自动校验：
 
@@ -386,7 +386,7 @@ curl -H "X-NetBar-Token: $TOKEN" http://127.0.0.1:19100/api/queue
 
 `bash scripts/e2e.sh` 启动 IDC + 各服务端程序 + 守护服务 + 收银端并执行完整检查套件，全部通过：健康检查；身份核验 → 一次性令牌 → 发卡 → VIP 费率锁定 → 上机 → portal 余额代理 → 收银台计费查询 → 幂等续费 → 换机 → 下机；资源编码 `WEB-E2E01` 的批量导入 / 查询 / 审计；模块状态、指令统计、bootstrap、守护服务健康与收银台页面；呼叫网管事件 → `call_staff` 指令 → 收银台呼叫收件箱 → 呼叫应答（列表反映已处理状态）；远程指令参数校验；patcher 应用结果上报；机器与客户端版本上报（clientmgr `/api/machines` 与 IDC `/api/servers/server-01` 均含 `A01` 及 `version` = `3zy-client/y-client-netbar-user/guardian/VERSION`，见 `docs/REPORTING.md`）；以及收银台 P0/P1 流程——开班（含备用金，重复开班拒绝）→ 核验发卡 → 充值含赠送与账本 → 高费率会话 → 下机（现金 + 减免 0.5 + 赊账 1）→ 按类型/机位/班次筛选订单 → 微信结算赊账 → 订单部分/全额退款 → 充值退款扣减会员钱包 → 上机收押金并在下机时自动退还 → 押金部分/全额退款 → 交班（现金零差异）与汇总校验 → 班次历史 → 日报。（2026-12-21 简化：移除 shop/ops/audit/game 模块并下线对应检查；实名记录现落入 `y-server-cashier`。）
 
-验证中还发现并修复了两个旧库缺陷：IDC 的 `CREATE INDEX ... (code)` 在旧表结构升级前执行，以及编码生成器对 31 字符字母表取模 32（回填旧数据时 panic）。两者均已补充回归测试。
+已修复两处建库缺陷：IDC 的 `CREATE INDEX ... (code)` 在表结构补列前执行，以及编码生成器对 31 字符字母表取模 32（回填空编码时 panic）。两者均已补充回归测试。
 
 ## 8. 与目标架构的差距
 

@@ -35,6 +35,20 @@
   的 HTTP API 批量灌入带统一前缀的演示数据（资源、会员、实名、计费会话、在线客户机、
   收银开卡充值上机闭环、广告位），用于联调、演示与压测准备（详见 `tools/testdata/README.md`）。
 
+### 重命名
+
+- **服务端计费服务更名 cashierd**：`3zy-server/y-server-cashier` 的模块名 `netbar-billing` → `netbar-cashier`，
+  入口 `cmd/billingd` → `cmd/cashierd`，配置 `billingd.json` → `cashierd.json`，打包产物 `y-server-cashier.exe` →
+  `cashierd.exe`；`portald` 配置键 `billing` → `cashier`（环境变量覆盖相应变为 `NETBAR_CASHIERD_URL`）。
+- **收银端客户端让位更名 cashierui**：`3zy-client/y-client-cashier` 的模块名 `netbar-cashier` → `y-client-cashier`，
+  入口 `cmd/cashierd` → `cmd/cashierui`，配置 `cashierd.json` → `cashierui.json`，数据库 `data/cashierd.db` →
+  `data/cashierui.db`（与端点 id `cashierui` 对齐）。
+- 相关脚本（`scripts/e2e.sh` / `start.sh` / `stop.sh` / `package.sh` / `version.sh`）、测试环境变量
+  `BILLINGD_URL` → `CASHIERD_URL`（服务端 :9101）、原收银端 `CASHIERD_URL` → `CASHIERUI_URL`（客户端 :19300）
+  与 `tools/testdata` 目标名（`billing` → `cashierd`、`cashier` → `cashierui`）
+  及全部文档同步更新；对外 HTTP API 路径（`/api/billing/*`、`/api/cashier/*`）、协议指令（`billing_alert`）
+  与 MySQL 示例库名 `netbar_billing` 保持不变。
+
 ---
 
 ## v0.2.0（2026-12-23）

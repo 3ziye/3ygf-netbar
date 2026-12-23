@@ -6,22 +6,22 @@
 
 ```bash
 go run ./tools/testdata                      # 全部端，每端 5 条
-go run ./tools/testdata -target cashier -count 3
-go run ./tools/testdata -target billing -count 20 -prefix demo
+go run ./tools/testdata -target cashierui -count 3
+go run ./tools/testdata -target cashierd -count 20 -prefix demo
 ```
 
 ## 参数
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `-target` | `all` | `all\|idc\|billing\|clientmgr\|cashier\|plugin` |
+| `-target` | `all` | `all\|idc\|cashierd\|clientmgr\|cashierui\|plugin` |
 | `-count` | `5` | 每端生成的条目数（1~200） |
 | `-prefix` | `test` | 数据标识前缀（账号/机位/资源编号均带此前缀） |
 | `-idc-url` | `http://127.0.0.1:19000` | IDC 服务地址 |
-| `-billing-url` | `http://127.0.0.1:9101` | 计费服务（billingd）地址 |
+| `-cashierd-url` | `http://127.0.0.1:9101` | 收银台服务端（cashierd）地址 |
 | `-clientmgr-url` | `http://127.0.0.1:9103` | 客户机管理（clientmgrd）地址 |
 | `-plugin-url` | `http://127.0.0.1:9106` | 营销插件（plugind）地址 |
-| `-cashier-url` | `http://127.0.0.1:19300` | 收银服务（cashierd）地址 |
+| `-cashierui-url` | `http://127.0.0.1:19300` | 收银台（cashierui）地址 |
 | `-admin-user` / `-admin-pass` | `admin` / `admin123` | IDC 管理员账号 |
 
 ## 各端生成内容
@@ -29,9 +29,9 @@ go run ./tools/testdata -target billing -count 20 -prefix demo
 | 端 | 数据 |
 | --- | --- |
 | `idc` | 管理员登录 → 批量导入网页类演示资源（`launch_type=url`，无需实体文件，编号 `<PREFIX>-WEB-001…`） |
-| `billing` | VIP 价格规则（2 元/小时）+ 会员 + 实名记录 + 上机会话（先下机清场，可重复执行） |
+| `cashierd` | VIP 价格规则（2 元/小时）+ 会员 + 实名记录 + 上机会话（先下机清场，可重复执行） |
 | `clientmgr` | 心跳注册在线客户机 `<prefix>-PC-01…` |
-| `cashier` | 实名核验 → 开卡（余额 50）→ 充值 100 赠 20 → 上机，完整收银闭环 |
+| `cashierui` | 实名核验 → 开卡（余额 50）→ 充值 100 赠 20 → 上机，完整收银闭环 |
 | `plugin` | 广告位 `<prefix>-banner-01…`（桌面/登录/菜单三种投放位轮换） |
 
 计费与收银端产生的会话保持「进行中」，方便演示机位计费、结账与呼叫流程；不再需要时对相应机位调用下机接口即可结清。

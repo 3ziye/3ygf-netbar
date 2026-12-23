@@ -64,15 +64,15 @@ unset nb_line nb_key nb_val
 # ---------------------------------------------------------------------------
 : "${IDC_URL:=http://127.0.0.1:19000}"
 : "${PORTALD_URL:=http://127.0.0.1:19001}"
-: "${BILLINGD_URL:=http://127.0.0.1:9101}"
+: "${CASHIERD_URL:=http://127.0.0.1:9101}"
 : "${CLIENTMGRD_URL:=http://127.0.0.1:9103}"
 : "${LAYER3D_URL:=http://127.0.0.1:19220}"
 : "${DISKLESSD_URL:=http://127.0.0.1:9105}"
 : "${PATCHD_URL:=http://127.0.0.1:19210}"
 : "${GUARDIAND_URL:=http://127.0.0.1:19100}"
-: "${CASHIERD_URL:=http://127.0.0.1:19300}"
-export IDC_URL PORTALD_URL BILLINGD_URL CLIENTMGRD_URL \
-       LAYER3D_URL DISKLESSD_URL PATCHD_URL GUARDIAND_URL CASHIERD_URL
+: "${CASHIERUI_URL:=http://127.0.0.1:19300}"
+export IDC_URL PORTALD_URL CASHIERD_URL CLIENTMGRD_URL \
+       LAYER3D_URL DISKLESSD_URL PATCHD_URL GUARDIAND_URL CASHIERD_URL CASHIERUI_URL
 
 : "${SKIP_UNREACHABLE:=1}"
 : "${HTTP_TIMEOUT:=10}"

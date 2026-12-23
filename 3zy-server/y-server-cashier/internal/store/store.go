@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"netbar-billing/internal/pricing"
+	"netbar-cashier/internal/pricing"
 	"netbar-common/db"
 )
 

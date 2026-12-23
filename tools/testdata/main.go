@@ -8,9 +8,9 @@
 //
 // 各端数据（账号/机位/资源编号均带 -test- 前缀，可整批识别）：
 //   - idc      /api/login + /api/resources/bulk-import 网页类演示资源
-//   - billing  /api/pricing-rules、/api/members、/api/identity、/api/checkin（计费会话）
+//   - cashierd /api/pricing-rules、/api/members、/api/identity、/api/checkin（计费会话）
 //   - clientmgr /api/machines/heartbeat 注册在线客户机
-//   - cashier  /api/verify → /api/cards → /api/recharge → /api/checkin 收银闭环
+//   - cashierui /api/verify → /api/cards → /api/recharge → /api/checkin 收银闭环
 //   - plugin   /api/marketing/ad-slots 广告位
 package main
 
@@ -31,24 +31,24 @@ type options struct {
 	count       int
 	prefix      string
 	idcURL      string
-	billingURL  string
+	cashierdURL string
 	clientmgrURL string
 	pluginURL   string
-	cashierURL  string
+	cashieruiURL string
 	adminUser   string
 	adminPass   string
 }
 
 func main() {
 	o := options{}
-	flag.StringVar(&o.target, "target", "all", "生成目标：all|idc|billing|clientmgr|cashier|plugin")
+	flag.StringVar(&o.target, "target", "all", "生成目标：all|idc|cashierd|clientmgr|cashierui|plugin")
 	flag.IntVar(&o.count, "count", 5, "每端生成的条目数")
 	flag.StringVar(&o.prefix, "prefix", "test", "数据标识前缀（账号/机位/编号均带此前缀，便于整批清理识别）")
 	flag.StringVar(&o.idcURL, "idc-url", "http://127.0.0.1:19000", "IDC 服务地址")
-	flag.StringVar(&o.billingURL, "billing-url", "http://127.0.0.1:9101", "计费服务（billingd）地址")
+	flag.StringVar(&o.cashierdURL, "cashierd-url", "http://127.0.0.1:9101", "收银台服务端（cashierd）地址")
 	flag.StringVar(&o.clientmgrURL, "clientmgr-url", "http://127.0.0.1:9103", "客户机管理（clientmgrd）地址")
 	flag.StringVar(&o.pluginURL, "plugin-url", "http://127.0.0.1:9106", "营销插件（plugind）地址")
-	flag.StringVar(&o.cashierURL, "cashier-url", "http://127.0.0.1:19300", "收银服务（cashierd）地址")
+	flag.StringVar(&o.cashieruiURL, "cashierui-url", "http://127.0.0.1:19300", "收银台（cashierui）地址")
 	flag.StringVar(&o.adminUser, "admin-user", "admin", "IDC 管理员账号")
 	flag.StringVar(&o.adminPass, "admin-pass", "admin123", "IDC 管理员密码")
 	flag.Parse()
@@ -74,23 +74,23 @@ func main() {
 
 	want := func(t string) bool { return o.target == "all" || o.target == t }
 	switch o.target {
-	case "all", "idc", "billing", "clientmgr", "cashier", "plugin":
+	case "all", "idc", "cashierd", "clientmgr", "cashierui", "plugin":
 	default:
-		fatal(fmt.Sprintf("未知 -target %q（可选 all|idc|billing|clientmgr|cashier|plugin）", o.target))
+		fatal(fmt.Sprintf("未知 -target %q（可选 all|idc|cashierd|clientmgr|cashierui|plugin）", o.target))
 	}
 
 	fmt.Printf("==> 生成测试数据（前缀 %s-，每端 %d 条）\n", o.prefix, o.count)
 	if want("idc") {
 		run("idc 演示资源", func() error { return seedIDC(&o) })
 	}
-	if want("billing") {
-		run("billing 会员/实名/计费会话", func() error { return seedBilling(&o) })
+	if want("cashierd") {
+		run("cashierd 会员/实名/计费会话", func() error { return seedBilling(&o) })
 	}
 	if want("clientmgr") {
 		run("clientmgr 在线客户机", func() error { return seedClientmgr(&o) })
 	}
-	if want("cashier") {
-		run("cashier 开卡/充值/上机闭环", func() error { return seedCashier(&o) })
+	if want("cashierui") {
+		run("cashierui 开卡/充值/上机闭环", func() error { return seedCashier(&o) })
 	}
 	if want("plugin") {
 		run("plugin 广告位", func() error { return seedPlugin(&o) })
@@ -212,31 +212,31 @@ func seedBilling(o *options) error {
 		"id": o.prefix + "-vip", "name": "测试会员价", "scope": "member", "match": "vip",
 		"hourly_price": 2, "daily_cap": 100, "priority": 9,
 	}
-	if _, err := postJSON(o.billingURL+"/api/pricing-rules", rule, nil); err != nil {
+	if _, err := postJSON(o.cashierdURL+"/api/pricing-rules", rule, nil); err != nil {
 		return fmt.Errorf("价格规则写入失败：%w", err)
 	}
 	for i := 1; i <= o.count; i++ {
 		machine := machineID(o.prefix, i)
 		account := fmt.Sprintf("%s-u-%02d", o.prefix, i)
-		_, _ = postJSON(o.billingURL+"/api/checkout", map[string]any{"machine_id": machine}, nil)
-		if _, err := postJSON(o.billingURL+"/api/members", map[string]any{
+		_, _ = postJSON(o.cashierdURL+"/api/checkout", map[string]any{"machine_id": machine}, nil)
+		if _, err := postJSON(o.cashierdURL+"/api/members", map[string]any{
 			"account": account, "name": fmt.Sprintf("测试会员%02d", i), "level": "vip",
 		}, nil); err != nil {
 			return err
 		}
-		if _, err := postJSON(o.billingURL+"/api/identity", map[string]any{
+		if _, err := postJSON(o.cashierdURL+"/api/identity", map[string]any{
 			"machine_id": machine, "account": account, "real_name": "测试用户",
 			"id_number": fmt.Sprintf("11010119900101%04d", i), "verified": true,
 		}, nil); err != nil {
 			return err
 		}
-		if _, err := postJSON(o.billingURL+"/api/checkin", map[string]any{
+		if _, err := postJSON(o.cashierdURL+"/api/checkin", map[string]any{
 			"machine_id": machine, "account": account, "balance": 50, "member_level": "vip",
 		}, nil); err != nil {
 			return err
 		}
 	}
-	fmt.Printf("    billing：会员/实名/上机会话各 %d 条（机位 %s-E01…，会话保持进行中）\n", o.count, o.prefix)
+	fmt.Printf("    cashierd：会员/实名/上机会话各 %d 条（机位 %s-E01…，会话保持进行中）\n", o.count, o.prefix)
 	return nil
 }
 
@@ -260,7 +260,7 @@ func seedCashier(o *options) error {
 	for i := 1; i <= o.count; i++ {
 		machine := machineID(o.prefix, i)
 		account := fmt.Sprintf("%s-u-%02d", o.prefix, i)
-		verify, err := postJSON(o.cashierURL+"/api/verify", map[string]any{
+		verify, err := postJSON(o.cashieruiURL+"/api/verify", map[string]any{
 			"machine_id": machine, "account": account,
 			"real_name": fmt.Sprintf("测试顾客%02d", i),
 			"id_number": fmt.Sprintf("11010119900101%04d", i),
@@ -272,25 +272,25 @@ func seedCashier(o *options) error {
 		if vtoken == "" {
 			return fmt.Errorf("实名核验未返回 verification_token（机位 %s）", machine)
 		}
-		if _, err := postJSON(o.cashierURL+"/api/cards", map[string]any{
+		if _, err := postJSON(o.cashieruiURL+"/api/cards", map[string]any{
 			"account": account, "name": fmt.Sprintf("测试顾客%02d", i), "level": "vip",
 			"initial_balance": 50, "verification_token": vtoken,
 		}, nil); err != nil {
 			return err
 		}
-		if _, err := postJSON(o.cashierURL+"/api/recharge", map[string]any{
+		if _, err := postJSON(o.cashieruiURL+"/api/recharge", map[string]any{
 			"account": account, "amount": 100, "bonus": 20, "payment_method": "cash",
 			"memo": "testdata 充值", "operator": "testdata",
 		}, nil); err != nil {
 			return err
 		}
-		if _, err := postJSON(o.cashierURL+"/api/checkin", map[string]any{
+		if _, err := postJSON(o.cashieruiURL+"/api/checkin", map[string]any{
 			"machine_id": machine, "account": account, "room_type": "hall",
 		}, nil); err != nil {
 			return err
 		}
 	}
-	fmt.Printf("    cashier：开卡/充值/上机闭环 %d 组（账号 %s-u-01…，余额 170，会话进行中）\n", o.count, o.prefix)
+	fmt.Printf("    cashierui：开卡/充值/上机闭环 %d 组（账号 %s-u-01…，余额 170，会话进行中）\n", o.count, o.prefix)
 	return nil
 }
 

@@ -57,7 +57,7 @@ Go + MySQL（SQLite 过渡 / 文件模式兜底）+ Node.js 前端；授权结�
 ## 端到端验证（2026-12-07）
 
 - 授权：签发 → 服务端登录 → 校验通过；过期 + 7 天宽限 → 放行并提示；过期无宽限 → 拒绝；未授权门店 → 拒绝。
-- 运维：真实 portal 心跳到达 IDC，组件健康 billingd/clientmgrd/layer3d=up；停掉一个模块会触发 `component_down` 告警。
+- 运维：真实 portal 心跳到达 IDC，组件健康 cashierd/clientmgrd/layer3d=up；停掉一个模块会触发 `component_down` 告警。
 - 报表：日报 → 汇总（35 单 / 860.5 元 / 96.5 小时 / 4.02% 上座率）→ CSV 导出（带 BOM，中文正常）。
 
 ## 游戏资源爬虫（idcspider）

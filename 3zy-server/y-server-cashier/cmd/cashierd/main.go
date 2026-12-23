@@ -1,4 +1,4 @@
-// billingd handles check-in/check-out, pricing, and time-based charging. SQLite (transitional) or MySQL storage, switchable via config.
+// cashierd handles check-in/check-out, pricing, and time-based charging. SQLite (transitional) or MySQL storage, switchable via config.
 package main
 
 import (
@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	billingver "netbar-billing"
-	"netbar-billing/internal/pricing"
-	"netbar-billing/internal/store"
+	billingver "netbar-cashier"
+	"netbar-cashier/internal/pricing"
+	"netbar-cashier/internal/store"
 	"netbar-common/config"
 	"netbar-common/httpx"
 )
@@ -25,10 +25,10 @@ type billingConfig struct {
 }
 
 func main() {
-	cfg := billingConfig{Addr: ":9101", DB: "data/billingd.db"}
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 billingd.json）")
+	cfg := billingConfig{Addr: ":9101", DB: "data/cashierd.db"}
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 cashierd.json）")
 	flag.Parse()
-	if err := config.Load(*configPath, "billingd.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "cashierd.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 
@@ -41,7 +41,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "module": "billingd", "version": billingver.Version, "store": st.Mode()})
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "module": "cashierd", "version": billingver.Version, "store": st.Mode()})
 	})
 	mux.HandleFunc("POST /api/checkin", handleCheckin)
 	mux.HandleFunc("GET /api/session", handleSession)
@@ -128,7 +128,7 @@ func main() {
 		}
 	}()
 
-	log.Printf("billingd 已启动 %s，存储=%s", cfg.Addr, st.Mode())
+	log.Printf("cashierd 已启动 %s，存储=%s", cfg.Addr, st.Mode())
 	log.Fatal(http.ListenAndServe(cfg.Addr, mux))
 }
 

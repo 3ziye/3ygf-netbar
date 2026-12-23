@@ -108,7 +108,7 @@ func (m *Manager) handleUserLogin(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 403, map[string]any{"error": "该账号在本店未开通，请联系店长或绑定会员", "code": "no_grant"})
 		return
 	}
-	// Verify password: staff and customers both use local auth_passwords (member wallet lives in billingd).
+	// Verify password: staff and customers both use local auth_passwords (member wallet lives in cashierd).
 	hash, _, _ := m.st.Password(userID)
 	if hash != "" {
 		// password hash format: "iterations$salt$digest" (PBKDF2-HMAC-SHA256 hex).

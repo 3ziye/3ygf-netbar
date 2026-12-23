@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Standalone e2e for y-client-cashier: console page, local validations, call ack, and
 # the license-gated P1 proxies (orders / deposits / shifts / reports).
-# URL override: CASHIERD_URL
+# URL override: CASHIERUI_URL
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="y-client-cashier/e2e"
-URL="$CASHIERD_URL"
+URL="$CASHIERUI_URL"
 
 rc=0
 nb_require_service "$URL" "y-client-cashier" || rc=$?

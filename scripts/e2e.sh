@@ -17,9 +17,9 @@ cleanup() {
   tasklist //NH //FO CSV 2>/dev/null | while IFS=, read -r name pid rest; do
     name="${name//\"/}"
     case "$name" in
-      3zy-IDC.exe|portal.exe|guardian.exe|y-server-cashier.exe|y-server-clientmgr.exe|\
+      3zy-IDC.exe|portal.exe|guardian.exe|cashierd.exe|y-server-cashier.exe|y-server-clientmgr.exe|\
       y-server-plugin.exe|y-server-resource-layer3.exe|y-server-diskless.exe|y-client-cashier.exe|patcher.exe|pnode.exe|electron.exe|\
-      idcd.exe|portald.exe|billingd.exe|clientmgrd.exe|layer3d.exe|disklessd.exe|plugind.exe|guardiand.exe|patchd.exe|cashierd.exe)
+      idcd.exe|portald.exe|cashierd.exe|clientmgrd.exe|layer3d.exe|disklessd.exe|plugind.exe|guardiand.exe|patchd.exe|cashierui.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -49,8 +49,8 @@ write_cfg() { mkdir -p "$(dirname "$1")"; cat > "$1"; }
 write_cfg "$ROOT/3zy-IDC/data/e2e-idcd.json" <<'JSON'
 {"addr":":19000","data":"data","db":"data/idcd.db","dsn":"","admin-user":"admin","admin-pass":"admin123","server-secrets":"server-01:netbar-secret,layer3-01:netbar-secret","demo":false,"wechat-appid":"","wechat-secret":"","mobile-demo":true}
 JSON
-write_cfg "$ROOT/3zy-server/y-server-cashier/data/e2e-billingd.json" <<'JSON'
-{"addr":":9101","db":"data/billingd.db","dsn":""}
+write_cfg "$ROOT/3zy-server/y-server-cashier/data/e2e-cashierd.json" <<'JSON'
+{"addr":":9101","db":"data/cashierui.db","dsn":""}
 JSON
 write_cfg "$ROOT/3zy-server/y-server-clientmgr/data/e2e-clientmgrd.json" <<'JSON'
 {"addr":":9103","db":"data/clientmgrd.db","dsn":""}
@@ -67,14 +67,14 @@ JSON
 write_cfg "$ROOT/3zy-client/y-client-netbar-user/guardian/data/e2e-guardiand.json" <<'JSON'
 {"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-netbarui":"","watch-ui-dir":"","watch-patchd":""}
 JSON
-write_cfg "$ROOT/3zy-client/y-client-cashier/data/e2e-cashierd.json" <<JSON
-{"addr":":19300","portal":"http://127.0.0.1:19001","secret":"$SECRET","db":"data/cashierd.db","dsn":""}
+write_cfg "$ROOT/3zy-client/y-client-cashier/data/e2e-cashierui.json" <<JSON
+{"addr":":19300","portal":"http://127.0.0.1:19001","secret":"$SECRET","db":"data/cashierui.db","dsn":""}
 JSON
 write_cfg "$ROOT/3zy-client/y-client-netbar-user/patcher/data/e2e-patchd.json" <<'JSON'
 {"peer-addr":":19210","portal":"http://127.0.0.1:19001","peers":"","poll":"2s","data":"data","db":"data/patchd.db","dsn":"","node-id":""}
 JSON
 write_cfg "$ROOT/3zy-server/portal/data/e2e-portald.json" <<JSON
-{"addr":":19001","idc":"http://127.0.0.1:19000","cache":"cache","updates-dir":"data/e2e-updates","lang":"zh-CN","db":"data/portald.db","dsn":"","billing":"http://127.0.0.1:9101","clientmgr":"http://127.0.0.1:9103","cashier-secret":"$SECRET","server-id":"server-01","server-name":"","server-secret":"netbar-secret","report-interval":"30s","auth-mode":"compat","qr-base":""}
+{"addr":":19001","idc":"http://127.0.0.1:19000","cache":"cache","updates-dir":"data/e2e-updates","lang":"zh-CN","db":"data/portald.db","dsn":"","cashier":"http://127.0.0.1:9101","clientmgr":"http://127.0.0.1:9103","cashier-secret":"$SECRET","server-id":"server-01","server-name":"","server-secret":"netbar-secret","report-interval":"30s","auth-mode":"compat","qr-base":""}
 JSON
 
 echo "==> 启动 IDC (:19000)"
@@ -88,15 +88,15 @@ $CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN_EARLY" -H 'Content-Type: applicati
   http://127.0.0.1:19000/api/licenses > /dev/null
 
 echo "==> 启动服务端业务模块（计费/客户机/补丁与营销）+ 游戏同步 (:19220)"
-for spec in "y-server-cashier|billingd" "y-server-clientmgr|clientmgrd" "y-server-plugin|plugind"; do
-  dir="${spec%%|*}"; cmd="${spec##*|}"
-  if [ ! -x "$ROOT/3zy-server/$dir/bin/$dir.exe" ]; then
-    (cd "$ROOT/3zy-server/$dir" && go build -o "bin/$dir.exe" "./cmd/$cmd") || echo "    $dir 构建失败"
+for spec in "y-server-cashier|cashierd|cashierd" "y-server-clientmgr|clientmgrd|y-server-clientmgr" "y-server-plugin|plugind|y-server-plugin"; do
+  dir="${spec%%|*}"; rest="${spec#*|}"; cmd="${rest%%|*}"; bin="${rest##*|}"
+  if [ ! -x "$ROOT/3zy-server/$dir/bin/$bin.exe" ]; then
+    (cd "$ROOT/3zy-server/$dir" && go build -o "bin/$bin.exe" "./cmd/$cmd") || echo "    $dir 构建失败"
   fi
 done
-for spec in "y-server-cashier|billingd" "y-server-clientmgr|clientmgrd" "y-server-plugin|plugind"; do
-  dir="${spec%%|*}"; cmd="${spec##*|}"
-  (cd "$ROOT/3zy-server/$dir" && ./bin/$dir.exe -config "data/e2e-$cmd.json" > "$LOG/$dir.log" 2>&1 &)
+for spec in "y-server-cashier|cashierd|cashierd" "y-server-clientmgr|clientmgrd|y-server-clientmgr" "y-server-plugin|plugind|y-server-plugin"; do
+  dir="${spec%%|*}"; rest="${spec#*|}"; cmd="${rest%%|*}"; bin="${rest##*|}"
+  (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe -config "data/e2e-$cmd.json" > "$LOG/$dir.log" 2>&1 &)
 done
 (cd "$ROOT/3zy-server/y-server-resource-layer3" && ./bin/y-server-resource-layer3.exe -config data/e2e-layer3d.json > "$LOG/y-server-resource-layer3.log" 2>&1 &)
 if [ ! -x "$ROOT/3zy-server/y-server-diskless/bin/y-server-diskless.exe" ]; then
@@ -106,12 +106,12 @@ fi
 (cd "$ROOT/3zy-server/y-server-diskless" && ./bin/y-server-diskless.exe -config data/e2e-disklessd.json > "$LOG/y-server-diskless.log" 2>&1 &)
 sleep 4
 
-echo "==> 启动 portald (:19001) + guardiand (:19100) + cashierd (:19300)"
+echo "==> 启动 portald (:19001) + guardiand (:19100) + cashierui (:19300)"
 (cd "$ROOT/3zy-server/portal" && ./bin/portal.exe -config data/e2e-portald.json > "$LOG/portal.log" 2>&1 &)
 sleep 4
 (cd "$ROOT/3zy-client/y-client-netbar-user/guardian" && ./bin/guardian.exe -config data/e2e-guardiand.json > "$LOG/guardian.log" 2>&1 &)
 mkdir -p "$ROOT/3zy-client/y-client-cashier/bin/data"
-(cd "$ROOT/3zy-client/y-client-cashier" && ./bin/y-client-cashier.exe -config data/e2e-cashierd.json > "$LOG/y-client-cashier.log" 2>&1 &)
+(cd "$ROOT/3zy-client/y-client-cashier" && ./bin/y-client-cashier.exe -config data/e2e-cashierui.json > "$LOG/y-client-cashier.log" 2>&1 &)
 if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" ]; then
   mkdir -p "$ROOT/3zy-client/y-client-netbar-user/patcher/data"
   (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && ./bin/patcher.exe -config data/e2e-patchd.json > "$LOG/patcher.log" 2>&1 &)
@@ -298,15 +298,15 @@ check "收银台页面可访问" "$([ "$PAGE_CODE" = "200" ] && echo 1 || echo 0
 
 echo
 echo "==> [6] 各端联通（会员计费 / 呼叫闭环 / 补丁上报）"
-# 会员钱包在 billingd：开卡 → 查询 → 充值（会话续费幂等）闭环。
+# 会员钱包在 cashierd：开卡 → 查询 → 充值（会话续费幂等）闭环。
 $CURL -X POST -H 'Content-Type: application/json' -d '{"account":"e2e-vip","name":"e2e会员","level":"vip"}' \
   http://127.0.0.1:9101/api/members > /dev/null
 MEM=$($CURL "http://127.0.0.1:9101/api/members?account=e2e-vip")
-check "会员钱包建卡可查（billingd）" "$(echo "$MEM" | json_get "1 if d.get('member',{}).get('level')=='vip' else 0")"
+check "会员钱包建卡可查（cashierd）" "$(echo "$MEM" | json_get "1 if d.get('member',{}).get('level')=='vip' else 0")"
 IDENT=$($CURL -X POST -H 'Content-Type: application/json' \
   -d '{"machine_id":"E01","account":"e2e-vip","real_name":"测试","id_number":"110101199001010011","verified":true}' \
   http://127.0.0.1:9101/api/identity)
-check "实名记录入 billingd" "$([[ "$IDENT" == *id_masked* ]] && echo 1 || echo 0)"
+check "实名记录入 cashierd" "$([[ "$IDENT" == *id_masked* ]] && echo 1 || echo 0)"
 
 # 呼叫要求有进行中的会话：先以 guest 登录 A01，全部检查结束后注销恢复原状。
 $CURL -X POST -H "X-NetBar-Token: $GTOKEN" -H 'Content-Type: application/json' \

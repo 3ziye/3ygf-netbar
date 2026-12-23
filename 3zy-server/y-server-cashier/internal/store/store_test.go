@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"netbar-billing/internal/pricing"
+	"netbar-cashier/internal/pricing"
 )
 
 func testStore(t *testing.T) *Store {

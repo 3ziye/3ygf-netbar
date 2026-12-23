@@ -10,7 +10,7 @@ import (
 )
 
 // cashierSchema holds P1 front-desk tables: orders, member ledger, deposits,
-// credit settlements and cashier shifts. They live in billingd so every cashier
+// credit settlements and cashier shifts. They live in cashierd so every cashier
 // terminal shares one source of truth; cashierd only keeps its operation log.
 const cashierSchema = `
 CREATE TABLE IF NOT EXISTS orders (

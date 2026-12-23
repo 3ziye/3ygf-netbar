@@ -1,4 +1,4 @@
-module netbar-cashier
+module y-client-cashier
 
 go 1.26.12
 

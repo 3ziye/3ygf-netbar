@@ -4,13 +4,13 @@
 
 | 部分 | 位置 | 职责 |
 |---|---|---|
-| `y-client-cashier` 服务 | `3zy-client/y-client-cashier/cmd/cashierd`（Go，`:19300`） | 收银端页面与代理接口；本机 SQLite 只存操作日志与呼叫处理状态 |
+| `y-client-cashier` 服务 | `3zy-client/y-client-cashier/cmd/cashierui`（Go，`:19300`） | 收银端页面与代理接口；本机 SQLite 只存操作日志与呼叫处理状态 |
 | Electron 收银台窗口 | `3zy-client/y-client-cashier/ui` | 只加载 `http://127.0.0.1:19300` 页面，不持有密钥 |
 
 ## 图标体系
 
 - 收银端主题为 **amber（琥珀棕）**：深琥珀 → 焦糖金 → 古铜，白色三叶。
-- 网页图标在 `cmd/cashierd/web/icons/`（favicon 全套）；页面主色 `#9a5a08`（焦糖金）与图标同源。
+- 网页图标在 `cmd/cashierui/web/icons/`（favicon 全套）；页面主色 `#9a5a08`（焦糖金）与图标同源。
 - Electron 窗口/任务栏图标在 `ui/icon.ico`（16–256 多尺寸 ICO）与 `ui/icon.png`（256 源图），由 `ui/main.js` 的 `BrowserWindow.icon` 挂载。
 - 重新生成（改动图形源或主题后）：
 

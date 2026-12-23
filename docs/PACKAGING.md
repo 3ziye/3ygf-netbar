@@ -53,12 +53,12 @@ dist/
 │   │   ├── patcher.exe  patchd.json          # 0.2.0
 │   │   └── NetBarUI.exe  NetBarUI.json       # 顾客客户端界面便携版（0.2.0）
 │   └── y-client-cashier/                  # 收银端
-│       ├── y-client-cashier.exe  cashierd.json   # 内嵌收银台网页，0.2.0
+│       ├── y-client-cashier.exe  cashierui.json  # 内嵌收银台网页，0.2.0
 │       └── NetBarCashier.exe  CashierUI.json     # 收银台界面便携版（0.2.0）
 ├── 3zy-server/                            # 门店侧（server 组件）
 │   ├── portal/                            # 门店服务端
 │   │   ├── portald.exe  portald.json         # 门户中心（同步/聚合/汇总/自动更新）
-│   │   ├── y-server-cashier.exe  billingd.json       # 计费收银服务端
+│   │   ├── cashierd.exe  cashierd.json             # 收银台服务端
 │   │   ├── y-server-clientmgr.exe  clientmgrd.json   # 客户机管理
 │   │   └── y-server-plugin.exe  plugin.json          # 补丁与营销
 │   ├── portal-ui/
@@ -96,11 +96,11 @@ dist/
 
     ```bash
     bash scripts/version.sh                       # 列出全部工程版本
-    bash scripts/version.sh set guardian 0.2.0    # 修改单个工程（idc portal billing clientmgr layer3 diskless guardian patcher cashier）
+    bash scripts/version.sh set guardian 0.2.0    # 修改单个工程（idc portal cashierd clientmgr layer3 diskless guardian patcher cashier）
     bash scripts/version.sh set all 0.2.0         # 修改全部工程
     ```
 
-    当前版本：全部工程统一 **0.2.0**（idc / portal / billing / clientmgr / layer3 / diskless / guardian / patcher / cashier）。package.sh 会校验界面 `package.json` 版本与 `VERSION` 一致（不一致时提示先跑 `version.sh`）。
+    当前版本：全部工程统一 **0.2.0**（idc / portal / cashierd / clientmgr / layer3 / diskless / guardian / patcher / cashier）。package.sh 会校验界面 `package.json` 版本与 `VERSION` 一致（不一致时提示先跑 `version.sh`）。
 - **配置**：所有接口地址、端口、密钥都在 JSON 配置里，不再用命令行参数。Go 程序读取顺序：`-config <文件>` → 程序同目录 `<程序>.json` → 当前目录 `<程序>.json`（都是覆盖默认值，未知键报错）。三个 Electron 界面读同目录的 `NetBarUI.json` / `CashierUI.json` / `portaldgui.json`：Windows 便携版取 `PORTABLE_EXECUTABLE_DIR`（便携 exe 所在目录），Linux AppImage 取 `APPIMAGE` 所在目录，macOS 打包版取 `<产品>.app/Contents/`，其余安装版取 exe 同目录，开发时取源码目录；`--config=<文件>` 可覆盖。键名见 `docs/RUNNING.md` 与各 `.json` 文件本身（键与端口一一对应）。
   - 唯一保留的命令行参数：`-config <路径>`（所有 Go 程序）和 `guardian -service install|start|stop|uninstall`（Windows 服务）。
 - **界面形态**：Windows 便携版是单个 exe（electron-builder `portable` 目标，`package.json` 的 `build.win.target` 同时含 `nsis` 与 `portable`，`build.portable.artifactName` 固定文件名），运行时自解压到临时目录；配置始终取 exe 同目录的 JSON。Linux 为 AppImage + deb（`build.linux.target`），macOS 为 dmg + zip（`build.mac.target`）；三个界面的 `build.linux` / `build.mac` 都已配置图标（512×512 PNG）、分类与 `artifactName`。
@@ -132,14 +132,14 @@ cd dist/3zy-client/y-client-cashier && ./y-client-cashier.exe &
 ./NetBarCashier.exe                                        # 收银台界面（便携版，配置 CashierUI.json）
 ```
 
-常用配置键（详见各 JSON 文件）：`idcd.json` 的 `addr`/`db`/`dsn`/`admin-user`/`admin-pass`/`server-secrets`；`portald.json` 的 `addr`/`idc`/`server-id`/`server-secret`/`cashier-secret`/`updates-dir`/`billing`/`clientmgr`；`layer3d.json` 的 `addr`/`idc`/`server-id`/`secret`/`peers`；`disklessd.json` 的 `addr`/`portal`/`strict-auth`；`guardiand.json` 的 `addr`/`portal`/`machine-id`/`games-root`/`apps-root`/`watch-*`；`patchd.json` 的 `peer-addr`/`portal`/`peers`/`poll`；`cashierd.json` 的 `addr`/`portal`/`secret`。
+常用配置键（详见各 JSON 文件）：`idcd.json` 的 `addr`/`db`/`dsn`/`admin-user`/`admin-pass`/`server-secrets`；`portald.json` 的 `addr`/`idc`/`server-id`/`server-secret`/`cashier-secret`/`updates-dir`/`cashier`/`clientmgr`；`layer3d.json` 的 `addr`/`idc`/`server-id`/`secret`/`peers`；`disklessd.json` 的 `addr`/`portal`/`strict-auth`；`guardiand.json` 的 `addr`/`portal`/`machine-id`/`games-root`/`apps-root`/`watch-*`；`patchd.json` 的 `peer-addr`/`portal`/`peers`/`poll`；`cashierui.json` 的 `addr`/`portal`/`secret`。
 
 ## 4. 更新包 zip（dist/packages/）与自动更新目标
 
 | 文件 | 目标端（`target`） | 内容（对应 dist 组件大目录整包） | 版本来源 |
 |---|---|---|---|
 | `netbar-idc-<v>.zip` | `idc` | `3zy-IDC(.exe)`、`idcd.json` | `3zy-IDC/VERSION` |
-| `netbar-client-<v>.zip` | `client` | `y-client-netbar-user/`（guardian、patcher、各自 json、界面便携产物、`NetBarUI.json`）+ `y-client-cashier/`（y-client-cashier、`cashierd.json`、界面便携产物、`CashierUI.json`） | `3zy-client/y-client-netbar-user/guardian/VERSION` |
+| `netbar-client-<v>.zip` | `client` | `y-client-netbar-user/`（guardian、patcher、各自 json、界面便携产物、`NetBarUI.json`）+ `y-client-cashier/`（y-client-cashier、`cashierui.json`、界面便携产物、`CashierUI.json`） | `3zy-client/y-client-netbar-user/guardian/VERSION` |
 | `netbar-server-<v>.zip` | `server` | `portal/`（portald、y-server-cashier、y-server-clientmgr、y-server-plugin、各自 json）+ `portal-ui/`（看板便携产物、`portaldgui.json`）+ `y-server-resource-layer3/` + `y-server-diskless/` | `3zy-server/portal/VERSION` |
 
 - zip 内路径与 dist 组件目录一致，整目录打包（含便携界面产物与配置；不再含 Electron 源码或 `node_modules`）；更新包随打包目标系统而定（Windows zip 内含 `.exe`，Linux 内含 AppImage 等）。

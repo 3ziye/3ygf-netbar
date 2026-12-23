@@ -22,7 +22,7 @@
 
 ### 打包与安装
 
-- [ ] 服务端 Go 程序原生安装器（NSIS/MSI）：单安装包内按端选择安装（dashboard 看板 / portal 聚合 / billingd 计费 / clientmgrd 客户机 / layer3d 游戏同步 / disklessd 无盘），独立机器可只装所需端
+- [ ] 服务端 Go 程序原生安装器（NSIS/MSI）：单安装包内按端选择安装（dashboard 看板 / portal 聚合 / cashierd 收银台服务端 / clientmgrd 客户机 / layer3d 游戏同步 / disklessd 无盘），独立机器可只装所需端
 - [ ] NSIS 组件选择页细化：分端安装包（client-ui / client-cashier / server-dashboard）支持勾选附属项（开机自启、防火墙规则、开始菜单）
 - [ ] `3zy-wxapp` 移动端扩展纳入 version.sh 版本发布流程的验证（当前已打包 zip，待补 CI 校验）
 - [ ] electron-updater 自动更新（分端安装包已就绪，补更新通道与签名校验）

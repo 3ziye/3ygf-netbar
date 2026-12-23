@@ -2,6 +2,6 @@
   "addr": ":19300",
   "portal": "http://127.0.0.1:19001",
   "secret": "netbar-cashier",
-  "db": "data/cashierd.db",
+  "db": "data/cashierui.db",
   "dsn": ""
 }

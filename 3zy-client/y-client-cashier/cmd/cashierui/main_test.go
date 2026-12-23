@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"netbar-cashier/internal/store"
+	"y-client-cashier/internal/store"
 )
 
 type recorded struct {

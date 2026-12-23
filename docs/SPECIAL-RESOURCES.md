@@ -63,7 +63,7 @@ IDC 后台左侧原「补丁管理」「网吧营销」「OEM配置」三个入�
 | 端 | 程序 | 版本文件 | 当前版本 | 展示位置 |
 |---|---|---|---|---|
 | IDC | `3zy-IDC` | `3zy-IDC/VERSION` | 0.1.0 | `GET /health` → `version`；IDC 后台「关于」 |
-| 门店服务端 | `portal` / `y-server-cashier` / `y-server-clientmgr` | `3zy-server/{portal,billing,clientmgr}/VERSION` | 0.1.0 | 各自 `/health` → `version`；看板「关于」 |
+| 门店服务端 | `portal` / `y-server-cashier` / `y-server-clientmgr` | `3zy-server/{portal,y-server-cashier,clientmgr}/VERSION` | 0.1.0 | 各自 `/health` → `version`；看板「关于」 |
 | 游戏同步 | `y-server-resource-layer3` | `3zy-server/y-server-resource-layer3/VERSION` | 0.1.0 | `GET /health` → `version` |
 | 无盘 | `y-server-diskless` | `3zy-server/y-server-diskless/VERSION` | 0.1.0 | `GET /health` → `version` |
 | 客户端守护 / 补丁 | `guardian` / `patcher` | `3zy-client/{guardian,patcher}/VERSION` | 0.1.0 / 0.1.0 | `GET /health` → `version`；客户端界面「关于」 |

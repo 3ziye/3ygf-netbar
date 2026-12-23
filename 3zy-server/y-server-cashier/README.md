@@ -24,7 +24,7 @@ Go + MySQL。上机用 `SELECT ... FOR UPDATE` 保证机位分配原子性；计
 
 ## 已实现
 
-`go.mod`（模块 `netbar-billing`）+ `cmd/billingd/main.go` + `internal/store/`。默认监听 `:9101`；配置 `billingd.json`（`addr`、SQLite 用 `db`、生产切 MySQL 用 `dsn`）；版本来自 `3zy-server/y-server-cashier/VERSION`（`GET /health` → `version`）。表：`billing_rules`、`sessions`、`transactions`、`billing_details`（按分钟计费明细）、`alerts`（余额/时长提醒；方言兼容建表，两库共用一份 DDL）。
+`go.mod`（模块 `netbar-cashier`）+ `cmd/cashierd/main.go` + `internal/store/`。默认监听 `:9101`；配置 `cashierd.json`（`addr`、SQLite 用 `db`、生产切 MySQL 用 `dsn`）；版本来自 `3zy-server/y-server-cashier/VERSION`（`GET /health` → `version`）。表：`billing_rules`、`sessions`、`transactions`、`billing_details`（按分钟计费明细）、`alerts`（余额/时长提醒；方言兼容建表，两库共用一份 DDL）。
 
 会员与实名记录：`POST /api/members`（开卡/更新）、`GET /api/members?account=`、`POST /api/members/{account}/recharge`（返回 `reference`，供 `/api/session/renew` 幂等续费）、`POST /api/members/{account}/consume`（余额不足返回 402）、`POST /api/identity`（归档核验结果，仅存脱敏号码）、`GET /api/identity/logs?machine_id=`。
 

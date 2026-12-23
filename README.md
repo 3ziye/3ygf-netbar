@@ -168,13 +168,13 @@ bash scripts/stop.sh
 | --- | --- | --- |
 | `3zy-IDC` | `idcd.json` | 监听地址、管理员账号、门店密钥、数据库与演示数据 |
 | `portal` | `portald.json` | 上游 IDC、计费/客户机/无盘/游戏同步地址、授权与上报间隔 |
-| `y-server-cashier` | `billingd.json` | 计费端口、SQLite/MySQL 连接串 |
+| `y-server-cashier` | `cashierd.json` | 计费端口、SQLite/MySQL 连接串 |
 | `y-server-clientmgr` | `clientmgrd.json` | 客户机管理端口与数据库 |
 | `y-server-resource-layer3` | `layer3d.json` | 游戏软件同步、分块大小、节点与 IDC 认证 |
 | `y-server-diskless` | `disklessd.json` | 无盘镜像目录、机位授权与严格鉴权 |
 | `y-server-plugin` | `plugin.json` | 补丁配置代理、广告位与营销汇总 |
 | `guardian` / `patcher` | `guardiand.json` / `patchd.json` | 顾客机守护、看门狗与补丁 P2P |
-| `y-client-cashier` | `cashierd.json` | 收银端端口、门户地址与代理密钥 |
+| `y-client-cashier` | `cashierui.json` | 收银端端口、门户地址与代理密钥 |
 | Electron 界面 | `portaldgui.json` / `NetBarUI.json` / `CashierUI.json` | 各界面连接的上游地址 |
 
 默认 SQLite、首次启动自动建库；把各配置中的 `dsn` 换成 MySQL 连接串即可切换数据库。版本源为各工程根目录 `VERSION`（当前统一 `0.2.0`），`bash scripts/version.sh` 查看/修改。

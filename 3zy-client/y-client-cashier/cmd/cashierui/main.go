@@ -1,4 +1,4 @@
-// cashierd is the front-desk console service: card issuance, top-ups, check-in/out,
+// cashierui is the front-desk console service: card issuance, top-ups, check-in/out,
 // machine switch, product sales and real-name verification. It only talks to
 // portald over HTTP/JSON; it never connects to a database other than its own
 // operation log and never keeps customer ID numbers on disk.
@@ -20,8 +20,8 @@ import (
 	"sync"
 	"time"
 
-	cashierver "netbar-cashier"
-	"netbar-cashier/internal/store"
+	cashierver "y-client-cashier"
+	"y-client-cashier/internal/store"
 	"netbar-common/config"
 	"netbar-common/httpclient"
 	"netbar-common/httpx"
@@ -94,10 +94,10 @@ type cashierConfig struct {
 }
 
 func main() {
-	cfg := cashierConfig{Addr: ":19300", Portal: "http://127.0.0.1:19001", DB: "data/cashierd.db"}
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 cashierd.json）")
+	cfg := cashierConfig{Addr: ":19300", Portal: "http://127.0.0.1:19001", DB: "data/cashierui.db"}
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 cashierui.json）")
 	flag.Parse()
-	if err := config.Load(*configPath, "cashierd.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "cashierui.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 	portalURL = strings.TrimRight(cfg.Portal, "/")
@@ -108,7 +108,7 @@ func main() {
 		log.Fatalf("打开收银端日志库失败: %v", err)
 	}
 	defer st.Close()
-	log.Printf("cashierd %s 已启动 %s，portal=%s，存储=%s", appVersion, cfg.Addr, portalURL, st.Mode())
+	log.Printf("cashierui %s 已启动 %s，portal=%s，存储=%s", appVersion, cfg.Addr, portalURL, st.Mode())
 	log.Fatal(http.ListenAndServe(cfg.Addr, newMux()))
 }
 
@@ -117,7 +117,7 @@ func newMux() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 200, map[string]any{
-			"ok": true, "module": "cashierd", "version": appVersion, "portal": portalURL, "store": st.Mode(),
+			"ok": true, "module": "cashierui", "version": appVersion, "portal": portalURL, "store": st.Mode(),
 		})
 	})
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {

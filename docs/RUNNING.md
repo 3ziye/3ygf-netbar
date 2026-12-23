@@ -32,7 +32,7 @@ for spec in "guardian|guardian" "patcher|patcher"; do
   (cd "3zy-client/y-client-netbar-user/$dir" && go build -o "bin/$dir.exe" "./cmd/$cmd")
 done
 # Electron 界面无需 Go 编译：顾客机界面在 3zy-client/y-client-netbar-user/ui（见第 5 节）
-(cd 3zy-client/y-client-cashier && go build -o bin/y-client-cashier.exe ./cmd/cashierd)
+(cd 3zy-client/y-client-cashier && go build -o bin/y-client-cashier.exe ./cmd/cashierui)
 ```
 
 发布目录由 `bash scripts/package.sh` 生成到 `dist/`（见 `docs/PACKAGING.md`）：`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/` 每个大目录都是可直接拷贝运行的绿色版，包含程序、同目录 JSON 配置与 Electron 便携版（`NetBarUI.exe`、`NetBarDashboard.exe`、`NetBarCashier.exe`）。服务端看板源自 `3zy-server/portal-ui`；`3zy-IDC.exe` 内嵌 `3zy-IDC/web/dist`，`y-client-cashier.exe` 内嵌收银台网页。版本号来源为各模块根目录 `VERSION` 与界面 `package.json`；Go 程序编译内嵌 `VERSION` 并由 `tools/winres` 写入 Windows 版本资源（右键 → 属性 → 详细信息）。
@@ -163,12 +163,12 @@ curl -X PATCH -H "Content-Type: application/json" \
 部署时可将发布包 `dist/server/`、`dist/layer3/`、`dist/diskless/` 拷贝到对应服务器，修改各自 `*.json`（端口、IDC 地址、server-id/secret 等），按以下顺序启动。使用源码目录的等价命令：
 
 ```bash
-cd 3zy-server/y-server-cashier          && ./bin/y-server-cashier.exe     # 9101，读 billingd.json (addr, db, dsn)
+cd 3zy-server/y-server-cashier          && ./bin/cashierd.exe             # 9101，读 cashierd.json (addr, db, dsn)
 cd ../y-server-clientmgr                && ./bin/y-server-clientmgr.exe   # 9103，读 clientmgrd.json
 cd ../y-server-plugin                   && ./bin/y-server-plugin.exe      # 9106，读 plugin.json (addr, portal, ad_slots)
 cd ../y-server-resource-layer3          && ./bin/y-server-resource-layer3.exe      # 19220，读 layer3d.json (idc, server-id, secret, peers, chunk, poll, data, db)
 cd ../y-server-diskless                 && ./bin/y-server-diskless.exe    # 9105，读 disklessd.json (portal, data, chunk, strict-auth)
-cd ../portal                            && ./bin/portal.exe      # 19001，读 portald.json (idc, server-id, server-secret, cashier-secret, updates-dir, billing, clientmgr, diskless, layer3, ...)
+cd ../portal                            && ./bin/portal.exe      # 19001，读 portald.json (idc, server-id, server-secret, cashier-secret, updates-dir, cashier, clientmgr, diskless, layer3, ...)
 cd ../portal-ui                         && npm start              # Electron 服务端看板：读 portaldgui.json
 ```
 
@@ -195,8 +195,8 @@ cd ../portal-ui                         && npm start              # Electron 服
 
 ```bash
 cd 3zy-client/y-client-cashier
-./bin/y-client-cashier.exe    # 读 cashierd.json (addr, portal, secret, db)
-# portald.json 的 cashier-secret 必须与 cashierd.json 的 secret 一致（默认均为 "netbar-cashier"）
+./bin/y-client-cashier.exe    # 读 cashierui.json (addr, portal, secret, db)
+# portald.json 的 cashier-secret 必须与 cashierui.json 的 secret 一致（默认均为 "netbar-cashier"）
 ```
 
 打开 `http://127.0.0.1:19300/` 进入收银台（身份核验 → 发卡 → 充值 → 上机/下机 → 换机 → 呼叫网管收件箱 → 单机计费查询 → 远程锁/解锁 → 状态）。它只调用 `portal` 代理，不直连业务数据库；本机 SQLite 仅保存收银操作日志，身份证号留在服务端（`y-server-cashier` 存储前脱敏）。
@@ -255,7 +255,7 @@ curl -s -H "X-Admin-Token: $TOKEN" http://127.0.0.1:19000/api/ops/alerts   # 告
 
 # 2. 用迁移工具迁移 SQLite 数据
 cd common/go
-go run ./cmd/dbmigrate -from ../y-server-cashier/data/billingd.db \
+go run ./cmd/dbmigrate -from ../y-server-cashier/data/cashierd.db \
   -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true"
 # 可选：-tables 限制表、-truncate 先清空目标表、-dry-run 只统计不写入
 

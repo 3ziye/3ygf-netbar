@@ -11,7 +11,7 @@
   - 否则在 `sqlitePath` 打开 SQLite（modernc.org/sqlite 纯 Go 驱动，无 CGO；WAL + busy_timeout + 单连接写入）。
 - `db.Upsert(d, driver, table, keyCol, keyVal, cols, vals)`：跨方言 upsert（SQLite `ON CONFLICT DO UPDATE` / MySQL `ON DUPLICATE KEY UPDATE`）。
 - `db.EnsureColumns(d, driver, table, cols)`：**列迁移**。升级时给旧库补字段（SQLite 用 `PRAGMA table_info`、MySQL 用 `SHOW COLUMNS` 检测，再 `ALTER TABLE ADD COLUMN`），旧库无需重建。
-- `cmd/dbmigrate/`：**SQLite→MySQL 迁移工具**（生产切换用）。`go run ./cmd/dbmigrate -from data/billingd.db -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true"`；按源表与目标表同名列的交集逐行插入。`-tables` 限定表，`-truncate` 先清空目标表，`-dry-run` 只统计不写入。目标库需先用对应程序以 `-dsn` 启动一次建好表。
+- `cmd/dbmigrate/`：**SQLite→MySQL 迁移工具**（生产切换用）。`go run ./cmd/dbmigrate -from data/cashierd.db -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true"`；按源表与目标表同名列的交集逐行插入。`-tables` 限定表，`-truncate` 先清空目标表，`-dry-run` 只统计不写入。目标库需先用对应程序以 `-dsn` 启动一次建好表。
 - **SQL 方言约定**：所有模块建表使用 MySQL 兼容语法——`VARCHAR(n)`/`DOUBLE`/`BIGINT` 类型、主键为 Go 生成的字符串 ID（不自增）、时间存 RFC3339 字符串。同一份 `CREATE TABLE` 可直接在 SQLite 与 MySQL 上执行；后续切 MySQL 只需改 `-dsn` 参数。
 
 ## 引用

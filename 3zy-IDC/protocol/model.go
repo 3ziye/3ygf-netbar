@@ -543,7 +543,7 @@ type ReportSummary struct {
 
 // ComponentHealth is the health of one component on a store server.
 type ComponentHealth struct {
-	Name      string `json:"name"`   // billingd/clientmgrd/layer3d/...
+	Name      string `json:"name"`   // cashierd/clientmgrd/layer3d/...
 	Status    string `json:"status"` // up / degraded / down
 	LatencyMs int    `json:"latency_ms,omitempty"`
 	Detail    string `json:"detail,omitempty"`

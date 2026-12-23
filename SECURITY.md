@@ -51,7 +51,7 @@
 
 ## 部署安全提示
 
-- **务必修改默认管理员口令**：`idcd.json` 的 `admin-user` / `admin-pass` 默认 `admin / admin123`（启动日志会给出警告），`portald.json` 的 `server-secret`、`cashierd.json` 的 `secret` 等也应在生产环境替换为强随机值。
+- **务必修改默认管理员口令**：`idcd.json` 的 `admin-user` / `admin-pass` 默认 `admin / admin123`（启动日志会给出警告），`portald.json` 的 `server-secret`、`cashierui.json` 的 `secret` 等也应在生产环境替换为强随机值。
 - 对外暴露 `portal` / `3zy-IDC` 时启用 HTTPS，并按需使用 `auth-mode=strict`；`3zy-IDC` 的 `server-secrets` 分发到各服务端时使用独立密钥。
 - 开发用代码签名证书位于 `certs/`（已被 `.gitignore` 忽略），切勿提交或复用；生产环境请使用正式的 Windows 代码签名证书与 macOS 签名/公证。
 - 更新包仅从可信 IDC 下载，不要在生产环境关闭授权校验或使用来历不明的 zip。

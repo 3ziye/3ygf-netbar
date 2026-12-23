@@ -312,7 +312,7 @@ func (a *Agent) Login(req protocol.LoginRequest) (protocol.Session, error) {
 		MachineID:        machineID,
 		Account:          req.Account,
 		Status:           StatusActive,
-		Balance:          28.5, // scaffold demo value; production gets this from billingd.
+		Balance:          28.5, // scaffold demo value; production gets this from cashierd.
 		RemainingSeconds: 7200,
 		LastSeen:         time.Now().Format(time.RFC3339),
 	}
@@ -848,7 +848,7 @@ func (a *Agent) ReportCommandResult(id, result string, success bool) error {
 	return nil
 }
 
-// RefreshBilling refreshes the machine's live balance and remaining time via portald's billing proxy (billingd).
+// RefreshBilling refreshes the machine's live balance and remaining time via portald's cashier proxy (cashierd).
 // If billing is unavailable or there's no active session, it keeps the local values (safety first, never blocks locking).
 func (a *Agent) RefreshBilling() {
 	a.mu.RLock()

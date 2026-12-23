@@ -1,4 +1,4 @@
-module netbar-billing
+module netbar-cashier
 
 go 1.26.12
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Standalone e2e for billingd. URL override: BILLINGD_URL
+# Standalone e2e for cashierd. URL override: CASHIERD_URL
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="y-server-cashier/e2e"
-URL="$BILLINGD_URL"
+URL="$CASHIERD_URL"
 
 rc=0
 nb_require_service "$URL" "y-server-cashier" || rc=$?

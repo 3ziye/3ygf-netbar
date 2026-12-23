@@ -1,5 +1,5 @@
 {
   "addr": ":9101",
-  "db": "data/billingd.db",
+  "db": "data/cashierd.db",
   "dsn": ""
 }

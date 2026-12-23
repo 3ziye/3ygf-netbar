@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"netbar-billing/internal/store"
+	"netbar-cashier/internal/store"
 )
 
 func httpCall(t *testing.T, h http.Handler, method, path, body string) (int, map[string]any) {

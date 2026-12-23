@@ -6,7 +6,7 @@
   "lang": "zh-CN",
   "db": "data/portald.db",
   "dsn": "",
-  "billing": "http://127.0.0.1:9101",
+  "cashier": "http://127.0.0.1:9101",
   "clientmgr": "http://127.0.0.1:9103",
   "diskless": "http://127.0.0.1:9105",
   "layer3": "http://127.0.0.1:19220",

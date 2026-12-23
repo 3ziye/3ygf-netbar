@@ -195,7 +195,7 @@
           <button data-tab="query">会员查询 / 流水</button>
         </div>
         <div class="tab-panel active" id="tab-verify">
-          <p class="hint">读取身份证后核对人证信息，核验通过发放一次性开卡凭证（10 分钟有效、单次使用）。身份证号仅经 portald 上报 billingd（只存脱敏号），不落本机磁盘。</p>
+          <p class="hint">读取身份证后核对人证信息，核验通过发放一次性开卡凭证（10 分钟有效、单次使用）。身份证号仅经 portald 上报 cashierd（只存脱敏号），不落本机磁盘。</p>
           <div class="row"><div><label>机位</label><input id="v-machine" value="A01"></div><div><label>会员账号</label><input id="v-account" placeholder="如 u001"></div></div>
           <div class="row"><div><label>姓名</label><input id="v-name"></div><div><label>身份证号</label><input id="v-id"></div></div>
           <button class="submit" id="btn-verify">核验并上报</button>
@@ -208,7 +208,7 @@
           <button class="submit" id="btn-card">开卡</button>
         </div>
         <div class="tab-panel" id="tab-recharge">
-          <p class="hint">充值成功后，进行中的会话会自动续费；会员余额与流水保存在服务端 billingd。</p>
+          <p class="hint">充值成功后，进行中的会话会自动续费；会员余额与流水保存在服务端 cashierd。</p>
           <div class="row"><div><label>会员账号</label><input id="r-account"></div><div><label>充值金额</label><input id="r-amount" type="number" value="50" min="0.01" step="0.01"></div></div>
           <div class="row"><div><label>赠送金额（可选）</label><input id="r-bonus" type="number" value="0" min="0" step="0.01"></div><div><label>支付方式</label><select id="r-method"><option value="cash">现金</option><option value="wechat">微信</option><option value="alipay">支付宝</option><option value="bank">银行卡</option></select></div></div>
           <label>备注</label><input id="r-memo" value="前台充值">

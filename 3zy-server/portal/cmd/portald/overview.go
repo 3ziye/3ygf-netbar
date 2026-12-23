@@ -89,12 +89,12 @@ func collectOverview(cfg portalConfig) overviewReport {
 	var wg sync.WaitGroup
 	wg.Add(4)
 
-	// 1. 收银汇总（y-server-cashier / billingd）
+	// 1. 收银汇总（y-server-cashier / cashierd）
 	go func() {
 		defer wg.Done()
 		b := overviewBlock{Module: "y-server-cashier", Label: "收银汇总", Metrics: map[string]any{}}
-		daily, err := overviewGet(client, cfg.Billing, "/api/reports/daily")
-		sessions, serr := overviewGet(client, cfg.Billing, "/api/sessions")
+		daily, err := overviewGet(client, cfg.Cashier, "/api/reports/daily")
+		sessions, serr := overviewGet(client, cfg.Cashier, "/api/sessions")
 		switch {
 		case err != nil:
 			b.Error = err.Error()

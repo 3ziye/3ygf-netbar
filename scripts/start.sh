@@ -3,7 +3,7 @@
 #
 #   3zy-IDC :19000（五大一级模块：资源中心/客户机/收银/无盘/营销）
 #     └─ 门户中心 3zy-server/portal portal :19001（汇总四块核心业务，展示层 portal-ui）
-#          ├─ 收银服务端 3zy-server/y-server-cashier y-server-cashier :9101
+#          ├─ 收银台服务端 3zy-server/y-server-cashier cashierd :9101
 #          ├─ 客户机管理 3zy-server/y-server-clientmgr y-server-clientmgr :9103
 #          ├─ 补丁与营销 3zy-server/y-server-plugin y-server-plugin :9106（不参与 portal 四块汇总）
 #          ├─ 游戏更新 3zy-server/y-server-resource-layer3 y-server-resource-layer3 :19220（独立机器部署）
@@ -42,9 +42,9 @@ stop_all() {
   tasklist //NH //FO CSV 2>/dev/null | while IFS=, read -r name pid _rest; do
     name="${name//\"/}"
     case "$name" in
-      3zy-IDC.exe|portal.exe|guardian.exe|y-server-cashier.exe|y-server-clientmgr.exe|y-server-plugin.exe|\
+      3zy-IDC.exe|portal.exe|guardian.exe|cashierd.exe|y-server-cashier.exe|y-server-clientmgr.exe|y-server-plugin.exe|\
       y-server-resource-layer3.exe|y-server-diskless.exe|y-client-cashier.exe|patcher.exe|pnode.exe|electron.exe|\
-      idcd.exe|portald.exe|billingd.exe|clientmgrd.exe|layer3d.exe|disklessd.exe|plugind.exe|guardiand.exe|patchd.exe|cashierd.exe)
+      idcd.exe|portald.exe|cashierd.exe|clientmgrd.exe|layer3d.exe|disklessd.exe|plugind.exe|guardiand.exe|patchd.exe|cashierui.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -64,15 +64,15 @@ fi
 sleep 3
 
 echo "==> 启动服务端业务模块"
-for spec in "y-server-cashier|billingd" "y-server-clientmgr|clientmgrd"; do
-  dir="${spec%%|*}"; cmd="${spec##*|}"
-  if [ ! -x "$ROOT/3zy-server/$dir/bin/$dir.exe" ]; then
+for spec in "y-server-cashier|cashierd|cashierd" "y-server-clientmgr|clientmgrd|y-server-clientmgr"; do
+  dir="${spec%%|*}"; rest="${spec#*|}"; cmd="${rest%%|*}"; bin="${rest##*|}"
+  if [ ! -x "$ROOT/3zy-server/$dir/bin/$bin.exe" ]; then
     echo "==> 构建 $dir"
-    (cd "$ROOT/3zy-server/$dir" && go build -o "bin/$dir.exe" "./cmd/$cmd") \
+    (cd "$ROOT/3zy-server/$dir" && go build -o "bin/$bin.exe" "./cmd/$cmd") \
       || echo "    $dir 构建失败，跳过"
   fi
-  if [ -x "$ROOT/3zy-server/$dir/bin/$dir.exe" ]; then
-    (cd "$ROOT/3zy-server/$dir" && ./bin/$dir.exe > "$LOG/$dir.log" 2>&1 &)
+  if [ -x "$ROOT/3zy-server/$dir/bin/$bin.exe" ]; then
+    (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe > "$LOG/$dir.log" 2>&1 &)
   fi
 done
 sleep 4
@@ -123,7 +123,7 @@ sleep 5
 CASHIER_DIR="y-client-cashier"
 if [ ! -x "$ROOT/3zy-client/$CASHIER_DIR/bin/$CASHIER_DIR.exe" ]; then
   echo "==> 构建 $CASHIER_DIR"
-  (cd "$ROOT/3zy-client/$CASHIER_DIR" && go build -o "bin/$CASHIER_DIR.exe" ./cmd/cashierd) \
+  (cd "$ROOT/3zy-client/$CASHIER_DIR" && go build -o "bin/$CASHIER_DIR.exe" ./cmd/cashierui) \
     || echo "    $CASHIER_DIR 构建失败，跳过"
 fi
 if [ -x "$ROOT/3zy-client/$CASHIER_DIR/bin/$CASHIER_DIR.exe" ]; then

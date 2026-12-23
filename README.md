@@ -1,40 +1,40 @@
 # 三叶芽
 
 [![CI](https://github.com/3ziye/3ygf-netbar/actions/workflows/ci.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/ci.yml)
+[![Release](https://github.com/3ziye/3ygf-netbar/actions/workflows/release.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/release.yml)
+[![Deploy](https://github.com/3ziye/3ygf-netbar/actions/workflows/deploy.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/deploy.yml)
+[![Security](https://github.com/3ziye/3ygf-netbar/actions/workflows/security.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/security.yml)
 ![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?logo=nodedotjs&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-默认存储-003B57?logo=sqlite&logoColor=white)
+![MySQL](https://img.shields.io/badge/MySQL-可选切换-4479A1?logo=mysql&logoColor=white)
 ![Platform](https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-amd64%20%7C%20arm64-4c6ef5)
 ![Version](https://img.shields.io/badge/version-0.2.0-orange)
+![GitHub Release](https://img.shields.io/github/v/release/3ziye/3ygf-netbar?label=latest%20release)
 ![License](https://img.shields.io/badge/license-MIT-green)
+
+![Stars](https://img.shields.io/github/stars/3ziye/3ygf-netbar?logo=github&label=Stars)
+![Forks](https://img.shields.io/github/forks/3ziye/3ygf-netbar?logo=github&label=Forks)
+![Contributors](https://img.shields.io/github/contributors/3ziye/3ygf-netbar?logo=github&label=Contributors)
+![Issues](https://img.shields.io/github/issues/3ziye/3ygf-netbar?logo=github&label=Issues)
+![Commit Activity](https://img.shields.io/github/commit-activity/m/3ziye/3ygf-netbar?logo=github&label=Commits)
+![Last Commit](https://img.shields.io/github/last-commit/3ziye/3ygf-netbar?logo=github&label=Last%20Commit)
+[![Discussions](https://img.shields.io/badge/Discussions-欢迎交流-4EA6EA?logo=github)](https://github.com/3ziye/3ygf-netbar/discussions)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](https://github.com/3ziye/3ygf-netbar/pulls)
 
 <p align="center">
   <img src="docs/images/banner.png" alt="三叶芽 · 三叶工坊软件套件" width="420" />
 </p>
 
-> 当前版本 **v0.2.0**：目录与模块按职责统一命名，门户中心汇总四块核心业务数据。变更原因与明细见 [CHANGELOG](CHANGELOG)。
-
-## 目录
-
-- [简介](#简介)
-- [安装](#安装)
-- [快速开始](#快速开始)
-- [如何配置](#如何配置)
-- [如何贡献](#如何贡献)
-- [安全性](#安全性)
-- [文档](#文档)
-- [部署](#部署)
-- [交流](#交流)
-- [贡献者](#贡献者)
-- [许可](#许可)
 
 ---
 
 ## 简介
 
 **三叶芽**（三叶工坊软件套件）是面向网咖、网吧与电竞场馆的一体化软件套件，采用**三层更新架构**，覆盖 **IDC 中心机房、门店服务端、游戏软件同步、无盘服务、顾客机与收银台**全链路。
-
-后端以 Go 多模块单仓库组织（`go.work`，14 个模块），界面采用 Electron（IDC 管理后台为内嵌 Vite/React 应用）。默认 SQLite，可切换 MySQL；无 Redis/MongoDB。
 
 ### 架构总览
 

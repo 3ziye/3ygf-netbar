@@ -51,6 +51,22 @@
   用于 `/api/overview` 汇总。
 - 最终打包目标改为 `portal-ui`；`start.sh` / `stop.sh` / `package.sh` / `version.sh` / CI 工作流同步纳入 `plugind` 与 `portal-ui`。
 - Go 模块总数由 13 个增加到 14 个；`go.work`、`Makefile`、全部 `go.mod` 的相对 `replace` 路径同步更新。
+- 各端输出程序名统一改为工程目录名，便于在任务管理器、日志与发布目录中查找识别；JSON 配置文件名与 Go `cmd/` 目录名保持不变。
+
+| 工程目录 | 原输出程序名 | 现输出程序名 |
+| --- | --- | --- |
+| `3zy-IDC/` | `idcd.exe` | `3zy-IDC.exe` |
+| `3zy-server/portal/` | `portald.exe` | `portal.exe` |
+| `3zy-server/y-server-cashier/` | `billingd.exe` | `y-server-cashier.exe` |
+| `3zy-server/y-server-clientmgr/` | `clientmgrd.exe` | `y-server-clientmgr.exe` |
+| `3zy-server/y-server-plugin/` | `plugind.exe` | `y-server-plugin.exe` |
+| `3zy-server/y-server-resource-layer3/` | `layer3d.exe` | `y-server-resource-layer3.exe` |
+| `3zy-server/y-server-diskless/` | `disklessd.exe` | `y-server-diskless.exe` |
+| `3zy-client/y-client-netbar-user/guardian/` | `guardiand.exe` | `guardian.exe` |
+| `3zy-client/y-client-netbar-user/patcher/` | `patchd.exe` | `patcher.exe` |
+| `3zy-client/y-client-cashier/` | `cashierd.exe` | `y-client-cashier.exe` |
+
+- `guardian` 的 Windows 服务安装改用 `os.Executable()`，看门狗目标改为同目录 `patcher.exe`；`start.sh` / `stop.sh` / `e2e.sh` 同时清理旧命名残留进程，避免端口被占用。
 
 ### 文档与测试
 

@@ -21,8 +21,8 @@
 | ![IDC 总览](docs/images/idc-overview.png) | ![IDC 网吧服务端](docs/images/idc-servers.png) |
 | **收银台** | **服务端看板 · 客户机列表** |
 | ![收银台](docs/images/cashier.png) | ![客户机列表](docs/images/server-clients.png) |
-| **IDC · 游戏与菜单** | **portald 连接状态页** |
-| ![IDC 游戏与菜单](docs/images/idc-games.png) | ![portald 连接状态](docs/images/portal-status.png) |
+| **IDC · 游戏与菜单** | **portal 连接状态页** |
+| ![IDC 游戏与菜单](docs/images/idc-games.png) | ![portal 连接状态](docs/images/portal-status.png) |
 
 （截图取自本机 SQLite 模式运行的实际界面；图中版本号 1.1.0 为改为 0.1.0 统一版本前的旧截图。）
 
@@ -30,42 +30,42 @@
 
 按部署位置分为四个部分：
 
-- **IDC 上游服务**（`3zy-IDC`，唯一主程序 `idcd`）：Go 后端 + 内嵌的 Vite/React 管理后台（`3zy-IDC/web/dist`，编译进二进制），五大一级模块为**资源中心、客户机、收银、无盘、营销**，并保留授权、运营报表、远程运维与系统工具。
-- **门店服务端**（`3zy-server`）：`portald` 门户中心作为枢纽，汇总 `y-server-cashier`（`billingd` 计费/会员钱包/实名记录）、`y-server-clientmgr`（`clientmgrd` 客户机心跳与远程指令）、`y-server-diskless`（`disklessd` 无盘）、`y-server-resource-layer3`（`layer3d` 游戏更新）四块核心业务数据；`y-server-plugin`（`plugind` 补丁与营销）独立服务，不纳入 portal 四块汇总。Electron 看板独立为 `3zy-server/portal-ui`。
-- **前台与终端**：`3zy-client/y-client-netbar-user`（顾客机：Electron 游戏菜单 `ui` + 守护服务 `guardiand` + 补丁通道 `patchd`）、`3zy-client/y-client-cashier`（收银端 `cashierd` + Electron 界面 `ui`）。
+- **IDC 上游服务**（`3zy-IDC`，唯一主程序 `3zy-IDC`）：Go 后端 + 内嵌的 Vite/React 管理后台（`3zy-IDC/web/dist`，编译进二进制），五大一级模块为**资源中心、客户机、收银、无盘、营销**，并保留授权、运营报表、远程运维与系统工具。
+- **门店服务端**（`3zy-server`）：`portal` 门户中心作为枢纽，汇总 `y-server-cashier`（计费/会员钱包/实名记录）、`y-server-clientmgr`（客户机心跳与远程指令）、`y-server-diskless`（无盘）、`y-server-resource-layer3`（游戏更新）四块核心业务数据；`y-server-plugin`（补丁与营销）独立服务，不纳入 portal 四块汇总。Electron 看板独立为 `3zy-server/portal-ui`。
+- **前台与终端**：`3zy-client/y-client-netbar-user`（顾客机：Electron 游戏菜单 `ui` + 守护服务 `guardian` + 补丁通道 `patcher`）、`3zy-client/y-client-cashier`（收银端 `y-client-cashier` + Electron 界面 `ui`）。
 
 另有微信小程序 `3zy-wxapp`（扫码登录确认）与开发工具 `tools/`（`idcspider` 爬虫、`icongen` 图标生成、`winres` Windows 版本资源生成）。
 
 ```text
-IDC(idcd)（资源中心/客户机/收银/无盘/营销）
+IDC(3zy-IDC)（资源中心/客户机/收银/无盘/营销）
      ▲
-     └── portald 门户中心（汇总四块核心业务 /api/overview）──► portal-ui 服务端看板
-          ├── y-server-cashier          billingd 计费收银服务端
-          ├── y-server-clientmgr        clientmgrd 客户机管理
-          ├── y-server-diskless         disklessd 无盘系统
-          ├── y-server-resource-layer3  layer3d 游戏更新分发
-          ├── y-server-plugin           plugind 补丁与营销（独立，不参与四块汇总）
-          ├── y-client-cashier          cashierd ◄── NetBarCashier 收银端客户端
-          └── y-client-netbar-user      guardiand / patchd / NetBarUI 顾客机
+     └── portal 门户中心（汇总四块核心业务 /api/overview）──► portal-ui 服务端看板
+          ├── y-server-cashier          计费收银服务端
+          ├── y-server-clientmgr        客户机管理
+          ├── y-server-diskless         无盘系统
+          ├── y-server-resource-layer3  游戏更新分发
+          ├── y-server-plugin           补丁与营销（独立，不参与四块汇总）
+          ├── y-client-cashier          ◄── NetBarCashier 收银端客户端
+          └── y-client-netbar-user      guardian / patcher / NetBarUI 顾客机
 ```
 
 ## 目录与模块
 
 | 部分 | 目录 | 说明 |
 | --- | --- | --- |
-| IDC | `3zy-IDC` | 唯一 IDC 主程序 `idcd`（内嵌 `3zy-IDC/web` 管理后台） |
-| 服务端 | `3zy-server/portal` | `portald`：门户中心、认证、扫码登录、自动更新、上报与 `/api/overview` 四块汇总 |
+| IDC | `3zy-IDC` | 唯一 IDC 主程序 `3zy-IDC`（内嵌 `3zy-IDC/web` 管理后台） |
+| 服务端 | `3zy-server/portal` | `portal`：门户中心、认证、扫码登录、自动更新、上报与 `/api/overview` 四块汇总 |
 | 服务端界面 | `3zy-server/portal-ui` | 服务端 Electron 看板（主题切换、连接拓扑、四块业务汇总；最终打包对象） |
-| 服务端 | `3zy-server/y-server-cashier` | `billingd`：上机/下机、按时计费、会员钱包、实名记录、收银 P0/P1 |
-| 服务端 | `3zy-server/y-server-clientmgr` | `clientmgrd`：客户机列表、心跳、远程指令 |
-| 服务端 | `3zy-server/y-server-plugin` | `plugind`：补丁配置代理与网吧客户端广告位/营销汇总 |
+| 服务端 | `3zy-server/y-server-cashier` | `y-server-cashier`：上机/下机、按时计费、会员钱包、实名记录、收银 P0/P1 |
+| 服务端 | `3zy-server/y-server-clientmgr` | `y-server-clientmgr`：客户机列表、心跳、远程指令 |
+| 服务端 | `3zy-server/y-server-plugin` | `y-server-plugin`：补丁配置代理与网吧客户端广告位/营销汇总 |
 | 服务端 | `3zy-server/common` | 公共库（SQLite/MySQL 打开逻辑等） |
-| 游戏更新 | `3zy-server/y-server-resource-layer3` | `layer3d`：三层更新下载、分块续传、节点 P2P |
-| 无盘 | `3zy-server/y-server-diskless` | `disklessd`：只读基础镜像共享、差分回写、还原、机位授权 |
+| 游戏更新 | `3zy-server/y-server-resource-layer3` | `y-server-resource-layer3`：三层更新下载、分块续传、节点 P2P |
+| 无盘 | `3zy-server/y-server-diskless` | `y-server-diskless`：只读基础镜像共享、差分回写、还原、机位授权 |
 | 顾客机 | `3zy-client/y-client-netbar-user/ui` | Electron 游戏菜单（锁屏、游戏列表、皮肤、多语言、扫码登录） |
-| 顾客机 | `3zy-client/y-client-netbar-user/guardian` | `guardiand`：本地 API、心跳、防逃单、远程指令、上报 |
-| 顾客机 | `3zy-client/y-client-netbar-user/patcher` | `patchd`：定时下载补丁、zip 校验解压、P2P 共享 |
-| 收银台 | `3zy-client/y-client-cashier` | `cashierd`（内嵌收银台网页）与 `3zy-client/y-client-cashier/ui` Electron 界面 |
+| 顾客机 | `3zy-client/y-client-netbar-user/guardian` | `guardian`：本地 API、心跳、防逃单、远程指令、上报 |
+| 顾客机 | `3zy-client/y-client-netbar-user/patcher` | `patcher`：定时下载补丁、zip 校验解压、P2P 共享 |
+| 收银台 | `3zy-client/y-client-cashier` | `y-client-cashier`（内嵌收银台网页）与 `3zy-client/y-client-cashier/ui` Electron 界面 |
 | 小程序 | `3zy-wxapp` | 微信小程序（扫码登录手机确认端） |
 | 工具 | `tools/` | `idcspider` 爬虫、`icongen` 图标、`winres` 版本资源 |
 
@@ -105,7 +105,7 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 每个大目录（`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/`）是可直接运行的绿色版目录：程序 + 同目录 JSON 配置 + Electron 界面便携产物（Windows `NetBarUI.exe` 等 / Linux `NetBarUI.AppImage` 等 / macOS `NetBarUI.zip` 等）。另有：
 
 - `dist/installers/<端>/`：Windows NSIS `netbar-<端>-setup-<版本>.exe`（自动代码签名）、Linux `netbar-<端>-<版本>-<arch>.deb`、macOS `.dmg` 与 `.zip`；
-- `dist/packages/netbar-{idc,server,layer3,diskless,client,cashier}-<版本>.zip`：按端整包的更新包，可直接上传 IDC 特殊资源 → 更新包，经 `portald` 自动下发到各端。
+- `dist/packages/netbar-{idc,server,layer3,diskless,client,cashier}-<版本>.zip`：按端整包的更新包，可直接上传 IDC 特殊资源 → 更新包，经 `portal` 自动下发到各端。
 
 `dist/` 不入库。完整参数（`TARGET_OS` / `GOARCH` / `DIST_DIR` / `SKIP_WEB` / `SKIP_INSTALLERS` / `NETBAR_CERT_FILE`）、产物结构与签名说明见 [docs/PACKAGING.md](docs/PACKAGING.md)。
 
@@ -124,7 +124,7 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 
 ## 上报体系
 
-客户机 `guardiand` 启动时及每 30 秒向 `portald` 上报运行机器与客户端版本（`POST /api/agent/machine`）→ `portald` 附上来源 IP 转发到 `clientmgrd` 心跳（`POST /api/machines/heartbeat`）→ `portald` 每 `report-interval`（默认 30 秒）向 IDC 上报客户机列表（`POST /api/server/machines`）。服务端看板与 IDC「网吧服务端 → 查看客户机」显示机器名 / IP / 客户端版本 / 状态 / 最后心跳。详见 [docs/REPORTING.md](docs/REPORTING.md)。
+客户机 `guardian` 启动时及每 30 秒向 `portal` 上报运行机器与客户端版本（`POST /api/agent/machine`）→ `portal` 附上来源 IP 转发到 `y-server-clientmgr` 心跳（`POST /api/machines/heartbeat`）→ `portal` 每 `report-interval`（默认 30 秒）向 IDC 上报客户机列表（`POST /api/server/machines`）。服务端看板与 IDC「网吧服务端 → 查看客户机」显示机器名 / IP / 客户端版本 / 状态 / 最后心跳。详见 [docs/REPORTING.md](docs/REPORTING.md)。
 
 ## 游戏资源与爬虫
 
@@ -141,7 +141,7 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 | [docs/REPORTING.md](docs/REPORTING.md) | 客户端版本与机器上报体系 |
 | [docs/PORTAL-AUTH.md](docs/PORTAL-AUTH.md) | 登录认证与 portal↔IDC 签名通道设计 |
 | [docs/QR-LOGIN.md](docs/QR-LOGIN.md) | 扫码登录流程与各端入口 |
-| [docs/PATCH-SERVICE.md](docs/PATCH-SERVICE.md) | 客户端补丁服务 `patchd` 设计 |
+| [docs/PATCH-SERVICE.md](docs/PATCH-SERVICE.md) | 客户端补丁服务 `patcher` 设计 |
 | [docs/SPECIAL-RESOURCES.md](docs/SPECIAL-RESOURCES.md) | 特殊资源、更新包上传与端口自动更新 |
 | [docs/GAME-RESOURCE-FORMAT.md](docs/GAME-RESOURCE-FORMAT.md) | 游戏资源数据格式 |
 | [docs/CASHIER-CONSOLE.md](docs/CASHIER-CONSOLE.md) | 收银台控制台 |
@@ -156,7 +156,7 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 
 - 服务端与客户端逻辑：**Go**（默认 SQLite 兜底，可切换 MySQL；无 Redis/MongoDB）。
 - 界面：**Electron**（仅负责展示，不承载安全逻辑；主进程代理到本机守护服务的 HTTP 请求，令牌不进渲染进程）。
-- 通信：端到端 HTTP/JSON；`portald` 的 `/status` 页面实时展示连接拓扑与连接计数。
+- 通信：端到端 HTTP/JSON；`portal` 的 `/status` 页面实时展示连接拓扑与连接计数。
 - 资源编码：`<前缀>-<8 位可读字符>`（`GAME / APP / MOV / WEB / SKIN / I18N / OEM / THEME / LAYOUT / PATCH / CFG`），跨模块透传。
 - 无盘：PXE/iSCSI 与差分回写保留给独立驱动层（C++ / WDK）。
 
@@ -172,8 +172,8 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 
 ## 风险与约束
 
-- 关闭界面不能绕过计费：锁屏逻辑必须放在常驻 Go 服务 `guardiand` 中。
-- 顾客机只连接 `portald`；后端程序变更对客户端保持透明。
+- 关闭界面不能绕过计费：锁屏逻辑必须放在常驻 Go 服务 `guardian` 中。
+- 顾客机只连接 `portal`；后端程序变更对客户端保持透明。
 - 身份核验必须在收银台完成；断网时不允许离线放行；公安身份核验具体监管接口为后续任务。
 - 仅使用 MySQL 会限制多节点横向扩展；先从单店单节点起步。
 - Linux / macOS 的 Electron 安装包需在对应系统本机打包（CI 的 `package` job 覆盖），Windows 正式代码签名证书与 macOS 公证尚未配置。

@@ -14,8 +14,8 @@ tests/
   <endpoint>/e2e.sh        HTTP e2e checks for one endpoint
 ```
 
-Endpoints: `idcd`, `portald`, `billingd`, `clientmgrd`,
-`layer3d`, `patchd`, `guardiand`, `cashierd`,
+Endpoints: `3zy-IDC`, `portal`, `y-server-cashier`, `y-server-clientmgr`,
+`y-server-resource-layer3`, `patcher`, `guardian`, `y-client-cashier`,
 `portal-dashboard`, `netbar-ui`.
 
 All scripts locate the repo root by walking upwards for `go.work`, so they work
@@ -34,7 +34,7 @@ bash tests/portald/e2e.sh
 Or let `run-all.sh` filter:
 
 ```bash
-ONLY=idcd bash tests/run-all.sh
+ONLY=3zy-IDC bash tests/run-all.sh
 ```
 
 `unit.sh` runs `go test ./...` in the endpoint's Go module. The two Electron
@@ -51,14 +51,14 @@ name so repeated CI runs do not collide.
 `cashierd/e2e.sh` additionally checks the redesigned console page markers, local
 request validation, call-ack persistence (`POST /api/calls/{id}/ack`, restored to
 `pending` afterwards), and the P1 proxies (orders, member ledger, deposits,
-shifts, daily report). Those proxies sit behind portald's store license gate: a
+shifts, daily report). Those proxies sit behind portal's store license gate: a
 403 (invalid/missing license) is reported as a single `SKIP` instead of failing;
 `scripts/e2e.sh` issues a license and then exercises the full P0/P1 cashier flow
 (checkout discount/credit/settle/refund, deposits, shift summary, daily report).
 
 `portal-dashboard` and `netbar-ui` are Electron apps without their own HTTP
-port; their e2e checks the backend endpoints they consume (`portald` and
-`guardiand` respectively).
+port; their e2e checks the backend endpoints they consume (`portal` and
+`guardian` respectively).
 
 ## Run everything in CI
 
@@ -92,14 +92,14 @@ Defaults (override by exporting any of these before the script):
 
 | Variable | Default URL | Endpoint |
 | --- | --- | --- |
-| `IDC_URL` | `http://127.0.0.1:19000` | idcd |
-| `PORTALD_URL` | `http://127.0.0.1:19001` | portald / portal-dashboard |
-| `BILLINGD_URL` | `http://127.0.0.1:9101` | billingd |
-| `CLIENTMGRD_URL` | `http://127.0.0.1:9103` | clientmgrd |
-| `LAYER3D_URL` | `http://127.0.0.1:19220` | layer3d |
-| `PATCHD_URL` | `http://127.0.0.1:9190` | patchd |
-| `GUARDIAND_URL` | `http://127.0.0.1:19100` | guardiand / netbar-ui |
-| `CASHIERD_URL` | `http://127.0.0.1:19120` | cashierd |
+| `IDC_URL` | `http://127.0.0.1:19000` | 3zy-IDC |
+| `PORTALD_URL` | `http://127.0.0.1:19001` | portal / portal-dashboard |
+| `BILLINGD_URL` | `http://127.0.0.1:9101` | y-server-cashier |
+| `CLIENTMGRD_URL` | `http://127.0.0.1:9103` | y-server-clientmgr |
+| `LAYER3D_URL` | `http://127.0.0.1:19220` | y-server-resource-layer3 |
+| `PATCHD_URL` | `http://127.0.0.1:9190` | patcher |
+| `GUARDIAND_URL` | `http://127.0.0.1:19100` | guardian / netbar-ui |
+| `CASHIERD_URL` | `http://127.0.0.1:19120` | y-client-cashier |
 
 Example:
 

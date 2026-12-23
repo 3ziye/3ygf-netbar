@@ -12,9 +12,9 @@ go_unit "3zy-server/y-server-diskless" "disklessd"
 capic() { curl -s -m 5 --noproxy '*' "$@"; }
 PORT=19105
 DATA="$(mktemp -d)/data"
-BIN="$ROOT/3zy-server/y-server-diskless/bin/disklessd.exe"
+BIN="$ROOT/3zy-server/y-server-diskless/bin/y-server-diskless.exe"
 if [ ! -x "$BIN" ]; then
-  (cd "$ROOT/3zy-server/y-server-diskless" && go build -o bin/disklessd.exe ./cmd/disklessd) || nb_fail "构建 disklessd"
+  (cd "$ROOT/3zy-server/y-server-diskless" && go build -o bin/y-server-diskless.exe ./cmd/disklessd) || nb_fail "构建 disklessd"
 fi
 if [ -x "$BIN" ]; then
   CFG="$(mktemp -d)/disklessd-unit.json"

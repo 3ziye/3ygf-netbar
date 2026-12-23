@@ -1,4 +1,4 @@
-# 3zy-server/y-server-diskless（无盘服务 disklessd）
+# 3zy-server/y-server-diskless（无盘服务 y-server-diskless）
 
 ## 定位
 
@@ -17,12 +17,12 @@
 
 ```bash
 cd 3zy-server/y-server-diskless
-go build -o bin/disklessd.exe ./cmd/disklessd
+go build -o bin/y-server-diskless.exe ./cmd/disklessd
 
-./bin/disklessd.exe   # 读取同目录 disklessd.json（addr/portal/data/chunk/strict-auth），或 -config <文件>
+./bin/y-server-diskless.exe   # 读取同目录 disklessd.json（addr/portal/data/chunk/strict-auth），或 -config <文件>
 ```
 
-- `portal`（`disklessd.json`）：portald 地址；挂载会话前调用 `POST /api/diskless/auth?machine_id=` 校验机位授权，返回里带顾客机分组指定的 `disk_image`。
+- `portal`（`disklessd.json`）：portal 地址；挂载会话前调用 `POST /api/diskless/auth?machine_id=` 校验机位授权，返回里带顾客机分组指定的 `disk_image`。
 - `strict-auth`：portal 不可达时是否拒绝挂载（默认拒绝；本机单测可关）。
 - 无数据库：母盘与会话状态全部落在 `data` 目录的文件里。版本见 `VERSION`（`/health` 的 `version`）。
 
@@ -45,9 +45,9 @@ go build -o bin/disklessd.exe ./cmd/disklessd
 
 ## 约定
 
-- 授权链路与其他模块一致：disklessd → portald → （演示版只校验格式与分组；生产接计费/授权体系）。
+- 授权链路与其他模块一致：y-server-diskless → portal → （演示版只校验格式与分组；生产接计费/授权体系）。
 - 网关、监控、审计不属于本模块。
-- 部署：独立机器上运行，`-portal` 指向门店服务器（或中心）地址；门店服务器侧在 portal 里通过 `disklessd` 端点探活（默认 `http://<无盘机>:9105/health`，支持环境变量覆盖）。
+- 部署：独立机器上运行，`-portal` 指向门店服务器（或中心）地址；门店服务器侧在 portal 里通过 `y-server-diskless` 端点探活（默认 `http://<无盘机>:9105/health`，支持环境变量覆盖）。
 
 ## TODO
 

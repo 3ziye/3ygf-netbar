@@ -132,7 +132,7 @@ func Run(fn func(ctx context.Context) error) error {
 		return fmt.Errorf("判断服务运行环境失败: %w", err)
 	}
 	if !inService {
-		return fmt.Errorf("-service run 只能由系统服务管理器调用（安装：guardiand.exe -service install）")
+		return fmt.Errorf("-service run 只能由系统服务管理器调用（安装：guardian.exe -service install）")
 	}
 	return svc.Run(ServiceName, &runner{fn: fn})
 }

@@ -16,8 +16,9 @@ cleanup() {
   tasklist //NH //FO CSV 2>/dev/null | while IFS=, read -r name pid rest; do
     name="${name//\"/}"
     case "$name" in
-      idcd.exe|portald.exe|guardiand.exe|billingd.exe|clientmgrd.exe|\
-      layer3d.exe|disklessd.exe|cashierd.exe|patchd.exe|pnode.exe|electron.exe)
+      3zy-IDC.exe|portal.exe|guardian.exe|y-server-cashier.exe|y-server-clientmgr.exe|\
+      y-server-plugin.exe|y-server-resource-layer3.exe|y-server-diskless.exe|y-client-cashier.exe|patcher.exe|pnode.exe|electron.exe|\
+      idcd.exe|portald.exe|billingd.exe|clientmgrd.exe|layer3d.exe|disklessd.exe|plugind.exe|guardiand.exe|patchd.exe|cashierd.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -73,7 +74,7 @@ write_cfg "$ROOT/3zy-server/portal/data/e2e-portald.json" <<JSON
 JSON
 
 echo "==> 启动 IDC (:19000)"
-(cd "$ROOT/3zy-IDC" && ./bin/idcd.exe -config data/e2e-idcd.json > "$LOG/idcd.log" 2>&1 &)
+(cd "$ROOT/3zy-IDC" && ./bin/3zy-IDC.exe -config data/e2e-idcd.json > "$LOG/3zy-IDC.log" 2>&1 &)
 sleep 3
 # portald 的授权门禁在 IDC 登录成功后会严格执行，先给门店发长期授权，否则实名核验等收费接口 403。
 ADMIN_TOKEN_EARLY=$($CURL -X POST -H 'Content-Type: application/json' \
@@ -84,31 +85,31 @@ $CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN_EARLY" -H 'Content-Type: applicati
 
 echo "==> 启动服务端 6 个业务模块 + layer3 (:19220)"
 for spec in "y-server-cashier|billingd" "y-server-clientmgr|clientmgrd"; do
-  dir="${spec%%|*}"; bin="${spec##*|}"
-  (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe -config "data/e2e-$bin.json" > "$LOG/$bin.log" 2>&1 &)
+  dir="${spec%%|*}"; cmd="${spec##*|}"
+  (cd "$ROOT/3zy-server/$dir" && ./bin/$dir.exe -config "data/e2e-$cmd.json" > "$LOG/$dir.log" 2>&1 &)
 done
-(cd "$ROOT/3zy-server/y-server-resource-layer3" && ./bin/layer3d.exe -config data/e2e-layer3d.json > "$LOG/layer3d.log" 2>&1 &)
-if [ ! -x "$ROOT/3zy-server/y-server-diskless/bin/disklessd.exe" ]; then
-  (cd "$ROOT/3zy-server/y-server-diskless" && go build -o bin/disklessd.exe ./cmd/disklessd) || echo "    disklessd 构建失败"
+(cd "$ROOT/3zy-server/y-server-resource-layer3" && ./bin/y-server-resource-layer3.exe -config data/e2e-layer3d.json > "$LOG/y-server-resource-layer3.log" 2>&1 &)
+if [ ! -x "$ROOT/3zy-server/y-server-diskless/bin/y-server-diskless.exe" ]; then
+  (cd "$ROOT/3zy-server/y-server-diskless" && go build -o bin/y-server-diskless.exe ./cmd/disklessd) || echo "    disklessd 构建失败"
 fi
-[ -x "$ROOT/3zy-server/y-server-diskless/bin/disklessd.exe" ] && \
-(cd "$ROOT/3zy-server/y-server-diskless" && ./bin/disklessd.exe -config data/e2e-disklessd.json > "$LOG/disklessd.log" 2>&1 &)
+[ -x "$ROOT/3zy-server/y-server-diskless/bin/y-server-diskless.exe" ] && \
+(cd "$ROOT/3zy-server/y-server-diskless" && ./bin/y-server-diskless.exe -config data/e2e-disklessd.json > "$LOG/y-server-diskless.log" 2>&1 &)
 sleep 4
 
 echo "==> 启动 portald (:19001) + guardiand (:19100) + cashierd (:19300)"
-(cd "$ROOT/3zy-server/portal" && ./bin/portald.exe -config data/e2e-portald.json > "$LOG/portald.log" 2>&1 &)
+(cd "$ROOT/3zy-server/portal" && ./bin/portal.exe -config data/e2e-portald.json > "$LOG/portal.log" 2>&1 &)
 sleep 4
-(cd "$ROOT/3zy-client/y-client-netbar-user/guardian" && ./bin/guardiand.exe -config data/e2e-guardiand.json > "$LOG/guardiand.log" 2>&1 &)
+(cd "$ROOT/3zy-client/y-client-netbar-user/guardian" && ./bin/guardian.exe -config data/e2e-guardiand.json > "$LOG/guardian.log" 2>&1 &)
 mkdir -p "$ROOT/3zy-client/y-client-cashier/bin/data"
-(cd "$ROOT/3zy-client/y-client-cashier" && ./bin/cashierd.exe -config data/e2e-cashierd.json > "$LOG/cashierd.log" 2>&1 &)
-if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patchd.exe" ]; then
+(cd "$ROOT/3zy-client/y-client-cashier" && ./bin/y-client-cashier.exe -config data/e2e-cashierd.json > "$LOG/y-client-cashier.log" 2>&1 &)
+if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" ]; then
   mkdir -p "$ROOT/3zy-client/y-client-netbar-user/patcher/data"
-  (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && ./bin/patchd.exe -config data/e2e-patchd.json > "$LOG/patchd.log" 2>&1 &)
+  (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && ./bin/patcher.exe -config data/e2e-patchd.json > "$LOG/patcher.log" 2>&1 &)
   sleep 2
-  # 受限环境会拒绝执行新构建的 patchd.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
+  # 受限环境会拒绝执行新构建的 patcher.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
   if ! $CURL -m 2 -o /dev/null http://127.0.0.1:19210/health; then
-    cp "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patchd.exe" "$LOG/pnode.exe"
-    (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && "$LOG/pnode.exe" -config data/e2e-patchd.json > "$LOG/patchd.log" 2>&1 &)
+    cp "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" "$LOG/pnode.exe"
+    (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && "$LOG/pnode.exe" -config data/e2e-patchd.json > "$LOG/patcher.log" 2>&1 &)
   fi
 fi
 sleep 4
@@ -567,13 +568,13 @@ GUARD_VER=$(ver_of 3zy-client/y-client-netbar-user/guardian); PATCH_VER_NUM=$(ve
 CASH_VER=$(ver_of 3zy-client/y-client-cashier); SERVER_VER=$(ver_of 3zy-server/portal)
 IDC_VER=$(ver_of 3zy-IDC); LAYER3_VER=$(ver_of 3zy-server/y-server-resource-layer3); DISKLESS_VER=$(ver_of 3zy-server/y-server-diskless)
 check "各端版本：IDC /health version=$IDC_VER" "$($CURL http://127.0.0.1:19000/health | json_get "1 if d.get('version')=='$IDC_VER' else 0")"
-check "各端版本：layer3d /health version=$LAYER3_VER" "$($CURL http://127.0.0.1:19220/health | json_get "1 if d.get('version')=='$LAYER3_VER' else 0")"
-check "各端版本：disklessd /health version=$DISKLESS_VER" "$($CURL http://127.0.0.1:9105/health | json_get "1 if d.get('version')=='$DISKLESS_VER' else 0")"
-check "各端版本：guardiand /health version=$GUARD_VER" "$($CURL http://127.0.0.1:19100/health | json_get "1 if d.get('version')=='$GUARD_VER' else 0")"
-check "各端版本：cashierd /health version=$CASH_VER" "$($CURL "$CASHIER/health" | json_get "1 if d.get('version')=='$CASH_VER' else 0")"
-check "各端版本：portald /health version=$SERVER_VER" "$($CURL "$PORTAL/health" | json_get "1 if d.get('version')=='$SERVER_VER' else 0")"
-if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patchd.exe" ]; then
-  check "各端版本：patchd /health version=$PATCH_VER_NUM" "$($CURL http://127.0.0.1:19210/health | json_get "1 if d.get('version')=='$PATCH_VER_NUM' else 0")"
+check "各端版本：y-server-resource-layer3 /health version=$LAYER3_VER" "$($CURL http://127.0.0.1:19220/health | json_get "1 if d.get('version')=='$LAYER3_VER' else 0")"
+check "各端版本：y-server-diskless /health version=$DISKLESS_VER" "$($CURL http://127.0.0.1:9105/health | json_get "1 if d.get('version')=='$DISKLESS_VER' else 0")"
+check "各端版本：guardian /health version=$GUARD_VER" "$($CURL http://127.0.0.1:19100/health | json_get "1 if d.get('version')=='$GUARD_VER' else 0")"
+check "各端版本：y-client-cashier /health version=$CASH_VER" "$($CURL "$CASHIER/health" | json_get "1 if d.get('version')=='$CASH_VER' else 0")"
+check "各端版本：portal /health version=$SERVER_VER" "$($CURL "$PORTAL/health" | json_get "1 if d.get('version')=='$SERVER_VER' else 0")"
+if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" ]; then
+  check "各端版本：patcher /health version=$PATCH_VER_NUM" "$($CURL http://127.0.0.1:19210/health | json_get "1 if d.get('version')=='$PATCH_VER_NUM' else 0")"
 fi
 
 # 上报体系：guardiand 上报运行机器 + 客户端版本 → portald → clientmgrd → IDC（详见 docs/REPORTING.md）

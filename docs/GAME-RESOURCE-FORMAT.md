@@ -1,13 +1,13 @@
 # 游戏资源格式（idcspider）
 
-本文件描述 `tools/idcspider` 模块抓取落盘的统一游戏资源格式、与 idcd `/api/resources` 的字段映射，以及 `tools/spider/` 目录布局和导入用法。
+本文件描述 `tools/idcspider` 模块抓取落盘的统一游戏资源格式、与 3zy-IDC `/api/resources` 的字段映射，以及 `tools/spider/` 目录布局和导入用法。
 
 爬虫支持两个数据源：
 
 - `4399`：沿用原有解析逻辑（列表页 + `/flash/{id}.htm` 详情页，GBK 编码）。
 - `17yoo`（易起游）：`https://www.17yoo.cn/` 列表页 + `/detail/{id}` 详情页。页面为 UTF-8；编码探测先按 UTF-8 解码，失败再回退 GBK/GB18030。
 
-职责分离：抓取**只写本地 `tools/spider/`**，从不访问 idcd；导入模式 `-import` 读取已落盘数据后再上传，从不抓取。两者共用同一套资源格式。日常用 `scripts/spider.sh crawl|import|sync` 统一入口。
+职责分离：抓取**只写本地 `tools/spider/`**，从不访问 3zy-IDC；导入模式 `-import` 读取已落盘数据后再上传，从不抓取。两者共用同一套资源格式。日常用 `scripts/spider.sh crawl|import|sync` 统一入口。
 
 ## 资源字段
 
@@ -22,7 +22,7 @@
 | `screenshots` | string[] | 游戏封面列表，**只存本地相对路径数组**。两个数据源都只有一张封面 `<id>-cover.<ext>`：4399 取详情页大图；17yoo 只取当前游戏的 `cover_url`（不取 `screenshots` 数组与页面散图，避免混入广告/推荐图）。下载失败直接留空。 |
 | `description` | string | 游戏介绍（HTML 标签已去除，最长 1000 字符）。 |
 | `launch_type` | string | 启动方式，固定为 `url`（网页游戏，打开 `target`）。 |
-| `target` | string | 启动目标，即详情页 URL，也是 idcd 计算资源 id 的依据。 |
+| `target` | string | 启动目标，即详情页 URL，也是 3zy-IDC 计算资源 id 的依据。 |
 | `launch_args` | string | 启动参数。17yoo 为 `cid=..&pid=..&env=..&platform=17yoo`（其客户端通过这些常量调用自有 API 启动游戏）；4399 为 `_strGamePath` 解析出的真实 swf/H5 地址。 |
 | `category` | string | 分类名。17yoo 取面包屑第二项；4399 取 `-cats` 中配置的中文名。 |
 | `version` | string | 版本号，固定 `1`。 |
@@ -64,26 +64,26 @@
 }
 ```
 
-## 字段到 idcd API 的映射
+## 字段到 3zy-IDC API 的映射
 
-上传走 `POST /api/resources`（multipart/form-data）。`launch_type=url` 且 `target` 为 http(s) 时，idcd 走 `AddURL` 免文件直登；`code` 与 `target` 在重复导入时保持稳定，idcd 按目标哈希生成同一 id 并覆盖更新，因此按 `code` 幂等。
+上传走 `POST /api/resources`（multipart/form-data）。`launch_type=url` 且 `target` 为 http(s) 时，3zy-IDC 走 `AddURL` 免文件直登；`code` 与 `target` 在重复导入时保持稳定，3zy-IDC 按目标哈希生成同一 id 并覆盖更新，因此按 `code` 幂等。
 
-| 资源字段 | idcd 表单字段 | 备注 |
+| 资源字段 | 3zy-IDC 表单字段 | 备注 |
 | --- | --- | --- |
-| `code` | `code` | 稳定编号；被其它 id 占用时 idcd 会返回冲突错误。 |
+| `code` | `code` | 稳定编号；被其它 id 占用时 3zy-IDC 会返回冲突错误。 |
 | `name` | `name` | 必填。 |
 | `icon` | `icon` | 字符串字段，不是文件字段。 |
-| `tags` | `tags`（可重复） | idcd 以 `r.Form["tags"]` 收集数组。 |
-| `screenshots` | `screenshots`（可重复） | idcd 以 `r.Form["screenshots"]` 收集数组。 |
+| `tags` | `tags`（可重复） | 3zy-IDC 以 `r.Form["tags"]` 收集数组。 |
+| `screenshots` | `screenshots`（可重复） | 3zy-IDC 以 `r.Form["screenshots"]` 收集数组。 |
 | `description` | `description` | — |
 | `launch_type` | `launch_type` | 固定 `url`。 |
 | `target` | `target` | 必填，须以 `http://` 或 `https://` 开头。 |
 | `launch_args` | `launch_args` | 4399 中若以 `http` 开头，会额外写入 `game_url`。 |
 | `category` | `category` | — |
-| `version` | `version` | 空则 idcd 默认 `1`。 |
+| `version` | `version` | 空则 3zy-IDC 默认 `1`。 |
 | `developer` | `developer` | — |
 | `requirements` | `requirements` | — |
-| `size` | （无对应字段） | 仅本地记录，可在 idcd 后台查看不到该字段。 |
+| `size` | （无对应字段） | 仅本地记录，可在 3zy-IDC 后台查看不到该字段。 |
 | `source` / `source_url` | （无对应字段） | 仅本地追溯用。 |
 
 此外上传时固定附带 `kind=game`。
@@ -132,9 +132,9 @@ tools/
 从仓库根用统一脚本（`scripts/spider.sh`）或直接 `cd tools/idcspider && go run .`：
 
 ```bash
-# 默认同步：4399 全量 + 17yoo 全量（每款只下图标 + 封面两张图），先落盘 tools/spider/ 再上传 idcd
+# 默认同步：4399 全量 + 17yoo 全量（每款只下图标 + 封面两张图），先落盘 tools/spider/ 再上传 3zy-IDC
 ./scripts/spider.sh
-# 只抓取（只写 tools/spider/，不访问 idcd）
+# 只抓取（只写 tools/spider/，不访问 3zy-IDC）
 ./scripts/spider.sh crawl
 # 只抓 4399 全量
 ./scripts/spider.sh crawl -source 4399
@@ -167,20 +167,20 @@ cd tools/idcspider && go run . -out D:/F/netbar/tools
 | `-timeout` | `15` | 单请求超时秒数；必须 >= 1 |
 | `-workers` | `0` | 详情/素材并发 worker 数；`0` = `runtime.NumCPU()`（本机为 20）；`1` = 串行；不能为负 |
 | `-import` | `false` | 导入模式（只同步，不抓取） |
-| `-idc` | `http://127.0.0.1:19000` | idcd 地址（仅 `-import` 使用） |
+| `-idc` | `http://127.0.0.1:19000` | 3zy-IDC 地址（仅 `-import` 使用） |
 
 抓取规则：页面与素材下载共用同一个 HTTP client、同一个 `-sleep` 间隔与 `-timeout` 超时；单个请求失败自动重试一次；详情+素材按 `-workers` 并发抓取、结果保持原列表顺序。17yoo 只从当前游戏对象取 `icon`（图标）与 `cover_url`（封面），忽略 `screenshots` 数组和整页图片扫描；下载后图标或封面缺失的游戏直接丢弃。某个数据源本次抓到 0 款时保留原 `games.json`，不用空结果覆盖已有数据；`index.json` 每次从磁盘上所有 `spider/*/games.json` 重建，不会因分源运行丢掉另一个源。
 
 导入时 `icon`/`screenshots` 中已被复制的本地路径会改写为 `spider-assets/<source>/assets/...` 形式后再提交；下载失败留下的空值/缺失文件不会提交任何图片字段。重复执行同一份数据不会生成重复资源。
 
-## idcd 对外提供图片：`GET /assets/*`
+## 3zy-IDC 对外提供图片：`GET /assets/*`
 
-idcd 在 SPA 兜底路由之前注册了 `GET /assets/{path...}`，用于对外提供上述本地素材。资源里保存的是 `spider-assets/<source>/assets/...`，下游（portald）据此拼出：
+3zy-IDC 在 SPA 兜底路由之前注册了 `GET /assets/{path...}`，用于对外提供上述本地素材。资源里保存的是 `spider-assets/<source>/assets/...`，下游（portal）据此拼出：
 
 ```text
 GET /assets/spider-assets/17yoo/assets/休闲/3681.gif
 ```
 
-该请求对应 idcd 工作目录下的 `output/spider-assets/17yoo/assets/休闲/3681.gif`（URL 中开头的 `spider-assets/` 前缀会被去掉后再拼到 `output/spider-assets/` 下）。路由会清理路径并禁止 `..` 目录穿越，按文件真实扩展名返回正确的 `Content-Type`（`mime.TypeByExtension`），因此 gif/png/jpg/webp 都能被浏览器正确识别。未找到文件返回 404。
+该请求对应 3zy-IDC 工作目录下的 `output/spider-assets/17yoo/assets/休闲/3681.gif`（URL 中开头的 `spider-assets/` 前缀会被去掉后再拼到 `output/spider-assets/` 下）。路由会清理路径并禁止 `..` 目录穿越，按文件真实扩展名返回正确的 `Content-Type`（`mime.TypeByExtension`），因此 gif/png/jpg/webp 都能被浏览器正确识别。未找到文件返回 404。
 
 注意：只有图片走 `/assets/*`；`target` / `launch_args` / `source_url` 等启动相关字段仍是外链，由客户端直接打开网页游戏。

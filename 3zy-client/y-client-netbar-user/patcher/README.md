@@ -1,24 +1,24 @@
-# patcher (patchd)
+# patcher
 
 ## Purpose
 
-A resident Go program deployed on client machines: it periodically (every hour by default) fetches IDC patch config through the store server `portald`; downloads the zip patches that are effective but not yet applied, verifies SHA-256 and extracts/applies them on demand; peers on the same subnet share patch zips over local HTTP P2P to reduce repeated requests to IDC / the store's uplink.
+A resident Go program deployed on client machines: it periodically (every hour by default) fetches IDC patch config through the store server `portal`; downloads the zip patches that are effective but not yet applied, verifies SHA-256 and extracts/applies them on demand; peers on the same subnet share patch zips over local HTTP P2P to reduce repeated requests to IDC / the store's uplink.
 
 ## Build and run
 
 ```bash
 cd 3zy-client/y-client-netbar-user/patcher
-go build -o bin/patchd.exe ./cmd/patchd
+go build -o bin/patcher.exe ./cmd/patchd
 
-# Recommended: use a config file — patchd.json next to the exe (dist/client/patchd.exe + patchd.json)
-./bin/patchd.exe
+# Recommended: use a config file — patchd.json next to the exe (dist/client/patcher.exe + patchd.json)
+./bin/patcher.exe
 
 # Or point at another config file
-./bin/patchd.exe -config /path/to/patchd.json
+./bin/patcher.exe -config /path/to/patchd.json
 ```
 
 - `-config`: path to the JSON config file, defaulting to `patchd.json` next to the exe; a missing file means all defaults are used.
-- `portal`: store server address; `patchd` only requests `/api/patches/config` and `/api/files/{zipID}` (in the current test environment this can point directly at IDC).
+- `portal`: store server address; `patcher` only requests `/api/patches/config` and `/api/files/{zipID}` (in the current test environment this can point directly at IDC).
 - `peers`: other client-machine nodes on the same subnet. Nodes exchange `patchID@hash` via `GET /api/ping`; on a hit the zip is downloaded from the peer.
 - `data`: cache and extraction directory (`cache/` keeps zips for P2P sharing, `applied/<patchID>/` holds extracted results).
 - `db` / `dsn`: SQLite state DB; can be switched to MySQL in production.

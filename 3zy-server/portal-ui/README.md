@@ -6,13 +6,13 @@
 
 ## 数据源与刷新
 
-主进程 `main.js` 并发轮询门户中心 `portald` 的 `/api/connections` 与 `/api/overview`，每 2 秒聚合一次快照推送给渲染层（`renderer/app.js` 只负责展示）。任一数据源异常仅单独标注，不阻塞其他视图。配置文件 `portaldgui.json`（或 `--key=value` 覆盖 `portald`、`clientmgr`、`layer3d` 地址、刷新间隔、超时等）；`--snapshot x.png` 截图校验，`--debug` 打开 DevTools；托盘可查看整体状态。
+主进程 `main.js` 并发轮询门户中心 `portal` 的 `/api/connections` 与 `/api/overview`，每 2 秒聚合一次快照推送给渲染层（`renderer/app.js` 只负责展示）。任一数据源异常仅单独标注，不阻塞其他视图。配置文件 `portaldgui.json`（或 `--key=value` 覆盖 `portal`、`clientmgr`、`y-server-resource-layer3` 地址、刷新间隔、超时等）；`--snapshot x.png` 截图校验，`--debug` 打开 DevTools；托盘可查看整体状态。
 
 ## 视图
 
 - **连接拓扑**：IDC、无盘、收银台、游戏更新、客户端全部连向紫色门户中心；各端独立配色并带状态灯（IDC 银白、无盘青绿、收银橙、游戏更新蓝、客户端绯红、门户中心紫）；链路为端点→门户中心渐变与流动光点；节点静止不抖动，门户中心保留扫描刷新，无内部组成 chip 与旋转圆环；客户端 ≤3 台全部显示，>3 台显示前两台 + `…` + 最后一台，屏幕中间显示机器名（过长省略号）。
 - **客户机列表**：在线/离线客户机、IP、客户端版本、状态与最近心跳。
-- **游戏分发**：`layer3d` P2P 任务进度、来源与分块情况，支持重试失败任务。
+- **游戏分发**：`y-server-resource-layer3` P2P 任务进度、来源与分块情况，支持重试失败任务。
 - **服务状态**：各端点延迟、请求数、失败数与最近检查时间。
 - **客户机分组**：按分组管理客户机与无盘镜像。
 - **业务汇总**：门户中心 `/api/overview` 汇总的四块核心业务（`y-server-cashier`、`y-server-clientmgr`、`y-server-diskless`、`y-server-resource-layer3`）在线状态与核心指标；补丁服务 `y-server-plugin` 不在此汇总内，由 IDC「营销」模块汇总。

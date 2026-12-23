@@ -78,7 +78,7 @@
 ### 9.1 客户端：Electron 界面与 Go 守护服务如何协作
 
 - **最终方案**：Electron 界面与 Go 守护服务是两个独立进程，通过 `127.0.0.1` 上的 HTTP/JSON 通信（2 秒超时 + 令牌认证）。界面负责全屏展示、动画与游戏菜单；守护服务负责心跳、计费状态、进程保护与远程指令。即使界面被关闭，守护服务仍可锁屏或注销机器，防逃单更可靠。
-- 界面逻辑为 Electron 渲染进程中的 HTML/CSS/JS；主进程（Node.js）负责窗口、托盘以及到 guardiand 的 HTTP 代理；打包使用 electron-builder（待办）。
+- 界面逻辑为 Electron 渲染进程中的 HTML/CSS/JS；主进程（Node.js）负责窗口、托盘以及到 guardian 的 HTTP 代理；打包使用 electron-builder（待办）。
 - 说明：表单较多的管理后台仍采用 Go HTTP + 前端页面（IDC Web 后台）；Electron 界面仅用于顾客机。
 
 ### 9.2 服务端：Go

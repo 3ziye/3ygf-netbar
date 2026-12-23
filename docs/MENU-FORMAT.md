@@ -118,7 +118,7 @@ IDC.idc_kv (menu:node:<id>)  --GetMenuTree()-->  manifest.menu_tree
 ## 7. 升级与兼容
 
 - `EnsureDefaultMenu()` 只在菜单树为空时播种四个一级入口（`home` / `recent` / `hot` / `all`）。
-- `EnsureMenuCategories()` 每次 idcd 启动时执行：扫描已导入资源的 `category`，为「游戏大全」（`all`）补齐缺失的分类子节点（已有节点不覆盖，保留后台编辑），因此新抓取/新导入的分类重启后会自动出现在二级菜单中。常见分类使用固定 ID（`all_action` / `all_casual` / `all_role` …），其余使用稳定的 `all_cat_<fnv32>`。
+- `EnsureMenuCategories()` 每次 3zy-IDC 启动时执行：扫描已导入资源的 `category`，为「游戏大全」（`all`）补齐缺失的分类子节点（已有节点不覆盖，保留后台编辑），因此新抓取/新导入的分类重启后会自动出现在二级菜单中。常见分类使用固定 ID（`all_action` / `all_casual` / `all_role` …），其余使用稳定的 `all_cat_<fnv32>`。
 - 旧数据库中名称过时或指向不存在分类的节点（例如旧 `all_role` 的「角色」）不会自动删除，可在 IDC 后台删除或用 `DELETE /api/menu/{id}` 清理。
 
 客户端对旧菜单树保持兼容：仍支持 `group` / `list` / `web` 三种类型与 `layout.sidebar` 回退，因此即使某台机器仍是旧数据，界面也不会报错。

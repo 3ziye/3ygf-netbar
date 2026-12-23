@@ -2,14 +2,14 @@
 # 一键启动整条网吧链路（仅本机开发/演示用）。
 #
 #   3zy-IDC :19000（五大一级模块：资源中心/客户机/收银/无盘/营销）
-#     └─ 门户中心 3zy-server/portal portald :19001（汇总四块核心业务，展示层 portal-ui）
-#          ├─ 收银服务端 3zy-server/y-server-cashier billingd :9101
-#          ├─ 客户机管理 3zy-server/y-server-clientmgr clientmgrd :9103
-#          ├─ 补丁与营销 3zy-server/y-server-plugin plugind :9106（不参与 portal 四块汇总）
-#          ├─ 游戏更新 3zy-server/y-server-resource-layer3 layer3d :19220（独立机器部署）
-#          ├─ 无盘服务 3zy-server/y-server-diskless disklessd :9105（独立机器部署）
-#          ├─ 收银端 3zy-client/y-client-cashier cashierd :19300（收银机独立部署）
-#          └─ 顾客机 3zy-client/y-client-netbar-user（guardiand :19100 / patchd / Electron UI）
+#     └─ 门户中心 3zy-server/portal portal :19001（汇总四块核心业务，展示层 portal-ui）
+#          ├─ 收银服务端 3zy-server/y-server-cashier y-server-cashier :9101
+#          ├─ 客户机管理 3zy-server/y-server-clientmgr y-server-clientmgr :9103
+#          ├─ 补丁与营销 3zy-server/y-server-plugin y-server-plugin :9106（不参与 portal 四块汇总）
+#          ├─ 游戏更新 3zy-server/y-server-resource-layer3 y-server-resource-layer3 :19220（独立机器部署）
+#          ├─ 无盘服务 3zy-server/y-server-diskless y-server-diskless :9105（独立机器部署）
+#          ├─ 收银端 3zy-client/y-client-cashier y-client-cashier :19300（收银机独立部署）
+#          └─ 顾客机 3zy-client/y-client-netbar-user（guardian :19100 / patcher / Electron UI）
 #
 # 用法：
 #   bash scripts/start.sh          # 启动全部
@@ -42,8 +42,9 @@ stop_all() {
   tasklist //NH //FO CSV 2>/dev/null | while IFS=, read -r name pid _rest; do
     name="${name//\"/}"
     case "$name" in
-      idcd.exe|portald.exe|guardiand.exe|billingd.exe|clientmgrd.exe|plugind.exe|\
-      layer3d.exe|disklessd.exe|cashierd.exe|patchd.exe|pnode.exe|electron.exe)
+      3zy-IDC.exe|portal.exe|guardian.exe|y-server-cashier.exe|y-server-clientmgr.exe|y-server-plugin.exe|\
+      y-server-resource-layer3.exe|y-server-diskless.exe|y-client-cashier.exe|patcher.exe|pnode.exe|electron.exe|\
+      idcd.exe|portald.exe|billingd.exe|clientmgrd.exe|layer3d.exe|disklessd.exe|plugind.exe|guardiand.exe|patchd.exe|cashierd.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -55,86 +56,96 @@ stop_all
 sleep 1
 
 echo "==> 启动 IDC (:19000)"
-if [ ! -x "$ROOT/3zy-IDC/bin/idcd.exe" ]; then
-  echo "    idcd 未编译，自动构建..."
-  (cd "$ROOT/3zy-IDC" && go build -o bin/idcd.exe ./cmd/idcd) || { echo "    idcd 构建失败，终止"; exit 1; }
+if [ ! -x "$ROOT/3zy-IDC/bin/3zy-IDC.exe" ]; then
+  echo "    3zy-IDC 未编译，自动构建..."
+  (cd "$ROOT/3zy-IDC" && go build -o bin/3zy-IDC.exe ./cmd/idcd) || { echo "    3zy-IDC 构建失败，终止"; exit 1; }
 fi
-(cd "$ROOT/3zy-IDC" && ./bin/idcd.exe > "$LOG/idcd.log" 2>&1 &)
+(cd "$ROOT/3zy-IDC" && ./bin/3zy-IDC.exe > "$LOG/3zy-IDC.log" 2>&1 &)
 sleep 3
 
 echo "==> 启动服务端业务模块"
 for spec in "y-server-cashier|billingd" "y-server-clientmgr|clientmgrd"; do
-  dir="${spec%%|*}"; bin="${spec##*|}"
-  if [ ! -x "$ROOT/3zy-server/$dir/bin/$bin.exe" ]; then
-    echo "==> 构建 $bin"
-    (cd "$ROOT/3zy-server/$dir" && go build -o "bin/$bin.exe" "./cmd/$bin") \
-      || echo "    $bin 构建失败，跳过"
+  dir="${spec%%|*}"; cmd="${spec##*|}"
+  if [ ! -x "$ROOT/3zy-server/$dir/bin/$dir.exe" ]; then
+    echo "==> 构建 $dir"
+    (cd "$ROOT/3zy-server/$dir" && go build -o "bin/$dir.exe" "./cmd/$cmd") \
+      || echo "    $dir 构建失败，跳过"
   fi
-  if [ -x "$ROOT/3zy-server/$dir/bin/$bin.exe" ]; then
-    (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe > "$LOG/$bin.log" 2>&1 &)
+  if [ -x "$ROOT/3zy-server/$dir/bin/$dir.exe" ]; then
+    (cd "$ROOT/3zy-server/$dir" && ./bin/$dir.exe > "$LOG/$dir.log" 2>&1 &)
   fi
 done
 sleep 4
-if [ -x "$ROOT/3zy-server/y-server-resource-layer3/bin/layer3d.exe" ]; then
-  echo "==> 启动 layer3d (:19220)"
-  (cd "$ROOT/3zy-server/y-server-resource-layer3" && ./bin/layer3d.exe > "$LOG/layer3d.log" 2>&1 &)
+
+LAYER_DIR="y-server-resource-layer3"
+if [ -x "$ROOT/3zy-server/$LAYER_DIR/bin/$LAYER_DIR.exe" ]; then
+  echo "==> 启动 $LAYER_DIR (:19220)"
+  (cd "$ROOT/3zy-server/$LAYER_DIR" && ./bin/$LAYER_DIR.exe > "$LOG/$LAYER_DIR.log" 2>&1 &)
 else
-  echo "    跳过 layer3d（未编译）"
+  echo "    跳过 $LAYER_DIR（未编译）"
 fi
 sleep 2
 
 # 无盘服务独立部署在无盘服务器；本机演示也按 disklessd.json 的配置启动。
-if [ ! -x "$ROOT/3zy-server/y-server-diskless/bin/disklessd.exe" ]; then
-  echo "==> 构建 disklessd"
-  (cd "$ROOT/3zy-server/y-server-diskless" && go build -o bin/disklessd.exe ./cmd/disklessd) \
-    || echo "    disklessd 构建失败，跳过"
+DISKLESS_DIR="y-server-diskless"
+if [ ! -x "$ROOT/3zy-server/$DISKLESS_DIR/bin/$DISKLESS_DIR.exe" ]; then
+  echo "==> 构建 $DISKLESS_DIR"
+  (cd "$ROOT/3zy-server/$DISKLESS_DIR" && go build -o "bin/$DISKLESS_DIR.exe" ./cmd/disklessd) \
+    || echo "    $DISKLESS_DIR 构建失败，跳过"
 fi
-if [ -x "$ROOT/3zy-server/y-server-diskless/bin/disklessd.exe" ]; then
-  echo "==> 启动 disklessd (:9105)"
-  (cd "$ROOT/3zy-server/y-server-diskless" && ./bin/disklessd.exe > "$LOG/disklessd.log" 2>&1 &)
-fi
-sleep 2
-
-if [ ! -x "$ROOT/3zy-server/y-server-plugin/bin/plugind.exe" ]; then
-  echo "==> 构建 plugind"
-  (cd "$ROOT/3zy-server/y-server-plugin" && go build -o bin/plugind.exe ./cmd/plugind) \
-    || echo "    plugind 构建失败，跳过"
-fi
-if [ -x "$ROOT/3zy-server/y-server-plugin/bin/plugind.exe" ]; then
-  echo "==> 启动补丁与营销服务 plugind (:9106)"
-  (cd "$ROOT/3zy-server/y-server-plugin" && ./bin/plugind.exe > "$LOG/plugind.log" 2>&1 &)
+if [ -x "$ROOT/3zy-server/$DISKLESS_DIR/bin/$DISKLESS_DIR.exe" ]; then
+  echo "==> 启动 $DISKLESS_DIR (:9105)"
+  (cd "$ROOT/3zy-server/$DISKLESS_DIR" && ./bin/$DISKLESS_DIR.exe > "$LOG/$DISKLESS_DIR.log" 2>&1 &)
 fi
 sleep 2
 
-echo "==> 启动 portald portal (:19001)"
-(cd "$ROOT/3zy-server/portal" && ./bin/portald.exe > "$LOG/portald.log" 2>&1 &)
+PLUGIN_DIR="y-server-plugin"
+if [ ! -x "$ROOT/3zy-server/$PLUGIN_DIR/bin/$PLUGIN_DIR.exe" ]; then
+  echo "==> 构建 $PLUGIN_DIR"
+  (cd "$ROOT/3zy-server/$PLUGIN_DIR" && go build -o "bin/$PLUGIN_DIR.exe" ./cmd/plugind) \
+    || echo "    $PLUGIN_DIR 构建失败，跳过"
+fi
+if [ -x "$ROOT/3zy-server/$PLUGIN_DIR/bin/$PLUGIN_DIR.exe" ]; then
+  echo "==> 启动补丁与营销服务 $PLUGIN_DIR (:9106)"
+  (cd "$ROOT/3zy-server/$PLUGIN_DIR" && ./bin/$PLUGIN_DIR.exe > "$LOG/$PLUGIN_DIR.log" 2>&1 &)
+fi
+sleep 2
+
+if [ ! -x "$ROOT/3zy-server/portal/bin/portal.exe" ]; then
+  echo "==> 构建 portal"
+  (cd "$ROOT/3zy-server/portal" && go build -o bin/portal.exe ./cmd/portald) \
+    || { echo "    portal 构建失败，终止"; exit 1; }
+fi
+echo "==> 启动门户中心 portal (:19001)"
+(cd "$ROOT/3zy-server/portal" && ./bin/portal.exe > "$LOG/portal.log" 2>&1 &)
 sleep 5
 
-if [ ! -x "$ROOT/3zy-client/y-client-cashier/bin/cashierd.exe" ]; then
-  echo "==> 构建 cashierd"
-  (cd "$ROOT/3zy-client/y-client-cashier" && go build -o bin/cashierd.exe ./cmd/cashierd) \
-    || echo "    cashierd 构建失败，跳过"
+CASHIER_DIR="y-client-cashier"
+if [ ! -x "$ROOT/3zy-client/$CASHIER_DIR/bin/$CASHIER_DIR.exe" ]; then
+  echo "==> 构建 $CASHIER_DIR"
+  (cd "$ROOT/3zy-client/$CASHIER_DIR" && go build -o "bin/$CASHIER_DIR.exe" ./cmd/cashierd) \
+    || echo "    $CASHIER_DIR 构建失败，跳过"
 fi
-if [ -x "$ROOT/3zy-client/y-client-cashier/bin/cashierd.exe" ]; then
-  echo "==> 启动收银端 cashierd (:19300)"
-  mkdir -p "$ROOT/3zy-client/y-client-cashier/bin/data"
-  (cd "$ROOT/3zy-client/y-client-cashier" && ./bin/cashierd.exe > "$LOG/cashierd.log" 2>&1 &)
+if [ -x "$ROOT/3zy-client/$CASHIER_DIR/bin/$CASHIER_DIR.exe" ]; then
+  echo "==> 启动收银端 $CASHIER_DIR (:19300)"
+  mkdir -p "$ROOT/3zy-client/$CASHIER_DIR/bin/data"
+  (cd "$ROOT/3zy-client/$CASHIER_DIR" && ./bin/$CASHIER_DIR.exe > "$LOG/$CASHIER_DIR.log" 2>&1 &)
 else
-  echo "    跳过 cashierd（未编译）"
+  echo "    跳过 $CASHIER_DIR（未编译）"
 fi
 
-echo "==> 启动顾客机守护服务 guardiand (:19100)"
-(cd "$ROOT/3zy-client/y-client-netbar-user/guardian" && ./bin/guardiand.exe > "$LOG/guardiand.log" 2>&1 &)
+echo "==> 启动顾客机守护服务 guardian (:19100)"
+(cd "$ROOT/3zy-client/y-client-netbar-user/guardian" && ./bin/guardian.exe > "$LOG/guardian.log" 2>&1 &)
 sleep 4
 
-if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patchd.exe" ]; then
-  echo "==> 启动补丁服务 patchd"
-  (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && ./bin/patchd.exe > "$LOG/patchd.log" 2>&1 &)
+if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" ]; then
+  echo "==> 启动补丁服务 patcher"
+  (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && ./bin/patcher.exe > "$LOG/patcher.log" 2>&1 &)
   sleep 2
-  # 受限环境可能拒绝执行新构建的 patchd.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
+  # 受限环境可能拒绝执行新构建的 patcher.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
   if ! curl -s -m 2 -o /dev/null --noproxy '*' http://127.0.0.1:19210/health; then
-    cp "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patchd.exe" "$LOG/pnode.exe"
-    (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && "$LOG/pnode.exe" > "$LOG/patchd.log" 2>&1 &)
+    cp "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" "$LOG/pnode.exe"
+    (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && "$LOG/pnode.exe" > "$LOG/patcher.log" 2>&1 &)
   fi
 fi
 

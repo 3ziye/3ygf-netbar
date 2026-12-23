@@ -1016,7 +1016,7 @@
 ./scripts/spider.sh crawl -source 17yoo -pages 5 -limit 800 -shots 3
 # 4) 限制并发（默认 = CPU 核数）
 SPIDER_WORKERS=8 ./scripts/spider.sh sync
-# 5) 只导入已落盘数据到 IDC（需 idcd 运行）
+# 5) 只导入已落盘数据到 IDC（需 3zy-IDC 运行）
 ./scripts/spider.sh import -idc http://127.0.0.1:19000
 ```
 

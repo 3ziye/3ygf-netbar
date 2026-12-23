@@ -57,7 +57,7 @@ bash scripts/version.sh # 查看各工程版本
 - 公共能力优先复用 `3zy-server/common`（`config`、`httpx`、`httpclient`、`db`、`archive`、`authkit`），不重复造轮子，不引入不需要的依赖。
 - 代码注释和开发者文档使用中文；面向顾客的界面文案按需保持中文。
 - Go 代码提交前执行 `gofmt`；新增非平凡逻辑请附带小测试。
-- 修改 `3zy-IDC/web` 源码后，运行 `npm run build` 并把生成的 `3zy-IDC/web/dist` 一并提交（该目录入库并被 `idcd` 内嵌，CI 会校验一致）。
+- 修改 `3zy-IDC/web` 源码后，运行 `npm run build` 并把生成的 `3zy-IDC/web/dist` 一并提交（该目录入库并被 `3zy-IDC` 内嵌，CI 会校验一致）。
 
 ## 不要提交的内容
 

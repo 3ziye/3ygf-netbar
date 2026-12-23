@@ -77,20 +77,22 @@ func main() {
 		watchNetBarUI: cfg.WatchNetBarUI, watchPatchd: cfg.WatchPatchd, watchUIDir: cfg.WatchUIDir,
 	}
 
+	exePath := ""
 	exeDir := ""
 	if exe, err := os.Executable(); err == nil {
+		exePath = exe
 		exeDir = filepath.Dir(exe)
 	}
 
 	switch strings.ToLower(strings.TrimSpace(*svcMode)) {
 	case "install":
-		if exeDir == "" {
+		if exePath == "" {
 			log.Fatal("无法确定程序路径，安装服务失败")
 		}
-		if err := winsvc.Install(filepath.Join(exeDir, "guardiand.exe")); err != nil {
+		if err := winsvc.Install(exePath); err != nil {
 			log.Fatalf("安装服务失败: %v", err)
 		}
-		log.Printf("服务 %s 安装成功（开机自启、失败自动重启）。启动: guardiand.exe -service start", winsvc.ServiceName)
+		log.Printf("服务 %s 安装成功（开机自启、失败自动重启）。启动: guardian.exe -service start", winsvc.ServiceName)
 	case "uninstall":
 		if err := winsvc.Remove(); err != nil {
 			log.Fatalf("卸载服务失败: %v", err)
@@ -169,7 +171,7 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			uiPath := o.watchNetBarUI
 			uiDir := o.watchUIDir
 			if uiPath == "" {
-				// 便携版界面 NetBarUI.exe 与 guardiand.exe 同目录（dist/client 绿色版布局）
+				// 便携版界面 NetBarUI.exe 与 guardian.exe 同目录（dist/client 绿色版布局）
 				uiPath = filepath.Join(dir, "NetBarUI.exe")
 			}
 			if _, err := os.Stat(uiPath); err == nil {
@@ -180,10 +182,10 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			}
 			patchPath := o.watchPatchd
 			if patchPath == "" {
-				patchPath = filepath.Join(dir, "patchd.exe")
+				patchPath = filepath.Join(dir, "patcher.exe")
 			}
 			if _, err := os.Stat(patchPath); err == nil {
-				wd.Add(watchdog.Target{Name: "patchd", Exe: patchPath, Dir: dir})
+				wd.Add(watchdog.Target{Name: "patcher", Exe: patchPath, Dir: dir})
 			}
 		}
 		wd.SetSessionLaunch(inService)

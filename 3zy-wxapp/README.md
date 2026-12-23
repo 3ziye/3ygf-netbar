@@ -8,7 +8,7 @@
 当前仓库状态：`project.config.json` 已填 AppID `wx4525fce1b5449cf2`，`project.private.config.json` 已关闭合法域名校验（`urlCheck: false`），`config.js` 保持 `demo: true`（手机号手输，适合测试号/未认证主体）。
 
 1. 启动服务：在仓库根目录执行 `.\scripts\start.ps1`（或 `bash scripts/start.sh`），确认 `http://127.0.0.1:19000/health` 与 `http://127.0.0.1:19001/health` 返回 200。
-   - 脚本默认给 IDC 配 `portal-01:netbar-secret`，并让 portald 以 `-server-id portal-01` 登录 IDC，手机扫码中继（IDC ↔ 门店 portal 长轮询通道）才能通。
+   - 脚本默认给 IDC 配 `portal-01:netbar-secret`，并让 portal 以 `-server-id portal-01` 登录 IDC，手机扫码中继（IDC ↔ 门店 portal 长轮询通道）才能通。
 2. 微信开发者工具 → 导入项目 → 目录选本文件夹（`3zy-wxapp/`），AppID 会自动带出 `wx4525fce1b5449cf2`。
 3. 「详情 → 本地设置」确认已勾选 **不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书**（`urlCheck: false` 已写入私有配置）。
 4. 如需把登录手机号绑定到门店角色（扫码确认时 portal 会校验 `auth_grants`），在服务启动后执行一次：
@@ -47,8 +47,8 @@ $env:NETBAR_MOBILE_DEMO='false'
 ### 常见问题
 
 - 模拟器请求超时/`url not in domain list`：检查私有配置 `urlCheck` 是否为 `false`，或工具「本地设置」勾选不校验域名。
-- 扫码后提示「portal 响应超时」(504)：portald 未登录 IDC（检查 `portald.log` 的 `[channel]`，确认启动参数有 `-server-id portal-01`、IDC 的 `-server-secrets` 含 `portal-01:netbar-secret`）。
-- 确认时提示「游客不能扫码上机」/「未开通员工权限」：先用上面 curl 给对应手机号建 `auth_grants`（store 默认取当前 portald 的 `portal-01`）。
+- 扫码后提示「portal 响应超时」(504)：portal 未登录 IDC（检查 `portald.log` 的 `[channel]`，确认启动参数有 `-server-id portal-01`、IDC 的 `-server-secrets` 含 `portal-01:netbar-secret`）。
+- 确认时提示「游客不能扫码上机」/「未开通员工权限」：先用上面 curl 给对应手机号建 `auth_grants`（store 默认取当前 portal 的 `portal-01`）。
 
 
 > 手机 4G/5G 访问不到门店局域网，因此小程序始终连 IDC（公网），不直连门店 portal。门店内网直连仅作为 H5 保底方案。

@@ -1,7 +1,7 @@
 # 扫码登录：QR code 在哪、各端怎么互相登录
 
 > 状态：已实现并实测（2026-12-19）。设计原理见 `PORTAL-AUTH.md`，本文件只讲"在哪、怎么用、怎么测"。
-> 一键自检：`bash tests/auth/e2e.sh`（需先启动 portald :19001，实测 33 项全通过）。
+> 一键自检：`bash tests/auth/e2e.sh`（需先启动 portal :19001，实测 33 项全通过）。
 
 ## 1. 为什么之前"各端看不到 QR"
 
@@ -72,7 +72,7 @@
 ## 5. e2e 测试：各端互相登录
 
 ```
-bash tests/auth/e2e.sh                 # 需要先启动 portald
+bash tests/auth/e2e.sh                 # 需要先启动 portal
 ONLY=auth bash tests/run-all.sh        # 通过 run-all 纳管（unit + e2e）
 ```
 

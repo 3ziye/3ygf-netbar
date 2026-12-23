@@ -3,11 +3,11 @@
 ## 1. Connection boundary
 
 ```text
-ui (Electron)  --127.0.0.1:19100/X-NetBar-Token-->  Go daemon  --HTTP/JSON-->  store portal portald(:19001)
+ui (Electron)  --127.0.0.1:19100/X-NetBar-Token-->  Go daemon  --HTTP/JSON-->  store portal portal(:19001)
 ```
 
-- The UI connects **only to the local daemon** — never directly to `portald`, IDC, or any business module.
-- The daemon **binds only to `127.0.0.1`** and never listens on external NICs; upstream it connects only to `portald`.
+- The UI connects **only to the local daemon** — never directly to `portal`, IDC, or any business module.
+- The daemon **binds only to `127.0.0.1`** and never listens on external NICs; upstream it connects only to `portal`.
 - The protocol is currently HTTP/JSON (Go standard library, no external dependencies). Once the API is stable it can be replaced wholesale with gRPC while keeping the same paths and fields.
 
 ## 2. Authentication
@@ -25,7 +25,7 @@ ui (Electron)  --127.0.0.1:19100/X-NetBar-Token-->  Go daemon  --HTTP/JSON-->  s
 | Method | Path | Description |
 | --- | --- | --- |
 | GET | `/health` | Health check (no token required); returns version, session status, upstream connection status |
-| GET | `/api/bootstrap?lang=&machine_id=` | Resource bundle fetched and cached from `portald` (OEM / language / skins / game menu / update list / module status / **UI layout**), passed through unchanged with exactly the same structure as `portald`. `machine_id` is appended from the daemon's `-machine-id` flag; a machine in a client-machine group receives only that group's games/menu/categories plus a top-level `group` (`id`, `name`, `disk_image`), while an ungrouped machine receives the full catalog. The machine ID is part of the bootstrap cache key. |
+| GET | `/api/bootstrap?lang=&machine_id=` | Resource bundle fetched and cached from `portal` (OEM / language / skins / game menu / update list / module status / **UI layout**), passed through unchanged with exactly the same structure as `portal`. `machine_id` is appended from the daemon's `-machine-id` flag; a machine in a client-machine group receives only that group's games/menu/categories plus a top-level `group` (`id`, `name`, `disk_image`), while an ungrouped machine receives the full catalog. The machine ID is part of the bootstrap cache key. |
 | POST | `/api/session/login` | Session login; params `machine_id`, `account`, `ticket` |
 | GET | `/api/session` | Current session: balance, remaining seconds, status, session ID |
 | POST | `/api/session/logout` | Logout and settle the session |
@@ -40,7 +40,7 @@ ui (Electron)  --127.0.0.1:19100/X-NetBar-Token-->  Go daemon  --HTTP/JSON-->  s
 | POST | `/api/call` | Call staff; enqueued for reporting |
 | POST | `/api/orders` | Place a product order; enqueued for reporting |
 | GET | `/api/queue` | Inspect pending events (debugging and offline reconciliation) |
-| GET | `/api/files/{id}` | Pass-through download of a resource file from `portald` (icons, covers, etc.) |
+| GET | `/api/files/{id}` | Pass-through download of a resource file from `portal` (icons, covers, etc.) |
 | GET | `/api/watchdog` | Watchdog status: running / restart counts / whether guarding was abandoned for each target (debugging) |
 
 Menu entries (elements of `GET /api/menu` and `bootstrap.menu`) carry game details and launch parameters in addition to the base fields, all delivered by the IDC config backend:

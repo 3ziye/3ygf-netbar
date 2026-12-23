@@ -2,16 +2,16 @@
 
 > 规则：全项目待办只维护在本文件。只保留近期可落地的接口与功能项；远期设想（gRPC/WebSocket、驱动级防护、真实支付等）不在本文件维护，启动前再立项。
 >
-> 2026-12-21 简化约定：删除商城（shopd）、运维（opsd）、审计（auditd）、游戏库（gamed）四个服务；会员钱包与实名核验并入 billingd（计费服务，后续对接公安身份体系）；游戏更新统一走 layer3d 三层分发；补丁服务（3zy-client/y-client-netbar-user/patcher）保留代码、设计见 `docs/PATCH-SERVICE.md`。
+> 2026-12-21 简化约定：删除商城（shopd）、运维（opsd）、审计（auditd）、游戏库（gamed）四个服务；会员钱包与实名核验并入 y-server-cashier（计费服务，后续对接公安身份体系）；游戏更新统一走 y-server-resource-layer3 三层分发；补丁服务（3zy-client/y-client-netbar-user/patcher）保留代码、设计见 `docs/PATCH-SERVICE.md`。
 >
 > 2026-12-21 多机部署约定：根目录 `IDC` 改名 `3zy-IDC`；`3zy-server/y-server-resource-layer3`（游戏同步服务器）与 `3zy-server/y-server-diskless`（无盘服务器，Go 实现母盘共享/差分回写/秒级还原，替代原 C++ 骨架）为顶层独立工程，将分别部署到独立机器；收银台同样单独一台收银机。portal 侧端点地址全部支持 `NETBAR_<模块>_URL` 环境变量覆盖。
 
 ## 总体进度（已完成）
 
-- **服务端**：IDC 资源/授权/运维报表 + portal 聚合（菜单/计费/指令/事件）+ billingd（费率/结算/续费/预警/会员钱包/实名记录）+ clientmgrd（客户机/指令）+ layer3d（三层游戏更新下载，IDC→门店缓存→客户机）。
-- **客户端**：guardiand 守护服务（会话/指令/事件队列/看门狗/Windows 服务）+ Electron UI（游戏菜单/详情/搜索/皮肤/扫码登录/挂机锁/呼叫网管/计费信息）+ patchd 补丁服务。
-- **收银端**：cashierd（实名核验/开卡/充值/会员查询/上下机/换机 + 呼叫接收/机位计费查询/远程锁机）+ Electron 收银台窗口（amber 图标、托盘常驻：显示收银台/刷新/服务状态/开机自启/退出，功能见 docs/CASHIER-CONSOLE.md）。
-- **无盘**：3zy-server/y-server-diskless disklessd（:9105）— 母盘只读共享 + 每机差分回写 + 秒级还原 + 挂载前经 portal 机位授权；块协议 API 见模块 README。
+- **服务端**：IDC 资源/授权/运维报表 + portal 聚合（菜单/计费/指令/事件）+ y-server-cashier（费率/结算/续费/预警/会员钱包/实名记录）+ y-server-clientmgr（客户机/指令）+ y-server-resource-layer3（三层游戏更新下载，IDC→门店缓存→客户机）。
+- **客户端**：guardian 守护服务（会话/指令/事件队列/看门狗/Windows 服务）+ Electron UI（游戏菜单/详情/搜索/皮肤/扫码登录/挂机锁/呼叫网管/计费信息）+ patcher 补丁服务。
+- **收银端**：y-client-cashier（实名核验/开卡/充值/会员查询/上下机/换机 + 呼叫接收/机位计费查询/远程锁机）+ Electron 收银台窗口（amber 图标、托盘常驻：显示收银台/刷新/服务状态/开机自启/退出，功能见 docs/CASHIER-CONSOLE.md）。
+- **无盘**：3zy-server/y-server-diskless y-server-diskless（:9105）— 母盘只读共享 + 每机差分回写 + 秒级还原 + 挂载前经 portal 机位授权；块协议 API 见模块 README。
 - **内容**：idcspider 双源爬虫（4399/17yoo，5654 条资源全本地化素材）+ icongen 图标工具（21 主题按端分配）。
 - **验证**：`bash scripts/e2e.sh` 全链路检查（含 diskless 挂载/写读/还原）；`tests/<端>/e2e.sh` 覆盖全部端点；各模块 `go test ./...` 通过。
 
@@ -31,12 +31,12 @@
 
 ### 业务闭环
 
-- [ ] 无盘引导链路：3zy-client 侧实现引导代理消费 disklessd HTTP 块协议（母盘挂载/差分回写）；PXE/iPXE 引导与块设备驱动（iSCSI/虚拟磁盘）另立项
-- [ ] 公安身份体系对接（计费服务承载：billingd 实名记录表/接口已就绪，补真实设备读卡与上报 API）
+- [ ] 无盘引导链路：3zy-client 侧实现引导代理消费 y-server-diskless HTTP 块协议（母盘挂载/差分回写）；PXE/iPXE 引导与块设备驱动（iSCSI/虚拟磁盘）另立项
+- [ ] 公安身份体系对接（计费服务承载：y-server-cashier 实名记录表/接口已就绪，补真实设备读卡与上报 API）
 - [ ] 授权校验失败阻断启动（当前仅日志，不阻断本地服务）
 - [ ] 微信/支付宝真实支付回调（本地 cash/balance 通道已闭环，补签名/金额校验/退款）
 - [ ] 会员等级折扣规则（等级已参与计费，折扣系数待加）
-- [ ] 会员密码体系（顾客密码当前存 portal auth_passwords，与 billingd 会员表打通）
+- [ ] 会员密码体系（顾客密码当前存 portal auth_passwords，与 y-server-cashier 会员表打通）
 
 ### 客户端
 

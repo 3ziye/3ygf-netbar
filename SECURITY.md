@@ -22,7 +22,7 @@
 
 报告时请尽量包含：
 
-- 受影响的组件与版本（如 `portald`、`guardiand`、`idcd`、`cashierd` 等）以及部署方式；
+- 受影响的组件与版本（如 `portal`、`guardian`、`3zy-IDC`、`y-client-cashier` 等）以及部署方式；
 - 漏洞类型与影响（如认证绕过、越权访问、命令注入、敏感信息泄露）；
 - 最小复现步骤、请求示例或 PoC（请使用本地测试环境与测试数据）；
 - 如有，你建议的修复方向。
@@ -52,6 +52,6 @@
 ## 部署安全提示
 
 - **务必修改默认管理员口令**：`idcd.json` 的 `admin-user` / `admin-pass` 默认 `admin / admin123`（启动日志会给出警告），`portald.json` 的 `server-secret`、`cashierd.json` 的 `secret` 等也应在生产环境替换为强随机值。
-- 对外暴露 `portald` / `idcd` 时启用 HTTPS，并按需使用 `auth-mode=strict`；`idcd` 的 `server-secrets` 分发到各服务端时使用独立密钥。
+- 对外暴露 `portal` / `3zy-IDC` 时启用 HTTPS，并按需使用 `auth-mode=strict`；`3zy-IDC` 的 `server-secrets` 分发到各服务端时使用独立密钥。
 - 开发用代码签名证书位于 `certs/`（已被 `.gitignore` 忽略），切勿提交或复用；生产环境请使用正式的 Windows 代码签名证书与 macOS 签名/公证。
 - 更新包仅从可信 IDC 下载，不要在生产环境关闭授权校验或使用来历不明的 zip。

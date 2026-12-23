@@ -1,21 +1,21 @@
-# Server-side layer3 (layer3d)
+# Server-side layer3 (y-server-resource-layer3)
 
 ## Purpose
 
 The **game resource layer3 program** deployed on the local server of an internet cafe: it downloads the full game resource zip and launch config from IDC onto the store's server; multiple stores/nodes transfer chunks to each other over HTTP P2P to reduce IDC egress pressure; and it periodically reports each game's update status to IDC for the "IDC → layer3" page.
 
-Three-tier positioning: IDC origin (tier 1) → `layer3d` store-server cache (tier 2, this program) → client `patcher` (tier 3; design in `docs/PATCH-SERVICE.md`).
+Three-tier positioning: IDC origin (tier 1) → `y-server-resource-layer3` store-server cache (tier 2, this program) → client `patcher` (tier 3; design in `docs/PATCH-SERVICE.md`).
 
 ## Build and run
 
 ```bash
 cd 3zy-server/y-server-resource-layer3
-go build -o bin/layer3d.exe ./cmd/layer3d
+go build -o bin/y-server-resource-layer3.exe ./cmd/layer3d
 
-./bin/layer3d.exe   # 读取同目录 layer3d.json（或 -config <文件>）：addr/idc/server-id/secret/name/peers/data/chunk/poll/report/db/dsn
+./bin/y-server-resource-layer3.exe   # 读取同目录 layer3d.json（或 -config <文件>）：addr/idc/server-id/secret/name/peers/data/chunk/poll/report/db/dsn
 ```
 
-- `peers` (in `layer3d.json`; comma-separated string): addresses of other `layer3d` nodes. Nodes use `GET /api/ping` to discover which packages each fully owns, prefer chunks from a peer, and fall back to IDC on failure.
+- `peers` (in `layer3d.json`; comma-separated string): addresses of other `y-server-resource-layer3` nodes. Nodes use `GET /api/ping` to discover which packages each fully owns, prefer chunks from a peer, and fall back to IDC on failure.
 - `chunk`: suggested local chunk size (MB). When the IDC manifest supplies `chunk_size`, IDC takes precedence.
 - `dsn`: MySQL DSN (takes precedence when non-empty); defaults to SQLite `data/layer3d.db` (`db`).
 - `poll` / `report`: intervals (seconds) for fetching the game manifest and reporting progress.

@@ -15,5 +15,6 @@ use (
 	./tools/icongen
 	./tools/idcspider
 	./tools/testdata
+	./tools/uisnap
 	./tools/winres
 )

@@ -78,23 +78,28 @@ flowchart LR
 | `3zy-client` | 顾客机与收银台：顾客机游戏菜单、守护程序、补丁通道，收银台程序与界面 |
 | `common` | 各端公用的代码（按语言分目录，当前为 `common/go`） |
 | `3zy-wxapp` | 微信小程序（扫码登录手机确认） |
-| `tools` | 辅助工具：资源爬虫、图标生成、测试数据模拟、Windows 版本资源 |
+| `tools` | 辅助工具：资源爬虫、图标生成、README 截图（`uisnap`）、测试数据模拟、Windows 版本资源 |
 
 每个程序与目录的详细对照、模块划分与技术约定见 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**。
 
 ### 界面截图
 
-| 顾客机游戏菜单 | 服务端看板（连接拓扑） |
+| 顾客机游戏菜单 | 服务端看板（业务汇总） |
 | --- | --- |
-| ![客户端游戏菜单](docs/images/client-menu.png) | ![服务端看板](docs/images/server-dashboard.png) |
+| ![客户端游戏菜单](docs/images/client-menu.jpg) | ![服务端看板](docs/images/server-dashboard.jpg) |
 | **IDC 管理后台 · 总览** | **IDC · 网吧服务端 / 客户机版本** |
-| ![IDC 总览](docs/images/idc-overview.png) | ![IDC 网吧服务端](docs/images/idc-servers.png) |
+| ![IDC 总览](docs/images/idc-overview.jpg) | ![IDC 网吧服务端](docs/images/idc-servers.jpg) |
 | **收银台** | **服务端看板 · 客户机列表** |
-| ![收银台](docs/images/cashier.png) | ![客户机列表](docs/images/server-clients.png) |
-| **IDC · 游戏与菜单** | **portal 连接状态页** |
-| ![IDC 游戏与菜单](docs/images/idc-games.png) | ![portal 连接状态](docs/images/portal-status.png) |
+| ![收银台](docs/images/cashier.jpg) | ![客户机列表](docs/images/server-clients.jpg) |
+| **IDC · 游戏与菜单** | **portal 连接拓扑** |
+| ![IDC 游戏与菜单](docs/images/idc-games.jpg) | ![portal 连接状态](docs/images/portal-status.jpg) |
 
-（截图取自本机 SQLite 模式运行的实际界面；图中版本号 1.1.0 为改为 0.1.0 统一版本前的旧截图。）
+**服务端连接拓扑**（portal 看板实时视图，动画循环）：
+
+![服务端连接拓扑](docs/images/portal-topology.gif)
+
+（截图与 GIF 由 `tools/uisnap` 从本机实际运行界面自动生成，小体积低流量；
+重新生成执行 `make readme-images`，详见 [tools/uisnap/README.md](tools/uisnap/README.md)。）
 
 ### 核心机制
 

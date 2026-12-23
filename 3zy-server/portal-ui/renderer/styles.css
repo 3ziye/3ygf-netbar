@@ -329,7 +329,6 @@ button.metric { width: 100%; text-align: left; color: inherit; font-family: inhe
 .topo-client.term-cashier { --nc: var(--c-cashierterm); }
 .topo-client.term-mobile { --nc: var(--c-wxapp); }
 .topo-client .topo-glyph { fill: none; stroke: var(--nc); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-.topo-client .term-img { filter: drop-shadow(0 0 5px var(--nc)); }
 .topo-client .term-name { fill: color-mix(in srgb, var(--nc) 70%, var(--text)); font-weight: 700; }
 
 @keyframes topoFlow { to { stroke-dashoffset: -28; } }

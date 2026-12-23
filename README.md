@@ -37,7 +37,7 @@
 
 ## 简介
 
-**三叶芽**（三叶工坊软件套件）是面向网咖、网吧与电竞场馆的一体化软件套件，采用**三层更新架构**，覆盖 **IDC 中心机房、门店服务端、游戏软件同步、无盘服务、顾客机与收银台**全链路。
+**三叶芽**（三叶工坊软件套件）是面向网咖、网吧与电竞场馆的一体化软件套件，覆盖 **总部机房、门店服务端、顾客机与收银台** 全链路。
 
 ### 架构图
 
@@ -69,27 +69,18 @@ flowchart LR
 
 游戏更新走「三级接力」：**总部 → 门店 → 顾客机**。门店先从总部拿一份存好，店里的电脑之间再互相分享，同一款游戏不必每台机器都从总部重新下载——省带宽、更新快。
 
-### 目录与模块
+### 目录一览
 
-| 部分 | 目录 | 说明 |
-| --- | --- | --- |
-| IDC | `3zy-IDC` | 唯一 IDC 主程序 `3zy-IDC`（内嵌 `3zy-IDC/web` 管理后台） |
-| 服务端 | `3zy-server/portal` | `portal`：门户中心、认证、扫码登录、自动更新、上报与 `/api/overview` 四块汇总 |
-| 服务端界面 | `3zy-server/portal-ui` | 服务端 Electron 看板（主题切换、连接拓扑、四块业务汇总；最终打包对象） |
-| 服务端 | `3zy-server/y-server-cashier` | `y-server-cashier`：上机/下机、按时计费、会员钱包、实名记录、收银 P0/P1 |
-| 服务端 | `3zy-server/y-server-clientmgr` | `y-server-clientmgr`：客户机列表、心跳、远程指令 |
-| 服务端 | `3zy-server/y-server-plugin` | `y-server-plugin`：补丁配置代理与网吧客户端广告位/营销汇总 |
-| 公共 | `common/go` | 跨端公共 Go 包（SQLite/MySQL 打开逻辑等；后续可扩展 common/js 等其他语言） |
-| 游戏软件同步 | `3zy-server/y-server-resource-layer3` | `y-server-resource-layer3`：三层更新下载、分块续传、节点 P2P |
-| 无盘 | `3zy-server/y-server-diskless` | `y-server-diskless`：只读基础镜像共享、差分回写、还原、机位授权 |
-| 顾客机 | `3zy-client/y-client-netbar-user/ui` | Electron 游戏菜单（锁屏、游戏列表、皮肤、多语言、扫码登录） |
-| 顾客机 | `3zy-client/y-client-netbar-user/guardian` | `guardian`：本地 API、心跳、防逃单、远程指令、上报 |
-| 顾客机 | `3zy-client/y-client-netbar-user/patcher` | `patcher`：定时下载补丁、zip 校验解压、P2P 共享 |
-| 收银台 | `3zy-client/y-client-cashier` | `y-client-cashier`（内嵌收银台网页）与 `3zy-client/y-client-cashier/ui` Electron 界面 |
-| 小程序 | `3zy-wxapp` | 微信小程序（扫码登录手机确认端） |
-| 工具 | `tools/` | `idcspider` 爬虫、`icongen` 图标、`winres` 版本资源 |
+| 位置 | 放的是什么 |
+| --- | --- |
+| `3zy-IDC` | 总部大仓：游戏资源、更新与授权的管理后台 |
+| `3zy-server` | 门店服务端：总管家程序与看板界面，以及计费、客户机管理、无盘、游戏同步、营销等业务 |
+| `3zy-client` | 顾客机与收银台：顾客机游戏菜单、守护程序、补丁通道，收银台程序与界面 |
+| `common` | 各端公用的代码（按语言分目录，当前为 `common/go`） |
+| `3zy-wxapp` | 微信小程序（扫码登录手机确认） |
+| `tools` | 辅助工具：资源爬虫、图标生成、测试数据模拟、Windows 版本资源 |
 
-每个程序自带 `go.mod`，全部由根目录 `go.work` 串联；输出程序名与工程目录名一致，便于在进程列表与发布目录中识别。`Makefile` 提供 `make build` / `make test` / `make package` / `make e2e`。
+每个程序与目录的详细对照、模块划分与技术约定见 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**。
 
 ### 界面截图
 
@@ -107,10 +98,12 @@ flowchart LR
 
 ### 核心机制
 
-- **上报体系**：客户机 `guardian` 启动时及每 30 秒向 `portal` 上报运行机器与客户端版本（`POST /api/agent/machine`）→ `portal` 附上来源 IP 转发到 `y-server-clientmgr` 心跳（`POST /api/machines/heartbeat`）→ `portal` 每 `report-interval`（默认 30 秒）向 IDC 上报客户机列表（`POST /api/server/machines`）。服务端看板与 IDC「网吧服务端 → 查看客户机」显示机器名 / IP / 客户端版本 / 状态 / 最后心跳。详见 [docs/REPORTING.md](docs/REPORTING.md)。
-- **三层更新与游戏软件同步**：`tools/idcspider` 从 4399 与 17yoo.cn 抓取游戏资源到 `tools/spider/`，`./scripts/spider.sh crawl|import|sync`（默认 `sync`）抓取并导入 IDC（按 `code` 幂等）；`y-server-resource-layer3` 负责 IDC → 门店缓存 → 客户端补丁通道的三层分发、分块续传与 P2P 共享。资源格式与抓取用法见 [docs/GAME-RESOURCE-FORMAT.md](docs/GAME-RESOURCE-FORMAT.md)。
-- **客户机分组**：每个分组拥有一个无盘系统镜像和有序游戏列表，每台机器最多属于一个分组；客户端 UI 通过 `/api/bootstrap?machine_id=...` 只拿到所属分组的游戏与镜像。
-- **技术约定**：服务端与客户端逻辑为 **Go**（默认 SQLite 兜底，可切换 MySQL；无 Redis/MongoDB）；界面为 **Electron**（仅负责展示，不承载安全逻辑；主进程代理本机守护服务的 HTTP 请求，令牌不进渲染进程）；端到端 HTTP/JSON 通信，`portal` 的 `/status` 页面实时展示连接拓扑与连接计数；资源编码 `<前缀>-<8 位可读字符>`（`GAME / APP / MOV / WEB / SKIN / I18N / OEM / THEME / LAYOUT / PATCH / CFG`）跨模块透传；无盘 PXE/iSCSI 与差分回写保留给独立驱动层（C++ / WDK）。
+- **每台电脑都自动「报到」**：顾客机上的守护程序每 30 秒向店里报一次到（机器名、IP、软件版本），前台与总部后台随时能看到每台机器是否在线、装的什么版本。
+- **游戏更新三级接力**：总部 → 门店 → 顾客机逐级分发；门店先存一份，店里的电脑之间再互相分享，同一款游戏不必每台机器都重新下载——断点续传、又快又省带宽。
+- **按分组开机**：每台电脑归入一个分组，开机只看到本分组允许的游戏；每个分组还可以配自己的无盘镜像。
+- **界面只管显示，安全在后台**：顾客机的锁屏、计时、防逃单都在常驻后台程序里完成，界面关掉也不影响计费。
+
+模块划分、上报链路、资源编码等技术细节见 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**。
 
 ---
 
@@ -120,7 +113,7 @@ flowchart LR
 
 | 工具 | 版本 | 用途 |
 | --- | --- | --- |
-| Go | 1.26+（见 `go.work`） | 全部 14 个 Go 模块（固定 `CGO_ENABLED=0`，SQLite 为纯 Go 驱动） |
+| Go | 1.26+（见 `go.work`） | 全部 15 个 Go 模块（固定 `CGO_ENABLED=0`，SQLite 为纯 Go 驱动） |
 | Node.js / npm | 18+（建议 22） | IDC 管理后台与三个 Electron 界面 |
 | Git Bash / PowerShell | — | Windows 下运行 `scripts/*.sh` 或 `scripts/start.ps1` |
 
@@ -214,6 +207,7 @@ bash scripts/stop.sh
 
 | 文档 | 内容 |
 | --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 技术架构：模块划分、通信链路与技术约定 |
 | [docs/RUNNING.md](docs/RUNNING.md) | 本机运行、配置、端口与各程序说明 |
 | [docs/PACKAGING.md](docs/PACKAGING.md) | 打包、产物结构、Electron 打包与代码签名、跨平台与 CI |
 | [docs/REPORTING.md](docs/REPORTING.md) | 客户端版本与机器上报体系 |

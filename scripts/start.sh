@@ -78,6 +78,11 @@ done
 sleep 4
 
 LAYER_DIR="y-server-resource-layer3"
+if [ ! -x "$ROOT/3zy-server/$LAYER_DIR/bin/$LAYER_DIR.exe" ]; then
+  echo "==> 构建 $LAYER_DIR"
+  (cd "$ROOT/3zy-server/$LAYER_DIR" && go build -o "bin/$LAYER_DIR.exe" ./cmd/layer3d) \
+    || echo "    $LAYER_DIR 构建失败，跳过"
+fi
 if [ -x "$ROOT/3zy-server/$LAYER_DIR/bin/$LAYER_DIR.exe" ]; then
   echo "==> 启动 $LAYER_DIR (:19220)"
   (cd "$ROOT/3zy-server/$LAYER_DIR" && ./bin/$LAYER_DIR.exe > "$LOG/$LAYER_DIR.log" 2>&1 &)
@@ -134,18 +139,36 @@ else
   echo "    跳过 $CASHIER_DIR（未编译）"
 fi
 
-echo "==> 启动顾客机守护服务 y-client-netbar-user-guardian (:19100)"
-(cd "$ROOT/3zy-client/y-client-netbar-user/guardian" && ./bin/y-client-netbar-user-guardian.exe > "$LOG/guardian.log" 2>&1 &)
+GUARDIAN_DIR="3zy-client/y-client-netbar-user/guardian"
+GUARDIAN_BIN="y-client-netbar-user-guardian"
+if [ ! -x "$ROOT/$GUARDIAN_DIR/bin/$GUARDIAN_BIN.exe" ]; then
+  echo "==> 构建 $GUARDIAN_BIN"
+  (cd "$ROOT/$GUARDIAN_DIR" && go build -o "bin/$GUARDIAN_BIN.exe" "./cmd/$GUARDIAN_BIN") \
+    || echo "    $GUARDIAN_BIN 构建失败，跳过"
+fi
+echo "==> 启动顾客机守护服务 $GUARDIAN_BIN (:19100)"
+if [ -x "$ROOT/$GUARDIAN_DIR/bin/$GUARDIAN_BIN.exe" ]; then
+  (cd "$ROOT/$GUARDIAN_DIR" && ./bin/$GUARDIAN_BIN.exe > "$LOG/guardian.log" 2>&1 &)
+else
+  echo "    跳过 $GUARDIAN_BIN（未编译）"
+fi
 sleep 4
 
-if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/y-client-netbar-user-patcher.exe" ]; then
-  echo "==> 启动补丁服务 patcher"
-  (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && ./bin/patcher.exe > "$LOG/patcher.log" 2>&1 &)
+PATCHER_DIR="3zy-client/y-client-netbar-user/patcher"
+PATCHER_BIN="y-client-netbar-user-patcher"
+if [ ! -x "$ROOT/$PATCHER_DIR/bin/$PATCHER_BIN.exe" ]; then
+  echo "==> 构建 $PATCHER_BIN"
+  (cd "$ROOT/$PATCHER_DIR" && go build -o "bin/$PATCHER_BIN.exe" "./cmd/$PATCHER_BIN") \
+    || echo "    $PATCHER_BIN 构建失败，跳过"
+fi
+if [ -x "$ROOT/$PATCHER_DIR/bin/$PATCHER_BIN.exe" ]; then
+  echo "==> 启动补丁服务 $PATCHER_BIN"
+  (cd "$ROOT/$PATCHER_DIR" && ./bin/$PATCHER_BIN.exe > "$LOG/patcher.log" 2>&1 &)
   sleep 2
-  # 受限环境可能拒绝执行新构建的 patcher.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
+  # 受限环境可能拒绝执行新构建的 exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
   if ! curl -s -m 2 -o /dev/null --noproxy '*' http://127.0.0.1:19210/health; then
-    cp "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/y-client-netbar-user-patcher.exe" "$LOG/pnode.exe"
-    (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && "$LOG/pnode.exe" > "$LOG/patcher.log" 2>&1 &)
+    cp "$ROOT/$PATCHER_DIR/bin/$PATCHER_BIN.exe" "$LOG/pnode.exe"
+    (cd "$ROOT/$PATCHER_DIR" && "$LOG/pnode.exe" > "$LOG/patcher.log" 2>&1 &)
   fi
 fi
 

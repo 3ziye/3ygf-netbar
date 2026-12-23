@@ -9,19 +9,19 @@
   },
   "guardiand": {
     "zh": "顾客机守护",
-    "en": "guardiand"
+    "en": "Guardian Service"
   },
   "portald": {
     "zh": "门户中心",
-    "en": "portald"
+    "en": "Portal Center"
   },
   "billingd": {
     "zh": "计费服务",
-    "en": "billingd"
+    "en": "Billing Service"
   },
   "clientmgrd": {
     "zh": "客户机管理",
-    "en": "clientmgrd"
+    "en": "Client Manager"
   },
   "layer3d": {
     "zh": "游戏更新服务",
@@ -29,7 +29,7 @@
   },
   "patchd": {
     "zh": "补丁服务",
-    "en": "patchd"
+    "en": "Patch Service"
   },
   "cashierd": {
     "zh": "收银台服务端",
@@ -37,15 +37,11 @@
   },
   "netbarui": {
     "zh": "顾客客户端",
-    "en": "NetBarUI"
+    "en": "Client UI"
   },
   "cashierui": {
     "zh": "收银台",
     "en": "Cashier Terminal"
-  },
-  "wxapp": {
-    "zh": "移动端",
-    "en": "Mobile"
   },
   "clients": {
     "zh": "客户机",

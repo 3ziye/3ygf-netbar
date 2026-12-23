@@ -83,7 +83,6 @@ const ICONS = {
   patchd: '<rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><circle cx="9" cy="9" r="0.9"/><circle cx="12" cy="12" r="0.9"/><circle cx="15" cy="15" r="0.9"/>',
   cashierd: '<rect x="3" y="3" width="18" height="14" rx="2"/><path d="M7 7h10M7 11h6M8 21h8"/>',
   netbarui: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h1M10 6.5h1"/>',
-  wxapp: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M10 19h4"/>',
 };
 
 
@@ -334,24 +333,17 @@ function topoSVGContent(snap, compact) {
       dur: 3.0, packets: 1, delay: 0.4 + c.idx * 0.35,
     });
   }
-  // 底部三组虚线框：收银台（左）/ 客户机（中）/ 移动端（右）。
-  // 收银台终端连到收银台服务端节点；移动端走门户中心右下方，避开游戏更新服务。
+  // 底部两组虚线框：收银台（左）/ 客户机（中）。收银台终端连到收银台服务端节点。
   const frameTop = 470, frameH = 170;
   mesh.push({
     key: 'cashierterm', d: 'M 168 356 C 168 412, 153 416, 153 ' + (frameTop - 3), state: epState(eps.cashierd),
     g: { x1: 168, y1: 356, x2: 153, y2: frameTop - 3 },
     dur: 2.8, packets: 2, delay: 0.5,
   });
-  mesh.push({
-    key: 'wxapp', d: 'M 580 362 C 580 446, 1007 428, 1007 ' + (frameTop - 3), state: 'ok',
-    g: { x1: 580, y1: 362, x2: 1007, y2: frameTop - 3 },
-    dur: 3.0, packets: 1, delay: 0.7,
-  });
   const en = state.lang === 'en';
   const frames = [
     frameMarkup(58, frameTop, 190, frameH, tName('cashierui', '收银台'), 'fr-cashier'),
     frameMarkup(300, frameTop, 560, frameH, tName('clients', '客户机'), 'fr-clients'),
-    frameMarkup(912, frameTop, 190, frameH, tName('wxapp', '移动端'), 'fr-mobile'),
   ];
   const centerN = byProgram.portald;
   const defs = '<defs>' +
@@ -369,9 +361,7 @@ function topoSVGContent(snap, compact) {
   for (const n of nodes) out.push(computerNode(n, eps, uid));
   clientSeats.forEach((c) => out.push(clientNodeMarkup(c.it, c.cx, row.y, row.sw, row.sh, c.idx)));
   out.push(termNodeMarkup(153, 560, 150, 44, { program: 'cashierd', label: truncateLabel(tName('cashierui', '收银台'), 98, 11.5), cls: 'term-cashier' }));
-  out.push(termNodeMarkup(1007, 560, 150, 44, { program: 'wxapp', label: truncateLabel(tName('wxapp', '移动端'), 98, 11.5), cls: 'term-mobile' }));
   out.push('<text class="frame-caption" x="153" y="621" text-anchor="middle">' + esc(en ? 'Front-desk terminals' : '前台收银终端') + '</text>');
-  out.push('<text class="frame-caption" x="1007" y="621" text-anchor="middle">' + esc(en ? 'QR login confirm' : '扫码登录手机确认') + '</text>');
   const summary = snap.machines_err
     ? (en ? 'Clients · data source error' : '客户端 · 数据源异常')
     : (clientInfo.total

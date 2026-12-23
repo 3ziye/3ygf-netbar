@@ -22,7 +22,7 @@ guardiand（顾客机）
 
 | 段 | 方法 / 路径 | 请求体 | 说明 |
 | --- | --- | --- | --- |
-| guardiand → portald | `POST /api/agent/machine` | `{"machine_id":"A01","version":"0.1.0"}` | 见 `3zy-client/guardian/internal/agent/agent.go` `ReportMachine()`；启动后立即发一次，之后每 6 个 5 秒 tick（30 秒）发一次；即发即忘、不入事件队列，`machine_id` 为空返回 400 |
+| guardiand → portald | `POST /api/agent/machine` | `{"machine_id":"A01","version":"0.1.0"}` | 见 `3zy-client/y-client-netbar-user/guardian/internal/agent/agent.go` `ReportMachine()`；启动后立即发一次，之后每 6 个 5 秒 tick（30 秒）发一次；即发即忘、不入事件队列，`machine_id` 为空返回 400 |
 | portald → clientmgrd | `POST /api/machines/heartbeat` | `{"machine_id":"A01","ip":"10.0.0.5","version":"0.1.0"}` | `3zy-server/portal/cmd/portald/main.go`：`ip` 由 `net.SplitHostPort(r.RemoteAddr)` 得到（取不到端口时原样使用）；经 `forwarder.reportMachine` 异步转发；同一函数 `markHeartbeat` 仍用于 checkin / heartbeat 事件（此时 `ip`/`version` 传空串，不覆盖已有值） |
 | clientmgrd | `GET /api/machines` | — | 返回 `[{id, ip, version, status, last_heartbeat}]`；`status` 为 `online`（最后心跳 60 秒内）或 `offline` |
 | portald → IDC | `POST /api/server/machines` | `{"server_id":"server-01","version":"0.1.0","machines":[{machine_id, ip, version, status, last_seen}],"reported_at":"..."}` | `3zy-server/portal/internal/idcreport/reporter.go`：`Run(report-interval)` 登录成功后**立刻同步一次**，之后每 `report-interval`（`portald.json`，默认 30s）同步一次；401 自动重新登录并重试一次 |
@@ -34,7 +34,7 @@ guardiand（顾客机）
 | --- | --- | --- |
 | `machine_id` / `id` | `guardiand.json` 的 `machine-id` | 客户机唯一标识（机器名） |
 | `ip` | portald 观察到的 TCP 来源地址 | 客户机到 portald 的源 IP；心跳里为空时 clientmgrd 保留原值 |
-| `version` | `guardiand` 编译内嵌的 `3zy-client/guardian/VERSION`（`/health` 的 `version`） | 客户端版本；为空时 clientmgrd 保留原值 |
+| `version` | `guardiand` 编译内嵌的 `3zy-client/y-client-netbar-user/guardian/VERSION`（`/health` 的 `version`） | 客户端版本；为空时 clientmgrd 保留原值 |
 | `status` | clientmgrd 由 `last_heartbeat` 计算 | `online` / `offline`（60 秒阈值）；IDC 里原样保存上报值 |
 | `last_heartbeat` / `last_seen` | clientmgrd 写入的 RFC3339 时间 | 最后一次收到该机器心跳的时间 |
 
@@ -63,11 +63,11 @@ curl --noproxy '*' http://127.0.0.1:9103/api/machines
 curl --noproxy '*' http://127.0.0.1:19000/api/servers/server-01
 ```
 
-- **服务端看板**（Electron，`3zy-server/portal`）：「客户机列表」表格与状态栏客户机明细弹窗均显示 `客户端版本` 列（数据来自 clientmgrd `/api/machines`）。
+- **服务端看板**（Electron，`3zy-server/portal-ui`）：「客户机列表」表格与状态栏客户机明细弹窗均显示 `客户端版本` 列（数据来自 clientmgrd `/api/machines`）。
 - **IDC 管理后台**：「网吧服务端」→ 某服务端「查看客户机」，「客户机列表」中显示 `客户端版本` 列。
 
 ## 验证
 
-- 单元测试：`3zy-server/clientmgr/internal/store/store_test.go` `TestHeartbeatRecordsVersion` — 首次心跳写入 ip/version/online，空 ip/version 心跳不覆盖已有值。
-- 端到端：`scripts/e2e.sh` 增加两项检查 — clientmgrd `/api/machines` 中 A01 的 `version` 等于 `3zy-client/guardian/VERSION` 且 `ip` 为 `127.0.0.1`；IDC `/api/servers/server-01` 的客户机 A01 携带同一 `version`。2026-12-22 实测 `bash scripts/e2e.sh` 退出码 0（107 项 PASS / 0 FAIL）。
+- 单元测试：`3zy-server/y-server-clientmgr/internal/store/store_test.go` `TestHeartbeatRecordsVersion` — 首次心跳写入 ip/version/online，空 ip/version 心跳不覆盖已有值。
+- 端到端：`scripts/e2e.sh` 增加两项检查 — clientmgrd `/api/machines` 中 A01 的 `version` 等于 `3zy-client/y-client-netbar-user/guardian/VERSION` 且 `ip` 为 `127.0.0.1`；IDC `/api/servers/server-01` 的客户机 A01 携带同一 `version`。2026-12-22 实测 `bash scripts/e2e.sh` 退出码 0（107 项 PASS / 0 FAIL）。
 - 未在真实多机环境验证：`ip` 字段取自 portald 的 TCP 来源地址，经 NAT 时为 NAT 后地址；MySQL 模式下的 `EnsureColumns` 迁移未在本机实测（本机为 SQLite）。

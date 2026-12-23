@@ -36,10 +36,10 @@ jobs:
       - name: 安装前端与 Electron 依赖
         shell: bash
         run: |
-          for d in 3zy-IDC/web 3zy-client/ui 3zy-server/portal 3zy-cashier/ui; do
+          for d in 3zy-IDC/web 3zy-client/y-client-netbar-user/ui 3zy-server/portal-ui 3zy-client/y-client-cashier/ui; do
             (cd "$d" && npm ci)
           done
-          for d in 3zy-client/ui 3zy-server/portal 3zy-cashier/ui; do
+          for d in 3zy-client/y-client-netbar-user/ui 3zy-server/portal-ui 3zy-client/y-client-cashier/ui; do
             (cd "$d" && node node_modules/electron/install.js)
           done
       - name: 打包（Go + Electron + 规范化发布文件）

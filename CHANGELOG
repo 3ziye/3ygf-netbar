@@ -1,0 +1,66 @@
+# 更新日志（CHANGELOG）
+
+本文件记录整套网咖软件的整体版本变更。各子模块的版本号仍保存在各自目录的 `VERSION` 文件，
+由 `bash scripts/version.sh` 统一查看与修改。
+
+---
+
+## v0.2.0（2026-12-23）
+
+### 本次修改的原因
+
+1. **职责命名统一**：v0.1.0 中服务端目录沿用早期内部程序名（`billing`、`clientmgr`、`3zy-layer3`、`3zy-diskless`），
+   与客户端、IDC 的命名体系不一致，新人难以一眼区分「服务端 / 客户端」「业务域 / 部署位置」。
+   统一为 `y-server-*` / `y-client-*` / `portal-ui` 后，目录名即表明部署层级与职责。
+2. **门户中心成为真正的枢纽**：原先 `portald` 只做聚合与代理，四块核心业务数据分散在多个 HTTP 接口与看板轮询中。
+   v0.2.0 在 `portald` 新增 `/api/overview`，将计费收银、客户机、无盘、游戏更新四块数据集中汇总，
+   `portal-ui` 只消费门户中心即可展示整体经营视图；客户端与业务模块的拓扑关系也更清晰。
+3. **前后端分离**：`portal` 的 Go 程序与 Electron 看板混在同一目录，Go 交叉编译与 Electron 本机打包相互干扰。
+   将 Electron 看板拆到独立的 `3zy-server/portal-ui`，最终打包对象明确为 `portal-ui`，
+   Go 服务端可独立交叉编译，Electron 打包配置、图标与 `portaldgui.json` 随看板独立维护。
+4. **补丁服务独立**：补丁/广告位营销属于运营投放能力，不应混入门店四块核心经营汇总。
+   新增 `y-server-plugin`（`plugind`）承接补丁配置代理与客户端广告位投放数据，供 IDC「营销」模块汇总。
+5. **IDC 一级菜单按运营动线重组**：从「按技术模块罗列」改为「按运营动作组织」，
+   新增资源中心、客户机、收银、无盘、营销五大一级菜单，已包含的明细模块保留且避免重复建设。
+
+### 新增
+
+- `3zy-server/y-server-plugin`：`plugind` 补丁与营销服务（`/health`、`/api/patches/config`、
+  `/api/marketing/overview`、`/api/marketing/ad-slots`），默认端口 `:9106`。
+- `3zy-server/portal/cmd/portald/overview.go`：`GET /api/overview`，并发汇总四块核心业务模块状态与指标。
+- `3zy-server/portal-ui/renderer`「业务汇总」页签：展示 `y-server-cashier`、`y-server-clientmgr`、
+  `y-server-diskless`、`y-server-resource-layer3` 的在线状态与核心指标。
+- IDC 五大一级菜单：`资源中心`（游戏菜单 + 游戏资源上传同步）、`客户机`（列表与在线汇总）、
+  `收银`（收银汇总）、`无盘`（无盘系统汇总）、`营销`（补丁与客户端广告位汇总）；
+  总览页同步提供五个入口，已有明细模块不重复新增。
+- 本整体版本 `CHANGELOG` 文件。
+
+### 变更与迁移
+
+| 原路径 | 新路径 |
+| --- | --- |
+| `3zy-diskless/` | `3zy-server/y-server-diskless/` |
+| `3zy-layer3/` | `3zy-server/y-server-resource-layer3/` |
+| `3zy-server/billing/` | `3zy-server/y-server-cashier/` |
+| `3zy-server/clientmgr/` | `3zy-server/y-server-clientmgr/` |
+| `3zy-server/portal/` 中的 Electron 前端 | `3zy-server/portal-ui/`（Go 程序保留在 `3zy-server/portal/`） |
+| `3zy-cashier/` | `3zy-client/y-client-cashier/` |
+| `3zy-client/ui/`、`guardian/`、`patcher/` | `3zy-client/y-client-netbar-user/{ui,guardian,patcher}/` |
+
+- `portald` 配置新增 `diskless`、`layer3` 地址（默认 `http://127.0.0.1:9105`、`http://127.0.0.1:19220`），
+  用于 `/api/overview` 汇总。
+- 最终打包目标改为 `portal-ui`；`start.sh` / `stop.sh` / `package.sh` / `version.sh` / CI 工作流同步纳入 `plugind` 与 `portal-ui`。
+- Go 模块总数由 13 个增加到 14 个；`go.work`、`Makefile`、全部 `go.mod` 的相对 `replace` 路径同步更新。
+
+### 文档与测试
+
+- `README.md`、`docs/*`、各模块 `README.md` 同步路径与 v0.2.0 架构说明，文档保持中文。
+- `scripts/e2e.sh`、`tests/*`、`.github/*` 同步新目录路径；`bash tests/portal-dashboard/unit.sh` 全部通过；
+  14 个 Go 模块 `go build ./...` 全部通过；IDC 前端 `npm run build` 通过。
+
+---
+
+## v0.1.0
+
+- 初始统一版本：IDC 管理后台、门店服务端、游戏同步、无盘、顾客机与收银台全链路；
+  收银台 P0/P1 控制台与端到端测试、portal 主题切换（浅色/护眼/深色）与连接拓扑重做。

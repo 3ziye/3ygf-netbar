@@ -5,9 +5,9 @@ set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="portal-dashboard/unit"
 
-node_check "3zy-server/portal/renderer/app.js" "portal-dashboard renderer"
-node_check "3zy-server/portal/main.js" "portal-dashboard main"
-node_check "3zy-server/portal/preload.js" "portal-dashboard preload"
+node_check "3zy-server/portal-ui/renderer/app.js" "portal-dashboard renderer"
+node_check "3zy-server/portal-ui/main.js" "portal-dashboard main"
+node_check "3zy-server/portal-ui/preload.js" "portal-dashboard preload"
 
 nb_summary
 exit $?

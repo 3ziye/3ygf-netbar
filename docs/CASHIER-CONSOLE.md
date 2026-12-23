@@ -4,8 +4,8 @@
 
 | 部分 | 位置 | 职责 |
 |---|---|---|
-| `cashierd` 服务 | `3zy-cashier/cmd/cashierd`（Go，`:19300`） | 收银端页面与代理接口；本机 SQLite 只存操作日志与呼叫处理状态 |
-| Electron 收银台窗口 | `3zy-cashier/ui` | 只加载 `http://127.0.0.1:19300` 页面，不持有密钥 |
+| `cashierd` 服务 | `3zy-client/y-client-cashier/cmd/cashierd`（Go，`:19300`） | 收银端页面与代理接口；本机 SQLite 只存操作日志与呼叫处理状态 |
+| Electron 收银台窗口 | `3zy-client/y-client-cashier/ui` | 只加载 `http://127.0.0.1:19300` 页面，不持有密钥 |
 
 ## 图标体系
 
@@ -22,7 +22,7 @@ cd tools/icongen && go run . -sync-apps   # amber 会自动同步到 web/icons/ 
 
 ## Electron 壳
 
-- 启动：`cd 3zy-cashier/ui && npm start`，或 `scripts/start.sh` 自动拉起。
+- 启动：`cd 3zy-client/y-client-cashier/ui && npm start`，或 `scripts/start.sh` 自动拉起。
 - cashierd 未就绪时每 2 秒自动重试，避免启动顺序竞态。
 - 地址优先级：`--base=` 参数 > `NETBAR_CASHIER_URL` 环境变量 > 同目录 `CashierUI.json` > 默认 `http://127.0.0.1:19300`。
 - `contextIsolation + sandbox` 开启，窗口无菜单栏，标题固定「三叶工坊 · 收银台」。

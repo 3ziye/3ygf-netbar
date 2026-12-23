@@ -25,7 +25,7 @@
 各子模块依赖相互独立，首次使用请安装前端依赖：
 
 ```bash
-for d in 3zy-IDC/web 3zy-client/ui 3zy-server/portal 3zy-cashier/ui; do
+for d in 3zy-IDC/web 3zy-client/y-client-netbar-user/ui 3zy-server/portal-ui 3zy-client/y-client-cashier/ui; do
   (cd "$d" && npm ci)
 done
 ```

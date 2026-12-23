@@ -1,0 +1,82 @@
+{
+  "name": "netbar-ui",
+  "version": "0.2.0",
+  "description": "网吧顾客机界面（Electron 版），只连接本机 guardiand :19100",
+  "homepage": "https://github.com/3ziye/3ygf-netbar",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "snapshot": "node tools/snapshot.js",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.netbar.ui",
+    "productName": "NetBarUI",
+    "electronDist": "node_modules/electron/dist",
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "assets/**/*",
+      "icons/**/*"
+    ],
+    "extraFiles": [
+      {
+        "from": "NetBarUI.json",
+        "to": "NetBarUI.json"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icons/favicon.ico"
+    },
+    "portable": {
+      "artifactName": "NetBarUI.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NetBarUI",
+      "artifactName": "netbar-client-setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "icons/android-chrome-512x512.png",
+      "category": "Game",
+      "artifactName": "netbar-client-${version}-${arch}.${ext}",
+      "maintainer": "3ziye <dev@3ziye.com>"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "icons/android-chrome-512x512.png",
+      "category": "public.app-category.games",
+      "artifactName": "netbar-client-${version}-${arch}.${ext}"
+    }
+  }
+}

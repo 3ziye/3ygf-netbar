@@ -71,13 +71,14 @@ fi
 ver_of() { tr -d ' \r\n' < "$ROOT/$1/VERSION"; }
 IDC_VERSION="$(ver_of 3zy-IDC)"
 SERVER_VERSION="$(ver_of 3zy-server/portal)"
-BILLING_VERSION="$(ver_of 3zy-server/billing)"
-CLIENTMGR_VERSION="$(ver_of 3zy-server/clientmgr)"
-LAYER3_VERSION="$(ver_of 3zy-layer3)"
-DISKLESS_VERSION="$(ver_of 3zy-diskless)"
-CLIENT_VERSION="$(ver_of 3zy-client/guardian)"
-PATCH_VERSION="$(ver_of 3zy-client/patcher)"
-CASHIER_VERSION="$(ver_of 3zy-cashier)"
+BILLING_VERSION="$(ver_of 3zy-server/y-server-cashier)"
+CLIENTMGR_VERSION="$(ver_of 3zy-server/y-server-clientmgr)"
+PLUGIN_VERSION="$(ver_of 3zy-server/y-server-plugin)"
+LAYER3_VERSION="$(ver_of 3zy-server/y-server-resource-layer3)"
+DISKLESS_VERSION="$(ver_of 3zy-server/y-server-diskless)"
+CLIENT_VERSION="$(ver_of 3zy-client/y-client-netbar-user/guardian)"
+PATCH_VERSION="$(ver_of 3zy-client/y-client-netbar-user/patcher)"
+CASHIER_VERSION="$(ver_of 3zy-client/y-client-cashier)"
 
 echo "==> 清理 dist（${DIST}；TARGET_OS=${TARGET_OS} GOARCH=${ARCH}，本机 ${HOST_OS}/${HOST_ARCH}）"
 rm -rf "$DIST"
@@ -108,16 +109,17 @@ build() { # $1 模块目录（相对仓库根）  $2 cmd 名  $3 输出（相对
   if [ "$TARGET_OS" = "windows" ]; then rm -f "$syso"; fi
 }
 
-echo "==> 构建 Go 程序（${IDC_VERSION} / ${SERVER_VERSION} / ${BILLING_VERSION} / ${CLIENTMGR_VERSION} / ${LAYER3_VERSION} / ${DISKLESS_VERSION} / ${CLIENT_VERSION} / ${PATCH_VERSION} / ${CASHIER_VERSION}）"
+echo "==> 构建 Go 程序（${IDC_VERSION} / ${SERVER_VERSION} / ${BILLING_VERSION} / ${CLIENTMGR_VERSION} / ${PLUGIN_VERSION} / ${LAYER3_VERSION} / ${DISKLESS_VERSION} / ${CLIENT_VERSION} / ${PATCH_VERSION} / ${CASHIER_VERSION}）"
 build 3zy-IDC              idcd        "idc/idcd$BIN_EXT"                "NetBarIDC"            "IDC 资源管理服务（内嵌管理后台）"       "$IDC_VERSION"
 build 3zy-server/portal    portald     "server/portald$BIN_EXT"          "NetBarPortal"         "门店服务端 portal（同步/聚合/自动更新）" "$SERVER_VERSION"
-build 3zy-server/billing   billingd    "server/billingd$BIN_EXT"         "NetBarBilling"        "门店计费服务"                           "$BILLING_VERSION"
-build 3zy-server/clientmgr clientmgrd  "server/clientmgrd$BIN_EXT"       "NetBarClientMgr"      "门店客户机管理服务"                     "$CLIENTMGR_VERSION"
-build 3zy-layer3           layer3d     "layer3/layer3d$BIN_EXT"          "NetBarLayer3"         "游戏同步服务器"                         "$LAYER3_VERSION"
-build 3zy-diskless         disklessd   "diskless/disklessd$BIN_EXT"      "NetBarDiskless"       "无盘服务器"                             "$DISKLESS_VERSION"
-build 3zy-client/guardian  guardiand   "client/guardiand$BIN_EXT"        "NetBarGuardian"       "顾客机守护服务"                         "$CLIENT_VERSION"
-build 3zy-client/patcher   patchd      "client/patchd$BIN_EXT"           "NetBarPatcher"        "顾客机更新服务"                         "$PATCH_VERSION"
-build 3zy-cashier          cashierd    "cashier/cashierd$BIN_EXT"        "NetBarCashierService" "收银服务（内嵌收银台网页）"             "$CASHIER_VERSION"
+build 3zy-server/y-server-cashier   billingd    "server/billingd$BIN_EXT"         "NetBarBilling"        "门店计费服务"                           "$BILLING_VERSION"
+build 3zy-server/y-server-clientmgr clientmgrd  "server/clientmgrd$BIN_EXT"       "NetBarClientMgr"      "门店客户机管理服务"                     "$CLIENTMGR_VERSION"
+build 3zy-server/y-server-plugin   plugind     "server/plugind$BIN_EXT"          "NetBarPlugin"         "补丁与营销服务"                         "$PLUGIN_VERSION"
+build 3zy-server/y-server-resource-layer3           layer3d     "layer3/layer3d$BIN_EXT"          "NetBarLayer3"         "游戏同步服务器"                         "$LAYER3_VERSION"
+build 3zy-server/y-server-diskless         disklessd   "diskless/disklessd$BIN_EXT"      "NetBarDiskless"       "无盘服务器"                             "$DISKLESS_VERSION"
+build 3zy-client/y-client-netbar-user/guardian  guardiand   "client/guardiand$BIN_EXT"        "NetBarGuardian"       "顾客机守护服务"                         "$CLIENT_VERSION"
+build 3zy-client/y-client-netbar-user/patcher   patchd      "client/patchd$BIN_EXT"           "NetBarPatcher"        "顾客机更新服务"                         "$PATCH_VERSION"
+build 3zy-client/y-client-cashier          cashierd    "cashier/cashierd$BIN_EXT"        "NetBarCashierService" "收银服务（内嵌收银台网页）"             "$CASHIER_VERSION"
 
 cp_file() { # $1 源（相对仓库根）  $2 目标（相对 dist/）
   mkdir -p "$DIST/$(dirname "$2")"
@@ -127,16 +129,17 @@ cp_file() { # $1 源（相对仓库根）  $2 目标（相对 dist/）
 echo "==> JSON 配置（与程序同目录，程序启动时自动读取）"
 cp_file 3zy-IDC/idcd.json                     idc/idcd.json
 cp_file 3zy-server/portal/portald.json        server/portald.json
-cp_file 3zy-server/billing/billingd.json      server/billingd.json
-cp_file 3zy-server/clientmgr/clientmgrd.json  server/clientmgrd.json
-cp_file 3zy-server/portal/portaldgui.json     server/portaldgui.json
-cp_file 3zy-layer3/layer3d.json               layer3/layer3d.json
-cp_file 3zy-diskless/disklessd.json           diskless/disklessd.json
-cp_file 3zy-client/guardian/guardiand.json    client/guardiand.json
-cp_file 3zy-client/patcher/patchd.json        client/patchd.json
-cp_file 3zy-client/ui/NetBarUI.json           client/NetBarUI.json
-cp_file 3zy-cashier/cashierd.json             cashier/cashierd.json
-cp_file 3zy-cashier/ui/CashierUI.json         cashier/CashierUI.json
+cp_file 3zy-server/y-server-cashier/billingd.json      server/billingd.json
+cp_file 3zy-server/y-server-clientmgr/clientmgrd.json  server/clientmgrd.json
+cp_file 3zy-server/y-server-plugin/plugin.json           server/plugin.json
+cp_file 3zy-server/portal-ui/portaldgui.json     server/portaldgui.json
+cp_file 3zy-server/y-server-resource-layer3/layer3d.json               layer3/layer3d.json
+cp_file 3zy-server/y-server-diskless/disklessd.json           diskless/disklessd.json
+cp_file 3zy-client/y-client-netbar-user/guardian/guardiand.json    client/guardiand.json
+cp_file 3zy-client/y-client-netbar-user/patcher/patchd.json        client/patchd.json
+cp_file 3zy-client/y-client-netbar-user/ui/NetBarUI.json           client/NetBarUI.json
+cp_file 3zy-client/y-client-cashier/cashierd.json             cashier/cashierd.json
+cp_file 3zy-client/y-client-cashier/ui/CashierUI.json         cashier/CashierUI.json
 
 # ---------- Electron 界面：便携产物（进各大目录）+ 安装包（dist/installers/） ----------
 # 便携产物按系统：Windows 便携 exe / Linux AppImage / macOS zip（解压得 .app）；安装包：Windows NSIS / Linux deb / macOS dmg。
@@ -212,7 +215,7 @@ build_ui() { # $1 UI 目录（相对仓库根）  $2 输出子目录（dist/inst
 }
 
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
-  for spec in "3zy-client/ui|$CLIENT_VERSION" "3zy-server/portal|$SERVER_VERSION" "3zy-cashier/ui|$CASHIER_VERSION"; do
+  for spec in "3zy-client/y-client-netbar-user/ui|$CLIENT_VERSION" "3zy-server/portal-ui|$SERVER_VERSION" "3zy-client/y-client-cashier/ui|$CASHIER_VERSION"; do
     check_ui_version "${spec%%|*}" "${spec##*|}"
   done
   if [ "$TARGET_OS" = "windows" ]; then
@@ -231,9 +234,9 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   else
     echo "==> Electron dmg + zip（有可用签名身份时自动签名，否则按 electron-builder 默认处理）"
   fi
-  build_ui 3zy-client/ui      client    NetBarUI        client    "$CLIENT_VERSION"  client
-  build_ui 3zy-server/portal  dashboard NetBarDashboard dashboard "$SERVER_VERSION"  server
-  build_ui 3zy-cashier/ui     cashier   NetBarCashier   cashier   "$CASHIER_VERSION" cashier
+  build_ui 3zy-client/y-client-netbar-user/ui      client    NetBarUI        client    "$CLIENT_VERSION"  client
+  build_ui 3zy-server/portal-ui dashboard NetBarDashboard dashboard "$SERVER_VERSION"  server
+  build_ui 3zy-client/y-client-cashier/ui     cashier   NetBarCashier   cashier   "$CASHIER_VERSION" cashier
 else
   echo "==> 跳过 Electron 界面打包（SKIP_INSTALLERS=1：不生成便携产物与安装包）"
 fi
@@ -402,7 +405,7 @@ Go 程序编译时内嵌 \`VERSION\`（\`/health\` 的 \`version\` 与界面「�
 | 目录 | 端 | 内容 | 版本 |
 |---|---|---|---|
 | \`idc/\` | IDC | \`idcd$BIN_EXT\`（内嵌管理后台前端）、\`idcd.json\` | $IDC_VERSION |
-| \`server/\` | 门店服务端 | \`portald$BIN_EXT\` + \`portald.json\`、\`billingd$BIN_EXT\` + \`billingd.json\`、\`clientmgrd$BIN_EXT\` + \`clientmgrd.json\`、\`${UI_DASH}\`（便携版看板）+ \`portaldgui.json\` | portald $SERVER_VERSION / billingd $BILLING_VERSION / clientmgrd $CLIENTMGR_VERSION |
+| \`server/\` | 门店服务端 | \`portald$BIN_EXT\` + \`portald.json\`、\`billingd$BIN_EXT\` + \`billingd.json\`、\`clientmgrd$BIN_EXT\` + \`clientmgrd.json\`、\`plugind$BIN_EXT\` + \`plugin.json\`、\`${UI_DASH}\`（portal-ui 便携版看板）+ \`portaldgui.json\` | portald $SERVER_VERSION / billingd $BILLING_VERSION / clientmgrd $CLIENTMGR_VERSION / plugind $PLUGIN_VERSION |
 | \`layer3/\` | 游戏同步服务器 | \`layer3d$BIN_EXT\`、\`layer3d.json\` | $LAYER3_VERSION |
 | \`diskless/\` | 无盘服务器 | \`disklessd$BIN_EXT\`、\`disklessd.json\` | $DISKLESS_VERSION |
 | \`client/\` | 顾客机 | \`guardiand$BIN_EXT\` + \`guardiand.json\`、\`patchd$BIN_EXT\` + \`patchd.json\`、\`${UI_CLIENT}\`（便携版界面）+ \`NetBarUI.json\` | guardiand $CLIENT_VERSION / patchd $PATCH_VERSION |
@@ -476,7 +479,7 @@ sys.exit(0 if expected in names else 1)
 PY
 }
 for f in "idc/idcd$BIN_EXT" idc/idcd.json "server/portald$BIN_EXT" server/portald.json "server/billingd$BIN_EXT" server/billingd.json \
-         "server/clientmgrd$BIN_EXT" server/clientmgrd.json server/portaldgui.json \
+         "server/clientmgrd$BIN_EXT" server/clientmgrd.json "server/plugind$BIN_EXT" server/plugin.json server/portaldgui.json \
          "layer3/layer3d$BIN_EXT" layer3/layer3d.json "diskless/disklessd$BIN_EXT" diskless/disklessd.json \
          "client/guardiand$BIN_EXT" client/guardiand.json "client/patchd$BIN_EXT" client/patchd.json client/NetBarUI.json \
          "cashier/cashierd$BIN_EXT" cashier/cashierd.json cashier/CashierUI.json \

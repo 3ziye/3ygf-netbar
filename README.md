@@ -5,12 +5,12 @@
 ![Node](https://img.shields.io/badge/Node-22-5FA04E?logo=nodedotjs&logoColor=white)
 ![Electron](https://img.shields.io/badge/Electron-45-47848F?logo=electron&logoColor=white)
 ![Platform](https://img.shields.io/badge/Windows%20%7C%20Linux%20%7C%20macOS-amd64%20%7C%20arm64-4c6ef5)
-![Version](https://img.shields.io/badge/version-0.1.0-orange)
+![Version](https://img.shields.io/badge/version-0.2.0-orange)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-面向网咖、网吧与电竞场馆的一体化软件套件，Go 多模块单仓库（`go.work`，13 个模块）。覆盖 IDC 中心机房、门店服务端、游戏同步、无盘服务、顾客机与收银台全链路。
+面向网咖、网吧与电竞场馆的一体化软件套件，Go 多模块单仓库（`go.work`，14 个模块）。覆盖 IDC 中心机房、门店服务端、游戏同步、无盘服务、顾客机与收银台全链路。
 
-> 当前为 **0.1.0** 早期版本，整体功能尚在完善中，接口与配置可能变化。
+> 当前为 **v0.2.0** 版本，目录与模块按职责统一命名，门户中心汇总四块核心业务数据。变更原因与明细见 [CHANGELOG](CHANGELOG)。
 
 ## 界面截图
 
@@ -30,21 +30,23 @@
 
 按部署位置分为四个部分：
 
-- **IDC 上游服务**（`3zy-IDC`，唯一主程序 `idcd`）：Go 后端 + 内嵌的 Vite/React 管理后台（`3zy-IDC/web/dist`，编译进二进制），提供资源中心、授权、运营报表、远程运维、客户机版本上报汇总等，多门店中心枢纽。
-- **门店服务端**（`3zy-server`）：`billingd`（计费 / 会员钱包 / 实名记录）、`clientmgrd`（客户机心跳与远程指令）、`portald`（统一入口：bootstrap 聚合、认证/扫码登录、自动更新与上报，含 Electron 服务端看板 `3zy-server/portal`）。
-- **独立上层服务**：`3zy-layer3`（`layer3d` 游戏同步：IDC → 门店缓存 → 客户端补丁服务）与 `3zy-diskless`（`disklessd` 无盘服务器），各部署在独立机器。
-- **前台与终端**：`3zy-client`（顾客机：Electron 游戏菜单 `ui` + 守护服务 `guardiand` + 补丁服务 `patchd`）、`3zy-cashier`（收银台 `cashierd` + Electron 界面 `3zy-cashier/ui`）。
+- **IDC 上游服务**（`3zy-IDC`，唯一主程序 `idcd`）：Go 后端 + 内嵌的 Vite/React 管理后台（`3zy-IDC/web/dist`，编译进二进制），五大一级模块为**资源中心、客户机、收银、无盘、营销**，并保留授权、运营报表、远程运维与系统工具。
+- **门店服务端**（`3zy-server`）：`portald` 门户中心作为枢纽，汇总 `y-server-cashier`（`billingd` 计费/会员钱包/实名记录）、`y-server-clientmgr`（`clientmgrd` 客户机心跳与远程指令）、`y-server-diskless`（`disklessd` 无盘）、`y-server-resource-layer3`（`layer3d` 游戏更新）四块核心业务数据；`y-server-plugin`（`plugind` 补丁与营销）独立服务，不纳入 portal 四块汇总。Electron 看板独立为 `3zy-server/portal-ui`。
+- **前台与终端**：`3zy-client/y-client-netbar-user`（顾客机：Electron 游戏菜单 `ui` + 守护服务 `guardiand` + 补丁通道 `patchd`）、`3zy-client/y-client-cashier`（收银端 `cashierd` + Electron 界面 `ui`）。
 
 另有微信小程序 `3zy-wxapp`（扫码登录确认）与开发工具 `tools/`（`idcspider` 爬虫、`icongen` 图标生成、`winres` Windows 版本资源生成）。
 
 ```text
-IDC(idcd) ──► portald ──► guardiand ──► NetBarUI（顾客机界面）
-              │   ├── billingd
-              │   ├── clientmgrd ◄── guardiand 上报机器与客户端版本
-              │   ├── layer3d（游戏三层分发）
-              │   ├── disklessd（无盘）
-              │   └── cashierd ◄── NetBarCashier（收银台界面）
-              └── NetBarDashboard（服务端看板）
+IDC(idcd)（资源中心/客户机/收银/无盘/营销）
+     ▲
+     └── portald 门户中心（汇总四块核心业务 /api/overview）──► portal-ui 服务端看板
+          ├── y-server-cashier          billingd 计费收银服务端
+          ├── y-server-clientmgr        clientmgrd 客户机管理
+          ├── y-server-diskless         disklessd 无盘系统
+          ├── y-server-resource-layer3  layer3d 游戏更新分发
+          ├── y-server-plugin           plugind 补丁与营销（独立，不参与四块汇总）
+          ├── y-client-cashier          cashierd ◄── NetBarCashier 收银端客户端
+          └── y-client-netbar-user      guardiand / patchd / NetBarUI 顾客机
 ```
 
 ## 目录与模块
@@ -52,16 +54,18 @@ IDC(idcd) ──► portald ──► guardiand ──► NetBarUI（顾客机�
 | 部分 | 目录 | 说明 |
 | --- | --- | --- |
 | IDC | `3zy-IDC` | 唯一 IDC 主程序 `idcd`（内嵌 `3zy-IDC/web` 管理后台） |
-| 服务端 | `3zy-server/portal` | `portald`：聚合服务、认证、扫码登录、自动更新、上报 |
-| 服务端 | `3zy-server/billing` | `billingd`：上机/下机、按时计费、会员钱包、实名记录 |
-| 服务端 | `3zy-server/clientmgr` | `clientmgrd`：客户机列表、心跳、远程指令 |
+| 服务端 | `3zy-server/portal` | `portald`：门户中心、认证、扫码登录、自动更新、上报与 `/api/overview` 四块汇总 |
+| 服务端界面 | `3zy-server/portal-ui` | 服务端 Electron 看板（主题切换、连接拓扑、四块业务汇总；最终打包对象） |
+| 服务端 | `3zy-server/y-server-cashier` | `billingd`：上机/下机、按时计费、会员钱包、实名记录、收银 P0/P1 |
+| 服务端 | `3zy-server/y-server-clientmgr` | `clientmgrd`：客户机列表、心跳、远程指令 |
+| 服务端 | `3zy-server/y-server-plugin` | `plugind`：补丁配置代理与网吧客户端广告位/营销汇总 |
 | 服务端 | `3zy-server/common` | 公共库（SQLite/MySQL 打开逻辑等） |
-| 游戏同步 | `3zy-layer3` | `layer3d`：三层更新下载、分块续传、节点 P2P |
-| 无盘 | `3zy-diskless` | `disklessd`：只读基础镜像共享、差分回写、还原、机位授权 |
-| 顾客机 | `3zy-client/ui` | Electron 游戏菜单（锁屏、游戏列表、皮肤、多语言、扫码登录） |
-| 顾客机 | `3zy-client/guardian` | `guardiand`：本地 API、心跳、防逃单、远程指令、上报 |
-| 顾客机 | `3zy-client/patcher` | `patchd`：定时下载补丁、zip 校验解压、P2P 共享 |
-| 收银台 | `3zy-cashier` | `cashierd`（内嵌收银台网页）与 `3zy-cashier/ui` Electron 界面 |
+| 游戏更新 | `3zy-server/y-server-resource-layer3` | `layer3d`：三层更新下载、分块续传、节点 P2P |
+| 无盘 | `3zy-server/y-server-diskless` | `disklessd`：只读基础镜像共享、差分回写、还原、机位授权 |
+| 顾客机 | `3zy-client/y-client-netbar-user/ui` | Electron 游戏菜单（锁屏、游戏列表、皮肤、多语言、扫码登录） |
+| 顾客机 | `3zy-client/y-client-netbar-user/guardian` | `guardiand`：本地 API、心跳、防逃单、远程指令、上报 |
+| 顾客机 | `3zy-client/y-client-netbar-user/patcher` | `patchd`：定时下载补丁、zip 校验解压、P2P 共享 |
+| 收银台 | `3zy-client/y-client-cashier` | `cashierd`（内嵌收银台网页）与 `3zy-client/y-client-cashier/ui` Electron 界面 |
 | 小程序 | `3zy-wxapp` | 微信小程序（扫码登录手机确认端） |
 | 工具 | `tools/` | `idcspider` 爬虫、`icongen` 图标、`winres` 版本资源 |
 
@@ -81,7 +85,7 @@ bash tests/run-all.sh          # 15 个端点的分端测试
 
 - IDC 管理后台：`http://127.0.0.1:19000/`，默认账号 `admin / admin123`（配置在 `idcd.json`）。
 - 各 Go 程序一律用 JSON 配置文件：程序同目录 `<程序>.json`，或 `-config <路径>`。
-- 版本源为各工程根目录 `VERSION`（当前统一 `0.1.0`），`bash scripts/version.sh` 查看/修改。
+- 版本源为各工程根目录 `VERSION`（当前统一 `0.2.0`），`bash scripts/version.sh` 查看/修改。
 - 运行与配置细节见 [docs/RUNNING.md](docs/RUNNING.md)。
 
 ## 打包发布（Windows / Linux / macOS · x86 / ARM）
@@ -91,7 +95,7 @@ bash scripts/package.sh                                   # 按本机系统与�
 TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.sh   # 交叉编译 Go 程序
 ```
 
-| 目标 | Go 程序（9 个） | Electron 界面（3 个，需在目标系统本机打包） |
+| 目标 | Go 程序（10 个） | Electron 界面（3 个，需在目标系统本机打包；服务端看板打包 `portal-ui`） |
 | --- | --- | --- |
 | Windows amd64（x64） | ✅ | ✅ 便携 exe + NSIS 安装包（自签名） |
 | Windows 386 / arm64（x86 / ARM） | ✅ 交叉编译（含版本资源） | 仅 `SKIP_INSTALLERS=1` 出 Go 部分 |
@@ -145,6 +149,7 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 | [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md) / [docs/translations.json](docs/translations.json) | 程序名中英文对照 |
 | [docs/ICONS.md](docs/ICONS.md) | 各端图标与主题色（`make icons` / `make icons-preview`） |
 | [docs/SOFTWARE-INVENTORY.md](docs/SOFTWARE-INVENTORY.md) | 软件清单 |
+| [CHANGELOG](CHANGELOG) | 整体版本变更记录（含 v0.2.0 重构原因） |
 | [TODO.md](TODO.md) | 全项目统一待办 |
 
 ## 技术约定

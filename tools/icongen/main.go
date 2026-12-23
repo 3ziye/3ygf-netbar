@@ -133,9 +133,9 @@ func main() {
 	}
 	if *syncDirs {
 		if err := syncToDirs(written, *outDir, []string{
-			"3zy-client/ui/icons",
-			"3zy-server/portal/icons",
-			"3zy-cashier/cmd/cashierd/web/icons",
+			"3zy-client/y-client-netbar-user/ui/icons",
+			"3zy-server/portal-ui/icons",
+			"3zy-client/y-client-cashier/cmd/cashierd/web/icons",
 			"3zy-IDC/web/public/icons",
 			"3zy-IDC/web/dist/icons",
 		}); err != nil {
@@ -269,13 +269,13 @@ type appTheme struct {
 }
 
 var appThemes = []appTheme{
-	{label: "客户端", theme: "ruby", dirs: []string{"3zy-client/ui/icons"}},
-	{label: "服务端", theme: "royal", dirs: []string{"3zy-server/portal/icons"}},
+	{label: "客户端", theme: "ruby", dirs: []string{"3zy-client/y-client-netbar-user/ui/icons"}},
+	{label: "服务端", theme: "royal", dirs: []string{"3zy-server/portal-ui/icons"}},
 	{label: "IDC", theme: "slate", dirs: []string{"3zy-IDC/web/public/icons", "3zy-IDC/web/dist/icons"}},
-	{label: "收银端", theme: "amber", dirs: []string{"3zy-cashier/cmd/cashierd/web/icons"},
+	{label: "收银端", theme: "amber", dirs: []string{"3zy-client/y-client-cashier/cmd/cashierd/web/icons"},
 		extras: map[string]string{
-			"favicon.ico":     "3zy-cashier/ui/icon.ico",
-			"icon-source.png": "3zy-cashier/ui/icon.png",
+			"favicon.ico":     "3zy-client/y-client-cashier/ui/icon.ico",
+			"icon-source.png": "3zy-client/y-client-cashier/ui/icon.png",
 		}},
 }
 

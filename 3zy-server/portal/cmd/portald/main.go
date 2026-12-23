@@ -99,6 +99,8 @@ type portalConfig struct {
 	DSN            string          `json:"dsn"`
 	Billing        string          `json:"billing"`
 	Clientmgr      string          `json:"clientmgr"`
+	Diskless       string          `json:"diskless"`
+	Layer3         string          `json:"layer3"`
 	CashierSecret  string          `json:"cashier-secret"`
 	ServerID       string          `json:"server-id"`
 	ServerName     string          `json:"server-name"`
@@ -112,6 +114,7 @@ func main() {
 	cfg := portalConfig{
 		Addr: ":19001", IDC: "http://127.0.0.1:19000", Cache: "cache", Lang: "zh-CN",
 		DB: "data/portald.db", Billing: "http://127.0.0.1:9101", Clientmgr: "http://127.0.0.1:9103",
+		Diskless: "http://127.0.0.1:9105", Layer3: "http://127.0.0.1:19220",
 		ServerSecret: "netbar", ReportInterval: config.Duration(30 * time.Second), AuthMode: "compat",
 	}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 portald.json）")
@@ -412,6 +415,10 @@ func main() {
 	})
 	mux.HandleFunc("GET /api/modules", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 200, p.Modules())
+	})
+	// 四块核心业务汇总（补丁服务 y-server-plugin 不在其中，供 IDC 营销模块单独汇总）。
+	mux.HandleFunc("GET /api/overview", func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteJSON(w, 200, collectOverview(cfg))
 	})
 	// Patch config proxy: client patchers fetch IDC patch config through this program (clients do not connect to IDC directly).
 	mux.HandleFunc("GET /api/patches/config", func(w http.ResponseWriter, r *http.Request) {

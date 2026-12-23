@@ -3,6 +3,7 @@ import { getHealth, getToken, setToken, logout } from './api.js'
 import { MODULES } from './presets.js'
 import Login from './Login.jsx'
 import Dashboard from './modules/Dashboard.jsx'
+import { ResourceCenter, ClientsPanel, CashierSummary, DisklessSummary, MarketingSummary } from './modules/CoreMenus.jsx'
 import GamesMenu from './modules/GamesMenu.jsx'
 import SpecialResources from './modules/SpecialResources.jsx'
 import ServerManager from './modules/ServerManager.jsx'
@@ -53,8 +54,8 @@ export default function App() {
     const timer = setInterval(loadHealth, 15000)
     const onHash = () => {
       const raw = window.location.hash.replace('#', '')
-      // 旧书签并入新模块：menu → 游戏与菜单；patch/marketing/oem → 特殊资源
-      const id = ({ menu: 'games', patch: 'special', marketing: 'special', oem: 'special' })[raw] || raw
+      // 旧书签并入新模块：menu → 游戏与菜单；patch/oem → 特殊资源（marketing 现为一级菜单）
+      const id = ({ menu: 'games', patch: 'special', oem: 'special' })[raw] || raw
       if (MODULES.some((m) => m.id === id)) setActive(id)
     }
     window.addEventListener('hashchange', onHash)
@@ -85,6 +86,11 @@ export default function App() {
   const current = MODULES.find((m) => m.id === active) || MODULES[0]
   const content = {
     dashboard: <Dashboard go={go} />,
+    'resource-center': <ResourceCenter />,
+    clients: <ClientsPanel />,
+    cashier: <CashierSummary />,
+    diskless: <DisklessSummary />,
+    marketing: <MarketingSummary />,
     games: <GamesMenu />,
     special: <SpecialResources />,
     servers: <ServerManager />,

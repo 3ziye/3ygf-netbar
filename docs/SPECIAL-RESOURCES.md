@@ -46,7 +46,7 @@ IDC 后台左侧原「补丁管理」「网吧营销」「OEM配置」三个入�
 4. 安装到 `<updatesDir>/<target>/<version>/`：zip 包（`PK` 魔数）用 `netbar-common/archive.Unzip` 解压（拒绝 `..`/绝对路径条目）；其他文件（exe 等）原样写成 `package.bin`；先装进 `<version>.tmp` 再替换，成功后删除该目标端其它版本目录；
 5. 更新 `<updatesDir>/state.json` 并刷新内存状态，日志 `[update] <target> 自动更新到 <version>（<package_id>）`。
 
-`updatesDir` 默认取 `cache` 的同级 `updates` 目录（如 `3zy-server/portal/updates`），可用 `portald.json` 的 `updates-dir` 覆盖。`applyPackages` 不限定目标端取值：清单里 `target` 为上述 6 个值之一即安装到 `<updatesDir>/<target>/<version>/`。
+`updatesDir` 默认取 `cache` 的同级 `updates` 目录（如 `3zy-server/portal-ui/updates`），可用 `portald.json` 的 `updates-dir` 覆盖。`applyPackages` 不限定目标端取值：清单里 `target` 为上述 6 个值之一即安装到 `<updatesDir>/<target>/<version>/`。
 
 状态与回报：
 
@@ -64,10 +64,10 @@ IDC 后台左侧原「补丁管理」「网吧营销」「OEM配置」三个入�
 |---|---|---|---|---|
 | IDC | `idcd` | `3zy-IDC/VERSION` | 0.1.0 | `GET /health` → `version`；IDC 后台「关于」 |
 | 门店服务端 | `portald` / `billingd` / `clientmgrd` | `3zy-server/{portal,billing,clientmgr}/VERSION` | 0.1.0 | 各自 `/health` → `version`；看板「关于」 |
-| 游戏同步 | `layer3d` | `3zy-layer3/VERSION` | 0.1.0 | `GET /health` → `version` |
-| 无盘 | `disklessd` | `3zy-diskless/VERSION` | 0.1.0 | `GET /health` → `version` |
+| 游戏同步 | `layer3d` | `3zy-server/y-server-resource-layer3/VERSION` | 0.1.0 | `GET /health` → `version` |
+| 无盘 | `disklessd` | `3zy-server/y-server-diskless/VERSION` | 0.1.0 | `GET /health` → `version` |
 | 客户端守护 / 补丁 | `guardiand` / `patchd` | `3zy-client/{guardian,patcher}/VERSION` | 0.1.0 / 0.1.0 | `GET /health` → `version`；客户端界面「关于」 |
-| 收银端 | `cashierd` | `3zy-cashier/VERSION` | 0.1.0 | `GET /health` → `version`；收银台界面「关于」 |
+| 收银端 | `cashierd` | `3zy-client/y-client-cashier/VERSION` | 0.1.0 | `GET /health` → `version`；收银台界面「关于」 |
 
 改版本：`bash scripts/version.sh set <工程> <x.y.z>`（或 `set all <x.y.z>`），重新编译后生效；更新包的 `version` 与该端程序版本对应（如 `dist/packages/netbar-client-0.1.0.zip` 来自 `guardian VERSION=0.1.0`），服务端只按更新包自身的版本号比较升级。
 

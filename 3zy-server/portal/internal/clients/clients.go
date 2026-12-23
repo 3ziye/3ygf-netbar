@@ -96,7 +96,7 @@ func New(idcURL string) *Hub {
 			Direction: "outbound", Status: "unknown",
 		}
 	}
-	// disklessd 独立部署在无盘服务器（Go 版 3zy-diskless），挂载前反向调用
+	// disklessd 独立部署在无盘服务器（Go 版 3zy-server/y-server-diskless），挂载前反向调用
 	// portald 校验机位授权；这里做健康探测以便拓扑展示。
 	h.stats["disklessd"].Direction = "inbound+probe"
 	// cashierd 由收银端入站连接本程序；这里同样做健康探测以便拓扑展示。

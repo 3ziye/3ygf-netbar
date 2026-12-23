@@ -1,4 +1,4 @@
-# 补丁服务设计（3zy-client/patcher · patchd）
+# 补丁服务设计（3zy-client/y-client-netbar-user/patcher · patchd）
 
 > 2026-12-21 工程简化约定：补丁服务**保留代码**，本文档化其设计，近期不新增功能。游戏整包更新由 `layer3d` 三层分发负责（IDC → 门店缓存 → 客户机）；`patchd` 只负责**小体积增量补丁**（配置文件、活动素材、驱动补丁等 zip 包），二者互补不重叠。
 

@@ -9,7 +9,7 @@ import { CATEGORIES } from '../presets.js'
 // 菜单页签按客户端左栏/内容区的真实样式渲染（所见即所得）；游戏页签沿用客户端卡片样式，
 // 新增资源走弹窗。菜单节点仍在 idc_kv（/api/menu），资源仍是 /api/resources，无新增后端接口。
 
-// 客户端左栏 glyph，与 3zy-client/ui/renderer/app.js 的 ICONS 同一份 path。
+// 客户端左栏 glyph，与 3zy-client/y-client-netbar-user/ui/renderer/app.js 的 ICONS 同一份 path。
 const ICONS = {
   fire: '<path d="M8 1.5c.5 2-1.5 3-1.5 5a3.5 3.5 0 0 0 7 0c0-2.2-2-3.4-2.2-5.2C10.4 2.4 9.3 1.6 8 1.5Z"/><path d="M8 9.2a1.6 1.6 0 0 1-1.4-2.4c.2-.4.6-.7.6-1.2"/>',
   game: '<rect x="1.5" y="4.5" width="13" height="8" rx="2.5"/><path d="M4.5 7v2M3.5 8h2M11 7.5h.01M12.5 9h.01"/>',

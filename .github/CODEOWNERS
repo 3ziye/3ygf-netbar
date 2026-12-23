@@ -11,6 +11,6 @@
 /3zy-IDC/ @3ziye
 /3zy-server/ @3ziye
 /3zy-client/ @3ziye
-/3zy-cashier/ @3ziye
-/3zy-layer3/ @3ziye
-/3zy-diskless/ @3ziye
+/3zy-client/y-client-cashier/ @3ziye
+/3zy-server/y-server-resource-layer3/ @3ziye
+/3zy-server/y-server-diskless/ @3ziye

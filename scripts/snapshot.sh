@@ -15,7 +15,7 @@ OUT="${1:-$ROOT/.workbuddy/ui_snapshot.png}"
 mkdir -p "$(dirname "$OUT")"
 
 echo "==> 截取界面（Electron --snapshot，数据就绪后自动保存并退出）"
-(cd "$ROOT/3zy-client/ui" && ./node_modules/electron/dist/electron.exe . --snapshot "$OUT")
+(cd "$ROOT/3zy-client/y-client-netbar-user/ui" && ./node_modules/electron/dist/electron.exe . --snapshot "$OUT")
 echo
 
 if [ -f "$OUT" ]; then

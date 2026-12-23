@@ -5,9 +5,9 @@ set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="netbar-ui/unit"
 
-node_check "3zy-client/ui/renderer/app.js" "netbar-ui renderer"
-node_check "3zy-client/ui/main.js" "netbar-ui main"
-node_check "3zy-client/ui/preload.js" "netbar-ui preload"
+node_check "3zy-client/y-client-netbar-user/ui/renderer/app.js" "netbar-ui renderer"
+node_check "3zy-client/y-client-netbar-user/ui/main.js" "netbar-ui main"
+node_check "3zy-client/y-client-netbar-user/ui/preload.js" "netbar-ui preload"
 
 nb_summary
 exit $?

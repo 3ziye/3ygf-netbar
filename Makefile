@@ -1,34 +1,34 @@
-# NetBar monorepo — common tasks.
-# Go workspace (go.work) ties all 13 modules together; each module has its own go.mod.
+# 网咖单仓库 — 通用构建任务
+# Go workspace（go.work）统一管理全部 14 个 Go 模块；每个模块独立维护 go.mod。
 
 GO ?= go
 IDC_MODULES := 3zy-IDC
-SERVER_MODULES := 3zy-server/common 3zy-server/portal 3zy-server/billing 3zy-server/clientmgr
-CLIENT_MODULES := 3zy-client/guardian 3zy-client/patcher
-CASHIER_MODULES := 3zy-cashier
-LAYER_MODULES := 3zy-layer3 3zy-diskless
+SERVER_MODULES := 3zy-server/common 3zy-server/portal 3zy-server/y-server-cashier 3zy-server/y-server-clientmgr 3zy-server/y-server-plugin
+CLIENT_MODULES := 3zy-client/y-client-netbar-user/guardian 3zy-client/y-client-netbar-user/patcher
+CASHIER_MODULES := 3zy-client/y-client-cashier
+LAYER_MODULES := 3zy-server/y-server-resource-layer3 3zy-server/y-server-diskless
 TOOLS_MODULES := tools/idcspider tools/icongen tools/winres
 ALL_MODULES := $(IDC_MODULES) $(SERVER_MODULES) $(CLIENT_MODULES) $(CASHIER_MODULES) $(LAYER_MODULES) $(TOOLS_MODULES)
 
 .PHONY: help sync build build-idc build-server build-client build-cashier build-layer build-tools test package e2e tidy clean icons icons-preview
 
 help:
-	@echo "Targets:"
-	@echo "  make sync          - sync the Go workspace"
-	@echo "  make build         - build every Go module (host OS/ARCH)"
-	@echo "  make build-idc     - build the IDC module (3zy-IDC)"
-	@echo "  make build-server  - build server modules only"
-	@echo "  make build-client  - build client modules only (guardian, patcher)"
-	@echo "  make build-cashier - build the cashier module"
-	@echo "  make build-layer   - build layer3 + diskless"
-	@echo "  make build-tools   - build idcspider, icongen, winres"
-	@echo "  make test          - run go test across all modules"
-	@echo "  make package       - package every tier into dist/ (scripts/package.sh; TARGET_OS/GOARCH selectable)"
-	@echo "  make e2e           - run the end-to-end suite (scripts/e2e.sh)"
-	@echo "  make tidy          - go mod tidy in every module"
-	@echo "  make icons         - regenerate per-app icons (ruby/royal/slate/amber) from tools/icongen"
-	@echo "  make icons-preview - render all color-theme previews to docs/icon-themes/"
-	@echo "  make clean         - remove local build/data artifacts"
+	@echo "可用任务："
+	@echo "  make sync          - 同步 Go workspace"
+	@echo "  make build         - 编译全部 Go 模块（当前系统/架构）"
+	@echo "  make build-idc     - 编译 IDC 模块（3zy-IDC）"
+	@echo "  make build-server  - 仅编译服务端模块"
+	@echo "  make build-client  - 仅编译网咖客户端模块（守护程序、补丁通道）"
+	@echo "  make build-cashier - 编译收银端模块"
+	@echo "  make build-layer   - 编译游戏更新与无盘模块"
+	@echo "  make build-tools   - 编译 idcspider、icongen、winres"
+	@echo "  make test          - 对全部模块执行 go test"
+	@echo "  make package       - 打包全部分发层到 dist/（scripts/package.sh，可选 TARGET_OS/GOARCH）"
+	@echo "  make e2e           - 执行端到端测试（scripts/e2e.sh）"
+	@echo "  make tidy          - 对全部模块执行 go mod tidy"
+	@echo "  make icons         - 从 tools/icongen 重新生成各应用图标"
+	@echo "  make icons-preview - 生成全部配色预览到 docs/icon-themes/"
+	@echo "  make clean         - 清理本地构建与数据产物"
 
 sync:
 	$(GO) work sync

@@ -2,7 +2,7 @@
 
 本文件描述客户端游戏菜单的数据格式：参照 `https://www.17yoo.cn/` 的左侧导航，采用「左侧一级菜单 + 下方分类菜单 + 中间内容区依次对应」的结构。一级入口固定为 **首页 / 最近玩过 / 热门游戏 / 游戏大全** 四项。
 
-协议定义在 `3zy-IDC/protocol/model.go` 的 `MenuNode`；默认数据在 `3zy-IDC/internal/store/menu.go` 的 `EnsureDefaultMenu()`；客户端渲染在 `3zy-client/ui/renderer/app.js`。
+协议定义在 `3zy-IDC/protocol/model.go` 的 `MenuNode`；默认数据在 `3zy-IDC/internal/store/menu.go` 的 `EnsureDefaultMenu()`；客户端渲染在 `3zy-client/y-client-netbar-user/ui/renderer/app.js`。
 
 ## 1. 数据链路
 

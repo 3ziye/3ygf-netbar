@@ -30,7 +30,7 @@ bash scripts/package.sh
 - **Go 1.26+**（版本见 `go.work`）。在 `go.work` 工作区内构建，固定 `CGO_ENABLED=0`（SQLite 为纯 Go 驱动，无需 CGO）。Windows 版本资源由仓库内 `tools/winres`（纯标准库，按 `GOARCH` 生成 `.syso`）在打包时注入，不需要 Windows SDK / windres；非 Windows 目标不注入版本资源。
 - **Node.js 18+** 与 `3zy-IDC/web/node_modules`（先构建 IDC 管理后台 `web/dist`，idcd 编译时**内嵌**它，不再从磁盘读取）。
 - **Python 3**（生成 zip 更新包与自检）。
-- **Electron 与 electron-builder**：三个界面目录（`3zy-client/ui`、`3zy-server/portal`、`3zy-cashier/ui`）已安装 `node_modules/electron` 与 `node_modules/electron-builder`（`npm install` 即得）；electron-builder 使用本机缓存，Electron 运行时通过 `electronDist: node_modules/electron/dist` 直接取本地（与本机系统/架构一致），不联网下载。
+- **Electron 与 electron-builder**：三个界面目录（`3zy-client/y-client-netbar-user/ui`、`3zy-server/portal-ui`、`3zy-client/y-client-cashier/ui`）已安装 `node_modules/electron` 与 `node_modules/electron-builder`（`npm install` 即得）；electron-builder 使用本机缓存，Electron 运行时通过 `electronDist: node_modules/electron/dist` 直接取本地（与本机系统/架构一致），不联网下载。
 - **PowerShell**（仅 Windows：生成开发用签名证书、校验安装包/便携版签名、自检 exe 版本资源）。
 
 脚本流程：清空并重建输出目录 → 构建 IDC 管理后台 `web/dist` → 编译 9 个 Go 程序（Windows 下 `tools/winres` 注入 VERSIONINFO 版本资源；`-trimpath -ldflags "-s -w"`；`idcd` 内嵌 `web/dist`，`cashierd` 内嵌收银台网页）→ 拷贝各程序 JSON 配置到程序同目录 → electron-builder 打三个界面的便携产物与安装包 → 按大目录生成 6 个内部更新包 zip → 在 `dist/` 根目录生成规范化组件归档、桌面安装包、dashboard 便携包和 `SHA256SUMS.txt` → 写 `dist/README.md` → 自检产物、归档内容、校验和及 Windows 下 9 个 Go exe 的版本资源。Release workflow 仅上传根目录的规范化文件，具体命名见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。任一编译/打包/拷贝失败即中止（`set -euo pipefail`）。
@@ -89,7 +89,7 @@ dist/
 
 - **版本**：版本源在各工程源码里（`dist` 不放单独的 `VERSION` 文本文件）：
   - Go 工程：模块根目录 `VERSION` + `version.go`（`//go:embed VERSION`）；`GET /health` 的 `version` 返回它，Windows 打包时 `tools/winres` 把它写成 exe 的 Windows 版本资源（右键属性 → 详细信息：文件版本、产品版本、产品名称、文件说明、公司等；`FileVersion` 与 `VERSION` 文本一致，固定版本字段为 `x.y.z.0`）。
-  - Electron 界面（`3zy-client/ui`、`3zy-cashier/ui`、`3zy-server/portal`）与 IDC 后台（`3zy-IDC/web`）：`package.json` 的 `version`（electron-builder 从它生成安装包文件名与版本资源；界面「关于」展示）。
+  - Electron 界面（`3zy-client/y-client-netbar-user/ui`、`3zy-client/y-client-cashier/ui`、`3zy-server/portal-ui`）与 IDC 后台（`3zy-IDC/web`）：`package.json` 的 `version`（electron-builder 从它生成安装包文件名与版本资源；界面「关于」展示）。
   - 修改版本用脚本（同时同步界面 `package.json` 的 `version`，安装包/便携产物文件名随之变化）：
 
     ```bash
@@ -137,11 +137,11 @@ cd dist/cashier && ./cashierd.exe &
 | 文件 | 目标端（`target`） | 内容（对应 dist 大目录整包） | 版本来源 |
 |---|---|---|---|
 | `netbar-idc-<v>.zip` | `idc` | `idcd(.exe)`、`idcd.json` | `3zy-IDC/VERSION` |
-| `netbar-server-<v>.zip` | `server` | `portald`、`billingd`、`clientmgrd`、各自 json、界面看板便携产物、`portaldgui.json` | `3zy-server/portal/VERSION` |
-| `netbar-layer3-<v>.zip` | `layer3` | `layer3d`、`layer3d.json` | `3zy-layer3/VERSION` |
-| `netbar-diskless-<v>.zip` | `diskless` | `disklessd`、`disklessd.json` | `3zy-diskless/VERSION` |
-| `netbar-client-<v>.zip` | `client` | `guardiand`、`patchd`、各自 json、界面便携产物、`NetBarUI.json` | `3zy-client/guardian/VERSION` |
-| `netbar-cashier-<v>.zip` | `cashier` | `cashierd`、`cashierd.json`、界面便携产物、`CashierUI.json` | `3zy-cashier/VERSION` |
+| `netbar-server-<v>.zip` | `server` | `portald`、`billingd`、`clientmgrd`、`plugind`、各自 json、portal-ui 看板便携产物、`portaldgui.json` | `3zy-server/portal/VERSION` |
+| `netbar-layer3-<v>.zip` | `layer3` | `layer3d`、`layer3d.json` | `3zy-server/y-server-resource-layer3/VERSION` |
+| `netbar-diskless-<v>.zip` | `diskless` | `disklessd`、`disklessd.json` | `3zy-server/y-server-diskless/VERSION` |
+| `netbar-client-<v>.zip` | `client` | `guardiand`、`patchd`、各自 json、界面便携产物、`NetBarUI.json` | `3zy-client/y-client-netbar-user/guardian/VERSION` |
+| `netbar-cashier-<v>.zip` | `cashier` | `cashierd`、`cashierd.json`、界面便携产物、`CashierUI.json` | `3zy-client/y-client-cashier/VERSION` |
 
 - zip 内路径与 dist 对应端目录一致，整目录打包（含便携界面产物与配置；不再含 Electron 源码或 `node_modules`）；更新包随打包目标系统而定（Windows zip 内含 `.exe`，Linux 内含 AppImage 等）。
 - 上传：IDC 后台「特殊资源 → 更新包」填资源 ID（如 `client`）、名称、目标端（`idc` / `server` / `layer3` / `diskless` / `client` / `cashier`）、版本号（与文件名一致）并选对应 zip；同一资源 ID 再传更高版本即为升级（资源编号沿用）。curl 示例：
@@ -164,9 +164,9 @@ curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
 
 | 界面目录 | productName | appId | 便携产物（放 dist 大目录） | 安装包（`dist/installers/<子目录>/`） | 随装配置 |
 |---|---|---|---|---|---|
-| `3zy-client/ui` | `NetBarUI` | `com.netbar.ui` | `client/NetBarUI.<系统后缀>` | Windows `client/netbar-client-setup-<v>.exe`；Linux `client/netbar-client-<v>-<arch>.{AppImage,deb}`；macOS `client/netbar-client-<v>-<arch>.{dmg,zip}` | `NetBarUI.json` |
-| `3zy-server/portal` | `NetBarDashboard` | `com.netbar.dashboard` | `server/NetBarDashboard.<系统后缀>` | 同上，`dashboard/netbar-dashboard-...` | `portaldgui.json` |
-| `3zy-cashier/ui` | `NetBarCashier` | `com.netbar.cashier` | `cashier/NetBarCashier.<系统后缀>` | 同上，`cashier/netbar-cashier-...` | `CashierUI.json` |
+| `3zy-client/y-client-netbar-user/ui` | `NetBarUI` | `com.netbar.ui` | `client/NetBarUI.<系统后缀>` | Windows `client/netbar-client-setup-<v>.exe`；Linux `client/netbar-client-<v>-<arch>.{AppImage,deb}`；macOS `client/netbar-client-<v>-<arch>.{dmg,zip}` | `NetBarUI.json` |
+| `3zy-server/portal-ui` | `NetBarDashboard` | `com.netbar.dashboard` | `server/NetBarDashboard.<系统后缀>` | 同上，`dashboard/netbar-dashboard-...` | `portaldgui.json` |
+| `3zy-client/y-client-cashier/ui` | `NetBarCashier` | `com.netbar.cashier` | `cashier/NetBarCashier.<系统后缀>` | 同上，`cashier/netbar-cashier-...` | `CashierUI.json` |
 
 其中 Windows 便携产物后缀为 `.exe`、Linux 为 `.AppImage`、macOS 为 `.zip`。
 

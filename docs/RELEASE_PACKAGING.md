@@ -104,12 +104,12 @@ dist/
 
 | 组件 | 版本源 |
 |---|---|
-| `client` | `3zy-client/guardian/VERSION` |
-| `cashier` | `3zy-cashier/VERSION` |
-| `dashboard`、`server` | `3zy-server/portal/VERSION` |
+| `client` | `3zy-client/y-client-netbar-user/guardian/VERSION` |
+| `cashier` | `3zy-client/y-client-cashier/VERSION` |
+| `dashboard`、`server` | `3zy-server/portal/VERSION`（看板：`3zy-server/portal-ui/package.json`） |
 | `idc` | `3zy-IDC/VERSION` |
-| `layer3` | `3zy-layer3/VERSION` |
-| `diskless` | `3zy-diskless/VERSION` |
+| `layer3` | `3zy-server/y-server-resource-layer3/VERSION` |
+| `diskless` | `3zy-server/y-server-diskless/VERSION` |
 
 ### 校验和
 

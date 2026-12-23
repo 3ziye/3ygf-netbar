@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
-# Standalone unit tests for disklessd (module: 3zy-diskless):
+# Standalone unit tests for disklessd (module: 3zy-server/y-server-diskless):
 # go test + 起真实服务冒烟（建母盘 → 挂载会话 → 差分写读 → 秒级还原）。
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="disklessd/unit"
 
-go_unit "3zy-diskless" "disklessd"
+go_unit "3zy-server/y-server-diskless" "disklessd"
 
 # ---- 功能冒烟：独立起 disklessd（不依赖 portal，关严格授权）----
 # curl 封装成函数：变量形式的 CURL 里的 '*' 会在展开时被 glob 掉，导致代理劫持。
 capic() { curl -s -m 5 --noproxy '*' "$@"; }
 PORT=19105
 DATA="$(mktemp -d)/data"
-BIN="$ROOT/3zy-diskless/bin/disklessd.exe"
+BIN="$ROOT/3zy-server/y-server-diskless/bin/disklessd.exe"
 if [ ! -x "$BIN" ]; then
-  (cd "$ROOT/3zy-diskless" && go build -o bin/disklessd.exe ./cmd/disklessd) || nb_fail "构建 disklessd"
+  (cd "$ROOT/3zy-server/y-server-diskless" && go build -o bin/disklessd.exe ./cmd/disklessd) || nb_fail "构建 disklessd"
 fi
 if [ -x "$BIN" ]; then
   CFG="$(mktemp -d)/disklessd-unit.json"

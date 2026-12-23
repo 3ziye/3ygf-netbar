@@ -47,25 +47,25 @@ write_cfg() { mkdir -p "$(dirname "$1")"; cat > "$1"; }
 write_cfg "$ROOT/3zy-IDC/data/e2e-idcd.json" <<'JSON'
 {"addr":":19000","data":"data","db":"data/idcd.db","dsn":"","admin-user":"admin","admin-pass":"admin123","server-secrets":"server-01:netbar-secret,layer3-01:netbar-secret","demo":false,"wechat-appid":"","wechat-secret":"","mobile-demo":true}
 JSON
-write_cfg "$ROOT/3zy-server/billing/data/e2e-billingd.json" <<'JSON'
+write_cfg "$ROOT/3zy-server/y-server-cashier/data/e2e-billingd.json" <<'JSON'
 {"addr":":9101","db":"data/billingd.db","dsn":""}
 JSON
-write_cfg "$ROOT/3zy-server/clientmgr/data/e2e-clientmgrd.json" <<'JSON'
+write_cfg "$ROOT/3zy-server/y-server-clientmgr/data/e2e-clientmgrd.json" <<'JSON'
 {"addr":":9103","db":"data/clientmgrd.db","dsn":""}
 JSON
-write_cfg "$ROOT/3zy-layer3/data/e2e-layer3d.json" <<'JSON'
+write_cfg "$ROOT/3zy-server/y-server-resource-layer3/data/e2e-layer3d.json" <<'JSON'
 {"addr":":19220","idc":"http://127.0.0.1:19000","server-id":"layer3-01","secret":"netbar-secret","name":"","peers":"","data":"data","db":"data/layer3d.db","dsn":"","chunk":4,"poll":10,"report":30}
 JSON
-write_cfg "$ROOT/3zy-diskless/data/e2e-disklessd.json" <<'JSON'
+write_cfg "$ROOT/3zy-server/y-server-diskless/data/e2e-disklessd.json" <<'JSON'
 {"addr":":9105","portal":"http://127.0.0.1:19001","data":"data","chunk":4,"strict-auth":false}
 JSON
-write_cfg "$ROOT/3zy-client/guardian/data/e2e-guardiand.json" <<'JSON'
+write_cfg "$ROOT/3zy-client/y-client-netbar-user/guardian/data/e2e-guardiand.json" <<'JSON'
 {"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-netbarui":"","watch-ui-dir":"","watch-patchd":""}
 JSON
-write_cfg "$ROOT/3zy-cashier/data/e2e-cashierd.json" <<JSON
+write_cfg "$ROOT/3zy-client/y-client-cashier/data/e2e-cashierd.json" <<JSON
 {"addr":":19300","portal":"http://127.0.0.1:19001","secret":"$SECRET","db":"data/cashierd.db","dsn":""}
 JSON
-write_cfg "$ROOT/3zy-client/patcher/data/e2e-patchd.json" <<'JSON'
+write_cfg "$ROOT/3zy-client/y-client-netbar-user/patcher/data/e2e-patchd.json" <<'JSON'
 {"peer-addr":":19210","portal":"http://127.0.0.1:19001","peers":"","poll":"2s","data":"data","db":"data/patchd.db","dsn":"","node-id":""}
 JSON
 write_cfg "$ROOT/3zy-server/portal/data/e2e-portald.json" <<JSON
@@ -83,32 +83,32 @@ $CURL -X POST -H "X-Admin-Token: $ADMIN_TOKEN_EARLY" -H 'Content-Type: applicati
   http://127.0.0.1:19000/api/licenses > /dev/null
 
 echo "==> 启动服务端 6 个业务模块 + layer3 (:19220)"
-for spec in "billing|billingd" "clientmgr|clientmgrd"; do
+for spec in "y-server-cashier|billingd" "y-server-clientmgr|clientmgrd"; do
   dir="${spec%%|*}"; bin="${spec##*|}"
   (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe -config "data/e2e-$bin.json" > "$LOG/$bin.log" 2>&1 &)
 done
-(cd "$ROOT/3zy-layer3" && ./bin/layer3d.exe -config data/e2e-layer3d.json > "$LOG/layer3d.log" 2>&1 &)
-if [ ! -x "$ROOT/3zy-diskless/bin/disklessd.exe" ]; then
-  (cd "$ROOT/3zy-diskless" && go build -o bin/disklessd.exe ./cmd/disklessd) || echo "    disklessd 构建失败"
+(cd "$ROOT/3zy-server/y-server-resource-layer3" && ./bin/layer3d.exe -config data/e2e-layer3d.json > "$LOG/layer3d.log" 2>&1 &)
+if [ ! -x "$ROOT/3zy-server/y-server-diskless/bin/disklessd.exe" ]; then
+  (cd "$ROOT/3zy-server/y-server-diskless" && go build -o bin/disklessd.exe ./cmd/disklessd) || echo "    disklessd 构建失败"
 fi
-[ -x "$ROOT/3zy-diskless/bin/disklessd.exe" ] && \
-(cd "$ROOT/3zy-diskless" && ./bin/disklessd.exe -config data/e2e-disklessd.json > "$LOG/disklessd.log" 2>&1 &)
+[ -x "$ROOT/3zy-server/y-server-diskless/bin/disklessd.exe" ] && \
+(cd "$ROOT/3zy-server/y-server-diskless" && ./bin/disklessd.exe -config data/e2e-disklessd.json > "$LOG/disklessd.log" 2>&1 &)
 sleep 4
 
 echo "==> 启动 portald (:19001) + guardiand (:19100) + cashierd (:19300)"
 (cd "$ROOT/3zy-server/portal" && ./bin/portald.exe -config data/e2e-portald.json > "$LOG/portald.log" 2>&1 &)
 sleep 4
-(cd "$ROOT/3zy-client/guardian" && ./bin/guardiand.exe -config data/e2e-guardiand.json > "$LOG/guardiand.log" 2>&1 &)
-mkdir -p "$ROOT/3zy-cashier/bin/data"
-(cd "$ROOT/3zy-cashier" && ./bin/cashierd.exe -config data/e2e-cashierd.json > "$LOG/cashierd.log" 2>&1 &)
-if [ -x "$ROOT/3zy-client/patcher/bin/patchd.exe" ]; then
-  mkdir -p "$ROOT/3zy-client/patcher/data"
-  (cd "$ROOT/3zy-client/patcher" && ./bin/patchd.exe -config data/e2e-patchd.json > "$LOG/patchd.log" 2>&1 &)
+(cd "$ROOT/3zy-client/y-client-netbar-user/guardian" && ./bin/guardiand.exe -config data/e2e-guardiand.json > "$LOG/guardiand.log" 2>&1 &)
+mkdir -p "$ROOT/3zy-client/y-client-cashier/bin/data"
+(cd "$ROOT/3zy-client/y-client-cashier" && ./bin/cashierd.exe -config data/e2e-cashierd.json > "$LOG/cashierd.log" 2>&1 &)
+if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patchd.exe" ]; then
+  mkdir -p "$ROOT/3zy-client/y-client-netbar-user/patcher/data"
+  (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && ./bin/patchd.exe -config data/e2e-patchd.json > "$LOG/patchd.log" 2>&1 &)
   sleep 2
   # 受限环境会拒绝执行新构建的 patchd.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
   if ! $CURL -m 2 -o /dev/null http://127.0.0.1:19210/health; then
-    cp "$ROOT/3zy-client/patcher/bin/patchd.exe" "$LOG/pnode.exe"
-    (cd "$ROOT/3zy-client/patcher" && "$LOG/pnode.exe" -config data/e2e-patchd.json > "$LOG/patchd.log" 2>&1 &)
+    cp "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patchd.exe" "$LOG/pnode.exe"
+    (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && "$LOG/pnode.exe" -config data/e2e-patchd.json > "$LOG/patchd.log" 2>&1 &)
   fi
 fi
 sleep 4
@@ -125,6 +125,8 @@ for spec in "IDC:19000" "billing:9101" "clientmgr:9103" \
   code=$($CURL -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path")
   check "$name :$port" "$([ "$code" = "200" ] && echo 1 || echo 0)"
 done
+OVERVIEW=$($CURL "http://127.0.0.1:19001/api/overview")
+check "门户中心四块业务汇总 /api/overview" "$(echo "$OVERVIEW" | json_get "1 if len(d.get('blocks',[]))==4 and all(b.get('online') for b in d['blocks']) else 0")"
 
 echo
 echo "==> [2] 计费费率规则 + 收银闭环"
@@ -314,14 +316,14 @@ $CURL -X POST -H "X-NetBar-Token: $GTOKEN" http://127.0.0.1:19100/api/session/lo
 BADCMD=$($CURL -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E01","action":"reboot"}' http://127.0.0.1:19300/api/remote-command)
 check "远程锁机拒绝非法动作" "$([[ "$BADCMD" == *lock\ /\ unlock* ]] && echo 1 || echo 0)"
 
-PATCH_ZIP="3zy-client/patcher/data/e2e-patch.zip"
+PATCH_ZIP="3zy-client/y-client-netbar-user/patcher/data/e2e-patch.zip"
 PATCH_VER="e2e-$(date +%s)-$RANDOM"
 # 内容里嵌入唯一 version：保证每次 zip 的 hash 不同，否则 IDC 按 name+version+日期 派生同一 ID/hash，
 # patchd 的 IsApplied(id,hash) 会命中旧记录而跳过应用，patch_applied 事件永远不再产生（e2e 幂等缺陷）。
 python -c "import zipfile,sys; z=zipfile.ZipFile(r'$PATCH_ZIP','w'); z.writestr('e2e-patch/readme.txt','connectivity test '+sys.argv[1]); z.close()" "$PATCH_VER"
 # name 必须唯一：IDC 按 name 生成稳定资源 code，同名补丁重复上传会因 code 冲突被拒（400）。
 # 名称含中文：写文件后以 -F name=<file 发送原始 UTF-8（命令行 -F 会被 ANSI 编码写坏）。
-PATCH_NAME_FILE="3zy-client/patcher/data/e2e-patch-name.txt"
+PATCH_NAME_FILE="3zy-client/y-client-netbar-user/patcher/data/e2e-patch-name.txt"
 printf '%s' "e2e 联通补丁 $PATCH_VER" > "$PATCH_NAME_FILE"
 $CURL -H "X-Admin-Token: $ADMIN_TOKEN" -F "name=<$PATCH_NAME_FILE" -F "version=$PATCH_VER" -F "enabled=1" \
   -F "file=@$PATCH_ZIP" http://127.0.0.1:19000/api/patches > /dev/null
@@ -561,16 +563,16 @@ check "低版本更新包不会降级（服务端保持 v$VER2）" \
 
 # 各端版本：来自各工程 VERSION 文件（编译时内嵌），/health 的 version 字段展示
 ver_of() { tr -d ' \r\n' < "$ROOT/$1/VERSION"; }
-GUARD_VER=$(ver_of 3zy-client/guardian); PATCH_VER_NUM=$(ver_of 3zy-client/patcher)
-CASH_VER=$(ver_of 3zy-cashier); SERVER_VER=$(ver_of 3zy-server/portal)
-IDC_VER=$(ver_of 3zy-IDC); LAYER3_VER=$(ver_of 3zy-layer3); DISKLESS_VER=$(ver_of 3zy-diskless)
+GUARD_VER=$(ver_of 3zy-client/y-client-netbar-user/guardian); PATCH_VER_NUM=$(ver_of 3zy-client/y-client-netbar-user/patcher)
+CASH_VER=$(ver_of 3zy-client/y-client-cashier); SERVER_VER=$(ver_of 3zy-server/portal)
+IDC_VER=$(ver_of 3zy-IDC); LAYER3_VER=$(ver_of 3zy-server/y-server-resource-layer3); DISKLESS_VER=$(ver_of 3zy-server/y-server-diskless)
 check "各端版本：IDC /health version=$IDC_VER" "$($CURL http://127.0.0.1:19000/health | json_get "1 if d.get('version')=='$IDC_VER' else 0")"
 check "各端版本：layer3d /health version=$LAYER3_VER" "$($CURL http://127.0.0.1:19220/health | json_get "1 if d.get('version')=='$LAYER3_VER' else 0")"
 check "各端版本：disklessd /health version=$DISKLESS_VER" "$($CURL http://127.0.0.1:9105/health | json_get "1 if d.get('version')=='$DISKLESS_VER' else 0")"
 check "各端版本：guardiand /health version=$GUARD_VER" "$($CURL http://127.0.0.1:19100/health | json_get "1 if d.get('version')=='$GUARD_VER' else 0")"
 check "各端版本：cashierd /health version=$CASH_VER" "$($CURL "$CASHIER/health" | json_get "1 if d.get('version')=='$CASH_VER' else 0")"
 check "各端版本：portald /health version=$SERVER_VER" "$($CURL "$PORTAL/health" | json_get "1 if d.get('version')=='$SERVER_VER' else 0")"
-if [ -x "$ROOT/3zy-client/patcher/bin/patchd.exe" ]; then
+if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patchd.exe" ]; then
   check "各端版本：patchd /health version=$PATCH_VER_NUM" "$($CURL http://127.0.0.1:19210/health | json_get "1 if d.get('version')=='$PATCH_VER_NUM' else 0")"
 fi
 

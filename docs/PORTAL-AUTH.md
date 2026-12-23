@@ -4,7 +4,7 @@
 > 扫码落地细节（QR 在哪、各端入口、e2e）：见 `docs/QR-LOGIN.md`
 > 适用：`portald`（门店服务端）、`guardiand` + 顾客机 UI、`cashierd`、服务端看板、移动端 H5、微信小程序、`idcd`（IDC）
 > 已落地：`3zy-server/portal/internal/auth`（令牌/授权/QR/端点/分发）、`3zy-IDC/internal/auth`（手机身份/enroll/HMAC 登录/签名通道）、`3zy-wxapp/`（微信小程序，导入微信开发者工具即可跑）
-> 关联模块：`3zy-server/portal`、`3zy-client/guardian`、`3zy-cashier`、`IDC`、`3zy-layer3`
+> 关联模块：`3zy-server/portal`、`3zy-client/y-client-netbar-user/guardian`、`3zy-client/y-client-cashier`、`IDC`、`3zy-server/y-server-resource-layer3`
 
 ## 设计思想
 

@@ -417,7 +417,7 @@ function renderBigScreen() {
     bsPanel('bs-groups', '客户机分组', 4, groups.length + ' 组', groupBody);
   $('bsTime').textContent = '数据更新于 ' + fmtTime(snap.updated_at);
   $('bsFoot').innerHTML = '<span>' + esc(errs.length ? ('数据源异常 — ' + errs.join(' | ')) : '全部数据源正常 · portald / clientmgrd / layer3d') + '</span>' +
-    '<span>点击任意模块返回对应页面 · 3ziye 三子叶科技</span>';
+    '<span>点击任意模块返回对应页面 · 三叶芽</span>';
 }
 
 async function toggleBigScreen(on) {

@@ -93,7 +93,7 @@ jobs:
           }
           cd ..
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "3ygf-netbar $TAG" --generate-notes
+            gh release create "$TAG" --title "三叶芽 $TAG" --generate-notes
           fi
           gh release upload "$TAG" assets/* --clobber
           while IFS= read -r old_asset; do

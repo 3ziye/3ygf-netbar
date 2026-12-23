@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src http://127.0.0.1:* http://localhost:*" />
-  <title>3ziye 三子叶科技 · 服务端看板</title>
+  <title>三叶芽 · 服务端看板</title>
   <link rel="icon" type="image/x-icon" href="../icons/favicon.ico" />
   <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
   <link rel="stylesheet" href="styles.css" />
@@ -11,7 +11,7 @@
 <body>
   <div class="app">
     <header class="titlebar">
-      <div class="brand"><img class="brand-icon" src="../icons/favicon-32x32.png" alt="" />3ziye 三子叶科技 · 服务端看板</div>
+      <div class="brand"><img class="brand-icon" src="../icons/favicon-32x32.png" alt="" />三叶芽 · 服务端看板</div>
       <div class="title-center" id="updatedAt">--</div>
       <div class="theme-select">
         <button class="title-btn theme-btn" id="themeBtn" type="button" title="切换主题" aria-haspopup="menu" aria-expanded="false">☀ 浅色</button>
@@ -158,7 +158,7 @@
   <!-- 大屏模式：五个页面的信息汇总 -->
   <div class="bigscreen" id="bigscreen" hidden>
     <div class="bs-head">
-      <div class="bs-brand"><img src="../icons/favicon-32x32.png" alt="" />3ziye 三子叶科技 · 运营总览</div>
+      <div class="bs-brand"><img src="../icons/favicon-32x32.png" alt="" />三叶芽 · 运营总览</div>
       <div class="bs-time" id="bsTime">--</div>
       <button class="bs-exit" id="bsExit" title="退出大屏（Esc）">退出大屏 Esc</button>
     </div>
@@ -190,10 +190,10 @@
       </div>
       <div class="modal-body">
         <div class="about-hero">
-          <img class="about-logo" src="../icons/icon-source.png" alt="3ziye" />
+          <img class="about-logo" src="../icons/icon-source.png" alt="三叶芽" />
           <div>
-            <div class="about-product">网咖服务端管理看板</div>
-            <div class="about-product-en">3ziye Server Dashboard</div>
+            <div class="about-product">三叶芽 · 网咖服务端管理看板</div>
+            <div class="about-product-en">三叶芽 Server Dashboard</div>
             <div class="about-version" id="aboutVersion">版本 -</div>
           </div>
         </div>
@@ -204,7 +204,7 @@
         </dl>
         <div class="about-section">
           <h3>产品说明</h3>
-          <p>本看板（portal-ui）是网咖服务端的可视化管理面板，以 portald 门户中心为枢纽，汇总 y-server-cashier、y-server-clientmgr、y-server-diskless、y-server-resource-layer3 四块核心业务数据，集中展示连接拓扑、客户机、游戏分发、服务状态与业务汇总。数据每 2 秒自动刷新，任一数据源异常单独标注，不影响其余视图。</p>
+          <p>三叶芽（三叶工坊软件套件）面向网咖、网吧与电竞场馆，采用三层更新架构，覆盖 IDC 中心机房、门店服务端、游戏软件同步、无盘服务、顾客机与收银台全链路。本看板（portal-ui）是网咖服务端的可视化管理面板，以 portal 门户中心为枢纽，汇总 y-server-cashier、y-server-clientmgr、y-server-diskless、y-server-resource-layer3 四块核心业务数据，集中展示连接拓扑、客户机、游戏分发、服务状态与业务汇总。数据每 2 秒自动刷新，任一数据源异常单独标注，不影响其余视图。</p>
           <ul>
             <li><b>连接拓扑</b>：上游 IDC、无盘、收银台、游戏更新、客户机与门户中心之间的链路状态与延迟；节点独立配色、门户中心扫描刷新，并可进入大屏模式汇总全部页面。</li>
             <li><b>客户机列表</b>：在线/离线客户机、IP 地址、客户端版本（guardiand 上报）、状态与最近心跳。</li>

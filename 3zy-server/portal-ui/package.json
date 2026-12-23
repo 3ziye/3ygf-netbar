@@ -1,7 +1,7 @@
 {
   "name": "netbar-dashboard",
   "version": "0.2.0",
-  "description": "3ziye 三子叶科技 · 网咖服务端管理看板（portal-ui），汇总门户中心四块核心业务数据与连接拓扑",
+  "description": "三叶芽（三叶工坊软件套件）· 网咖服务端管理看板（portal-ui），汇总门户中心四块核心业务数据与连接拓扑",
   "homepage": "https://github.com/3ziye/3ygf-netbar",
   "main": "main.js",
   "private": true,

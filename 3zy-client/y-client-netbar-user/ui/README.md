@@ -17,7 +17,7 @@ Everything the customer sees — the "look and feel". Built with **Electron** (v
 
 - `main.js`: main process — frameless window and native window controls (including fullscreen for the idle lock), token candidate probing (cwd → APP_DIR → APPDATA, switch source on 401), HTTP proxy to guardian, QR ticket proxy to portal, `--snapshot` / `--sidebar` / `--detail` verification flags, external-link whitelist.
 - `preload.js`: contextBridge exposes the `netbar` bridge (`api` / `win` / `qr` / `openExternal` / `snapshotReady` / `config`).
-- `renderer/index.html` + `styles.css` + `app.js`: tech-style UI — title bar (client icon + 三叶工坊 + tagline, billing / call-staff / QR / idle-lock / settings tools), top bar (game menu logo + slogan + search), left menu tree, secondary menu bar, content area (card grid / category rankings), detail overlay, bottom ad, call-staff / billing dialogs, and a full-screen idle-lock overlay with password + QR unlock/login.
+- `renderer/index.html` + `styles.css` + `app.js`: tech-style UI — title bar (client icon + 三叶芽 + tagline, billing / call-staff / QR / idle-lock / settings tools), top bar (game menu logo + slogan + search), left menu tree, secondary menu bar, content area (card grid / category rankings), detail overlay, bottom ad, call-staff / billing dialogs, and a full-screen idle-lock overlay with password + QR unlock/login.
 - `package.json`: `npm start` to launch; `electron@45.6.1` as a devDependency.
 
 ## Responsibilities
@@ -27,7 +27,7 @@ Everything the customer sees — the "look and feel". Built with **Electron** (v
 - Skin/theme switching: change the UI palette from server-delivered skin colors.
 - OEM: software name (window title), default language and default skin come from server config.
 - Multi-language: entries delivered by the server, switchable at runtime.
-- Branding: the top-left title bar shows the client icon, `三叶工坊` and a short tagline (`轻松开玩`); the top bar shows the game-menu logo and a neutral slogan (`打开即玩，快乐不止一局`). Server-delivered `欢迎...` text is ignored, and billing words are never shown in the slogan.
+- Branding: the top-left title bar shows the client icon, `三叶芽` and a short tagline (`轻松开玩`); the top bar shows the game-menu logo and a neutral slogan (`打开即玩，快乐不止一局`). Server-delivered `欢迎...` text is ignored, and billing words are never shown in the slogan.
 - Billing: click the card icon in the title-bar tool area to open an in-app dialog with account balance, remaining time, account/machine/session ID and last sync time. It refreshes on open and every 5 seconds while open; `刷新` forces an update, while Esc / click-outside / `知道了` closes it.
 - Call staff: click the headset icon in the title-bar tool area (next to idle lock). An in-app dialog offers four quick messages and a custom textarea (100 chars); `立即呼叫` posts the message to guardian's `/api/call`, which forwards the machine ID and message to portal. Empty messages fall back to `顾客呼叫网管`; Esc / click-outside / `取消` closes the dialog.
 - Idle lock: click the title-bar `锁` button — a password dialog appears first (set a 4-20 digit password on first use, or verify the existing one), and only after confirmation does the fullscreen sci-fi lock screen cover the whole UI. Unlock with that password or by phone QR confirmation. `扫码解锁` only unlocks; `扫码登录` also starts the seat session with the confirming user's ID. The QR uses portal's `mobile_entry` scene (120s, phone confirm), proxied by the main process.

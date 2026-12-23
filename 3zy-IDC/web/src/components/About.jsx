@@ -4,16 +4,16 @@ export default function About({ version, onClose }) {
       <div className="modal-card about-card" role="dialog" aria-modal="true" aria-label="关于" onClick={(e) => e.stopPropagation()}>
         <button className="about-close" onClick={onClose} aria-label="关闭">&times;</button>
         <div className="about-head">
-          <img className="about-logo" src="/icons/favicon-128x128.png" alt="3ziye" />
+          <img className="about-logo" src="/icons/favicon-128x128.png" alt="三叶芽" />
           <div>
-            <h2 className="about-title">网咖资源管理中心</h2>
-            <div className="about-subtitle">IDC Console / 3ziye</div>
+            <h2 className="about-title">三叶芽</h2>
+            <div className="about-subtitle">三叶工坊软件套件 · IDC Console</div>
             <div className="about-version">版本 {version || '-'}</div>
           </div>
         </div>
         <div className="about-body">
           <p className="about-desc">
-            网咖资源管理中心（IDC Console）由三子叶科技出品，是面向网吧 / 网咖的一体化资源与运营管理平台。
+            三叶芽（三叶工坊软件套件）是面向网咖、网吧与电竞场馆的一体化软件套件，采用三层更新架构，覆盖 IDC 中心机房、门店服务端、游戏软件同步、无盘服务、顾客机与收银台全链路。IDC Console 负责上游资源与运营管理。
           </p>
           <h3>核心功能</h3>
           <ul className="about-features">

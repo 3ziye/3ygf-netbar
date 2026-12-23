@@ -105,10 +105,10 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar-nav">
         <div className="brand">
-          <div className="brand-logo"><img src="/icons/favicon-32x32.png" alt="3ziye" /></div>
+          <div className="brand-logo"><img src="/icons/favicon-32x32.png" alt="三叶芽" /></div>
           <div>
-            <div className="brand-name">三子叶科技</div>
-            <div className="brand-sub">3ziye · IDC Console</div>
+            <div className="brand-name">三叶芽</div>
+            <div className="brand-sub">三叶工坊软件套件 · IDC Console</div>
           </div>
         </div>
         <nav>
@@ -125,7 +125,7 @@ export default function App() {
               </Fragment>
             )
           })}
-          <button className="nav-item" onClick={() => setShowAbout(true)} title="关于 3ziye 三子叶科技">
+          <button className="nav-item" onClick={() => setShowAbout(true)} title="关于 三叶芽">
             <span className="nav-icon">ⓘ</span>
             <span>关于</span>
           </button>

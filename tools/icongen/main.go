@@ -847,7 +847,7 @@ type themeGroup struct {
 }
 
 var groups = []themeGroup{
-	{name: "nature", desc: "自然绿系 · 嫩叶与深森绿，最贴近「三子叶」的品牌语义", themes: []string{"green", "sprout", "forest", "mint"}},
+	{name: "nature", desc: "自然绿系 · 嫩叶与深森绿，最贴近「三叶芽」的品牌语义", themes: []string{"green", "sprout", "forest", "mint"}},
 	{name: "tech", desc: "科技风 · 深空蓝、赛博霓虹与极光，冷色调更有未来感", themes: []string{"tech", "blue", "cyber", "neon", "aurora"}},
 	{name: "warm", desc: "温馨暖色 · 面向顾客场景，亲切明亮", themes: []string{"warm", "sunset"}},
 	{name: "leaf-color", desc: "叶片换色 · 底板不变，只把三叶换成金、冰、珊瑚色", themes: []string{"leaf-gold", "leaf-ice", "leaf-coral"}},
@@ -1390,7 +1390,7 @@ func buildThemesHTML(imageBase string) string {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>3ziye 品牌图标 · 主题分组预览</title>
+<title>三叶芽 品牌图标 · 主题分组预览</title>
 <style>
   :root { --bg:#f4f6fa; --surface:#fff; --text:#172033; --sub:#5b667a; --border:#e3e8f0; --accent:#0c8f96; }
   * { box-sizing:border-box; }
@@ -1434,7 +1434,7 @@ func buildThemesHTML(imageBase string) string {
 <body>
 <div class="wrap">
   <header>
-    <h1>3ziye 品牌图标 · 主题分组预览</h1>
+    <h1>三叶芽 品牌图标 · 主题分组预览</h1>
     <p>每个主题拆成四张独立场景图：浅色背景、深色背景、任务栏、满版/小程序，点击图片可看大图。每组顶部还有该组所有主题的独立图标条，每张主题卡片下是可直接取用的单张图标文件（32/64/128/256/512/maskable）。主题按「自然绿系 / 科技风 / 温馨暖色 / 叶片换色 / 叶片尺寸 / 纯色底板」分组，方便逐组对比与取用。</p>
     <div class="hint">
       各端当前使用：<code>ruby 客户端</code>、<code>royal 服务端</code>、<code>slate IDC</code>、<code>amber 收银端</code>；<code>tools/icons/</code> 为 green 主副本。按端重新生成：<code>cd tools/icongen &amp;&amp; go run . -sync-apps</code>；单独切换某主题：<code>go run . -theme &lt;主题名&gt; -sync</code>；<br />

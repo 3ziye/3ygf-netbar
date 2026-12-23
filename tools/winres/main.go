@@ -45,7 +45,7 @@ func main() {
 		{"FileDescription", *desc},
 		{"FileVersion", strings.TrimSpace(*version)},
 		{"InternalName", *internal},
-		{"LegalCopyright", "Copyright © 3ziye"},
+		{"LegalCopyright", "Copyright © 三叶芽 · 杭州三子叶科技有限公司"},
 		{"OriginalFilename", *orig},
 		{"ProductName", *productName},
 		{"ProductVersion", strings.TrimSpace(*version)},

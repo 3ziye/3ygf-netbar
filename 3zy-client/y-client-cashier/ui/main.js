@@ -57,7 +57,7 @@ function createWindow(loadUrl) {
     height: 900,
     minWidth: 1024,
     minHeight: 680,
-    title: '三叶工坊 · 收银台',
+    title: '三叶芽 · 收银台',
     // 琥珀棕三叶图标（tools/icongen -sync-apps 同步生成，随主题更新）。
     icon: path.join(__dirname, 'icon.ico'),
     backgroundColor: '#0b1120',
@@ -90,7 +90,7 @@ function createWindow(loadUrl) {
 function createTray() {
   const icon = nativeImage.createFromPath(path.join(__dirname, 'icon.ico'));
   tray = new Tray(icon);
-  tray.setToolTip('三叶工坊 · 收银台');
+  tray.setToolTip('三叶芽 · 收银台');
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '显示收银台', click: () => showWindow(BASE) },
     { label: '刷新页面', click: () => { if (win && !win.isDestroyed()) win.reload(); } },

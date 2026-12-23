@@ -25,7 +25,7 @@ cd tools/icongen && go run . -sync-apps   # amber 会自动同步到 web/icons/ 
 - 启动：`cd 3zy-client/y-client-cashier/ui && npm start`，或 `scripts/start.sh` 自动拉起。
 - y-client-cashier 未就绪时每 2 秒自动重试，避免启动顺序竞态。
 - 地址优先级：`--base=` 参数 > `NETBAR_CASHIER_URL` 环境变量 > 同目录 `CashierUI.json` > 默认 `http://127.0.0.1:19300`。
-- `contextIsolation + sandbox` 开启，窗口无菜单栏，标题固定「三叶工坊 · 收银台」。
+- `contextIsolation + sandbox` 开启，窗口无菜单栏，标题固定「三叶芽 · 收银台」。
 
 ## 托盘
 

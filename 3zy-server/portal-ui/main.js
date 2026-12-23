@@ -181,7 +181,7 @@ function statusText() {
   const errs = [s.conns_err && ('portald: ' + s.conns_err), s.machines_err && ('clientmgrd: ' + s.machines_err), s.layer_err && ('layer3d: ' + s.layer_err)].filter(Boolean);
   const stamp = s.updated_at ? new Date(s.updated_at).toLocaleString('zh-CN', { hour12: false }) : '-';
   return [
-    '3ziye 服务端整体状态',
+    '三叶芽 服务端整体状态',
     '更新时间：' + stamp,
     '数据源：' + (errs.length ? ('异常 - ' + errs.join(' | ')) : '正常'),
     '连接：' + (sum.online || 0) + ' / ' + (sum.total || 0) + '，请求 ' + (sum.requests || 0) + '，失败 ' + (sum.failures || 0),

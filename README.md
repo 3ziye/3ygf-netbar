@@ -39,27 +39,35 @@
 
 **三叶芽**（三叶工坊软件套件）是面向网咖、网吧与电竞场馆的一体化软件套件，采用**三层更新架构**，覆盖 **IDC 中心机房、门店服务端、游戏软件同步、无盘服务、顾客机与收银台**全链路。
 
-### 架构总览
+### 架构图
 
-```text
-IDC(3zy-IDC)（资源中心/客户机/收银/无盘/营销）
-     ▲
-     └── portal 门户中心（汇总四块核心业务 /api/overview）──► portal-ui 服务端看板
-          ├── y-server-cashier          计费收银服务端
-          ├── y-server-clientmgr        客户机管理
-          ├── y-server-diskless         无盘系统
-          ├── y-server-resource-layer3  游戏软件同步（三层更新分发）
-          ├── y-server-plugin           补丁与营销（独立，不参与四块汇总）
-          ├── y-client-cashier          ◄── NetBarCashier 收银端客户端
-          └── y-client-netbar-user      guardian / patcher / NetBarUI 顾客机
+```mermaid
+flowchart LR
+    IDC["🏢 IDC 中心机房（总部）<br/>所有游戏、更新与授权的大仓库"]
+    SERVER["🏪 门店服务端（店里的总管家）"]
+    CLIENT["🖥️ 顾客机<br/>顾客用的电脑，开机即游戏菜单"]
+    CASHIER["💰 收银台<br/>前台开卡、充值、结账"]
+    DISKLESS["💿 无盘系统<br/>一台母盘带全店电脑"]
+    WX["📱 微信小程序<br/>扫码登录时手机确认"]
+
+    IDC -->|"游戏与更新统一下发"| SERVER
+    SERVER --> CLIENT
+    SERVER --> CASHIER
+    SERVER --- DISKLESS
+    WX -.->|扫码确认| SERVER
 ```
 
-按部署位置分为四个部分：
+### 架构说明
 
-- **IDC 上游服务**（`3zy-IDC`，唯一主程序 `3zy-IDC`）：Go 后端 + 内嵌的 Vite/React 管理后台（`3zy-IDC/web/dist`，编译进二进制），三层更新架构的第一层与中心机房；五大一级模块为**资源中心、客户机、收银、无盘、营销**，并保留授权、运营报表、远程运维与系统工具。
-- **门店服务端**（`3zy-server`）：`portal` 门户中心作为枢纽，汇总 `y-server-cashier`（计费/会员钱包/实名记录）、`y-server-clientmgr`（客户机心跳与远程指令）、`y-server-diskless`（无盘）、`y-server-resource-layer3`（游戏软件同步）四块核心业务数据；`y-server-plugin`（补丁与营销）独立服务，不纳入门户四块汇总。Electron 看板独立为 `3zy-server/portal-ui`。
-- **前台与终端**：`3zy-client/y-client-netbar-user`（顾客机：Electron 游戏菜单 `ui` + 守护服务 `guardian` + 补丁通道 `patcher`）、`3zy-client/y-client-cashier`（收银端 `y-client-cashier` + Electron 界面 `ui`）。
-- **辅助端与工具**：微信小程序 `3zy-wxapp`（扫码登录手机确认）与 `tools/`（`idcspider` 爬虫、`icongen` 图标生成、`winres` Windows 版本资源生成）。
+整套软件就一层关系：**总部管货、门店管家、终端干活**。
+
+- **IDC 中心机房（总部大仓）**：所有游戏、补丁、授权都放在这里统一管理。连锁品牌有多少家门店，都由总部一份内容、多处下发，门店不用自己四处找游戏资源。
+- **门店服务端（店里的总管家）**：每家店装一套，是整个店的中枢——把总部的游戏分发到每台电脑、记录谁在上机、上了多久、该收多少钱、机器是否在线，全由它打理。店长打开「服务端看板」，全店经营情况一眼看清。
+- **顾客机（顾客用的电脑）**：开机直接进入游戏菜单，点开即玩。电脑里有一个常驻的「守护程序」，就算顾客拔了网线，上机时间照常记录、到期照常锁屏，防止逃单。
+- **收银台（前台）**：办卡、充值、结账、给顾客上下机、处理「呼叫网管」的求助，都在前台这台电脑上完成。
+- **微信小程序**：顾客扫码登录时，用手机确认是本人在操作。
+
+游戏更新走「三级接力」：**总部 → 门店 → 顾客机**。门店先从总部拿一份存好，店里的电脑之间再互相分享，同一款游戏不必每台机器都从总部重新下载——省带宽、更新快。
 
 ### 目录与模块
 

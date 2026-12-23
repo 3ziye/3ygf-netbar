@@ -1,4 +1,4 @@
-// guardiand is the resident daemon on client machines: it exposes a local API to Godot and connects only to the store portal upstream.
+// y-client-netbar-user-guardian is the resident daemon on client machines: it exposes a local API to Godot and connects only to the store portal upstream.
 package main
 
 import (
@@ -20,11 +20,11 @@ import (
 
 	"netbar-common/config"
 	"netbar-common/httpx"
-	guardianver "netbar-guardian"
-	"netbar-guardian/internal/agent"
-	"netbar-guardian/internal/protocol"
-	"netbar-guardian/internal/watchdog"
-	"netbar-guardian/internal/winsvc"
+	guardianver "y-client-netbar-user-guardian"
+	"y-client-netbar-user-guardian/internal/agent"
+	"y-client-netbar-user-guardian/internal/protocol"
+	"y-client-netbar-user-guardian/internal/watchdog"
+	"y-client-netbar-user-guardian/internal/winsvc"
 )
 
 type guardianConfig struct {
@@ -41,18 +41,18 @@ type guardianConfig struct {
 	WatchWindow      config.Duration `json:"watch-window"`
 	WatchNetBarUI    string          `json:"watch-netbarui"`
 	WatchUIDir       string          `json:"watch-ui-dir"`
-	WatchPatchd      string          `json:"watch-patchd"`
+	WatchPatcher      string          `json:"watch-patcher"`
 }
 
 func main() {
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 guardiand.json）")
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 y-client-netbar-user-guardian.json）")
 	svcMode := flag.String("service", "", "Windows 服务控制：install / uninstall / start / stop / run（run 由系统服务管理器调用，勿手动执行）")
 	flag.Parse()
 	cfg := guardianConfig{
 		Addr: "127.0.0.1:19100", Portal: "http://127.0.0.1:19001", Watchdog: true,
 		WatchInterval: config.Duration(5 * time.Second), WatchMaxRestarts: 5, WatchWindow: config.Duration(10 * time.Minute),
 	}
-	if err := config.Load(*configPath, "guardiand.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "y-client-netbar-user-guardian.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 	if cfg.TokenFile == "" {
@@ -74,7 +74,7 @@ func main() {
 		dataDir: cfg.Data, gamesRoot: cfg.GamesRoot, appsRoot: cfg.AppsRoot, version: guardianver.Version,
 		watchdogOn: cfg.Watchdog, watchInterval: time.Duration(cfg.WatchInterval),
 		watchMaxRestarts: cfg.WatchMaxRestarts, watchWindow: time.Duration(cfg.WatchWindow),
-		watchNetBarUI: cfg.WatchNetBarUI, watchPatchd: cfg.WatchPatchd, watchUIDir: cfg.WatchUIDir,
+		watchNetBarUI: cfg.WatchNetBarUI, watchPatcher: cfg.WatchPatcher, watchUIDir: cfg.WatchUIDir,
 	}
 
 	exePath := ""
@@ -92,7 +92,7 @@ func main() {
 		if err := winsvc.Install(exePath); err != nil {
 			log.Fatalf("安装服务失败: %v", err)
 		}
-		log.Printf("服务 %s 安装成功（开机自启、失败自动重启）。启动: guardian.exe -service start", winsvc.ServiceName)
+		log.Printf("服务 %s 安装成功（开机自启、失败自动重启）。启动: y-client-netbar-user-guardian.exe -service start", winsvc.ServiceName)
 	case "uninstall":
 		if err := winsvc.Remove(); err != nil {
 			log.Fatalf("卸载服务失败: %v", err)
@@ -137,7 +137,7 @@ type options struct {
 	watchInterval                      time.Duration
 	watchMaxRestarts                   int
 	watchWindow                        time.Duration
-	watchNetBarUI, watchPatchd         string
+	watchNetBarUI, watchPatcher         string
 	watchUIDir                         string
 	version                            string
 }
@@ -159,7 +159,7 @@ func runServer(ctx context.Context, o options, inService bool) error {
 	defer cancel()
 	go a.Run(ctx)
 
-	// Watchdog: relaunch the UI on the user's desktop if killed, restart patchd if killed, and lock the machine locally on too many restarts.
+	// Watchdog: relaunch the UI on the user's desktop if killed, restart the patcher if killed, and lock the machine locally on too many restarts.
 	var wd *watchdog.Watchdog
 	if o.watchdogOn {
 		wd = watchdog.New(o.watchInterval, o.watchMaxRestarts, o.watchWindow)
@@ -171,7 +171,7 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			uiPath := o.watchNetBarUI
 			uiDir := o.watchUIDir
 			if uiPath == "" {
-				// 便携版界面 NetBarUI.exe 与 guardian.exe 同目录（dist/client 绿色版布局）
+				// 便携版界面 NetBarUI.exe 与 y-client-netbar-user-guardian.exe 同目录（dist/client 绿色版布局）
 				uiPath = filepath.Join(dir, "NetBarUI.exe")
 			}
 			if _, err := os.Stat(uiPath); err == nil {
@@ -180,9 +180,9 @@ func runServer(ctx context.Context, o options, inService bool) error {
 				}
 				wd.Add(watchdog.Target{Name: "NetBarUI", Exe: uiPath, Dir: uiDir, GUI: true})
 			}
-			patchPath := o.watchPatchd
+			patchPath := o.watchPatcher
 			if patchPath == "" {
-				patchPath = filepath.Join(dir, "patcher.exe")
+				patchPath = filepath.Join(dir, "y-client-netbar-user-patcher.exe")
 			}
 			if _, err := os.Stat(patchPath); err == nil {
 				wd.Add(watchdog.Target{Name: "patcher", Exe: patchPath, Dir: dir})
@@ -368,7 +368,7 @@ func runServer(ctx context.Context, o options, inService bool) error {
 	srv := &http.Server{Addr: o.addr, Handler: mux}
 	errCh := make(chan error, 1)
 	go func() {
-		log.Printf("guardiand 已启动 %s，机位 %s，上游 %s，服务模式=%v", o.addr, o.machineID, o.portal, inService)
+		log.Printf("y-client-netbar-user-guardian 已启动 %s，机位 %s，上游 %s，服务模式=%v", o.addr, o.machineID, o.portal, inService)
 		log.Printf("ui请读取 token 文件: %s", o.tokenFile)
 		errCh <- srv.ListenAndServe()
 	}()
@@ -386,13 +386,13 @@ func runServer(ctx context.Context, o options, inService bool) error {
 	}
 }
 
-// initServiceLog: service mode has no console, so logs go to logs/guardiand-service.log next to the exe.
+// initServiceLog: service mode has no console, so logs go to logs/y-client-netbar-user-guardian-service.log next to the exe.
 func initServiceLog(exeDir string) {
 	logDir := filepath.Join(exeDir, "logs")
 	if err := os.MkdirAll(logDir, 0o755); err != nil {
 		return
 	}
-	f, err := os.OpenFile(filepath.Join(logDir, "guardiand-service.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(filepath.Join(logDir, "y-client-netbar-user-guardian-service.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		return
 	}

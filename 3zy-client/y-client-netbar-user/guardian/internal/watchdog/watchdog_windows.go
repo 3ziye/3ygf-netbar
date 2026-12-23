@@ -18,12 +18,12 @@ import (
 	"syscall"
 	"time"
 
-	"netbar-guardian/internal/winsvc"
+	"y-client-netbar-user-guardian/internal/winsvc"
 )
 
 // Target is one guarded process.
 type Target struct {
-	Name string // display name (NetBarUI / patchd)
+	Name string // display name (NetBarUI / patcher)
 	Exe  string // absolute path to the executable
 	Dir  string // working dir (usually the exe's folder; relative paths and data dirs resolve from here)
 	GUI  bool   // true for a graphical UI: launched in the user's desktop session in service mode
@@ -108,7 +108,7 @@ func (w *Watchdog) Run(ctx context.Context) {
 	n := len(w.targets)
 	w.mu.Unlock()
 	if n == 0 {
-		log.Printf("[watchdog] 未发现可守护的目标（NetBarUI/electron 与 patchd 均未找到），看门狗空转")
+		log.Printf("[watchdog] 未发现可守护的目标（NetBarUI/electron 与补丁通道均未找到），看门狗空转")
 		return
 	}
 	log.Printf("[watchdog] 启动：守护 %d 个进程，间隔 %s，%s 内重启超过 %d 次触发锁机", n, w.interval, w.window, w.maxRestarts)
@@ -166,7 +166,7 @@ func (w *Watchdog) start(t Target) error {
 	cmd := exec.Command(t.Exe)
 	cmd.Dir = t.Dir
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
-	// Console targets (e.g. patchd) write output to a log file; stdout is lost in service mode.
+	// Console targets (e.g. the patcher) write output to a log file; stdout is lost in service mode.
 	if !t.GUI {
 		logDir := filepath.Join(t.Dir, "logs")
 		if err := os.MkdirAll(logDir, 0o755); err == nil {

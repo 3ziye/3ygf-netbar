@@ -1,6 +1,6 @@
 //go:build windows
 
-// Package winsvc wraps guardiand's Windows service capabilities:
+// Package winsvc wraps y-client-netbar-user-guardian's Windows service capabilities:
 //   - install/uninstall/start/stop through SCM, with auto-restart on failure;
 //   - run inside the service (svc.Handler wrapper; non-zero exit triggers SCM restart);
 //   - launch GUI programs from the service (session 0) into the logged-in user's desktop session.
@@ -123,7 +123,7 @@ func Stop() error {
 	return nil
 }
 
-// Run is invoked by the service manager (guardiand -service run).
+// Run is invoked by the service manager (y-client-netbar-user-guardian -service run).
 // fn runs in the service loop; if it returns an error the service exits with a non-zero code,
 // triggering SCM's failure recovery (the core mechanism that makes the daemon "unkillable").
 func Run(fn func(ctx context.Context) error) error {
@@ -132,7 +132,7 @@ func Run(fn func(ctx context.Context) error) error {
 		return fmt.Errorf("判断服务运行环境失败: %w", err)
 	}
 	if !inService {
-		return fmt.Errorf("-service run 只能由系统服务管理器调用（安装：guardian.exe -service install）")
+		return fmt.Errorf("-service run 只能由系统服务管理器调用（安装：y-client-netbar-user-guardian.exe -service install）")
 	}
 	return svc.Run(ServiceName, &runner{fn: fn})
 }

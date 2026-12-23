@@ -20,7 +20,7 @@
 # 注意：
 #   1) 所有进程必须与本脚本同一条命令启动，否则 shell 退出时会被回收；
 #   2) 各程序配置在同目录 <程序>.json（idcd.json、portald.json、layer3d.json、disklessd.json、cashierd.json、
-#      guardiand.json、patchd.json 等），改配置请直接改这些文件；
+#      y-client-netbar-user-guardian.json、y-client-netbar-user-patcher.json 等），改配置请直接改这些文件；
 #   3) 本机没有 MySQL，默认用各自的 SQLite，在配置文件里填 dsn 可切 MySQL；
 #   4) curl 访问本机需 --noproxy '*'，否则会被环境里的 HTTP_PROXY 拦截。
 set -u
@@ -42,9 +42,9 @@ stop_all() {
   tasklist //NH //FO CSV 2>/dev/null | while IFS=, read -r name pid _rest; do
     name="${name//\"/}"
     case "$name" in
-      3zy-IDC.exe|portal.exe|guardian.exe|cashierd.exe|y-server-cashier.exe|y-server-clientmgr.exe|y-server-plugin.exe|\
+      3zy-IDC.exe|portal.exe|y-client-netbar-user-guardian.exe|guardian.exe|cashierd.exe|y-server-cashier.exe|y-server-clientmgr.exe|y-server-plugin.exe|\
       y-server-resource-layer3.exe|y-server-diskless.exe|y-client-cashier.exe|patcher.exe|pnode.exe|electron.exe|\
-      idcd.exe|portald.exe|cashierd.exe|clientmgrd.exe|layer3d.exe|disklessd.exe|plugind.exe|guardiand.exe|patchd.exe|cashierui.exe)
+      idcd.exe|portald.exe|cashierd.exe|clientmgrd.exe|layer3d.exe|disklessd.exe|plugind.exe|y-client-netbar-user-guardian.exe|y-client-netbar-user-patcher.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -123,7 +123,7 @@ sleep 5
 CASHIER_DIR="y-client-cashier"
 if [ ! -x "$ROOT/3zy-client/$CASHIER_DIR/bin/$CASHIER_DIR.exe" ]; then
   echo "==> 构建 $CASHIER_DIR"
-  (cd "$ROOT/3zy-client/$CASHIER_DIR" && go build -o "bin/$CASHIER_DIR.exe" ./cmd/cashierui) \
+  (cd "$ROOT/3zy-client/$CASHIER_DIR" && go build -o "bin/$CASHIER_DIR.exe" ./cmd/y-client-cashier) \
     || echo "    $CASHIER_DIR 构建失败，跳过"
 fi
 if [ -x "$ROOT/3zy-client/$CASHIER_DIR/bin/$CASHIER_DIR.exe" ]; then
@@ -134,17 +134,17 @@ else
   echo "    跳过 $CASHIER_DIR（未编译）"
 fi
 
-echo "==> 启动顾客机守护服务 guardian (:19100)"
-(cd "$ROOT/3zy-client/y-client-netbar-user/guardian" && ./bin/guardian.exe > "$LOG/guardian.log" 2>&1 &)
+echo "==> 启动顾客机守护服务 y-client-netbar-user-guardian (:19100)"
+(cd "$ROOT/3zy-client/y-client-netbar-user/guardian" && ./bin/y-client-netbar-user-guardian.exe > "$LOG/guardian.log" 2>&1 &)
 sleep 4
 
-if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" ]; then
+if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/y-client-netbar-user-patcher.exe" ]; then
   echo "==> 启动补丁服务 patcher"
   (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && ./bin/patcher.exe > "$LOG/patcher.log" 2>&1 &)
   sleep 2
   # 受限环境可能拒绝执行新构建的 patcher.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
   if ! curl -s -m 2 -o /dev/null --noproxy '*' http://127.0.0.1:19210/health; then
-    cp "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" "$LOG/pnode.exe"
+    cp "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/y-client-netbar-user-patcher.exe" "$LOG/pnode.exe"
     (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && "$LOG/pnode.exe" > "$LOG/patcher.log" 2>&1 &)
   fi
 fi

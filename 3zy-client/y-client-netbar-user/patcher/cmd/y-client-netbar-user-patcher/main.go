@@ -1,9 +1,9 @@
-// patchd is the client-machine patcher:
+// y-client-netbar-user-patcher is the client-machine patcher:
 //   - on startup it periodically (default hourly) fetches IDC patch config via the store server;
 //   - downloads zip patches on demand, verifies SHA-256, and extracts/applies them;
 //   - shares patches P2P with peers on the same subnet to reduce IDC requests.
 //
-// Configuration comes from patchd.json next to the exe or in the working directory (-config overrides the path).
+// Configuration comes from y-client-netbar-user-patcher.json next to the exe or in the working directory (-config overrides the path).
 package main
 
 import (
@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"netbar-common/config"
-	patchdver "netbar-patchd"
-	"netbar-patchd/internal/downloader"
+	patcherver "y-client-netbar-user-patcher"
+	"y-client-netbar-user-patcher/internal/downloader"
 )
 
 type patchConfig struct {
@@ -34,11 +34,11 @@ type patchConfig struct {
 func main() {
 	cfg := patchConfig{
 		PeerAddr: ":19210", Portal: "http://127.0.0.1:19001", Poll: config.Duration(time.Hour),
-		Data: "data", DB: "data/patchd.db",
+		Data: "data", DB: "data/y-client-netbar-user-patcher.db",
 	}
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 patchd.json）")
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 y-client-netbar-user-patcher.json）")
 	flag.Parse()
-	if err := config.Load(*configPath, "patchd.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "y-client-netbar-user-patcher.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 
@@ -61,7 +61,7 @@ func main() {
 
 	d, err := downloader.New(downloader.Config{
 		NodeID: nodeID, PeerAddr: cfg.PeerAddr, PortalURL: cfg.Portal,
-		Peers: peerList, Poll: time.Duration(cfg.Poll), DataDir: cfg.Data, Store: store, Version: patchdver.Version,
+		Peers: peerList, Poll: time.Duration(cfg.Poll), DataDir: cfg.Data, Store: store, Version: patcherver.Version,
 	})
 	if err != nil {
 		log.Fatalf("初始化patcher失败: %v", err)
@@ -69,9 +69,9 @@ func main() {
 
 	// P2P node service: other client machines can pull cached patches from this node.
 	go func() {
-		log.Printf("[patchd] %s P2P 节点监听 %s", patchdver.Version, cfg.PeerAddr)
+		log.Printf("[y-client-netbar-user-patcher] %s P2P 节点监听 %s", patcherver.Version, cfg.PeerAddr)
 		if err := http.ListenAndServe(cfg.PeerAddr, d.Handler()); err != nil {
-			log.Printf("[patchd] P2P 节点服务退出: %v", err)
+			log.Printf("[y-client-netbar-user-patcher] P2P 节点服务退出: %v", err)
 		}
 	}()
 

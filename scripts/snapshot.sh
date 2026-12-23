@@ -3,7 +3,7 @@
 # 供人工或 CI 核对菜单/横幅/标签栏是否正常渲染。
 #
 # 用法：bash scripts/snapshot.sh [输出路径]
-# 前置：guardiand 已启动（bash scripts/start.sh）。
+# 前置：y-client-netbar-user-guardian 已启动（bash scripts/start.sh）。
 set -u
 
 # 同 start.sh：清掉宿主泄漏的 ELECTRON_RUN_AS_NODE，否则 electron.exe 被当纯 Node

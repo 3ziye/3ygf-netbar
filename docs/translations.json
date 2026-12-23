@@ -7,10 +7,6 @@
     "zh": "无盘服务",
     "en": "Diskless Service"
   },
-  "guardiand": {
-    "zh": "顾客机守护",
-    "en": "Guardian Service"
-  },
   "portald": {
     "zh": "门户中心",
     "en": "Portal Center"
@@ -23,24 +19,28 @@
     "zh": "游戏更新服务",
     "en": "Game Update Service"
   },
-  "patchd": {
-    "zh": "补丁服务",
-    "en": "Patch Service"
-  },
   "cashierd": {
     "zh": "收银台服务端",
     "en": "Cashier Server"
   },
-  "netbarui": {
-    "zh": "顾客客户端",
-    "en": "Client UI"
-  },
-  "cashierui": {
+  "y-client-cashier": {
     "zh": "收银台",
     "en": "Cashier Terminal"
   },
   "clients": {
     "zh": "客户机",
     "en": "Clients"
+  },
+  "y-client-netbar-user-guardian": {
+    "zh": "顾客机守护",
+    "en": "Guardian Service"
+  },
+  "y-client-netbar-user-patcher": {
+    "zh": "补丁服务",
+    "en": "Patch Service"
+  },
+  "y-client-netbar-user-ui": {
+    "zh": "顾客客户端",
+    "en": "Client UI"
   }
 }

@@ -1,6 +1,6 @@
 // 收银端 Electron 主进程（与顾客机/服务端看板同一套约定）：
-// 只负责开窗口并加载本机 cashierui :19300 收银台页面；业务逻辑全部在 cashierui，
-// 渲染进程不持有任何密钥。cashierui 未就绪时自动重试，避免启动顺序竞态。
+// 只负责开窗口并加载本机 y-client-cashier :19300 收银台页面；业务数据全部在 cashierd（服务端），
+// 渲染进程不持有任何密钥。y-client-cashier 未就绪时自动重试，避免启动顺序竞态。
 //
 // 托盘常驻：点关闭最小化到托盘，右键托盘提供常用操作
 //（显示收银台 / 刷新页面 / 服务连接状态 / 开机自启 / 退出）。
@@ -71,7 +71,7 @@ function createWindow(loadUrl) {
   win.removeMenu();
 
   const load = () => win.loadURL(loadUrl || BASE).catch(() => {
-    // cashierui 还没起来：2 秒后重试。
+    // y-client-cashier 还没起来：2 秒后重试。
     if (!win || win.isDestroyed()) return;
     setTimeout(() => { if (win && !win.isDestroyed()) load(); }, 2000);
   });

@@ -124,14 +124,14 @@ function fetchJSON(url, timeoutMs) {
 const BUILTIN_TRANSLATIONS = {
   idc: { zh: '数据中心', en: 'IDC' },
   disklessd: { zh: '无盘服务', en: 'Diskless Service' },
-  guardiand: { zh: '顾客机守护', en: 'Guardian Service' },
+  'y-client-netbar-user-guardian': { zh: '顾客机守护', en: 'Guardian Service' },
   portald: { zh: '门户中心', en: 'Portal Center' },
   clientmgrd: { zh: '客户机管理', en: 'Client Manager' },
   layer3d: { zh: '游戏更新服务', en: 'Game Update Service' },
-  patchd: { zh: '补丁服务', en: 'Patch Service' },
+  'y-client-netbar-user-patcher': { zh: '补丁服务', en: 'Patch Service' },
   cashierd: { zh: '收银台服务端', en: 'Cashier Server' },
-  netbarui: { zh: '顾客客户端', en: 'Client UI' },
-  cashierui: { zh: '收银台', en: 'Cashier Terminal' },
+  'y-client-netbar-user-ui': { zh: '顾客客户端', en: 'Client UI' },
+  'y-client-cashier': { zh: '收银台', en: 'Cashier Terminal' },
   clients: { zh: '客户机', en: 'Clients' },
 };
 

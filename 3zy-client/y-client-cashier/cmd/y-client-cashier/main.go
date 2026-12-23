@@ -1,7 +1,7 @@
-// cashierui is the front-desk console service: card issuance, top-ups, check-in/out,
-// machine switch, product sales and real-name verification. It only talks to
-// portald over HTTP/JSON; it never connects to a database other than its own
-// operation log and never keeps customer ID numbers on disk.
+// y-client-cashier is the front-desk console service: card issuance, top-ups,
+// check-in/out, machine switch, product sales and real-name verification. It only
+// talks to portald over HTTP/JSON; all business data lives in cashierd
+// (3zy-server/y-server-cashier) and nothing is stored on this machine.
 package main
 
 import (
@@ -21,7 +21,6 @@ import (
 	"time"
 
 	cashierver "y-client-cashier"
-	"y-client-cashier/internal/store"
 	"netbar-common/config"
 	"netbar-common/httpclient"
 	"netbar-common/httpx"
@@ -31,7 +30,6 @@ import (
 var webFiles embed.FS
 
 var (
-	st           *store.Store
 	portalURL    string
 	sharedSecret string
 	client       = httpclient.NoProxy(5 * time.Second)
@@ -89,26 +87,18 @@ type cashierConfig struct {
 	Addr   string `json:"addr"`
 	Portal string `json:"portal"`
 	Secret string `json:"secret"`
-	DB     string `json:"db"`
-	DSN    string `json:"dsn"`
 }
 
 func main() {
-	cfg := cashierConfig{Addr: ":19300", Portal: "http://127.0.0.1:19001", DB: "data/cashierui.db"}
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 cashierui.json）")
+	cfg := cashierConfig{Addr: ":19300", Portal: "http://127.0.0.1:19001"}
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 y-client-cashier.json）")
 	flag.Parse()
-	if err := config.Load(*configPath, "cashierui.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "y-client-cashier.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 	portalURL = strings.TrimRight(cfg.Portal, "/")
 	sharedSecret = cfg.Secret
-	var err error
-	st, err = store.Open(cfg.DB, cfg.DSN)
-	if err != nil {
-		log.Fatalf("打开收银端日志库失败: %v", err)
-	}
-	defer st.Close()
-	log.Printf("cashierui %s 已启动 %s，portal=%s，存储=%s", appVersion, cfg.Addr, portalURL, st.Mode())
+	log.Printf("y-client-cashier %s 已启动 %s，portal=%s", appVersion, cfg.Addr, portalURL)
 	log.Fatal(http.ListenAndServe(cfg.Addr, newMux()))
 }
 
@@ -117,7 +107,7 @@ func newMux() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 200, map[string]any{
-			"ok": true, "module": "cashierui", "version": appVersion, "portal": portalURL, "store": st.Mode(),
+			"ok": true, "module": "y-client-cashier", "version": appVersion, "portal": portalURL,
 		})
 	})
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
@@ -179,13 +169,9 @@ func newMux() http.Handler {
 	mux.HandleFunc("GET /api/shifts", handleShifts)
 	mux.HandleFunc("GET /api/reports/daily", handleDailyReport)
 	mux.HandleFunc("POST /api/calls/{id}/ack", handleCallAck)
+	// Operation logs are no longer stored on the cashier machine (kept for page compatibility).
 	mux.HandleFunc("GET /api/operations", func(w http.ResponseWriter, r *http.Request) {
-		list, err := st.Operations()
-		if err != nil {
-			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
-			return
-		}
-		httpx.WriteJSON(w, 200, map[string]any{"operations": list})
+		httpx.WriteJSON(w, 200, map[string]any{"operations": []any{}})
 	})
 	return mux
 }
@@ -267,7 +253,6 @@ func handleVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	token := verifier.save(req.Account, req.MachineID, req.RealName)
-	_ = st.Log(operator(r), "verify", req.Account, "ok", req.MachineID)
 	httpx.WriteJSON(w, 200, map[string]any{
 		"ok": true, "verification_token": token, "id_masked": maskID(req.IDNumber), "audit": out["log"],
 	})
@@ -328,7 +313,6 @@ func handleCard(w http.ResponseWriter, r *http.Request) {
 	if op == "" {
 		op = "cashier"
 	}
-	_ = st.Log(op, "card", req.Account, "ok", v.Machine)
 	httpx.WriteJSON(w, 200, map[string]any{
 		"ok": true, "member": out["member"], "recharge": renewal, "verified_by": v.RealName,
 	})
@@ -389,7 +373,6 @@ func handleCheckin(w http.ResponseWriter, r *http.Request) {
 			out["deposit"] = dep["deposit"]
 		}
 	}
-	_ = st.Log(req.Operator, "checkin", req.MachineID, "ok", req.Account)
 	httpx.WriteJSON(w, 200, out)
 }
 
@@ -413,7 +396,6 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 502, map[string]any{"error": fmt.Sprintf("下机失败: status=%d err=%v %v", status, err, out["error"])})
 		return
 	}
-	_ = st.Log(req.Operator, "checkout", req.MachineID, "ok", req.PaymentMethod)
 	httpx.WriteJSON(w, 200, out)
 }
 
@@ -433,7 +415,6 @@ func handleSwitch(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 502, map[string]any{"error": fmt.Sprintf("换机失败: status=%d err=%v %v", status, err, out["error"])})
 		return
 	}
-	_ = st.Log(req.Operator, "switch", req.SessionID, "ok", req.NewMachineID)
 	httpx.WriteJSON(w, 200, out)
 }
 
@@ -458,7 +439,6 @@ func handleRecharge(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 502, map[string]any{"error": fmt.Sprintf("充值失败: status=%d err=%v %v", status, err, out["error"])})
 		return
 	}
-	_ = st.Log(req.Operator, "recharge", req.Account, "ok", fmt.Sprintf("%.2f", req.Amount))
 	httpx.WriteJSON(w, 200, out)
 }
 
@@ -505,9 +485,6 @@ func handleState(w http.ResponseWriter, r *http.Request) {
 			state["member"] = m["member"]
 		}
 	}
-	if ops, err := st.Operations(); err == nil {
-		state["operations"] = ops
-	}
 	httpx.WriteJSON(w, 200, state)
 }
 
@@ -532,7 +509,6 @@ func handleCalls(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "解析呼叫事件失败: " + err.Error()})
 		return
 	}
-	acks, _ := st.CallAcks()
 	calls := []map[string]any{}
 	for _, e := range decoded.Events {
 		if e.Type != "call" {
@@ -551,16 +527,9 @@ func handleCalls(w http.ResponseWriter, r *http.Request) {
 		if obj != nil {
 			msg, _ = obj["message"].(string)
 		}
-		status, ackOp, ackAt := "pending", "", ""
-		if a, ok := acks[e.ID]; ok {
-			status, _ = a["status"].(string)
-			ackOp, _ = a["operator"].(string)
-			ackAt, _ = a["updated_at"].(string)
-		}
 		calls = append(calls, map[string]any{
 			"id": e.ID, "machine_id": e.MachineID,
-			"message": msg, "created_at": e.CreatedAt,
-			"status": status, "operator": ackOp, "acked_at": ackAt,
+			"message": msg, "created_at": e.CreatedAt, "status": "pending",
 		})
 		if len(calls) >= 50 {
 			break
@@ -596,7 +565,6 @@ func handleRemoteCommand(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 502, map[string]any{"error": fmt.Sprintf("下发指令失败: status=%d err=%v %v", status, err, out["error"])})
 		return
 	}
-	_ = st.Log(req.Operator, "remote_"+action, req.MachineID, "ok", req.Reason)
 	httpx.WriteJSON(w, 200, out)
 }
 
@@ -634,12 +602,8 @@ func handleCallAck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 400, map[string]any{"error": "status 仅支持 handled / pending / cancelled"})
 		return
 	}
+	// Call handling status is not persisted on the cashier machine (kept for page compatibility).
 	id := r.PathValue("id")
-	if err := st.AckCall(id, req.Status, req.Operator); err != nil {
-		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
-		return
-	}
-	_ = st.Log(req.Operator, "call_"+req.Status, id, "ok", "")
 	httpx.WriteJSON(w, 200, map[string]any{"ok": true, "id": id, "status": req.Status, "operator": req.Operator})
 }
 
@@ -681,8 +645,7 @@ func handleOrderRefund(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == 200 {
-		_ = st.Log(req.Operator, "refund", id, "ok", fmt.Sprintf("%.2f %s", req.Amount, req.Reason))
-	}
+		}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -708,8 +671,7 @@ func handleOrderSettle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == 200 {
-		_ = st.Log(req.Operator, "settle", id, "ok", fmt.Sprintf("%.2f %s", req.Amount, req.PaymentMethod))
-	}
+		}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -752,8 +714,7 @@ func handleCreateDeposit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == 200 {
-		_ = st.Log(req.Operator, "deposit", req.MachineID, "ok", fmt.Sprintf("%.2f %s", req.Amount, req.PaymentMethod))
-	}
+		}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -791,8 +752,7 @@ func handleRefundDeposit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == 200 {
-		_ = st.Log(req.Operator, "deposit_refund", id, "ok", fmt.Sprintf("%.2f", req.Amount))
-	}
+		}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -825,8 +785,7 @@ func handleOpenShift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == 200 {
-		_ = st.Log(req.Operator, "shift_open", "", "ok", fmt.Sprintf("%.2f", req.OpeningCash))
-	}
+		}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -852,8 +811,7 @@ func handleCloseShift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == 200 {
-		_ = st.Log(req.Operator, "shift_close", id, "ok", fmt.Sprintf("%.2f", req.ClosingCash))
-	}
+		}
 	httpx.WriteJSON(w, status, out)
 }
 

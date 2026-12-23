@@ -173,8 +173,8 @@ bash scripts/stop.sh
 | `y-server-resource-layer3` | `layer3d.json` | 游戏软件同步、分块大小、节点与 IDC 认证 |
 | `y-server-diskless` | `disklessd.json` | 无盘镜像目录、机位授权与严格鉴权 |
 | `y-server-plugin` | `plugin.json` | 补丁配置代理、广告位与营销汇总 |
-| `guardian` / `patcher` | `guardiand.json` / `patchd.json` | 顾客机守护、看门狗与补丁 P2P |
-| `y-client-cashier` | `cashierui.json` | 收银端端口、门户地址与代理密钥 |
+| `y-client-netbar-user-guardian` / `y-client-netbar-user-patcher` | `y-client-netbar-user-guardian.json` / `y-client-netbar-user-patcher.json` | 顾客机守护、看门狗与补丁 P2P |
+| `y-client-cashier` | `y-client-cashier.json` | 收银端端口、门户地址与代理密钥 |
 | Electron 界面 | `portaldgui.json` / `NetBarUI.json` / `CashierUI.json` | 各界面连接的上游地址 |
 
 默认 SQLite、首次启动自动建库；把各配置中的 `dsn` 换成 MySQL 连接串即可切换数据库。版本源为各工程根目录 `VERSION`（当前统一 `0.2.0`），`bash scripts/version.sh` 查看/修改。

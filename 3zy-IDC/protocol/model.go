@@ -302,7 +302,7 @@ type MachineState struct {
 	MachineID string  `json:"machine_id"`
 	Name      string  `json:"name,omitempty"`
 	IP        string  `json:"ip,omitempty"`
-	Version   string  `json:"version,omitempty"` // Client (guardiand) version reported by the machine
+	Version   string  `json:"version,omitempty"` // Client (y-client-netbar-user-guardian) version reported by the machine
 	Status    string  `json:"status"`              // online/offline/active/locked/ended
 	Account   string  `json:"account,omitempty"`   // Currently logged-in account
 	Balance   float64 `json:"balance,omitempty"`   // Current balance

@@ -9,7 +9,7 @@
 
 1. `/api/auth/qr/challenges` 只返回一个 `qr_payload` 字符串，且写死为占位域名 `https://idc.local/m/scan`——手机打不开。
 2. 没有任何端点把 payload 渲染成二维码图片，前端也没有二维码库。
-3. 客户机 UI、收银台、看板、portal 控制台四个界面都没有渲染二维码的入口代码；且 guardian(:19100)/cashierui(:19300) 都不代理 `/api/auth/*`，界面无法直接出码。
+3. 客户机 UI、收银台、看板、portal 控制台四个界面都没有渲染二维码的入口代码；且 guardian(:19100)/y-client-cashier(:19300) 都不代理 `/api/auth/*`，界面无法直接出码。
 
 本次修复补齐了这三环：payload 改为可扫的真实 URL、新增 PNG 图片端点、新增统一出码页并在四个端加了入口。
 

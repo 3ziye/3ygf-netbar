@@ -4,7 +4,7 @@
   "peers": "",
   "poll": "1h",
   "data": "data",
-  "db": "data/patchd.db",
+  "db": "data/y-client-netbar-user-patcher.db",
   "dsn": "",
   "node-id": ""
 }

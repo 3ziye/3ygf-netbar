@@ -30,7 +30,7 @@ type Config struct {
 	DataDir     string        // state and patch cache directory
 	Store       *PatchStore   // applied-patch state DB
 	FileBaseURL string        // patch file download base URL (defaults to PortalURL)
-	Version     string        // patchd version shown on /health
+	Version     string        // y-client-netbar-user-patcher version shown on /health
 }
 
 // Downloader is the core of the patcher.
@@ -137,15 +137,15 @@ func (d *Downloader) peerInfo() PeerInfo {
 
 // Run is the resident loop: poll once at startup, then every Poll interval.
 func (d *Downloader) Run() {
-	log.Printf("[patchd] 启动 node=%s peer=%s portal=%s poll=%v", d.cfg.NodeID, d.cfg.PeerAddr, d.cfg.PortalURL, d.cfg.Poll)
+	log.Printf("[y-client-netbar-user-patcher] 启动 node=%s peer=%s portal=%s poll=%v", d.cfg.NodeID, d.cfg.PeerAddr, d.cfg.PortalURL, d.cfg.Poll)
 	if err := d.PollOnce(); err != nil {
-		log.Printf("[patchd] 首次拉取补丁配置失败（将重试）: %v", err)
+		log.Printf("[y-client-netbar-user-patcher] 首次拉取补丁配置失败（将重试）: %v", err)
 	}
 	t := time.NewTicker(d.cfg.Poll)
 	defer t.Stop()
 	for range t.C {
 		if err := d.PollOnce(); err != nil {
-			log.Printf("[patchd] 拉取补丁配置失败: %v", err)
+			log.Printf("[y-client-netbar-user-patcher] 拉取补丁配置失败: %v", err)
 		}
 	}
 }
@@ -174,11 +174,11 @@ func (d *Downloader) PollOnce() error {
 		}
 		if err := d.applyPatch(p, peerCache); err != nil {
 			d.setErr(fmt.Sprintf("补丁 %s 应用失败: %v", p.ID, err))
-			log.Printf("[patchd] 补丁 %s 应用失败: %v", p.ID, err)
+			log.Printf("[y-client-netbar-user-patcher] 补丁 %s 应用失败: %v", p.ID, err)
 			// A single patch failure doesn't block the others.
 			continue
 		}
-		log.Printf("[patchd] 已应用补丁 %s (%s)", p.ID, p.Name)
+		log.Printf("[y-client-netbar-user-patcher] 已应用补丁 %s (%s)", p.ID, p.Name)
 	}
 	return nil
 }
@@ -298,7 +298,7 @@ func (d *Downloader) reportApplied(p PatchRecord, src string) {
 	}
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		log.Printf("[patchd] 上报应用结果失败: HTTP %d (patch %s)", resp.StatusCode, p.ID)
+		log.Printf("[y-client-netbar-user-patcher] 上报应用结果失败: HTTP %d (patch %s)", resp.StatusCode, p.ID)
 	}
 }
 

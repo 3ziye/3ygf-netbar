@@ -1,4 +1,4 @@
-module netbar-patchd
+module y-client-netbar-user-patcher
 
 go 1.26.12
 

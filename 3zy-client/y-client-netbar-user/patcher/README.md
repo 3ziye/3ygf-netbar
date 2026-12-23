@@ -8,16 +8,16 @@
 
 ```bash
 cd 3zy-client/y-client-netbar-user/patcher
-go build -o bin/patcher.exe ./cmd/patchd
+go build -o bin/y-client-netbar-user-patcher.exe ./cmd/y-client-netbar-user-patcher
 
-# 推荐：使用配置文件——exe 同目录 patchd.json（dist/client/patcher.exe + patchd.json）
-./bin/patcher.exe
+# 推荐：使用配置文件——exe 同目录 y-client-netbar-user-patcher.json（dist/client/y-client-netbar-user-patcher.exe + y-client-netbar-user-patcher.json）
+./bin/y-client-netbar-user-patcher.exe
 
 # 或指定其他配置文件
-./bin/patcher.exe -config /path/to/patchd.json
+./bin/y-client-netbar-user-patcher.exe -config /path/to/y-client-netbar-user-patcher.json
 ```
 
-- `-config`：JSON 配置文件路径，默认 exe 同目录 `patchd.json`；文件缺失时全部用默认值。
+- `-config`：JSON 配置文件路径，默认 exe 同目录 `y-client-netbar-user-patcher.json`；文件缺失时全部用默认值。
 - `portal`：门店服务端地址；`patcher` 只请求 `/api/patches/config` 与 `/api/files/{zipID}`（当前测试环境可直接指向 IDC）。
 - `peers`：同子网的其他客户机节点。节点经 `GET /api/ping` 交换 `patchID@hash`；命中则从对端下载 zip。
 - `data`：缓存与解压目录（`cache/` 保存 zip 供 P2P 共享，`applied/<patchID>/` 存放解压结果）。

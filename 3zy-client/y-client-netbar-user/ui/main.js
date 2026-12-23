@@ -1,8 +1,8 @@
 // Internet-cafe client machine UI (Electron main process)
 // Responsibilities: create a frameless window (custom game-style title bar), native window controls, system tray,
-//   persist local UI config (language/skin/touch mode/click stats), and proxy HTTP requests to the local guardiand.
+//   persist local UI config (language/skin/touch mode/click stats), and proxy HTTP requests to the local y-client-netbar-user-guardian.
 // The renderer only handles the UI: it never touches the token file or connects directly to any backend.
-// Connects only to the local daemon guardiand :19100; a missing token isn't fatal — the file is reread on every
+// Connects only to the local daemon y-client-netbar-user-guardian :19100; a missing token isn't fatal — the file is reread on every
 // request, so the UI connects automatically even if the daemon starts late.
 
 const { app, BrowserWindow, ipcMain, shell, screen, Tray, Menu, nativeImage } = require('electron');
@@ -126,7 +126,7 @@ function readToken() {
 
 function diagnostic() {
   const t = readToken();
-  if (!t.token) return '守护服务未就绪（找不到 guardian.token），请先启动 guardiand';
+  if (!t.token) return '守护服务未就绪（找不到 guardian.token），请先启动 y-client-netbar-user-guardian';
   return '';
 }
 

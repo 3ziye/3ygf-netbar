@@ -1,7 +1,7 @@
 {
   "name": "netbar-ui",
   "version": "0.2.0",
-  "description": "三叶芽（三叶工坊软件套件）· 网吧顾客机界面（Electron 版），只连接本机 guardiand :19100",
+  "description": "三叶芽（三叶工坊软件套件）· 网吧顾客机界面（Electron 版），只连接本机 y-client-netbar-user-guardian :19100",
   "homepage": "https://github.com/3ziye/3ygf-netbar",
   "main": "main.js",
   "private": true,

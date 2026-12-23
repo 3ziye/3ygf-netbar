@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Standalone e2e for y-client-cashier: console page, local validations, call ack, and
+# Standalone e2e for y-client-cashier: console page, local validations, and
 # the license-gated P1 proxies (orders / deposits / shifts / reports).
-# URL override: CASHIERUI_URL
+# URL override: Y_CLIENT_CASHIER_URL
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="y-client-cashier/e2e"
-URL="$CASHIERUI_URL"
+URL="$Y_CLIENT_CASHIER_URL"
 
 rc=0
 nb_require_service "$URL" "y-client-cashier" || rc=$?
@@ -47,32 +47,6 @@ check_http POST "$URL/api/orders/e2e-missing/refund" 400 'not-json'
 check_http POST "$URL/api/orders/e2e-missing/settle" 400 'not-json'
 check_http POST "$URL/api/shifts/open" 400 'not-json'
 check_http POST "$URL/api/checkout" 400 '{}'
-
-# Call ack is stored locally in y-client-cashier SQLite: mark one pending call handled,
-# verify the list reflects it, then restore the original pending state.
-CALLS="$(curl -s -m "$HTTP_TIMEOUT" --noproxy '*' "$URL/api/calls" 2>/dev/null)"
-CALL_ID="$(printf '%s' "$CALLS" | nb_json "next((c.get('id') for c in d.get('calls',[]) if c.get('status')=='pending'),'')")"
-if [ -n "$CALL_ID" ]; then
-  ACK_CODE="$(curl -s -m "$HTTP_TIMEOUT" --noproxy '*' -o /dev/null -w '%{http_code}' \
-    -X POST -H 'Content-Type: application/json' -d '{"status":"handled","operator":"e2e"}' \
-    "$URL/api/calls/$CALL_ID/ack" 2>/dev/null)"
-  if [ "$ACK_CODE" = "200" ]; then
-    nb_pass "POST /api/calls/$CALL_ID/ack [200]"
-  else
-    nb_fail "POST /api/calls/$CALL_ID/ack (expected 200, got $ACK_CODE)"
-  fi
-  CALLS_ACKED="$(curl -s -m "$HTTP_TIMEOUT" --noproxy '*' "$URL/api/calls" 2>/dev/null)"
-  SEEN="$(printf '%s' "$CALLS_ACKED" | nb_json "next((1 for c in d.get('calls',[]) if c.get('id')=='$CALL_ID' and c.get('status')=='handled' and c.get('operator')=='e2e'),0)")"
-  if [ "$SEEN" = "1" ]; then
-    nb_pass "GET /api/calls reflects handled status for $CALL_ID"
-  else
-    nb_fail "GET /api/calls did not reflect handled status for $CALL_ID"
-  fi
-  curl -s -m "$HTTP_TIMEOUT" --noproxy '*' -X POST -H 'Content-Type: application/json' \
-    -d '{"status":"pending","operator":"e2e"}' "$URL/api/calls/$CALL_ID/ack" > /dev/null 2>&1
-else
-  nb_skip "call ack persistence (no pending call available)"
-fi
 
 # P1 proxies go through portal and are rejected (403) when the store license is invalid.
 # Probe once: when the license gate blocks them, report a SKIP instead of false failures.

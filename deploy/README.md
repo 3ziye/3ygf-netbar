@@ -13,7 +13,7 @@
 
 服务端与这些独立机器之间全部走 HTTP/JSON：portal 侧每个端点地址都支持
 `NETBAR_<module>_URL` 环境变量覆盖（如 `NETBAR_DISKLESSD_URL=http://无盘机:9105`、
-`NETBAR_LAYER3D_URL=http://游戏同步机:19220`、`NETBAR_CASHIERUI_URL=http://收银机:19300`），
+`NETBAR_LAYER3D_URL=http://游戏同步机:19220`、`NETBAR_Y-CLIENT-CASHIER_URL=http://收银机:19300`），
 不改代码即可拆机部署。
 
 每个程序都是单个二进制 + 同目录 JSON 配置文件。构建产物落在 `*/output/` 或 `*/bin/`。

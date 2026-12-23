@@ -76,7 +76,7 @@ func StatusPage() string {
   <!-- 上下结构：上=数据中心；中=无盘服务 | 门户中心 | 收银台 | 游戏更新；下=客户端 -->
   <path class="edge" data-edge="idc" d="M480 97 L480 238" marker-end="url(#arrow)"/>
   <path class="edge" data-edge="disklessd" d="M195 300 L348 300" marker-end="url(#arrow)"/>
-  <path class="edge" data-edge="cashierui" d="M760 300 L612 300" marker-end="url(#arrow)"/>
+  <path class="edge" data-edge="y-client-cashier" d="M760 300 L612 300" marker-end="url(#arrow)"/>
   <path class="edge dashed" data-edge="layer3d" d="M920 278 L548 100" marker-end="url(#arrow)"/>
   <path class="edge idle" data-edge="client" d="M480 362 L480 503" marker-end="url(#arrow)"/>
   <text class="edge-label" x="500" y="175">同步 / 探测</text>
@@ -92,10 +92,10 @@ func StatusPage() string {
     <g class="chip" data-chip="cashierd"><rect x="-118" y="2" width="118" height="44"/><circle class="dot" cx="-106" cy="14" r="4"/><text x="-54" y="16">cashierd</text><text class="meta" x="-54" y="34">计费 · 会员 · 实名</text></g>
     <g class="chip" data-chip="clientmgrd"><rect x="0" y="2" width="118" height="44"/><circle class="dot" cx="12" cy="14" r="4"/><text x="64" y="16">clientmgrd</text><text class="meta" x="64" y="34">客户机 · 指令</text></g>
   </g>
-  <g class="node" data-node="cashierui" transform="translate(830,300)"><rect x="-70" y="-22" width="140" height="44"/><text y="-3">收银台</text><text class="meta" y="14">cashierui · 入站</text></g>
+  <g class="node" data-node="y-client-cashier" transform="translate(830,300)"><rect x="-70" y="-22" width="140" height="44"/><text y="-3">收银台</text><text class="meta" y="14">y-client-cashier · 入站</text></g>
   <g class="node" data-node="layer3d" transform="translate(990,300)"><rect x="-70" y="-22" width="140" height="44"/><text y="-3">游戏更新</text><text class="meta" y="14">layer3d · 三层更新</text></g>
 
-  <g class="node" data-node="client" transform="translate(480,550)"><rect x="-120" y="-45" width="240" height="90"/><text y="-25" style="font-size:15px;font-weight:700">客户端</text><text class="meta" y="-6">guardiand + 顾客客户端</text><text y="24"><tspan id="client-count" class="count-num">0</tspan><tspan class="meta"> 台在线</tspan></text></g>
+  <g class="node" data-node="client" transform="translate(480,550)"><rect x="-120" y="-45" width="240" height="90"/><text y="-25" style="font-size:15px;font-weight:700">客户端</text><text class="meta" y="-6">y-client-netbar-user-guardian + 顾客客户端</text><text y="24"><tspan id="client-count" class="count-num">0</tspan><tspan class="meta"> 台在线</tspan></text></g>
 </svg>
 <div id="direction-note" class="sub" style="margin-top:8px"></div>
 <table>

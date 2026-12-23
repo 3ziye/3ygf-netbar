@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Standalone e2e for guardiand. URL override: GUARDIAND_URL
+# Standalone e2e for y-client-netbar-user-guardian. URL override: Y_CLIENT_NETBAR_USER_GUARDIAN_URL
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="y-client-netbar-user-guardian/e2e"
-URL="$GUARDIAND_URL"
+URL="$Y_CLIENT_NETBAR_USER_GUARDIAN_URL"
 
 rc=0
 nb_require_service "$URL" "y-client-netbar-user-guardian" || rc=$?

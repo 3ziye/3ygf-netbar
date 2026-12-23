@@ -5,12 +5,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
-
-	"y-client-cashier/internal/store"
 )
 
 type recorded struct {
@@ -23,11 +20,6 @@ type recorded struct {
 
 func setup(t *testing.T) (*httptest.Server, *[]recorded, *sync.Mutex) {
 	t.Helper()
-	s, err := store.Open(filepath.Join(t.TempDir(), "cashier.db"), "")
-	if err != nil {
-		t.Fatal(err)
-	}
-	st = s
 	sharedSecret = "test-secret"
 	verifier = newVerificationStore(10 * 60 * 1000000000) // 10 minutes
 	var mu sync.Mutex
@@ -66,7 +58,7 @@ func setup(t *testing.T) (*httptest.Server, *[]recorded, *sync.Mutex) {
 		}
 	}))
 	portalURL = fake.URL
-	t.Cleanup(func() { fake.Close(); _ = s.Close() })
+	t.Cleanup(func() { fake.Close() })
 	return fake, calls, &mu
 }
 
@@ -97,16 +89,6 @@ func TestVerifyThenCardIssuance(t *testing.T) {
 	if verifyCall.Path != "/api/cashier/identity" || verifyCall.Body["id_number"] != idNumber || verifyCall.Token != "test-secret" {
 		t.Fatalf("identity was not forwarded through portald: %+v", verifyCall)
 	}
-	// No ID number may be persisted in the cashier's own operation log.
-	ops, err := st.Operations()
-	if err != nil {
-		t.Fatal(err)
-	}
-	blob, _ := json.Marshal(ops)
-	if bytes.Contains(blob, []byte(idNumber)) {
-		t.Fatalf("ID number leaked into local operation log: %s", blob)
-	}
-
 	status, out = postJSON(t, h, "/api/cards", `{"account":"u001","name":"张三"}`)
 	if status != 403 {
 		t.Fatalf("card without verification must be blocked, got %d %+v", status, out)
@@ -192,13 +174,9 @@ func TestP1ProxiesAndCallAck(t *testing.T) {
 	mu.Unlock()
 	t.Fatalf("orders proxy did not forward filters: %+v", *calls)
 okOrders:
-	// call acknowledgement is persisted locally
+	// call acknowledgement answers ok but nothing is persisted locally
 	status, out = postJSON(t, h, "/api/calls/evt-1/ack", `{"status":"handled","operator":"tester"}`)
 	if status != 200 || out["ok"] != true {
 		t.Fatalf("call ack failed: %d %+v", status, out)
-	}
-	acks, err := st.CallAcks()
-	if err != nil || acks["evt-1"]["status"] != "handled" || acks["evt-1"]["operator"] != "tester" {
-		t.Fatalf("call ack not stored: %+v %v", acks, err)
 	}
 }

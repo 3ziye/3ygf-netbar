@@ -20,7 +20,7 @@
 - `y-client-netbar-user/patcher/`：独立 Go 模块 `patcher`，定时拉取补丁配置、校验解压 zip 并在顾客机间 P2P 共享。
 - `y-client-cashier/`：收银端（`y-client-cashier` 内嵌收银台网页与 `ui/` Electron 界面），经 `portal /api/cashier/*` 访问 `y-server-cashier` 业务数据。
 
-发布布局（`bash scripts/package.sh` → `dist/`）：`dist/3zy-client/y-client-netbar-user/` 为顾客客户端绿色目录（`guardian.exe`、`patcher.exe`、`NetBarUI.exe` 及对应 JSON）；`dist/3zy-client/y-client-cashier/` 为收银端绿色目录。源码构建输出到各模块 `bin/` 目录，界面 exe 在对应 `ui/` 目录执行 `npm run dist` 生成便携版与 NSIS 安装包。
+发布布局（`bash scripts/package.sh` → `dist/`）：`dist/3zy-client/y-client-netbar-user/` 为顾客客户端绿色目录（`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`NetBarUI.exe` 及对应 JSON）；`dist/3zy-client/y-client-cashier/` 为收银端绿色目录。源码构建输出到各模块 `bin/` 目录，界面 exe 在对应 `ui/` 目录执行 `npm run dist` 生成便携版与 NSIS 安装包。
 
 ## 约定
 
@@ -34,4 +34,4 @@
 - `y-client-netbar-user/ui/`：仅连接本机守护服务的 Electron 界面——登录、bootstrap 透传、余额倒计时、心跳、游戏启动、更新进度、呼叫网管/下单、广播指令应答与自动重连。
 - `y-client-netbar-user/patcher/`：可运行的 `patcher`（独立 go.mod），定时拉取补丁配置、校验解压 zip、在 SQLite 记录已应用补丁（含编码），并通过本机 HTTP P2P 共享；已完成双节点验证。
 - `y-client-cashier/`：收银台 P0/P1 控制台（身份核验、发卡、充值、上下机、换机、订单/退款/押金/交接班/日报、呼叫网管收件箱与远程锁/解锁），端到端测试见 `scripts/e2e.sh`。
-- **配置文件**：所有程序只认 JSON 配置（默认读取程序同目录对应的 `.json`，如 `guardiand.json`、`patchd.json`、`cashierui.json`，或 `-config <路径>`）；除 `-config` 外无多余命令行参数（`guardian` 保留 `-service`）。各工程 `VERSION` 编译内嵌并由 `/health` 与「关于」展示，打包 exe 写入 Windows 版本资源。
+- **配置文件**：所有程序只认 JSON 配置（默认读取程序同目录对应的 `.json`，如 `y-client-netbar-user-guardian.json`、`y-client-netbar-user-patcher.json`、`y-client-cashier.json`，或 `-config <路径>`）；除 `-config` 外无多余命令行参数（`y-client-netbar-user-guardian` 保留 `-service`）。各工程 `VERSION` 编译内嵌并由 `/health` 与「关于」展示，打包 exe 写入 Windows 版本资源。

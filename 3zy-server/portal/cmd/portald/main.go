@@ -895,7 +895,7 @@ func pushCashierAlerts(fw *forwarder, st *store.Store) {
 		if !first {
 			continue
 		}
-		// Deliver via this program's command queue (guardiand polls to fetch).
+		// Deliver via this program's command queue (y-client-netbar-user-guardian polls to fetch).
 		if _, err := st.CreateCommand(machineID, "billing_alert",
 			fmt.Sprintf(`{"message":%q}`, message)); err != nil {
 			log.Printf("下发计费预警失败: %v", err)

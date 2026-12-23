@@ -21,7 +21,7 @@ var defaults = map[string]string{
 	"clientmgrd": "http://127.0.0.1:9103",
 	"layer3d":    "http://127.0.0.1:19220",
 	"disklessd":  "http://127.0.0.1:9105",
-	"cashierui":  "http://127.0.0.1:19300",
+	"y-client-cashier": "http://127.0.0.1:19300",
 }
 
 var probePaths = map[string]string{
@@ -29,7 +29,7 @@ var probePaths = map[string]string{
 	"clientmgrd": "/api/machines",
 	"layer3d":    "/health",
 	"disklessd":  "/health",
-	"cashierui":  "/health",
+	"y-client-cashier": "/health",
 	"idc":        "/api/manifest",
 }
 
@@ -99,8 +99,8 @@ func New(idcURL string) *Hub {
 	// disklessd 独立部署在无盘服务器（Go 版 3zy-server/y-server-diskless），挂载前反向调用
 	// portald 校验机位授权；这里做健康探测以便拓扑展示。
 	h.stats["disklessd"].Direction = "inbound+probe"
-	// cashierui 由收银端入站连接本程序；这里同样做健康探测以便拓扑展示。
-	h.stats["cashierui"].Direction = "inbound+probe"
+	// y-client-cashier 由收银端入站连接本程序；这里同样做健康探测以便拓扑展示。
+	h.stats["y-client-cashier"].Direction = "inbound+probe"
 	return h
 }
 
@@ -212,7 +212,7 @@ func (h *Hub) Report() ConnectionReport {
 		Center:      "portald",
 		Endpoints:   make([]EndpointStatus, 0, len(h.stats)),
 	}
-	for _, name := range []string{"idc", "cashierd", "clientmgrd", "layer3d", "disklessd", "cashierui"} {
+	for _, name := range []string{"idc", "cashierd", "clientmgrd", "layer3d", "disklessd", "y-client-cashier"} {
 		s, ok := h.stats[name]
 		if !ok {
 			continue

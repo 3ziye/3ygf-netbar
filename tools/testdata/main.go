@@ -10,7 +10,7 @@
 //   - idc      /api/login + /api/resources/bulk-import 网页类演示资源
 //   - cashierd /api/pricing-rules、/api/members、/api/identity、/api/checkin（计费会话）
 //   - clientmgr /api/machines/heartbeat 注册在线客户机
-//   - cashierui /api/verify → /api/cards → /api/recharge → /api/checkin 收银闭环
+//   - y-client-cashier /api/verify → /api/cards → /api/recharge → /api/checkin 收银闭环
 //   - plugin   /api/marketing/ad-slots 广告位
 package main
 
@@ -34,21 +34,21 @@ type options struct {
 	cashierdURL string
 	clientmgrURL string
 	pluginURL   string
-	cashieruiURL string
+	yClientCashierURL string
 	adminUser   string
 	adminPass   string
 }
 
 func main() {
 	o := options{}
-	flag.StringVar(&o.target, "target", "all", "生成目标：all|idc|cashierd|clientmgr|cashierui|plugin")
+	flag.StringVar(&o.target, "target", "all", "生成目标：all|idc|cashierd|clientmgr|y-client-cashier|plugin")
 	flag.IntVar(&o.count, "count", 5, "每端生成的条目数")
 	flag.StringVar(&o.prefix, "prefix", "test", "数据标识前缀（账号/机位/编号均带此前缀，便于整批清理识别）")
 	flag.StringVar(&o.idcURL, "idc-url", "http://127.0.0.1:19000", "IDC 服务地址")
 	flag.StringVar(&o.cashierdURL, "cashierd-url", "http://127.0.0.1:9101", "收银台服务端（cashierd）地址")
 	flag.StringVar(&o.clientmgrURL, "clientmgr-url", "http://127.0.0.1:9103", "客户机管理（clientmgrd）地址")
 	flag.StringVar(&o.pluginURL, "plugin-url", "http://127.0.0.1:9106", "营销插件（plugind）地址")
-	flag.StringVar(&o.cashieruiURL, "cashierui-url", "http://127.0.0.1:19300", "收银台（cashierui）地址")
+	flag.StringVar(&o.yClientCashierURL, "y-client-cashier-url", "http://127.0.0.1:19300", "收银台（y-client-cashier）地址")
 	flag.StringVar(&o.adminUser, "admin-user", "admin", "IDC 管理员账号")
 	flag.StringVar(&o.adminPass, "admin-pass", "admin123", "IDC 管理员密码")
 	flag.Parse()
@@ -74,9 +74,9 @@ func main() {
 
 	want := func(t string) bool { return o.target == "all" || o.target == t }
 	switch o.target {
-	case "all", "idc", "cashierd", "clientmgr", "cashierui", "plugin":
+	case "all", "idc", "cashierd", "clientmgr", "y-client-cashier", "plugin":
 	default:
-		fatal(fmt.Sprintf("未知 -target %q（可选 all|idc|cashierd|clientmgr|cashierui|plugin）", o.target))
+		fatal(fmt.Sprintf("未知 -target %q（可选 all|idc|cashierd|clientmgr|y-client-cashier|plugin）", o.target))
 	}
 
 	fmt.Printf("==> 生成测试数据（前缀 %s-，每端 %d 条）\n", o.prefix, o.count)
@@ -89,8 +89,8 @@ func main() {
 	if want("clientmgr") {
 		run("clientmgr 在线客户机", func() error { return seedClientmgr(&o) })
 	}
-	if want("cashierui") {
-		run("cashierui 开卡/充值/上机闭环", func() error { return seedCashier(&o) })
+	if want("y-client-cashier") {
+		run("y-client-cashier 开卡/充值/上机闭环", func() error { return seedCashier(&o) })
 	}
 	if want("plugin") {
 		run("plugin 广告位", func() error { return seedPlugin(&o) })
@@ -260,7 +260,7 @@ func seedCashier(o *options) error {
 	for i := 1; i <= o.count; i++ {
 		machine := machineID(o.prefix, i)
 		account := fmt.Sprintf("%s-u-%02d", o.prefix, i)
-		verify, err := postJSON(o.cashieruiURL+"/api/verify", map[string]any{
+		verify, err := postJSON(o.yClientCashierURL+"/api/verify", map[string]any{
 			"machine_id": machine, "account": account,
 			"real_name": fmt.Sprintf("测试顾客%02d", i),
 			"id_number": fmt.Sprintf("11010119900101%04d", i),
@@ -272,25 +272,25 @@ func seedCashier(o *options) error {
 		if vtoken == "" {
 			return fmt.Errorf("实名核验未返回 verification_token（机位 %s）", machine)
 		}
-		if _, err := postJSON(o.cashieruiURL+"/api/cards", map[string]any{
+		if _, err := postJSON(o.yClientCashierURL+"/api/cards", map[string]any{
 			"account": account, "name": fmt.Sprintf("测试顾客%02d", i), "level": "vip",
 			"initial_balance": 50, "verification_token": vtoken,
 		}, nil); err != nil {
 			return err
 		}
-		if _, err := postJSON(o.cashieruiURL+"/api/recharge", map[string]any{
+		if _, err := postJSON(o.yClientCashierURL+"/api/recharge", map[string]any{
 			"account": account, "amount": 100, "bonus": 20, "payment_method": "cash",
 			"memo": "testdata 充值", "operator": "testdata",
 		}, nil); err != nil {
 			return err
 		}
-		if _, err := postJSON(o.cashieruiURL+"/api/checkin", map[string]any{
+		if _, err := postJSON(o.yClientCashierURL+"/api/checkin", map[string]any{
 			"machine_id": machine, "account": account, "room_type": "hall",
 		}, nil); err != nil {
 			return err
 		}
 	}
-	fmt.Printf("    cashierui：开卡/充值/上机闭环 %d 组（账号 %s-u-01…，余额 170，会话进行中）\n", o.count, o.prefix)
+	fmt.Printf("    y-client-cashier：开卡/充值/上机闭环 %d 组（账号 %s-u-01…，余额 170，会话进行中）\n", o.count, o.prefix)
 	return nil
 }
 

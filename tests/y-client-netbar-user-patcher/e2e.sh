@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Standalone e2e for patchd's peer HTTP endpoint. URL override: PATCHD_URL
+# Standalone e2e for y-client-netbar-user-patcher's peer HTTP endpoint. URL override: Y_CLIENT_NETBAR_USER_PATCHER_URL
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="y-client-netbar-user-patcher/e2e"
-URL="$PATCHD_URL"
+URL="$Y_CLIENT_NETBAR_USER_PATCHER_URL"
 
 rc=0
 nb_require_service "$URL" "y-client-netbar-user-patcher" || rc=$?

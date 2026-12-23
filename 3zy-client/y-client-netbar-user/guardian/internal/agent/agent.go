@@ -20,7 +20,7 @@ import (
 	"time"
 
 	"netbar-common/httpclient"
-	"netbar-guardian/internal/protocol"
+	"y-client-netbar-user-guardian/internal/protocol"
 )
 
 const (
@@ -110,7 +110,7 @@ func (a *Agent) loadState() {
 	}
 	var st protocol.PersistedState
 	if err := json.Unmarshal(data, &st); err != nil {
-		fmt.Printf("[guardiand] 状态文件损坏，忽略: %v\n", err)
+		fmt.Printf("[y-client-netbar-user-guardian] 状态文件损坏，忽略: %v\n", err)
 		return
 	}
 	a.mu.Lock()
@@ -130,7 +130,7 @@ func (a *Agent) loadState() {
 			"session_id": a.session.SessionID, "note": "守护服务重启后恢复会话",
 		})
 	}
-	fmt.Printf("[guardiand] 已恢复状态: 会话 %s 状态 %s，队列 %d 条\n",
+	fmt.Printf("[y-client-netbar-user-guardian] 已恢复状态: 会话 %s 状态 %s，队列 %d 条\n",
 		a.session.SessionID, a.session.Status, len(a.queue))
 }
 
@@ -670,10 +670,10 @@ func (a *Agent) Ack(id string) error {
 	go a.FlushQueue()
 	go func() {
 		if err := a.AckRemote(id); err != nil {
-			fmt.Printf("[guardiand] 指令 %s 回执服务端失败: %v\n", id, err)
+			fmt.Printf("[y-client-netbar-user-guardian] 指令 %s 回执服务端失败: %v\n", id, err)
 		}
 		if err := a.ReportCommandResult(id, result, success); err != nil {
-			fmt.Printf("[guardiand] 指令 %s 结果回报失败: %v\n", id, err)
+			fmt.Printf("[y-client-netbar-user-guardian] 指令 %s 结果回报失败: %v\n", id, err)
 		}
 	}()
 	return nil

@@ -42,7 +42,7 @@ applied/<patchID>/（本机解压结果，游戏/程序按约定目录读取）
 
 ## 配置
 
-`-config` 默认读 exe 同目录 `patchd.json`（键与 flag 一一对应，优先级：命令行 > 配置文件 > 默认值）。关键项：`-peer-addr :19210`、`-portal`、`-peers`（逗号分隔）、`-data`、`-db/-dsn`、`-poll`、`-node-id`。
+`-config` 默认读 exe 同目录 `y-client-netbar-user-patcher.json`（键与 flag 一一对应，优先级：命令行 > 配置文件 > 默认值）。关键项：`-peer-addr :19210`、`-portal`、`-peers`（逗号分隔）、`-data`、`-db/-dsn`、`-poll`、`-node-id`。
 
 ## 已验证
 

@@ -240,7 +240,7 @@
     <section class="page" id="page-service">
       <div class="card">
         <div class="card-head"><h2>呼叫网管</h2><div class="btn-row"><span class="muted" id="calls-updated"></span><button class="submit small ghost" id="calls-refresh">刷新</button></div></div>
-        <p class="hint">顾客在客户机点击「呼叫网管」后实时上报，每 5 秒自动刷新；处理完成后标记，待处理呼叫在多处高亮提醒。</p>
+        <p class="hint">顾客在客户机点击「呼叫网管」后实时上报，每 5 秒自动刷新，待处理呼叫在多处高亮提醒。</p>
         <div class="table-wrap" id="calls-view"></div>
       </div>
       <div class="card">
@@ -729,20 +729,10 @@ function renderCalls() {
   if (!calls.length) { view.innerHTML = '<div class="empty">暂无呼叫记录。</div>'; return; }
   const rows = calls.map(c => {
     const st = c.status || 'pending';
-    const action = st === 'pending'
-      ? '<button class="link-btn" onclick="ackCall(\'' + esc(c.id) + '\',\'handled\')">标记已处理</button>'
-      : '<button class="link-btn" onclick="ackCall(\'' + esc(c.id) + '\',\'pending\')">恢复待处理</button>';
     return '<tr><td>' + esc(fmtTime(c.created_at)) + '</td><td>' + esc(c.machine_id) + '</td><td>' + esc(c.message || '—') + '</td>' +
-      '<td><span class="tag ' + st + '">' + statusLabel(st) + '</span></td><td>' + esc(c.operator || '—') + '</td><td>' + action + '</td></tr>';
+      '<td><span class="tag ' + st + '">' + statusLabel(st) + '</span></td></tr>';
   }).join('');
-  view.innerHTML = '<table><thead><tr><th>时间</th><th>机位</th><th>留言</th><th>状态</th><th>处理人</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody></table>';
-}
-async function ackCall(id, status) {
-  try {
-    await api('POST', '/api/calls/' + encodeURIComponent(id) + '/ack', { status, operator: operator() });
-    toast(status === 'handled' ? '呼叫已处理' : '已恢复待处理', 'ok');
-    await refreshCalls();
-  } catch (err) { toast(err.message, 'err'); }
+  view.innerHTML = '<table><thead><tr><th>时间</th><th>机位</th><th>留言</th><th>状态</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 
 /* ---------------- member page ---------------- */
@@ -1023,14 +1013,8 @@ async function loadState() {
     let html = '<div class="sub-grid">' +
       '<div class="sub-item">机位总数<b>' + st.machines.length + '</b></div>' +
       '<div class="sub-item">活跃会话<b>' + st.sessions.length + '</b></div>' +
-      '<div class="sub-item">本机操作日志<b>' + st.operations.length + '</b></div>' +
       '</div>';
     if (st.member) html += '<div class="sub-grid"><div class="sub-item">查询会员<b>' + esc(st.member.account) + ' / ' + money(st.member.balance) + '</b></div></div>';
-    const ops = st.operations || [];
-    html += '<h3 style="font-size:14px;margin:12px 0 6px">本机操作日志（最近 100 条）</h3>';
-    html += ops.length ? '<div class="table-wrap"><table><thead><tr><th>时间</th><th>操作员</th><th>动作</th><th>对象</th><th>结果</th><th>详情</th></tr></thead><tbody>' +
-      ops.map(o => '<tr><td>' + esc(fmtTime(o.created_at)) + '</td><td>' + esc(o.operator) + '</td><td>' + esc(o.action) + '</td><td>' + esc(o.target || '—') + '</td><td>' + esc(o.result) + '</td><td>' + esc(o.detail || '—') + '</td></tr>').join('') + '</tbody></table></div>'
-      : '<div class="empty">暂无操作日志。</div>';
     const logs = st.identity_logs || [];
     const logList = Array.isArray(logs) ? logs : (logs.logs || []);
     html += '<h3 style="font-size:14px;margin:12px 0 6px">实名核验记录（脱敏）</h3>';

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # E2E for the y-client-netbar-user-ui Electron client. It talks to guardian locally:
-# verify the guardian endpoints the UI consumes via GUARDIAND_URL.
+# verify the y-client-netbar-user-guardian endpoints the UI consumes via Y_CLIENT_NETBAR_USER_GUARDIAN_URL.
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="y-client-netbar-user-ui/e2e"
-URL="$GUARDIAND_URL"
+URL="$Y_CLIENT_NETBAR_USER_GUARDIAN_URL"
 
 rc=0
 nb_require_service "$URL" "y-client-netbar-user-ui (guardian)" || rc=$?

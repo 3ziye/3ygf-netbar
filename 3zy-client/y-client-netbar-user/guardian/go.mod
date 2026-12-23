@@ -1,4 +1,4 @@
-module netbar-guardian
+module y-client-netbar-user-guardian
 
 go 1.26.12
 

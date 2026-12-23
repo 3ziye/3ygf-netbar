@@ -32,7 +32,7 @@ guardian（顾客机）
 
 | 字段 | 来源 | 说明 |
 | --- | --- | --- |
-| `machine_id` / `id` | `guardiand.json` 的 `machine-id` | 客户机唯一标识（机器名） |
+| `machine_id` / `id` | `y-client-netbar-user-guardian.json` 的 `machine-id` | 客户机唯一标识（机器名） |
 | `ip` | portal 观察到的 TCP 来源地址 | 客户机到 portal 的源 IP；心跳里为空时 y-server-clientmgr 保留原值 |
 | `version` | `guardian` 编译内嵌的 `3zy-client/y-client-netbar-user/guardian/VERSION`（`/health` 的 `version`） | 客户端版本；为空时 y-server-clientmgr 保留原值 |
 | `status` | y-server-clientmgr 由 `last_heartbeat` 计算 | `online` / `offline`（60 秒阈值）；IDC 里原样保存上报值 |

@@ -92,7 +92,7 @@ go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 | 客户端 | `ruby` 宝石红 | `3zy-client/y-client-netbar-user/ui/icons/` |
 | 服务端 | `royal` 皇家紫 | `3zy-server/portal-ui/icons/` |
 | IDC | `slate` 石墨蓝灰 | `3zy-IDC/web/public/icons/`、`3zy-IDC/web/dist/icons/` |
-| 收银端 | `amber` 琥珀棕 | `3zy-client/y-client-cashier/cmd/cashierui/web/icons/` |
+| 收银端 | `amber` 琥珀棕 | `3zy-client/y-client-cashier/cmd/y-client-cashier/web/icons/` |
 
 `-sync` 是旧行为：把 `-theme` 指定的单一主题写到上述所有端目录。
 

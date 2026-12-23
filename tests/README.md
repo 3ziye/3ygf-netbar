@@ -87,9 +87,9 @@ SKIP_UNREACHABLE=0 bash tests/run-all.sh
 | `CASHIERD_URL` | `http://127.0.0.1:9101` | y-server-cashier |
 | `CLIENTMGRD_URL` | `http://127.0.0.1:9103` | y-server-clientmgr |
 | `LAYER3D_URL` | `http://127.0.0.1:19220` | y-server-resource-layer3 |
-| `PATCHD_URL` | `http://127.0.0.1:19210` | y-client-netbar-user-patcher |
-| `GUARDIAND_URL` | `http://127.0.0.1:19100` | y-client-netbar-user-guardian / y-client-netbar-user-ui |
-| `CASHIERUI_URL` | `http://127.0.0.1:19300` | y-client-cashier |
+| `Y_CLIENT_NETBAR_USER_PATCHER_URL` | `http://127.0.0.1:19210` | y-client-netbar-user-patcher |
+| `Y_CLIENT_NETBAR_USER_GUARDIAN_URL` | `http://127.0.0.1:19100` | y-client-netbar-user-guardian / y-client-netbar-user-ui |
+| `Y_CLIENT_CASHIER_URL` | `http://127.0.0.1:19300` | y-client-cashier |
 
 示例：
 

@@ -48,6 +48,22 @@
   与 `tools/testdata` 目标名（`billing` → `cashierd`、`cashier` → `cashierui`）
   及全部文档同步更新；对外 HTTP API 路径（`/api/billing/*`、`/api/cashier/*`）、协议指令（`billing_alert`）
   与 MySQL 示例库名 `netbar_billing` 保持不变。
+- **收银端最终定名 y-client-cashier 并移除本地数据库**：端点/入口/配置 `cashierui` → `y-client-cashier`
+  （`cmd/y-client-cashier`、`y-client-cashier.json`），按文件夹架构命名；删除本机 `internal/store`
+  与 SQLite 依赖（`go.mod` 不再引用 sqlite/mysql），`db`/`dsn` 配置项取消——**收银客户端不存放任何数据库，
+  业务数据全部在 cashierd（y-server-cashier）**；操作日志与呼叫处理状态不再持久化
+  （`GET /api/operations` 与 `POST /api/calls/{id}/ack` 保留但返回空/不落盘，页面去掉标记按钮与本机日志面板）；
+  测试环境变量 `CASHIERUI_URL` → `Y_CLIENT_CASHIER_URL`。
+- **顾客客户端程序按文件夹体系命名（y-client-netbar-user-*）**：
+  - 守护服务：模块 `netbar-guardian` → `y-client-netbar-user-guardian`，`cmd/guardiand` → `cmd/y-client-netbar-user-guardian`，
+    `guardiand.json` → `y-client-netbar-user-guardian.json`，二进制 `guardian.exe` → `y-client-netbar-user-guardian.exe`，
+    看门狗配置键 `watch-patchd` → `watch-patcher`；
+  - 补丁通道：模块 `netbar-patchd` → `y-client-netbar-user-patcher`，`cmd/patchd` → `cmd/y-client-netbar-user-patcher`，
+    `patchd.json` → `y-client-netbar-user-patcher.json`，二进制 `patcher.exe` → `y-client-netbar-user-patcher.exe`，
+    本地库 `data/patchd.db` → `data/y-client-netbar-user-patcher.db`；
+  - 测试环境变量 `GUARDIAND_URL` → `Y_CLIENT_NETBAR_USER_GUARDIAN_URL`、`PATCHD_URL` → `Y_CLIENT_NETBAR_USER_PATCHER_URL`；
+    翻译/拓扑端点 id 同步改为新程序名（`netbarui` → `y-client-netbar-user-ui`）；
+    界面产品名 `NetBarUI` 与 Windows 服务名 `NetBarGuardian` 保持不变。
 
 ---
 

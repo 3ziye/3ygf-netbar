@@ -12,5 +12,5 @@
   "watch-window": "10m",
   "watch-netbarui": "",
   "watch-ui-dir": "",
-  "watch-patchd": ""
+  "watch-patcher": ""
 }

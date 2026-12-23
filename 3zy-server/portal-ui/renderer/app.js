@@ -47,7 +47,7 @@ state.theme = loadTheme();
 applyTheme(state.theme);
 
 // 拓扑端点：用于服务状态列表对齐（与 /api/connections 的端点集合一致）。
-const SERVICE_ENDPOINTS = ['idc', 'cashierd', 'clientmgrd', 'layer3d', 'disklessd', 'cashierui'];
+const SERVICE_ENDPOINTS = ['idc', 'cashierd', 'clientmgrd', 'layer3d', 'disklessd', 'y-client-cashier'];
 
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function fmtTime(s) { if (!s) return '-'; const d = new Date(s); return isNaN(d.getTime()) ? s : d.toLocaleTimeString('zh-CN', { hour12: false }); }
@@ -75,14 +75,14 @@ function renderCards(html, cards) { $(html).innerHTML = cards.map((c) => metric(
 const ICONS = {
   idc: '<path d="M6 18h11a4 4 0 0 0 .5-8 6 6 0 0 0-11.6-1A4.5 4.5 0 0 0 6 18z"/>',
   disklessd: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="7.5" cy="12" r="2"/><line x1="12" y1="12" x2="18" y2="12"/>',
-  guardiand: '<path d="M12 2l8 3v6c0 5-3.4 8.6-8 11-4.6-2.4-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/>',
+  'y-client-netbar-user-guardian': '<path d="M12 2l8 3v6c0 5-3.4 8.6-8 11-4.6-2.4-8-6-8-11V5z"/><path d="M9 12l2 2 4-4"/>',
   portald: '<circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="3" r="1.5"/><circle cx="12" cy="21" r="1.5"/><circle cx="3" cy="12" r="1.5"/><circle cx="21" cy="12" r="1.5"/><path d="M12 4.5v4M12 15.5v4M4.5 12h4M15.5 12h4"/>',
   cashierd: '<circle cx="12" cy="12" r="9"/><path d="M8 8h8M8 12h8M12 8v9M9 17h6"/>',
   clientmgrd: '<rect x="2" y="3" width="13" height="10" rx="1"/><rect x="9" y="11" width="13" height="10" rx="1"/><path d="M8.5 13.5h3"/>',
   layer3d: '<circle cx="12" cy="4" r="2"/><circle cx="4" cy="19" r="2"/><circle cx="20" cy="19" r="2"/><path d="M11 6L5 17M13 6l6 11M6 19h12"/>',
-  patchd: '<rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><circle cx="9" cy="9" r="0.9"/><circle cx="12" cy="12" r="0.9"/><circle cx="15" cy="15" r="0.9"/>',
-  cashierui: '<rect x="3" y="3" width="18" height="14" rx="2"/><path d="M7 7h10M7 11h6M8 21h8"/>',
-  netbarui: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h1M10 6.5h1"/>',
+  'y-client-netbar-user-patcher': '<rect x="3" y="9" width="18" height="7" rx="3.5" transform="rotate(-45 12 12)"/><circle cx="9" cy="9" r="0.9"/><circle cx="12" cy="12" r="0.9"/><circle cx="15" cy="15" r="0.9"/>',
+  'y-client-cashier': '<rect x="3" y="3" width="18" height="14" rx="2"/><path d="M7 7h10M7 11h6M8 21h8"/>',
+  'y-client-netbar-user-ui': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h1M10 6.5h1"/>',
 };
 
 
@@ -336,13 +336,13 @@ function topoSVGContent(snap, compact) {
   // 底部两组虚线框：收银台（左）/ 客户机（中）。收银台终端连到收银台服务端节点。
   const frameTop = 470, frameH = 170;
   mesh.push({
-    key: 'cashierterm', d: 'M 168 356 C 168 412, 153 416, 153 ' + (frameTop - 3), state: epState(eps.cashierui),
+    key: 'cashierterm', d: 'M 168 356 C 168 412, 153 416, 153 ' + (frameTop - 3), state: epState(eps['y-client-cashier']),
     g: { x1: 168, y1: 356, x2: 153, y2: frameTop - 3 },
     dur: 2.8, packets: 2, delay: 0.5,
   });
   const en = state.lang === 'en';
   const frames = [
-    frameMarkup(58, frameTop, 190, frameH, tName('cashierui', '收银台'), 'fr-cashier'),
+    frameMarkup(58, frameTop, 190, frameH, tName('y-client-cashier', '收银台'), 'fr-cashier'),
     frameMarkup(300, frameTop, 560, frameH, tName('clients', '客户机'), 'fr-clients'),
   ];
   const centerN = byProgram.portald;
@@ -360,7 +360,7 @@ function topoSVGContent(snap, compact) {
   mesh.forEach((l, i) => out.push(linkMarkup(l, i, uid)));
   for (const n of nodes) out.push(computerNode(n, eps, uid));
   clientSeats.forEach((c) => out.push(clientNodeMarkup(c.it, c.cx, row.y, row.sw, row.sh, c.idx)));
-  out.push(termNodeMarkup(153, 560, 150, 44, { program: 'cashierui', label: truncateLabel(tName('cashierui', '收银台'), 98, 11.5), cls: 'term-cashier' }));
+  out.push(termNodeMarkup(153, 560, 150, 44, { program: 'y-client-cashier', label: truncateLabel(tName('y-client-cashier', '收银台'), 98, 11.5), cls: 'term-cashier' }));
   out.push('<text class="frame-caption" x="153" y="621" text-anchor="middle">' + esc(en ? 'Front-desk terminals' : '前台收银终端') + '</text>');
   const summary = snap.machines_err
     ? (en ? 'Clients · data source error' : '客户端 · 数据源异常')

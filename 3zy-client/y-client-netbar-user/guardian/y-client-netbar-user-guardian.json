@@ -10,7 +10,7 @@
   "watch-interval": "5s",
   "watch-max-restarts": 5,
   "watch-window": "10m",
-  "watch-netbarui": "",
+  "watch-ui": "",
   "watch-ui-dir": "",
   "watch-patcher": ""
 }

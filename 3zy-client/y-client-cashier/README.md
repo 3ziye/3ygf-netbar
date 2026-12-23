@@ -24,7 +24,7 @@ go build -o bin/y-client-cashier.exe ./cmd/y-client-cashier
 ```bash
 cd 3zy-client/y-client-cashier/ui && npm install && npm start
 # 或 scripts/start.sh 启动时自动拉起（base 默认 http://127.0.0.1:19300，
-# 可用 --base= / NETBAR_CASHIER_URL / CashierUI.json 覆盖）
+# 可用 --base= / NETBAR_CASHIER_URL / y-client-cashier-ui.json 覆盖）
 ```
 
 窗口只加载本机 y-client-cashier 页面，业务逻辑全部在 y-client-cashier，渲染进程不持有密钥。窗口/任务栏图标（amber 主题）由 `tools/icongen -sync-apps` 同步到 `ui/icon.ico`。功能面板、图标体系与操作链路详见 `docs/CASHIER-CONSOLE.md`。

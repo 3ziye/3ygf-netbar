@@ -35,7 +35,7 @@ done
 (cd 3zy-client/y-client-cashier && go build -o bin/y-client-cashier.exe ./cmd/y-client-cashier)
 ```
 
-发布目录由 `bash scripts/package.sh` 生成到 `dist/`（见 `docs/PACKAGING.md`）：`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/` 每个大目录都是可直接拷贝运行的绿色版，包含程序、同目录 JSON 配置与 Electron 便携版（`NetBarUI.exe`、`NetBarDashboard.exe`、`NetBarCashier.exe`）。服务端看板源自 `3zy-server/portal-ui`；`3zy-IDC.exe` 内嵌 `3zy-IDC/web/dist`，`y-client-cashier.exe` 内嵌收银台网页。版本号来源为各模块根目录 `VERSION` 与界面 `package.json`；Go 程序编译内嵌 `VERSION` 并由 `tools/winres` 写入 Windows 版本资源（右键 → 属性 → 详细信息）。
+发布目录由 `bash scripts/package.sh` 生成到 `dist/`（见 `docs/PACKAGING.md`）：`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/` 每个大目录都是可直接拷贝运行的绿色版，包含程序、同目录 JSON 配置与 Electron 便携版（`y-client-netbar-user-ui.exe`、`portal-ui.exe`、`y-client-cashier-ui.exe`）。服务端看板源自 `3zy-server/portal-ui`；`3zy-IDC.exe` 内嵌 `3zy-IDC/web/dist`，`y-client-cashier.exe` 内嵌收银台网页。版本号来源为各模块根目录 `VERSION` 与界面 `package.json`；Go 程序编译内嵌 `VERSION` 并由 `tools/winres` 写入 Windows 版本资源（右键 → 属性 → 详细信息）。
 
 **所有监听地址 / 端口 / 密钥都写在 JSON 配置中，不使用命令行参数。** 启动时依次读取 `-config <路径>` → 程序同目录 `<程序>.json` → 当前目录 `./<程序>.json`；未知键会报错，相对路径按工作目录解析。仅保留 `-config`（全部 Go 程序）与 `guardian -service install|start|stop|uninstall`。版本由 `bash scripts/version.sh [list | set <工程|all> <x.y.z>]` 统一查看/修改并同步界面 `package.json`；`GET /health` 返回 `version`。
 
@@ -169,7 +169,7 @@ cd ../y-server-plugin                   && ./bin/y-server-plugin.exe      # 9106
 cd ../y-server-resource-layer3          && ./bin/y-server-resource-layer3.exe      # 19220，读 layer3d.json (idc, server-id, secret, peers, chunk, poll, data, db)
 cd ../y-server-diskless                 && ./bin/y-server-diskless.exe    # 9105，读 disklessd.json (portal, data, chunk, strict-auth)
 cd ../portal                            && ./bin/portal.exe      # 19001，读 portald.json (idc, server-id, server-secret, cashier-secret, updates-dir, cashier, clientmgr, diskless, layer3, ...)
-cd ../portal-ui                         && npm start              # Electron 服务端看板：读 portaldgui.json
+cd ../portal-ui                         && npm start              # Electron 服务端看板：读 portal-ui.json
 ```
 
 随仓库提供的 `portald.json` 使用 `server-id` `portal-01`（与 `idcd.json` 的 `server-secrets` 匹配）；e2e 测试会自行写入 `data/e2e-*.json` 并通过 `-config` 指定。多门店/多节点时，用各自的 JSON 启动额外的 `y-server-resource-layer3`（`server-id`、`addr`、`data`、`db`、`peers: ["http://其它节点:19220"]`）；节点优先从 P2P 对等节点拉取分块，失败时回退 IDC。
@@ -284,7 +284,7 @@ curl http://127.0.0.1:19000/api/servers/server-01 # IDC 服务端详情（含客
 
 ## 6. 启动顾客机客户端
 
-打包后的顾客机端在 `dist/client/` 中为平铺结构：`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`NetBarUI.exe`（Electron 界面单文件便携版）与三份 JSON 配置（`y-client-netbar-user-guardian.json`、`y-client-netbar-user-patcher.json`、`NetBarUI.json`）；`dist/installers/client/` 另附签名 NSIS 安装包（见 `docs/PACKAGING.md`）。源码位于 `3zy-client/y-client-netbar-user/`。
+打包后的顾客机端在 `dist/client/` 中为平铺结构：`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`y-client-netbar-user-ui.exe`（Electron 界面单文件便携版）与三份 JSON 配置（`y-client-netbar-user-guardian.json`、`y-client-netbar-user-patcher.json`、`y-client-netbar-user-ui.json`）；`dist/installers/client/` 另附签名 NSIS 安装包（见 `docs/PACKAGING.md`）。源码位于 `3zy-client/y-client-netbar-user/`。
 
 **配置仅用 JSON：优先级 `-config <路径>` > 程序同目录 `<程序>.json` > `./<程序>.json` > 程序默认值**（未知键报错）。无配置文件时使用全部默认值。整个目录可拷贝到顾客机双击运行。
 
@@ -298,7 +298,7 @@ cd ../patcher && ./bin/y-client-netbar-user-patcher.exe    # 补丁通道（可�
 
 ```bat
 y-client-netbar-user-guardian.exe -service install   :: 注册自动启动系统服务 "NetBar Guardian"，失败自动重启（5s/5s/30s）
-y-client-netbar-user-guardian.exe -service start     :: 启动服务（同目录 UI / 补丁通道由看门狗自动拉起；默认 UI 目标为 y-client-netbar-user-guardian.exe 同目录的 NetBarUI.exe，工作目录为 exe 所在目录；若界面在其他位置，请修改 y-client-netbar-user-guardian.json 的 watch-netbarui / watch-ui-dir）
+y-client-netbar-user-guardian.exe -service start     :: 启动服务（同目录 UI / 补丁通道由看门狗自动拉起；默认 UI 目标为 y-client-netbar-user-guardian.exe 同目录的 y-client-netbar-user-ui.exe，工作目录为 exe 所在目录；若界面在其他位置，请修改 y-client-netbar-user-guardian.json 的 watch-ui / watch-ui-dir）
 ```
 
 以服务运行后：守护服务以 SYSTEM 权限运行（普通用户无法结束）；看护界面（被结束后在当前登录用户桌面重新拉起，登录后自动出现）与 `y-client-netbar-user-patcher.exe`（被结束后自动重启，日志 `logs/patcher.log`）；守护服务自身异常退出由系统重启；10 分钟内重启任一目标超过 5 次触发立即锁机。服务模式日志：`logs/y-client-netbar-user-guardian-service.log`；看门狗状态：`GET :19100/api/watchdog`（需令牌）。卸载：`-service stop && -service uninstall`。前台运行（调试用）同样启用看门狗。
@@ -309,8 +309,8 @@ y-client-netbar-user-guardian.exe -service start     :: 启动服务（同目录
 { "machine-id": "B07", "games-root": "D:\\Games", "portal": "http://10.0.0.10:19001" }
 ```
 
-- `y-client-netbar-user-guardian.json`：`addr`/`portal`/`machine-id`/`token-file`/`data`（状态持久化）/`games-root`（游戏安装根目录）/`apps-root`/`watchdog`（看门狗开关，默认开启）/`watch-interval`/`watch-max-restarts`/`watch-window`/`watch-netbarui`/`watch-ui-dir`/`watch-patcher`。
-- `NetBarUI.json`：`base`（守护服务地址）/`token-file`（须与 guardian 一致）/`log-file`，对应 Electron 顾客机界面 `3zy-client/y-client-netbar-user/ui/`。
+- `y-client-netbar-user-guardian.json`：`addr`/`portal`/`machine-id`/`token-file`/`data`（状态持久化）/`games-root`（游戏安装根目录）/`apps-root`/`watchdog`（看门狗开关，默认开启）/`watch-interval`/`watch-max-restarts`/`watch-window`/`watch-ui`/`watch-ui-dir`/`watch-patcher`。
+- `y-client-netbar-user-ui.json`：`base`（守护服务地址）/`token-file`（须与 guardian 一致）/`log-file`，对应 Electron 顾客机界面 `3zy-client/y-client-netbar-user/ui/`。
 - `y-client-netbar-user-patcher.json`：`peer-addr`/`portal`/`peers`（同子网 P2P 节点）/`poll`/`data`/`db`/`dsn`/`node-id`。
 
 Electron 界面只连接本机守护服务，读取同一令牌文件并发送 `X-NetBar-Token` 请求头，处理登录、bootstrap 拉取、心跳、菜单启动（游戏 / 常用软件 / 网页）、更新进度、呼叫网管 / 下单与远程指令轮询；断线后每 5 秒自动重连。余额与剩余时长不再在界面主区域显示，而是由系统托盘基于同一会话数据更新。本机协议见 `3zy-client/y-client-netbar-user/guardian/protocol.md`。
@@ -329,7 +329,7 @@ cd ../patcher && go build -o bin/y-client-netbar-user-patcher.exe ./cmd/y-client
 bash scripts/package.sh     # 生成完整 dist/（绿色目录 + 便携界面 + zip + 签名 NSIS 安装包）
 ```
 
-发布包中顾客机端平铺为 `dist/client/`（`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`NetBarUI.exe` 与各自 JSON）。`NetBarUI.exe` 由 `3zy-client/y-client-netbar-user/ui/` 打包为单文件便携版；签名 NSIS 安装包位于 `dist/installers/client/netbar-client-setup-<版本>.exe`。
+发布包中顾客机端平铺为 `dist/client/`（`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`y-client-netbar-user-ui.exe` 与各自 JSON）。`y-client-netbar-user-ui.exe` 由 `3zy-client/y-client-netbar-user/ui/` 打包为单文件便携版；签名 NSIS 安装包位于 `dist/installers/client/netbar-client-setup-<版本>.exe`。
 
 > 字体说明：界面使用系统字体（优先 `simhei.ttf` / 黑体）。黑体不含半角 `¥`（U+00A5）与 `⚠`（U+26A0），因此界面统一使用全角 `￥`，警告与网页图标采用**自绘矢量图形**，避免显示为方块。跨平台分发需内置开源中文字体，见 TODO。
 

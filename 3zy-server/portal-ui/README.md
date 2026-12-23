@@ -2,11 +2,11 @@
 
 ## 定位
 
-`portal-ui` 是 v0.2.0 从 `3zy-server/portal`（Go 门户中心）拆分出的独立 Electron 看板工程，也是**最终打包对象**。Go 程序与界面分离后，Go 可独立交叉编译，Electron 在目标系统本机打包（`NetBarDashboard.exe` / AppImage / dmg 等，见 `docs/PACKAGING.md`）。
+`portal-ui` 是 v0.2.0 从 `3zy-server/portal`（Go 门户中心）拆分出的独立 Electron 看板工程，也是**最终打包对象**。Go 程序与界面分离后，Go 可独立交叉编译，Electron 在目标系统本机打包（`portal-ui.exe` / AppImage / dmg 等，见 `docs/PACKAGING.md`）。
 
 ## 数据源与刷新
 
-主进程 `main.js` 并发轮询门户中心 `portal` 的 `/api/connections` 与 `/api/overview`，每 2 秒聚合一次快照推送给渲染层（`renderer/app.js` 只负责展示）。任一数据源异常仅单独标注，不阻塞其他视图。配置文件 `portaldgui.json`（或 `--key=value` 覆盖 `portal`、`clientmgr`、`y-server-resource-layer3` 地址、刷新间隔、超时等）；`--snapshot x.png` 截图校验，`--debug` 打开 DevTools；托盘可查看整体状态。
+主进程 `main.js` 并发轮询门户中心 `portal` 的 `/api/connections` 与 `/api/overview`，每 2 秒聚合一次快照推送给渲染层（`renderer/app.js` 只负责展示）。任一数据源异常仅单独标注，不阻塞其他视图。配置文件 `portal-ui.json`（或 `--key=value` 覆盖 `portal`、`clientmgr`、`y-server-resource-layer3` 地址、刷新间隔、超时等）；`--snapshot x.png` 截图校验，`--debug` 打开 DevTools；托盘可查看整体状态。
 
 ## 视图
 
@@ -26,8 +26,8 @@
 
 ```bash
 npm install
-npm start                 # 开发运行（读取同目录 portaldgui.json）
+npm start                 # 开发运行（读取同目录 portal-ui.json）
 npm run dist              # electron-builder 生成便携版与 NSIS 安装包
 ```
 
-打包配置在 `package.json` 中，`extraFiles` 随包携带 `portaldgui.json`；`icons/` 为各端统一图标。详见 `docs/PACKAGING.md`。
+打包配置在 `package.json` 中，`extraFiles` 随包携带 `portal-ui.json`；`icons/` 为各端统一图标。详见 `docs/PACKAGING.md`。

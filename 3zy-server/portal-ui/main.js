@@ -34,7 +34,7 @@ function loadConfig() {
   else if (process.env.APPIMAGE) cfgDir = path.dirname(process.env.APPIMAGE);
   else if (app.isPackaged) cfgDir = process.platform === 'darwin' ? path.join(path.dirname(process.execPath), '..') : path.dirname(process.execPath);
   else cfgDir = APP_DIR;
-  const cfgPath = args.config || path.join(cfgDir, 'portaldgui.json');
+  const cfgPath = args.config || path.join(cfgDir, 'portal-ui.json');
   let f = {};
   try { if (fs.existsSync(cfgPath)) f = JSON.parse(fs.readFileSync(cfgPath, 'utf8')); }
   catch (e) { console.error('配置解析失败: ' + e.message); }

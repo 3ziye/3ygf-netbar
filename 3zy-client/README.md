@@ -20,7 +20,7 @@
 - `y-client-netbar-user/patcher/`：独立 Go 模块 `patcher`，定时拉取补丁配置、校验解压 zip 并在顾客机间 P2P 共享。
 - `y-client-cashier/`：收银端（`y-client-cashier` 内嵌收银台网页与 `ui/` Electron 界面），经 `portal /api/cashier/*` 访问 `y-server-cashier` 业务数据。
 
-发布布局（`bash scripts/package.sh` → `dist/`）：`dist/3zy-client/y-client-netbar-user/` 为顾客客户端绿色目录（`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`NetBarUI.exe` 及对应 JSON）；`dist/3zy-client/y-client-cashier/` 为收银端绿色目录。源码构建输出到各模块 `bin/` 目录，界面 exe 在对应 `ui/` 目录执行 `npm run dist` 生成便携版与 NSIS 安装包。
+发布布局（`bash scripts/package.sh` → `dist/`）：`dist/3zy-client/y-client-netbar-user/` 为顾客客户端绿色目录（`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`y-client-netbar-user-ui.exe` 及对应 JSON）；`dist/3zy-client/y-client-cashier/` 为收银端绿色目录。源码构建输出到各模块 `bin/` 目录，界面 exe 在对应 `ui/` 目录执行 `npm run dist` 生成便携版与 NSIS 安装包。
 
 ## 约定
 

@@ -17,8 +17,8 @@ body:
         - 服务端（portal / y-server-cashier / y-server-clientmgr / 看板）
         - 游戏同步（y-server-resource-layer3）
         - 无盘（y-server-diskless）
-        - 顾客机（NetBarUI / guardian / patcher）
-        - 收银台（y-client-cashier / NetBarCashier）
+        - 顾客机（y-client-netbar-user-ui / y-client-netbar-user-guardian / y-client-netbar-user-patcher）
+        - 收银台（y-client-cashier / y-client-cashier-ui）
         - 打包脚本 / CI
         - 文档
         - 其他

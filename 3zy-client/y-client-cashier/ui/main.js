@@ -23,14 +23,14 @@ function resolveBase() {
   const args = parseArgs();
   if (args.base) return String(args.base);
   if (process.env.NETBAR_CASHIER_URL) return process.env.NETBAR_CASHIER_URL;
-  // 默认取程序同目录 CashierUI.json（可选）；便携版 / AppImage 取自身同目录，macOS 配置在 .app/Contents。
+  // 默认取程序同目录 y-client-cashier-ui.json（可选）；便携版 / AppImage 取自身同目录，macOS 配置在 .app/Contents。
   try {
     let cfgDir;
     if (process.env.PORTABLE_EXECUTABLE_DIR) cfgDir = process.env.PORTABLE_EXECUTABLE_DIR;
     else if (process.env.APPIMAGE) cfgDir = path.dirname(process.env.APPIMAGE);
     else if (app.isPackaged) cfgDir = process.platform === 'darwin' ? path.join(path.dirname(process.execPath), '..') : path.dirname(process.execPath);
     else cfgDir = __dirname;
-    const cfgPath = args.config || path.join(cfgDir, 'CashierUI.json');
+    const cfgPath = args.config || path.join(cfgDir, 'y-client-cashier-ui.json');
     const cfg = JSON.parse(require('fs').readFileSync(cfgPath, 'utf8'));
     if (cfg.base) return String(cfg.base);
   } catch (_) { /* 无配置文件属正常 */ }

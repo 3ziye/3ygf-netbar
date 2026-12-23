@@ -21,7 +21,7 @@ Go 业务服务（标准库 HTTP/JSON，2 秒超时，curl 可直接测试）+ S
 | `y-server-plugin/` | `y-server-plugin` | 补丁与营销服务：补丁配置代理、网吧客户端广告位维护与营销汇总（不参与门户四块汇总） |
 | `common/` | — | 公共库（SQLite/MySQL 打开逻辑、HTTP/JSON、工具等） |
 
-每个目录自带 `go.mod`，由根目录 `go.work` 串联；`bash scripts/package.sh` 生成发布产物到 `dist/`（每个程序与同目录 JSON 配置、`portal-ui` 便携版 `NetBarDashboard.exe`、签名 NSIS 安装包、按端更新包 zip，见 `docs/PACKAGING.md`）。每个程序的输出文件名与目录名一致，读取同目录对应的 JSON 配置（如 `portal` 读 `portald.json`，或 `-config <路径>`），除 `-config` 外无其他命令行参数。
+每个目录自带 `go.mod`，由根目录 `go.work` 串联；`bash scripts/package.sh` 生成发布产物到 `dist/`（每个程序与同目录 JSON 配置、`portal-ui` 便携版 `portal-ui.exe`、签名 NSIS 安装包、按端更新包 zip，见 `docs/PACKAGING.md`）。每个程序的输出文件名与目录名一致，读取同目录对应的 JSON 配置（如 `portal` 读 `portald.json`，或 `-config <路径>`），除 `-config` 外无其他命令行参数。
 
 ## 架构说明
 

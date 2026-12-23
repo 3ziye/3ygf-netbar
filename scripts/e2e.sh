@@ -65,7 +65,7 @@ write_cfg "$ROOT/3zy-server/y-server-plugin/data/e2e-plugind.json" <<'JSON'
 {"addr":":9106","portald":"http://127.0.0.1:19001","ad_slots":[{"id":"desktop-wallpaper","name":"桌面壁纸","placement":"client_desktop","content":"","status":"idle"},{"id":"popup-banner","name":"弹窗横幅","placement":"client_login","content":"","status":"idle"},{"id":"menu-banner","name":"游戏菜单横幅","placement":"game_menu","content":"","status":"idle"}]}
 JSON
 write_cfg "$ROOT/3zy-client/y-client-netbar-user/guardian/data/e2e-y-client-netbar-user-guardian.json" <<'JSON'
-{"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-netbarui":"","watch-ui-dir":"","watch-patcher":""}
+{"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-ui":"","watch-ui-dir":"","watch-patcher":""}
 JSON
 write_cfg "$ROOT/3zy-client/y-client-cashier/data/e2e-y-client-cashier.json" <<JSON
 {"addr":":19300","portal":"http://127.0.0.1:19001","secret":"$SECRET"}

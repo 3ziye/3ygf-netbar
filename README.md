@@ -175,7 +175,7 @@ bash scripts/stop.sh
 | `y-server-plugin` | `plugin.json` | 补丁配置代理、广告位与营销汇总 |
 | `y-client-netbar-user-guardian` / `y-client-netbar-user-patcher` | `y-client-netbar-user-guardian.json` / `y-client-netbar-user-patcher.json` | 顾客机守护、看门狗与补丁 P2P |
 | `y-client-cashier` | `y-client-cashier.json` | 收银端端口、门户地址与代理密钥 |
-| Electron 界面 | `portaldgui.json` / `NetBarUI.json` / `CashierUI.json` | 各界面连接的上游地址 |
+| Electron 界面 | `portal-ui.json` / `y-client-netbar-user-ui.json` / `y-client-cashier-ui.json` | 各界面连接的上游地址 |
 
 默认 SQLite、首次启动自动建库；把各配置中的 `dsn` 换成 MySQL 连接串即可切换数据库。版本源为各工程根目录 `VERSION`（当前统一 `0.2.0`），`bash scripts/version.sh` 查看/修改。
 
@@ -242,7 +242,7 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 | Linux amd64 / arm64（x86_64 / ARM64） | ✅ 交叉编译 | ✅ AppImage + deb |
 | macOS amd64 / arm64（Intel / Apple Silicon） | ✅ 交叉编译 | ✅ dmg + zip |
 
-每个大目录（`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/`）是可直接运行的绿色版目录：输出程序名与工程目录名一致的程序 + 同目录 JSON 配置 + Electron 界面便携产物（Windows `NetBarUI.exe` 等 / Linux `NetBarUI.AppImage` 等 / macOS `NetBarUI.zip` 等）。另有：
+每个大目录（`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/`）是可直接运行的绿色版目录：输出程序名与工程目录名一致的程序 + 同目录 JSON 配置 + Electron 界面便携产物（Windows `y-client-netbar-user-ui.exe` 等 / Linux `y-client-netbar-user-ui.AppImage` 等 / macOS `y-client-netbar-user-ui.zip` 等）。另有：
 
 - `dist/installers/<端>/`：Windows NSIS `netbar-<端>-setup-<版本>.exe`（自动代码签名）、Linux `netbar-<端>-<版本>-<arch>.deb`、macOS `.dmg` 与 `.zip`；
 - `dist/packages/netbar-{idc,server,layer3,diskless,client,cashier}-<版本>.zip`：按端整包的更新包，可直接上传 IDC 特殊资源 → 更新包，经 `portal` 自动下发到各端。

@@ -39,7 +39,7 @@ type guardianConfig struct {
 	WatchInterval    config.Duration `json:"watch-interval"`
 	WatchMaxRestarts int             `json:"watch-max-restarts"`
 	WatchWindow      config.Duration `json:"watch-window"`
-	WatchNetBarUI    string          `json:"watch-netbarui"`
+	WatchUI          string          `json:"watch-ui"`
 	WatchUIDir       string          `json:"watch-ui-dir"`
 	WatchPatcher      string          `json:"watch-patcher"`
 }
@@ -74,7 +74,7 @@ func main() {
 		dataDir: cfg.Data, gamesRoot: cfg.GamesRoot, appsRoot: cfg.AppsRoot, version: guardianver.Version,
 		watchdogOn: cfg.Watchdog, watchInterval: time.Duration(cfg.WatchInterval),
 		watchMaxRestarts: cfg.WatchMaxRestarts, watchWindow: time.Duration(cfg.WatchWindow),
-		watchNetBarUI: cfg.WatchNetBarUI, watchPatcher: cfg.WatchPatcher, watchUIDir: cfg.WatchUIDir,
+		watchUI: cfg.WatchUI, watchPatcher: cfg.WatchPatcher, watchUIDir: cfg.WatchUIDir,
 	}
 
 	exePath := ""
@@ -137,7 +137,7 @@ type options struct {
 	watchInterval                      time.Duration
 	watchMaxRestarts                   int
 	watchWindow                        time.Duration
-	watchNetBarUI, watchPatcher         string
+	watchUI, watchPatcher              string
 	watchUIDir                         string
 	version                            string
 }
@@ -168,17 +168,17 @@ func runServer(ctx context.Context, o options, inService bool) error {
 		})
 		if exe, err := os.Executable(); err == nil {
 			dir := filepath.Dir(exe)
-			uiPath := o.watchNetBarUI
+			uiPath := o.watchUI
 			uiDir := o.watchUIDir
 			if uiPath == "" {
-				// 便携版界面 NetBarUI.exe 与 y-client-netbar-user-guardian.exe 同目录（dist/client 绿色版布局）
-				uiPath = filepath.Join(dir, "NetBarUI.exe")
+				// 便携版界面 y-client-netbar-user-ui.exe 与 y-client-netbar-user-guardian.exe 同目录（dist/client 绿色版布局）
+				uiPath = filepath.Join(dir, "y-client-netbar-user-ui.exe")
 			}
 			if _, err := os.Stat(uiPath); err == nil {
 				if uiDir == "" {
 					uiDir = dir
 				}
-				wd.Add(watchdog.Target{Name: "NetBarUI", Exe: uiPath, Dir: uiDir, GUI: true})
+				wd.Add(watchdog.Target{Name: "y-client-netbar-user-ui", Exe: uiPath, Dir: uiDir, GUI: true})
 			}
 			patchPath := o.watchPatcher
 			if patchPath == "" {

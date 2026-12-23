@@ -1,5 +1,5 @@
 {
-  "name": "netbar-dashboard",
+  "name": "portal-ui",
   "version": "0.2.0",
   "description": "三叶芽（三叶工坊软件套件）· 管理看板（portal-ui），汇总门户中心四块核心业务数据与连接拓扑",
   "homepage": "https://github.com/3ziye/3ygf-netbar",
@@ -16,7 +16,7 @@
   },
   "build": {
     "appId": "com.netbar.dashboard",
-    "productName": "NetBarDashboard",
+    "productName": "portal-ui",
     "electronDist": "node_modules/electron/dist",
     "files": [
       "main.js",
@@ -26,8 +26,8 @@
     ],
     "extraFiles": [
       {
-        "from": "portaldgui.json",
-        "to": "portaldgui.json"
+        "from": "portal-ui.json",
+        "to": "portal-ui.json"
       }
     ],
     "win": {
@@ -48,14 +48,14 @@
       "icon": "icons/favicon.ico"
     },
     "portable": {
-      "artifactName": "NetBarDashboard.exe"
+      "artifactName": "portal-ui.exe"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "NetBarDashboard",
+      "shortcutName": "portal-ui",
       "artifactName": "netbar-server-dashboard-setup-${version}.${ext}"
     },
     "linux": {

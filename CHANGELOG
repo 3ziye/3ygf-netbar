@@ -64,6 +64,14 @@
   - 测试环境变量 `GUARDIAND_URL` → `Y_CLIENT_NETBAR_USER_GUARDIAN_URL`、`PATCHD_URL` → `Y_CLIENT_NETBAR_USER_PATCHER_URL`；
     翻译/拓扑端点 id 同步改为新程序名（`netbarui` → `y-client-netbar-user-ui`）；
     界面产品名 `NetBarUI` 与 Windows 服务名 `NetBarGuardian` 保持不变。
+- **界面便携产物与配置统一按工程命名**：
+  - 顾客客户端界面：`NetBarUI.json` → `y-client-netbar-user-ui.json`，便携产物 `NetBarUI.exe`/`.AppImage`/`.zip`（含 `.app`）
+    → `y-client-netbar-user-ui.*`（productName/shortcutName 同步）；看门狗默认 UI 目标与日志名同步更新；
+    守护配置键 `watch-netbarui` → `watch-ui`；
+  - 收银台界面：`CashierUI.json` → `y-client-cashier-ui.json`，便携产物 `NetBarCashier.exe` 等 → `y-client-cashier-ui.*`；
+  - 服务端看板：`portaldgui.json` → `portal-ui.json`，便携产物 `NetBarDashboard.exe` 等 → `portal-ui.*`；
+  - 各界面 npm 包名与 `package-lock.json` 同步；NSIS 安装包名（`netbar-client-*-setup-*`）与
+    Windows 服务名 `NetBarGuardian` 保持不变。
 
 ---
 

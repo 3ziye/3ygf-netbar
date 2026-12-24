@@ -95,6 +95,11 @@
 
 ### 修复
 
+- 去除对外展示中的公司全称字样（杭州三子叶科技有限公司）：LICENSE / AUTHORS / README、
+  IDC 管理后台关于页与 meta 描述（含重建的 `web/dist` 产物）、看板与收银台 / 顾客客户端
+  关于页、Windows 版本资源（winres）统一改为 **3ziye（开源项目）** 表述；
+  保留 3ziye 与开源标识。
+
 - `scripts/e2e.sh` / `start.sh` 请求卡住：`CURL="curl --noproxy '*'"` 无引号展开时星号携带字面引号，
   环境无 `NO_PROXY` 时所有请求走系统代理逐个超时（全程静默，形似卡死）——改为 `curlx()` 函数统一
   `curl -s -m 10 --noproxy '*'`；`start.sh` 对 guardian / patcher / layer3 补齐缺失时自动构建

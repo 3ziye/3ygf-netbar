@@ -25,7 +25,7 @@ export default function About({ version, onClose }) {
           </ul>
           <h3>关于我们</h3>
           <p className="about-desc">
-            公司全称：杭州三子叶科技有限公司<br />
+            发起方：3ziye（开源项目）<br />
             英文标识：3ziye<br />
             官网：<a href="https://3ziye.com" target="_blank" rel="noopener">https://3ziye.com</a>
           </p>

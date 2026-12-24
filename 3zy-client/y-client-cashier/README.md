@@ -4,17 +4,16 @@
 
 ## 设计边界
 
-- 只通过 `portal` 的 HTTP/JSON 代理访问 cashierd（y-server-cashier）/ y-server-clientmgr，**不直连任何业务数据库，本机不存放任何数据库**。
-- **本机不落任何数据**：不保存身份证号、会员交易明细或支付信息；订单、押金、班次、会员流水等业务数据全部通过 portal 存在 cashierd（y-server-cashier）。
-- 实名核验必须由收银端发起：身份证号经 `portal → y-server-cashier` 上报，y-server-cashier 只存脱敏号码（公安身份体系对接也在 y-server-cashier，见 TODO）；核验通过后发放一次性凭证（10 分钟有效、单次使用），开卡必须携带该凭证。核验失败或网络不通时不允许开卡/上机。
-- `portald.json` 的 `cashier-secret` 与 `y-client-cashier.json` 的 `secret` 需配置为同一个值；留空时仅限本机开发调试。
+- **只连接服务端收银台 cashierd（y-server-cashier :9101），不直连 portal / 其他服务**；呼叫事件与远程指令也由 cashierd 代理 portal 转发（架构：客户端收银台 → 服务端收银台 → portal）。**不直连任何业务数据库，本机不存放任何数据库**。
+- **本机不落任何数据**：不保存身份证号、会员交易明细或支付信息；订单、押金、班次、会员流水等业务数据全部存在 cashierd（y-server-cashier）。
+- 实名核验必须由收银端发起：身份证号经 y-client-cashier → cashierd 上报，y-server-cashier 只存脱敏号码（公安身份体系对接也在 y-server-cashier，见 TODO）；核验通过后发放一次性凭证（10 分钟有效、单次使用），开卡必须携带该凭证。核验失败或网络不通时不允许开卡/上机。
 
 ## 构建与运行
 
 ```bash
 cd 3zy-client/y-client-cashier
 go build -o bin/y-client-cashier.exe ./cmd/y-client-cashier
-./bin/y-client-cashier.exe      # 读取同目录 y-client-cashier.json（addr/portal/secret），或 -config <文件>
+./bin/y-client-cashier.exe      # 读取同目录 y-client-cashier.json（addr/cashierd），或 -config <文件>
 ```
 
 打开 `http://127.0.0.1:19300/` 使用收银台页面。配置全部在 `y-client-cashier.json`（`-config` 可指定其他文件）。版本见 `VERSION`（编译内嵌，`/health` 与收银台「关于」展示）。
@@ -37,14 +36,14 @@ cd 3zy-client/y-client-cashier/ui && npm install && npm start
 | GET | `/` | 收银台页面（内嵌 HTML/JS） |
 | POST | `/api/verify` | 上报实名核验，返回一次性 `verification_token` 与脱敏号码 |
 | POST | `/api/cards` | 开卡（需核验凭证；可同时预存） |
-| POST | `/api/recharge` | 会员充值（portal 会通知 y-server-cashier 为进行中的会话续费） |
+| POST | `/api/recharge` | 会员充值（y-server-cashier 会为进行中的会话续费） |
 | GET | `/api/member?account=` | 会员查询（余额/等级/开卡时间，账本在 y-server-cashier） |
 | POST | `/api/checkin` | 开台上机（自动按会员等级选择计费规则） |
 | POST | `/api/checkout` | 结算下机 |
 | POST | `/api/switch` | 换机（`session_id` + `new_machine_id` 在 JSON body 中） |
 | GET | `/api/state?machine_id=&account=` | 汇总机位、会话、会员与实名记录 |
-| GET | `/api/calls` | 顾客呼叫网管列表（来自 portal 持久化的 type=call 事件，最新 50 条） |
-| POST | `/api/remote-command` | 远程锁定/解锁机位（`machine_id` + `action=lock/unlock` + 可选 `reason`，经 portal 指令队列由客户机守护服务执行） |
+| GET | `/api/calls` | 顾客呼叫网管列表（cashierd 代理 portal 的 type=call 事件，最新 50 条） |
+| POST | `/api/remote-command` | 远程锁定/解锁机位（`machine_id` + `action=lock/unlock` + 可选 `reason`，cashierd 代理 portal 指令队列，由客户机守护服务执行） |
 | GET | `/api/billing?machine_id=` | 机位实时计费查询（余额/剩余时长/账号，对应客户机的计费弹窗） |
 | GET | `/api/orders?kind=&status=&date=&account=&machine_id=&shift_id=` | 订单流水（y-server-cashier） |
 | POST | `/api/orders/{id}/refund` | 订单退款/冲正（部分或全额） |
@@ -58,7 +57,7 @@ cd 3zy-client/y-client-cashier/ui && npm install && npm start
 | GET | `/api/shifts` | 历史班次与汇总 |
 | GET | `/api/reports/daily?date=YYYY-MM-DD` | 日结报表 |
 
-对应的 portal 代理前缀为 `/api/cashier/*`，全部要求 `X-Cashier-Token`（当 `-cashier-secret` 非空）。
+全部请求发往 `y-client-cashier.json` 的 `cashierd`（y-server-cashier）；portal 相关能力（呼叫事件、远程指令、客户机列表）由 cashierd 统一代理。
 
 ## 测试
 
@@ -68,7 +67,7 @@ bash tests/y-client-cashier/e2e.sh     # 对运行中的 y-client-cashier；P1 �
 bash scripts/e2e.sh            # 全链路（含收银台 P0/P1 订单/押金/交接班/报表流程）
 ```
 
-单测覆盖：实名核验上报、核验失败阻断、一次性凭证、开卡链路、充值代理与令牌传递、状态聚合、结账结算字段转发与订单筛选代理。
+单测覆盖：实名核验上报、核验失败阻断、一次性凭证、开卡链路、充值代理、状态聚合、呼叫事件解析（payload 双格式）、计费查询路径、结账结算字段转发与订单筛选代理。
 
 `tests/y-client-cashier/e2e.sh` 覆盖收银台页面标记、本地参数校验，以及授权有效时的订单/会员流水/押金/班次/日报代理；`scripts/e2e.sh` 的 `[7]` 段会开班后完整走一遍开卡充值、结账（减免/挂账/收款）、部分与全额退款、充值退款扣余额、押金收取与自动/部分/全额退还、交班汇总与日结报表。
 

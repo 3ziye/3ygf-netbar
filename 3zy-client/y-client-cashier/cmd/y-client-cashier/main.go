@@ -1,7 +1,8 @@
 // y-client-cashier is the front-desk console service: card issuance, top-ups,
 // check-in/out, machine switch, product sales and real-name verification. It only
-// talks to portald over HTTP/JSON; all business data lives in cashierd
-// (3zy-server/y-server-cashier) and nothing is stored on this machine.
+// talks to the server-side cashier cashierd (3zy-server/y-server-cashier) over
+// HTTP/JSON — never to portald directly; cashierd connects to portald for call
+// events and remote commands. Nothing is stored on this machine.
 package main
 
 import (
@@ -20,21 +21,20 @@ import (
 	"sync"
 	"time"
 
-	cashierver "y-client-cashier"
 	"netbar-common/config"
 	"netbar-common/httpclient"
 	"netbar-common/httpx"
+	cashierver "y-client-cashier"
 )
 
 //go:embed web
 var webFiles embed.FS
 
 var (
-	portalURL    string
-	sharedSecret string
-	client       = httpclient.NoProxy(5 * time.Second)
-	verifier     = newVerificationStore(10 * time.Minute)
-	appVersion   = cashierver.Version // shown on /health and the web about panel
+	cashierdURL string
+	client      = httpclient.NoProxy(5 * time.Second)
+	verifier    = newVerificationStore(10 * time.Minute)
+	appVersion  = cashierver.Version // shown on /health and the web about panel
 )
 
 type verifiedSession struct {
@@ -84,21 +84,19 @@ func (v *verificationStore) consume(token, account string) (verifiedSession, boo
 }
 
 type cashierConfig struct {
-	Addr   string `json:"addr"`
-	Portal string `json:"portal"`
-	Secret string `json:"secret"`
+	Addr     string `json:"addr"`
+	Cashierd string `json:"cashierd"`
 }
 
 func main() {
-	cfg := cashierConfig{Addr: ":19300", Portal: "http://127.0.0.1:19001"}
+	cfg := cashierConfig{Addr: ":19300", Cashierd: "http://127.0.0.1:9101"}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 y-client-cashier.json）")
 	flag.Parse()
 	if err := config.Load(*configPath, "y-client-cashier.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
-	portalURL = strings.TrimRight(cfg.Portal, "/")
-	sharedSecret = cfg.Secret
-	log.Printf("y-client-cashier %s 已启动 %s，portal=%s", appVersion, cfg.Addr, portalURL)
+	cashierdURL = strings.TrimRight(cfg.Cashierd, "/")
+	log.Printf("y-client-cashier %s 已启动 %s，cashierd=%s", appVersion, cfg.Addr, cashierdURL)
 	log.Fatal(http.ListenAndServe(cfg.Addr, newMux()))
 }
 
@@ -107,7 +105,7 @@ func newMux() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 200, map[string]any{
-			"ok": true, "module": "y-client-cashier", "version": appVersion, "portal": portalURL,
+			"ok": true, "module": "y-client-cashier", "version": appVersion, "cashierd": cashierdURL,
 		})
 	})
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
@@ -176,9 +174,9 @@ func newMux() http.Handler {
 	return mux
 }
 
-// callPortal forwards a JSON request to portald and returns the raw response.
-func callPortal(method, path string, body any, query url.Values) ([]byte, int, error) {
-	u := portalURL + path
+// callCashierd forwards a JSON request to cashierd (y-server-cashier) and returns the raw response.
+func callCashierd(method, path string, body any, query url.Values) ([]byte, int, error) {
+	u := cashierdURL + path
 	if len(query) > 0 {
 		if strings.Contains(u, "?") {
 			u += "&" + query.Encode()
@@ -201,9 +199,6 @@ func callPortal(method, path string, body any, query url.Values) ([]byte, int, e
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if sharedSecret != "" {
-		req.Header.Set("X-Cashier-Token", sharedSecret)
-	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, 0, err
@@ -213,9 +208,9 @@ func callPortal(method, path string, body any, query url.Values) ([]byte, int, e
 	return data, resp.StatusCode, err
 }
 
-// callJSON calls portald and decodes a JSON object.
+// callJSON calls cashierd and decodes a JSON object.
 func callJSON(method, path string, body any, query url.Values) (map[string]any, int, error) {
-	data, status, err := callPortal(method, path, body, query)
+	data, status, err := callCashierd(method, path, body, query)
 	if err != nil {
 		return nil, status, err
 	}
@@ -244,7 +239,7 @@ func handleVerify(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 403, map[string]any{"error": "实名核验未通过，禁止开卡或上机"})
 		return
 	}
-	out, status, err := callJSON("POST", "/api/cashier/identity", map[string]any{
+	out, status, err := callJSON("POST", "/api/identity", map[string]any{
 		"machine_id": req.MachineID, "account": req.Account,
 		"real_name": req.RealName, "id_number": req.IDNumber, "verified": true,
 	}, nil)
@@ -293,7 +288,7 @@ func handleCard(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 403, map[string]any{"error": "请先完成实名核验（或核验已过期）"})
 		return
 	}
-	out, status, err := callJSON("POST", "/api/cashier/member", map[string]any{
+	out, status, err := callJSON("POST", "/api/members", map[string]any{
 		"account": req.Account, "name": req.Name, "level": req.Level, "balance": 0,
 	}, nil)
 	if err != nil || status != 200 {
@@ -302,7 +297,7 @@ func handleCard(w http.ResponseWriter, r *http.Request) {
 	}
 	renewal := map[string]any(nil)
 	if req.Balance > 0 {
-		renewal, status, err = callJSON("POST", "/api/cashier/recharge?account="+url.PathEscape(req.Account), map[string]any{
+		renewal, status, err = callJSON("POST", "/api/members/"+url.PathEscape(req.Account)+"/recharge", map[string]any{
 			"amount": req.Balance, "memo": "开卡预存",
 		}, nil)
 		if err != nil || status != 200 {
@@ -343,16 +338,15 @@ func handleCheckin(w http.ResponseWriter, r *http.Request) {
 	if req.Balance > 0 {
 		body["balance"] = req.Balance
 	}
-	// The member tier is a billing-rate input; read it through portald so the
-	// cashier never queries shopd directly.
+	// The member tier is a billing-rate input; read it through cashierd.
 	if req.Account != "" {
-		if m, code, err := callJSON("GET", "/api/member", nil, url.Values{"account": {req.Account}}); err == nil && code == 200 {
+		if m, code, err := callJSON("GET", "/api/members", nil, url.Values{"account": {req.Account}}); err == nil && code == 200 {
 			if level, _ := m["member"].(map[string]any)["level"].(string); level != "" {
 				body["member_level"] = level
 			}
 		}
 	}
-	out, status, err := callJSON("POST", "/api/cashier/checkin", body, nil)
+	out, status, err := callJSON("POST", "/api/checkin", body, nil)
 	if err != nil || status != 200 {
 		httpx.WriteJSON(w, 502, map[string]any{"error": fmt.Sprintf("上机失败: status=%d err=%v %v", status, err, out["error"])})
 		return
@@ -363,7 +357,7 @@ func handleCheckin(w http.ResponseWriter, r *http.Request) {
 		if pm == "" {
 			pm = "cash"
 		}
-		dep, dstatus, derr := callJSON("POST", "/api/cashier/deposits", map[string]any{
+		dep, dstatus, derr := callJSON("POST", "/api/deposits", map[string]any{
 			"machine_id": req.MachineID, "account": req.Account, "amount": req.Deposit,
 			"payment_method": pm, "memo": req.Memo, "operator": req.Operator,
 		}, nil)
@@ -391,7 +385,7 @@ func handleCheckout(w http.ResponseWriter, r *http.Request) {
 	}
 	body := map[string]any{"machine_id": req.MachineID, "operator": req.Operator,
 		"payment_method": req.PaymentMethod, "discount": req.Discount, "credit": req.Credit, "memo": req.Memo}
-	out, status, err := callJSON("POST", "/api/cashier/checkout", body, nil)
+	out, status, err := callJSON("POST", "/api/checkout", body, nil)
 	if err != nil || status != 200 {
 		httpx.WriteJSON(w, 502, map[string]any{"error": fmt.Sprintf("下机失败: status=%d err=%v %v", status, err, out["error"])})
 		return
@@ -409,8 +403,7 @@ func handleSwitch(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 400, map[string]any{"error": "session_id / new_machine_id 必填"})
 		return
 	}
-	q := url.Values{"session_id": {req.SessionID}}
-	out, status, err := callJSON("POST", "/api/cashier/switch", map[string]any{"new_machine_id": req.NewMachineID}, q)
+	out, status, err := callJSON("POST", "/api/sessions/"+url.PathEscape(req.SessionID)+"/switch", map[string]any{"new_machine_id": req.NewMachineID}, nil)
 	if err != nil || status != 200 {
 		httpx.WriteJSON(w, 502, map[string]any{"error": fmt.Sprintf("换机失败: status=%d err=%v %v", status, err, out["error"])})
 		return
@@ -431,10 +424,10 @@ func handleRecharge(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 400, map[string]any{"error": "account 与 amount 必填"})
 		return
 	}
-	out, status, err := callJSON("POST", "/api/cashier/recharge", map[string]any{
+	out, status, err := callJSON("POST", "/api/members/"+url.PathEscape(req.Account)+"/recharge", map[string]any{
 		"amount": req.Amount, "bonus": req.Bonus, "memo": req.Memo,
 		"payment_method": req.PaymentMethod, "operator": req.Operator,
-	}, url.Values{"account": {req.Account}})
+	}, nil)
 	if err != nil || status != 200 {
 		httpx.WriteJSON(w, 502, map[string]any{"error": fmt.Sprintf("充值失败: status=%d err=%v %v", status, err, out["error"])})
 		return
@@ -442,7 +435,7 @@ func handleRecharge(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, 200, out)
 }
 
-// handleState aggregates the front-desk view from portald; unavailable modules
+// handleState aggregates the front-desk view from cashierd; unavailable modules
 // degrade to empty lists instead of blocking the console.
 func handleMemberQuery(w http.ResponseWriter, r *http.Request) {
 	account := r.URL.Query().Get("account")
@@ -450,7 +443,7 @@ func handleMemberQuery(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 400, map[string]any{"error": "account 必填"})
 		return
 	}
-	out, status, err := callJSON("GET", "/api/member", nil, url.Values{"account": {account}})
+	out, status, err := callJSON("GET", "/api/members", nil, url.Values{"account": {account}})
 	if err != nil {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "会员查询失败: " + err.Error()})
 		return
@@ -467,11 +460,11 @@ func handleState(w http.ResponseWriter, r *http.Request) {
 		path  string
 		query url.Values
 	}{
-		"machines":      {"/api/cashier/machines", nil},
-		"sessions":      {"/api/cashier/sessions", nil},
-		"identity_logs": {"/api/cashier/identity-logs", url.Values{"machine_id": {machineID}}},
+		"machines":      {"/api/machines", nil},
+		"sessions":      {"/api/sessions", nil},
+		"identity_logs": {"/api/identity/logs", url.Values{"machine_id": {machineID}}},
 	} {
-		data, status, err := callPortal("GET", spec.path, nil, spec.query)
+		data, status, err := callCashierd("GET", spec.path, nil, spec.query)
 		if err != nil || status != 200 {
 			continue
 		}
@@ -481,7 +474,7 @@ func handleState(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if account != "" {
-		if m, status, err := callJSON("GET", "/api/member", nil, url.Values{"account": {account}}); err == nil && status == 200 {
+		if m, status, err := callJSON("GET", "/api/members", nil, url.Values{"account": {account}}); err == nil && status == 200 {
 			state["member"] = m["member"]
 		}
 	}
@@ -489,9 +482,9 @@ func handleState(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleCalls returns recent customer call-staff requests reported by client
-// machines (portal persists them as type=call events); newest first, capped.
+// machines (cashierd proxies portal's type=call agent events); newest first, capped.
 func handleCalls(w http.ResponseWriter, r *http.Request) {
-	data, status, err := callPortal("GET", "/api/agent/events", nil, nil)
+	data, status, err := callCashierd("GET", "/api/agent/events", nil, nil)
 	if err != nil || status != 200 {
 		httpx.WriteJSON(w, 502, map[string]any{"error": fmt.Sprintf("读取呼叫事件失败: status=%d err=%v", status, err)})
 		return
@@ -538,8 +531,8 @@ func handleCalls(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, 200, map[string]any{"calls": calls, "total": len(calls)})
 }
 
-// handleRemoteCommand queues a lock/unlock command for a seat through portald;
-// the client daemon pulls it and performs the action (same path as billing alerts).
+// handleRemoteCommand queues a lock/unlock command for a seat through cashierd
+// (which forwards to portald); the client daemon pulls it and performs the action.
 func handleRemoteCommand(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		MachineID string `json:"machine_id"`
@@ -576,7 +569,7 @@ func handleBillingQuery(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 400, map[string]any{"error": "machine_id 必填"})
 		return
 	}
-	out, status, err := callJSON("GET", "/api/billing/session", nil, url.Values{"machine_id": {machineID}})
+	out, status, err := callJSON("GET", "/api/session", nil, url.Values{"machine_id": {machineID}})
 	if err != nil {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "计费查询失败: " + err.Error()})
 		return
@@ -614,7 +607,7 @@ func handleOrders(w http.ResponseWriter, r *http.Request) {
 			q.Set(k, v)
 		}
 	}
-	out, status, err := callJSON("GET", "/api/cashier/orders", nil, q)
+	out, status, err := callJSON("GET", "/api/orders", nil, q)
 	if err != nil {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "读取订单失败: " + err.Error()})
 		return
@@ -637,7 +630,7 @@ func handleOrderRefund(w http.ResponseWriter, r *http.Request) {
 		req.Operator = operator(r)
 	}
 	id := r.PathValue("id")
-	out, status, err := callJSON("POST", "/api/cashier/orders/"+url.PathEscape(id)+"/refund", map[string]any{
+	out, status, err := callJSON("POST", "/api/orders/"+url.PathEscape(id)+"/refund", map[string]any{
 		"amount": req.Amount, "reason": req.Reason, "payment_method": req.PaymentMethod, "operator": req.Operator,
 	}, nil)
 	if err != nil {
@@ -645,7 +638,7 @@ func handleOrderRefund(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == 200 {
-		}
+	}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -663,7 +656,7 @@ func handleOrderSettle(w http.ResponseWriter, r *http.Request) {
 		req.Operator = operator(r)
 	}
 	id := r.PathValue("id")
-	out, status, err := callJSON("POST", "/api/cashier/orders/"+url.PathEscape(id)+"/settle", map[string]any{
+	out, status, err := callJSON("POST", "/api/orders/"+url.PathEscape(id)+"/settle", map[string]any{
 		"amount": req.Amount, "payment_method": req.PaymentMethod, "operator": req.Operator,
 	}, nil)
 	if err != nil {
@@ -671,7 +664,7 @@ func handleOrderSettle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == 200 {
-		}
+	}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -681,7 +674,7 @@ func handleMemberLedger(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 400, map[string]any{"error": "account 必填"})
 		return
 	}
-	out, status, err := callJSON("GET", "/api/cashier/members/"+url.PathEscape(account)+"/ledger", nil, nil)
+	out, status, err := callJSON("GET", "/api/members/"+url.PathEscape(account)+"/ledger", nil, nil)
 	if err != nil {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "会员流水查询失败: " + err.Error()})
 		return
@@ -705,7 +698,7 @@ func handleCreateDeposit(w http.ResponseWriter, r *http.Request) {
 	if req.Operator == "" {
 		req.Operator = operator(r)
 	}
-	out, status, err := callJSON("POST", "/api/cashier/deposits", map[string]any{
+	out, status, err := callJSON("POST", "/api/deposits", map[string]any{
 		"machine_id": req.MachineID, "account": req.Account, "amount": req.Amount,
 		"payment_method": req.PaymentMethod, "memo": req.Memo, "operator": req.Operator,
 	}, nil)
@@ -714,7 +707,7 @@ func handleCreateDeposit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == 200 {
-		}
+	}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -725,7 +718,7 @@ func handleDeposits(w http.ResponseWriter, r *http.Request) {
 			q.Set(k, v)
 		}
 	}
-	out, status, err := callJSON("GET", "/api/cashier/deposits", nil, q)
+	out, status, err := callJSON("GET", "/api/deposits", nil, q)
 	if err != nil {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "押金查询失败: " + err.Error()})
 		return
@@ -744,7 +737,7 @@ func handleRefundDeposit(w http.ResponseWriter, r *http.Request) {
 		req.Operator = operator(r)
 	}
 	id := r.PathValue("id")
-	out, status, err := callJSON("POST", "/api/cashier/deposits/"+url.PathEscape(id)+"/refund", map[string]any{
+	out, status, err := callJSON("POST", "/api/deposits/"+url.PathEscape(id)+"/refund", map[string]any{
 		"amount": req.Amount, "memo": req.Memo, "operator": req.Operator,
 	}, nil)
 	if err != nil {
@@ -752,12 +745,12 @@ func handleRefundDeposit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == 200 {
-		}
+	}
 	httpx.WriteJSON(w, status, out)
 }
 
 func handleCurrentShift(w http.ResponseWriter, r *http.Request) {
-	out, status, err := callJSON("GET", "/api/cashier/shifts/current", nil, nil)
+	out, status, err := callJSON("GET", "/api/shifts/current", nil, nil)
 	if err != nil {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "读取班次失败: " + err.Error()})
 		return
@@ -777,7 +770,7 @@ func handleOpenShift(w http.ResponseWriter, r *http.Request) {
 	if req.Operator == "" {
 		req.Operator = operator(r)
 	}
-	out, status, err := callJSON("POST", "/api/cashier/shifts/open", map[string]any{
+	out, status, err := callJSON("POST", "/api/shifts/open", map[string]any{
 		"operator": req.Operator, "opening_cash": req.OpeningCash,
 	}, nil)
 	if err != nil {
@@ -785,7 +778,7 @@ func handleOpenShift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == 200 {
-		}
+	}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -803,7 +796,7 @@ func handleCloseShift(w http.ResponseWriter, r *http.Request) {
 		req.Operator = operator(r)
 	}
 	id := r.PathValue("id")
-	out, status, err := callJSON("POST", "/api/cashier/shifts/"+url.PathEscape(id)+"/close", map[string]any{
+	out, status, err := callJSON("POST", "/api/shifts/"+url.PathEscape(id)+"/close", map[string]any{
 		"closing_cash": req.ClosingCash, "note": req.Note, "operator": req.Operator,
 	}, nil)
 	if err != nil {
@@ -811,12 +804,12 @@ func handleCloseShift(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if status == 200 {
-		}
+	}
 	httpx.WriteJSON(w, status, out)
 }
 
 func handleShifts(w http.ResponseWriter, r *http.Request) {
-	out, status, err := callJSON("GET", "/api/cashier/shifts", nil, nil)
+	out, status, err := callJSON("GET", "/api/shifts", nil, nil)
 	if err != nil {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "读取交班记录失败: " + err.Error()})
 		return
@@ -829,7 +822,7 @@ func handleDailyReport(w http.ResponseWriter, r *http.Request) {
 	if d := r.URL.Query().Get("date"); d != "" {
 		q.Set("date", d)
 	}
-	out, status, err := callJSON("GET", "/api/cashier/reports/daily", nil, q)
+	out, status, err := callJSON("GET", "/api/reports/daily", nil, q)
 	if err != nil {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "日结报表失败: " + err.Error()})
 		return

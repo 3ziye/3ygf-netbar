@@ -286,7 +286,7 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 
 ## 贡献者
 
-三叶芽由 3ziye（杭州三子叶科技有限公司）发起并维护，欢迎更多开发者参与。
+三叶芽由 3ziye 发起并维护，欢迎更多开发者参与。
 
 - [AUTHORS](AUTHORS)：版权所有者与维护者说明
 - [CONTRIBUTORS](CONTRIBUTORS)：贡献者名单
@@ -296,4 +296,4 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 
 ## 许可
 
-本项目采用 [MIT License](LICENSE) 开源，版权归杭州三子叶科技有限公司所有；产品名称为**三叶芽**（三叶工坊软件套件）。
+本项目采用 [MIT License](LICENSE) 开源，版权归 3ziye 所有；产品名称为**三叶芽**（三叶工坊软件套件）。

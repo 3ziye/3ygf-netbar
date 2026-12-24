@@ -7,6 +7,7 @@ const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
+const { encodeGif } = require('./gifenc');
 
 const APP_DIR = __dirname;
 const ICON_PATH = path.join(APP_DIR, 'icons', 'favicon.ico');
@@ -267,33 +268,32 @@ function createWindow() {
   log('窗口已创建，数据源 portald=' + CFG.portald + ' clientmgr=' + CFG.clientmgr + ' layer3d=' + CFG.layer3d);
 }
 
-// 拓扑 GIF 主动导出模式（--export-gif=<路径>）：等拓扑渲染完成后，把 .topo-wrap 内
-// 全部动画统一到同一周期（帧数 × 帧间隔），逐帧设定负延迟相位并暂停，
-// capturePage 按帧取画面，内置编码器（gifenc.js）合成无缝循环 GIF 后退出。
-async function exportTopologyGif() {
-  const { encodeGif } = require('./gifenc');
-  const frames = Math.max(8, CFG.gifFrames);
-  const interval = Math.max(40, CFG.gifInterval);
-  const loopSec = ((frames * interval) / 1000).toFixed(4);
-  const js = (expr) => win.webContents.executeJavaScript(expr);
-  // 等渲染层完成初始化（注册 snapshot 监听）后重发快照：首帧快照可能早于监听注册而被丢弃
+// ---------- 拓扑导出：截图 / GIF（CLI --export-gif 与工具栏按钮共用） ----------
+// 把 .topo-wrap 内全部动画统一到同一周期（帧数 × 帧间隔），逐帧设定负延迟相位并暂停，
+// capturePage 按帧取画面，内置编码器（gifenc.js）合成无缝循环 GIF。
+async function waitRendererReady(timeoutMs = 30000) {
   const t0 = Date.now();
   for (;;) {
-    const ok = await js('window.__appReady === true').catch(() => false);
-    if (ok) break;
-    if (Date.now() - t0 > 30000) throw new Error('等待界面初始化超时');
+    if (await win.webContents.executeJavaScript('window.__appReady === true').catch(() => false)) return;
+    if (Date.now() - t0 > timeoutMs) throw new Error('等待界面初始化超时');
     await new Promise((r) => setTimeout(r, 200));
   }
-  applySnapshot(lastSnapshot || (await pollOnce()));
-  // 等待真实拓扑渲染完成（出现门户中心节点；连接不可用时 svg 只有错误文本，继续等待）
+}
+
+// 等待真实拓扑渲染完成（出现门户中心节点；连接不可用时 svg 只有错误文本，继续等待并重推快照）
+async function waitTopologyRendered(timeoutMs = 90000) {
+  const t0 = Date.now();
   for (;;) {
-    const ok = await js(`!!document.querySelector('.topo-wrap svg .topo-node.center')`).catch(() => false);
-    if (ok) break;
-    if (Date.now() - t0 > 90000) throw new Error('等待拓扑渲染超时');
+    if (await win.webContents.executeJavaScript(`!!document.querySelector('.topo-wrap svg .topo-node.center')`).catch(() => false)) return;
+    if (Date.now() - t0 > timeoutMs) throw new Error('等待拓扑渲染超时');
     await new Promise((r) => setTimeout(r, 500));
-    applySnapshot(lastSnapshot || (await pollOnce())); // 数据源恢复后重推快照
+    applySnapshot(lastSnapshot || (await pollOnce()));
   }
-  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } // 导出期间保持快照稳定，避免重渲染
+}
+
+async function captureTopologyFrames(frames, interval) {
+  const js = (expr) => win.webContents.executeJavaScript(expr);
+  const loopSec = ((frames * interval) / 1000).toFixed(4);
   await js(`(() => { const t = document.querySelector('.tab[data-view="0"]'); if (t) t.click(); return 1; })()`);
   await new Promise((r) => setTimeout(r, 500));
   const rect = await js(`(() => { const r = document.querySelector('.topo-wrap').getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }; })()`);
@@ -313,7 +313,30 @@ async function exportTopologyGif() {
     pngs.push(img.toPNG());
     log('GIF 帧 ' + (i + 1) + '/' + frames + '（' + pngs[pngs.length - 1].length + ' B）');
   }
-  const gif = encodeGif(pngs, { delayMs: interval, targetWidth: CFG.gifWidth, maxColors: CFG.gifColors });
+  await js(`(() => { if (window.__gifPhase) { window.__gifPhase.remove(); window.__gifPhase = null; } return 1; })()`);
+  return pngs;
+}
+
+function stopPolling() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
+function resumePolling() {
+  if (pollTimer) return;
+  pollOnce().then(applySnapshot).catch(() => {});
+  pollTimer = setInterval(async () => applySnapshot(await pollOnce()), Math.max(500, CFG.interval));
+}
+
+async function encodeTopologyGif(frames, interval) {
+  const pngs = await captureTopologyFrames(frames, interval);
+  return encodeGif(pngs, { delayMs: interval, targetWidth: CFG.gifWidth, maxColors: CFG.gifColors });
+}
+
+// CLI 导出模式（--export-gif=<路径>）：导出完成后自动退出
+async function exportTopologyGif() {
+  await waitRendererReady();
+  stopPolling();
+  await waitTopologyRendered();
+  const frames = Math.max(8, CFG.gifFrames);
+  const interval = Math.max(40, CFG.gifInterval);
+  const gif = await encodeTopologyGif(frames, interval);
   fs.mkdirSync(path.dirname(CFG.exportGif), { recursive: true });
   fs.writeFileSync(CFG.exportGif, gif);
   log('拓扑 GIF 已导出: ' + CFG.exportGif + '（' + gif.length + ' B，' + frames + ' 帧 @ ' + interval + 'ms）');
@@ -414,4 +437,50 @@ ipcMain.handle('snapshot-ready', async (_e, targetPath) => {
   } catch (e) { log('截图失败: ' + e.message); }
   setTimeout(() => app.quit(), 150);
   return { ok: true };
+});
+
+// 工具栏按钮：保存连接拓扑画布截图（PNG）
+ipcMain.handle('topology-shot', async () => {
+  try {
+    if (!win || win.isDestroyed()) return { ok: false, error: '窗口未就绪' };
+    const r = await dialog.showSaveDialog(win, {
+      title: '保存连接拓扑截图',
+      defaultPath: 'portal-topology.png',
+      filters: [{ name: 'PNG 图片', extensions: ['png'] }],
+    });
+    if (r.canceled || !r.filePath) return { ok: true, canceled: true };
+    await waitRendererReady(10000);
+    await waitTopologyRendered(30000);
+    const rect = await win.webContents.executeJavaScript(`(() => { const r = document.querySelector('.topo-wrap').getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }; })()`);
+    const img = await win.webContents.capturePage(rect);
+    fs.writeFileSync(r.filePath, img.toPNG());
+    log('拓扑截图已保存: ' + r.filePath);
+    return { ok: true, path: r.filePath };
+  } catch (e) { return { ok: false, error: e && e.message }; }
+});
+
+// 工具栏按钮：导出连接拓扑循环 GIF（导出期间暂停快照轮询，完成后恢复）
+ipcMain.handle('topology-gif', async () => {
+  try {
+    if (!win || win.isDestroyed()) return { ok: false, error: '窗口未就绪' };
+    const r = await dialog.showSaveDialog(win, {
+      title: '导出连接拓扑 GIF',
+      defaultPath: 'portal-topology.gif',
+      filters: [{ name: 'GIF 动画', extensions: ['gif'] }],
+    });
+    if (r.canceled || !r.filePath) return { ok: true, canceled: true };
+    await waitRendererReady(10000);
+    stopPolling();
+    try {
+      await waitTopologyRendered(60000);
+      const frames = Math.max(8, CFG.gifFrames);
+      const interval = Math.max(40, CFG.gifInterval);
+      const gif = await encodeTopologyGif(frames, interval);
+      fs.writeFileSync(r.filePath, gif);
+      log('拓扑 GIF 已导出: ' + r.filePath + '（' + gif.length + ' B，' + frames + ' 帧 @ ' + interval + 'ms）');
+      return { ok: true, path: r.filePath };
+    } finally {
+      resumePolling();
+    }
+  } catch (e) { return { ok: false, error: e && e.message }; }
 });

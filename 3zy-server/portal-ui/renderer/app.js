@@ -1527,6 +1527,19 @@ function bindEvents() {
   }));
   $('bigScreenBtn').addEventListener('click', () => toggleBigScreen(true));
   $('bsExit').addEventListener('click', () => toggleBigScreen(false));
+  // 拓扑导出：截图 PNG / 循环 GIF（主进程弹保存对话框，状态栏反馈结果）
+  if ($('shotBtn')) $('shotBtn').addEventListener('click', async () => {
+    const st = $('statusbar');
+    st.textContent = '正在导出拓扑截图…';
+    const r = await DASH.topologyShot();
+    st.textContent = r.ok ? (r.canceled ? '就绪' : '拓扑截图已保存: ' + r.path) : '拓扑截图导出失败: ' + (r.error || '未知错误');
+  });
+  if ($('gifBtn')) $('gifBtn').addEventListener('click', async () => {
+    const st = $('statusbar');
+    st.textContent = '正在导出拓扑 GIF（约 3-6 秒，期间动画暂停属正常）…';
+    const r = await DASH.topologyGif();
+    st.textContent = r.ok ? (r.canceled ? '就绪' : '拓扑 GIF 已导出: ' + r.path) : '拓扑 GIF 导出失败: ' + (r.error || '未知错误');
+  });
   $('bsGrid').addEventListener('click', (e) => {
     const panel = e.target.closest('.bs-panel');
     if (!panel) return;

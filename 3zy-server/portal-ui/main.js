@@ -54,9 +54,9 @@ function loadConfig() {
     snapshot: args.snapshot || '',
     // 拓扑 GIF 主动导出模式：--export-gif=<路径> [--gif-frames=N] [--gif-interval=ms] [--gif-width=px]
     exportGif: args['export-gif'] || '',
-    gifFrames: Number(pick('gif-frames', 24)),
-    gifInterval: Number(pick('gif-interval', 100)),
-    gifWidth: Number(pick('gif-width', 720)),
+    gifFrames: Number(pick('gif-frames', 36)),
+    gifInterval: Number(pick('gif-interval', 70)),
+    gifWidth: Number(pick('gif-width', 800)),
     gifColors: Number(pick('gif-colors', 256)),
     debug: Boolean(args.debug || f.debug || false),
   };

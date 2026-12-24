@@ -3,12 +3,14 @@
 
 GO ?= go
 IDC_MODULES := 3zy-IDC
-SERVER_MODULES := 3zy-server/common 3zy-server/portal 3zy-server/y-server-cashier 3zy-server/y-server-clientmgr 3zy-server/y-server-plugin
+COMMON_MODULES := common/go
+SERVER_MODULES := 3zy-server/portal 3zy-server/y-server-cashier 3zy-server/y-server-clientmgr 3zy-server/y-server-plugin
 CLIENT_MODULES := 3zy-client/y-client-netbar-user/guardian 3zy-client/y-client-netbar-user/patcher
 CASHIER_MODULES := 3zy-client/y-client-cashier
 LAYER_MODULES := 3zy-server/y-server-resource-layer3 3zy-server/y-server-diskless
 TOOLS_MODULES := tools/idcspider tools/icongen tools/winres
-ALL_MODULES := $(IDC_MODULES) $(SERVER_MODULES) $(CLIENT_MODULES) $(CASHIER_MODULES) $(LAYER_MODULES) $(TOOLS_MODULES)
+AUX_MODULES := tools/testdata tools/uisnap
+ALL_MODULES := $(IDC_MODULES) $(COMMON_MODULES) $(SERVER_MODULES) $(CLIENT_MODULES) $(CASHIER_MODULES) $(LAYER_MODULES) $(TOOLS_MODULES) $(AUX_MODULES)
 
 .PHONY: help sync build build-idc build-server build-client build-cashier build-layer build-tools test package e2e tidy clean icons icons-preview icons-banner readme-images
 

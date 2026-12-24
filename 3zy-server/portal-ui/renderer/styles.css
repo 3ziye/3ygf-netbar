@@ -285,11 +285,6 @@ button.metric { width: 100%; text-align: left; color: inherit; font-family: inhe
   animation: topoFlow 2.6s linear infinite; filter: drop-shadow(0 0 3px var(--lc)); }
 .topo-flow.st-warn { stroke-dasharray: 5 9; animation-duration: 3.2s; }
 .topo-flow.st-bad, .topo-flow.st-idle { display: none; }
-.topo-pkt { fill: var(--lc); filter: drop-shadow(0 0 5px var(--lc)); }
-.topo-pkt.st-warn { opacity: .65; }
-.topo-port { fill: var(--panel); stroke: var(--lc); stroke-width: 2; }
-.latency { fill: var(--sub); font-size: 11px; font-weight: 600; font-family: inherit;
-  paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
 
 /* 客户端：多台小电脑（屏幕中显示机器名）+ 省略号节点 + 汇总 */
 .topo-client { --nc: var(--c-client); }

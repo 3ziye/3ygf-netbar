@@ -98,7 +98,7 @@ flowchart LR
 
 ![服务端连接拓扑](docs/images/portal-topology.gif)
 
-（截图与 GIF 由 `tools/uisnap` 从本机实际运行界面自动生成，小体积低流量；
+（截图由 `tools/uisnap` 从本机实际运行界面采集，连接拓扑 GIF 由 portal-ui 看板主动导出；
 重新生成执行 `make readme-images`，详见 [tools/uisnap/README.md](tools/uisnap/README.md)。）
 
 ### 核心机制

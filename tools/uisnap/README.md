@@ -34,7 +34,7 @@ bash scripts/readme-images.sh
 | `idc-overview.jpg` | IDC 管理后台 | 总览 |
 | `idc-servers.jpg` | IDC 管理后台 | 网吧服务端 |
 | `idc-games.jpg` | IDC 管理后台 | 游戏与菜单 |
-| `portal-topology.gif` | 服务端看板 | 连接拓扑画布动画（portal-ui `--export-gif` 主动导出，560 宽、40 帧 @60ms 约 2.4s 无缝循环） |
+| `portal-topology.gif` | 服务端看板 | 连接拓扑画布动画（portal-ui `--export-gif` 主动导出，800 宽、36 帧 @70ms 约 2.5s 无缝循环） |
 
 旧的同名 PNG 截图会被删除（`banner.png` 品牌横幅不受影响，由 `make icons-banner` 生成）。
 

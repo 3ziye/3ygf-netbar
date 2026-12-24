@@ -41,6 +41,7 @@ jobs:
 
   package:
     name: 打包 ${{ matrix.name }}
+    if: github.event_name != 'pull_request'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false

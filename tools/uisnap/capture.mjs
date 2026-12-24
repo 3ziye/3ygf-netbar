@@ -7,7 +7,7 @@
 // 用法：
 //   node tools/uisnap/capture.mjs --cdp 9231 --out out.jpg
 //     [--goto URL] [--hash '#games'] [--click 'selector']... [--eval 'js' | --eval '@file']
-//     [--reload] [--wait ms] [--timeout ms]
+//     [--clip-selector 'selector'] [--reload] [--wait ms] [--timeout ms]
 //     [--width 960 --height 600] [--quality 72 | --png]
 //     [--frames 16 --interval 1500 --frames-dir dir]
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
@@ -24,6 +24,7 @@ function parseArgs(argv) {
       case '--goto': a.goto = str(); break;
       case '--hash': a.hash = str(); break;
       case '--click': a.click.push(str()); break;
+      case '--clip-selector': a.clipSelector = str(); break;
       case '--eval': a.eval = str(); break;
       case '--url-match': a.urlMatch = str(); break;
       case '--reload': a.reload = true; break;
@@ -75,10 +76,21 @@ class CDP {
     }
     return r.result?.value;
   }
-  async screenshot(format, quality) {
+  async screenshot(format, quality, clip) {
     const params = format === 'jpeg' ? { format, quality } : { format: 'png' };
+    if (clip) params.clip = { ...clip, scale: 1 };
     const r = await this.send('Page.captureScreenshot', params);
     return Buffer.from(r.data, 'base64');
+  }
+  async clipRect(selector) {
+    const rect = await this.evaluate(
+      `(() => { const el = document.querySelector(${JSON.stringify(selector)});
+        if (!el) throw new Error('clip 元素不存在: ' + ${JSON.stringify(selector)});
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`
+    );
+    if (!rect || rect.width < 2 || rect.height < 2) throw new Error(`clip 元素矩形无效: ${JSON.stringify(rect)}`);
+    return rect;
   }
   close() { try { this.ws.close(); } catch { /* ignore */ } }
 }
@@ -132,12 +144,13 @@ async function main() {
       await waitReady(cdp, a.timeout);
     }
     await sleep(a.wait);
+    const clip = a.clipSelector ? await cdp.clipRect(a.clipSelector) : undefined;
 
     if (a.framesDir) {
       const n = a.frames || 16, iv = a.interval || 1500;
       mkdirSync(a.framesDir, { recursive: true });
       for (let i = 0; i < n; i++) {
-        const buf = await cdp.screenshot('png');
+        const buf = await cdp.screenshot('png', undefined, clip);
         writeFileSync(join(a.framesDir, `frame-${String(i + 1).padStart(3, '0')}.png`), buf);
         console.log(`frame ${i + 1}/${n} ${buf.length}B`);
         if (i < n - 1) await sleep(iv);
@@ -145,7 +158,7 @@ async function main() {
     }
     if (a.out) {
       const format = a.png ? 'png' : 'jpeg';
-      const buf = await cdp.screenshot(format, a.quality);
+      const buf = await cdp.screenshot(format, a.quality, clip);
       mkdirSync(dirname(a.out), { recursive: true });
       writeFileSync(a.out, buf);
       console.log(`saved ${a.out} ${buf.length}B`);

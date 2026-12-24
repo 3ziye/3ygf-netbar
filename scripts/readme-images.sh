@@ -75,7 +75,8 @@ capture --cdp "$PORT_DASH" --out "$IMG/portal-status.jpg" --wait 5000
 capture --cdp "$PORT_DASH" --click '.tab[data-view="5"]' --out "$IMG/server-dashboard.jpg" --wait 2500
 capture --cdp "$PORT_DASH" --click '.tab[data-view="1"]' --out "$IMG/server-clients.jpg" --wait 2500
 capture --cdp "$PORT_DASH" --click '.tab[data-view="0"]' \
-  --frames 16 --interval 1500 --frames-dir "$FRAMES" --wait 3000
+  --frames 24 --interval 1500 --frames-dir "$FRAMES" --wait 3000 \
+  --clip-selector '.topo-wrap'
 
 # ---------- 4. IDC 管理后台（Chrome headless）：总览 / 网吧服务端 / 游戏与菜单 ----------
 cat > "$TMP/idc-login.js" <<'EOF'

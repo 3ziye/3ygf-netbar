@@ -80,7 +80,7 @@ kill_cdp "$PORT_DASH"
 echo "==> portal-ui 导出连接拓扑 GIF"
 rm -f "$IMG/portal-topology.gif"
 (cd "$ROOT/3zy-server/portal-ui" && ./node_modules/electron/dist/electron.exe . \
-  --export-gif="$IMG/portal-topology.gif" --gif-frames=40 --gif-interval=60 --gif-width=560 \
+  --export-gif="$IMG/portal-topology.gif" --gif-frames=36 --gif-interval=70 --gif-width=800 \
   --gif-colors=256 --interval=60000 --remote-debugging-port="$PORT_DASH" >/dev/null 2>&1 &)
 for _ in $(seq 1 90); do [ -f "$IMG/portal-topology.gif" ] && break; sleep 1; done
 kill_cdp "$PORT_DASH"

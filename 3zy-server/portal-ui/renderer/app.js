@@ -197,23 +197,7 @@ function linkMarkup(l, idx, uid) {
     (l.title ? '<title>' + esc(l.title) + '</title>' : '') +
     '<path class="topo-link st-' + st + '" d="' + l.d + '" stroke="' + grad + '" />' +
     '<path class="topo-flow st-' + st + '" d="' + l.d + '" />';
-  if (st === 'ok' || st === 'warn') {
-    const packets = l.packets || 2;
-    for (let i = 0; i < packets; i++) {
-      const pd = dur * (1 + i * 0.28);
-      const begin = -(((l.delay || 0) + idx * 0.37 + i * dur / packets) % pd);
-      out += '<circle class="topo-pkt st-' + st + '" r="' + (i === 0 ? 3.4 : 2.5) + '">' +
-        '<animateMotion dur="' + pd.toFixed(2) + 's" begin="' + begin.toFixed(2) + 's" repeatCount="indefinite" path="' + l.d + '" /></circle>';
-    }
-  }
-  if (l.ports) {
-    out += '<circle class="topo-port" cx="' + l.ports[0][0] + '" cy="' + l.ports[0][1] + '" r="3.2" />' +
-      '<circle class="topo-port" cx="' + l.ports[1][0] + '" cy="' + l.ports[1][1] + '" r="3.2" />';
-  }
   out += '</g>';
-  if (l.latency) {
-    out += '<text class="latency" x="' + l.latency[0] + '" y="' + l.latency[1] + '" text-anchor="middle">' + esc(l.latency[2]) + '</text>';
-  }
   return out;
 }
 

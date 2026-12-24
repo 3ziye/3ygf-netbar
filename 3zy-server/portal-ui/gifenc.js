@@ -227,9 +227,11 @@ function encodeGif(pngs, opts) {
   u16(out, w); u16(out, h);
   out.push(0x80 | (gctBits - 1), 0, 0);
   for (const p of palette) out.push(p[0], p[1], p[2]);
-  // NETSCAPE2.0 循环扩展
+  // NETSCAPE2.0 循环扩展：应用扩展头 + 子块（长度 0x03、子块 ID 0x01、循环次数 u16、块终止 0x00）
   out.push(0x21, 0xFF, 0x0B, ...Buffer.from('NETSCAPE2.0', 'ascii'));
-  u16(out, o.loop); out.push(0x00);
+  out.push(0x03, 0x01);
+  u16(out, o.loop);
+  out.push(0x00);
 
   const minCodeSize = Math.max(2, gctBits);
   for (const f of frames) {

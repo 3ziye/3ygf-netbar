@@ -19,11 +19,11 @@
 
 ```bash
 ./portal-ui.exe --export-gif=docs/images/portal-topology.gif \
-  --gif-frames=40 --gif-interval=60 --gif-width=560 --gif-colors=256
+  --gif-frames=36 --gif-interval=70 --gif-width=800 --gif-colors=256
 ```
 
-- `--gif-frames` 帧数（默认 24）、`--gif-interval` 每帧毫秒（默认 100，两者乘积为动画周期，
-  帧间隔需为 10 的倍数以对齐 GIF 延迟精度）、`--gif-width` 输出宽度（默认 720）、
+- `--gif-frames` 帧数（默认 36）、`--gif-interval` 每帧毫秒（默认 70，两者乘积为动画周期，
+  帧间隔需为 10 的倍数以对齐 GIF 延迟精度）、`--gif-width` 输出宽度（默认 800）、
   `--gif-colors` 调色板颜色数（默认 256）。
 - 导出把全部动画统一到同一周期并按相位暂停渲染，因此首尾帧严格衔接；
   截图与 GIF 均只取 `.topo-wrap` 画布区域（不含页签栏 / 标题栏 / 状态栏）。

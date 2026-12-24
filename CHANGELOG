@@ -35,10 +35,15 @@
   的 HTTP API 批量灌入带统一前缀的演示数据（资源、会员、实名、计费会话、在线客户机、
   收银开卡充值上机闭环、广告位），用于联调、演示与压测准备（详见 `tools/testdata/README.md`）。
 - `tools/uisnap`：README 展示图生成工具——CDP 截图助手（小体积 JPEG / PNG 帧序列，
-  支持导航 / hash 路由 / 点击 / 页面内脚本）+ 纯标准库 GIF 组装器（盒式下采样 +
-  统一调色板）；`scripts/readme-images.sh`（`make readme-images`）一键拉起三个
-  Electron 界面与 Chrome headless 自动登录 IDC 后台，生成 8 张 960×600 JPEG 截图与
+  支持导航 / hash 路由 / 点击 / 页面内脚本 / 按元素区域裁剪）+ 纯标准库 GIF 组装器
+  （盒式下采样 + 统一调色板）；`scripts/readme-images.sh`（`make readme-images`）一键拉起
+  三个 Electron 界面与 Chrome headless 自动登录 IDC 后台，生成 8 张 960×600 JPEG 截图与
   「服务端连接拓扑」动画 GIF 替换 `docs/images/`（体积约为原 PNG 的 1/5）。
+- portal-ui 拓扑 GIF 主动导出（`--export-gif`）：渲染层把 `.topo-wrap` 全部动画统一到同一
+  周期并逐帧设定相位暂停渲染，主进程 capturePage 按帧取画面后由内置 `gifenc.js`
+  （纯 Node：PNG 解码 → 盒式缩放 → 中位切分 256 色 → LZW/GIF89a，无第三方依赖）合成
+  无缝循环 GIF，替代外部采集——渐变无色带、文字清晰、首尾严格衔接；导出期间快照
+  暂停刷新，渲染层就绪标志修复首帧快照早于监听注册被丢弃的问题。
 
 ### 重命名
 

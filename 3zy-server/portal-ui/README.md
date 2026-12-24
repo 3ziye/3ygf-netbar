@@ -8,6 +8,22 @@
 
 主进程 `main.js` 并发轮询门户中心 `portal` 的 `/api/connections` 与 `/api/overview`，每 2 秒聚合一次快照推送给渲染层（`renderer/app.js` 只负责展示）。任一数据源异常仅单独标注，不阻塞其他视图。配置文件 `portal-ui.json`（或 `--key=value` 覆盖 `portal`、`clientmgr`、`y-server-resource-layer3` 地址、刷新间隔、超时等）；`--snapshot x.png` 截图校验，`--debug` 打开 DevTools；托盘可查看整体状态。
 
+### 拓扑 GIF 导出（--export-gif）
+
+看板可**主动输出**「连接拓扑」的循环动画 GIF（README 架构展示用，代替外部采集）：
+
+```bash
+# 等拓扑渲染完成后自动导出并退出；动画统一到同一周期（帧数 × 帧间隔）逐帧渲染，无缝循环
+./portal-ui.exe --export-gif=docs/images/portal-topology.gif \
+  --gif-frames=24 --gif-interval=100 --gif-width=720
+```
+
+- `--gif-frames` 帧数（默认 24）、`--gif-interval` 每帧毫秒（默认 100，两者乘积为动画周期）、
+  `--gif-width` 输出宽度（默认 720，内部按 devicePixelRatio 先整帧捕获再盒式缩放）。
+- 导出期间快照暂停刷新，全部动画被强制为同一周期并按相位暂停渲染，因此首尾帧严格衔接。
+- 编码为内置 `gifenc.js`（纯 Node：PNG 解码 → 盒式缩放 → 全局中位切分 256 色 → LZW/GIF89a），
+  无第三方依赖；`scripts/readme-images.sh`（`make readme-images`）自动调用本模式。
+
 ## 视图
 
 - **连接拓扑**：IDC、无盘、收银台、游戏更新、客户端全部连向紫色门户中心；各端独立配色并带状态灯（IDC 银白、无盘青绿、收银橙、游戏更新蓝、客户端绯红、门户中心紫）；链路为端点→门户中心渐变与流动光点；节点静止不抖动，门户中心保留扫描刷新，无内部组成 chip 与旋转圆环；客户端 ≤3 台全部显示，>3 台显示前两台 + `…` + 最后一台，屏幕中间显示机器名（过长省略号）。

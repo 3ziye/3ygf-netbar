@@ -51,6 +51,11 @@ function loadConfig() {
     bigscreen: Boolean(args.bigscreen || f.bigscreen || false),
     gamesAll: Boolean(args['games-all'] || f.gamesAll || false),
     snapshot: args.snapshot || '',
+    // 拓扑 GIF 主动导出模式：--export-gif=<路径> [--gif-frames=N] [--gif-interval=ms] [--gif-width=px]
+    exportGif: args['export-gif'] || '',
+    gifFrames: Number(pick('gif-frames', 24)),
+    gifInterval: Number(pick('gif-interval', 100)),
+    gifWidth: Number(pick('gif-width', 720)),
     debug: Boolean(args.debug || f.debug || false),
   };
 }
@@ -261,8 +266,64 @@ function createWindow() {
   log('窗口已创建，数据源 portald=' + CFG.portald + ' clientmgr=' + CFG.clientmgr + ' layer3d=' + CFG.layer3d);
 }
 
+// 拓扑 GIF 主动导出模式（--export-gif=<路径>）：等拓扑渲染完成后，把 .topo-wrap 内
+// 全部动画统一到同一周期（帧数 × 帧间隔），逐帧设定负延迟相位并暂停，
+// capturePage 按帧取画面，内置编码器（gifenc.js）合成无缝循环 GIF 后退出。
+async function exportTopologyGif() {
+  const { encodeGif } = require('./gifenc');
+  const frames = Math.max(8, CFG.gifFrames);
+  const interval = Math.max(40, CFG.gifInterval);
+  const loopSec = ((frames * interval) / 1000).toFixed(4);
+  const js = (expr) => win.webContents.executeJavaScript(expr);
+  // 等渲染层完成初始化（注册 snapshot 监听）后重发快照：首帧快照可能早于监听注册而被丢弃
+  const t0 = Date.now();
+  for (;;) {
+    const ok = await js('window.__appReady === true').catch(() => false);
+    if (ok) break;
+    if (Date.now() - t0 > 30000) throw new Error('等待界面初始化超时');
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  applySnapshot(lastSnapshot || (await pollOnce()));
+  // 等待拓扑渲染完成（svg 已有内容）
+  for (;;) {
+    const ok = await js(`!!(document.querySelector('.topo-wrap svg') && document.querySelector('.topo-wrap svg').childElementCount > 0)`).catch(() => false);
+    if (ok) break;
+    if (Date.now() - t0 > 60000) throw new Error('等待拓扑渲染超时');
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } // 导出期间保持快照稳定，避免重渲染
+  await js(`(() => { const t = document.querySelector('.tab[data-view="0"]'); if (t) t.click(); return 1; })()`);
+  await new Promise((r) => setTimeout(r, 500));
+  const rect = await js(`(() => { const r = document.querySelector('.topo-wrap').getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }; })()`);
+  const pngs = [];
+  for (let i = 0; i < frames; i++) {
+    const phase = ((i * interval) / 1000).toFixed(4);
+    await js(`(() => {
+      if (window.__gifPhase) window.__gifPhase.remove();
+      const s = document.createElement('style');
+      s.textContent = '.topo-wrap, .topo-wrap * { animation-duration: ${loopSec}s !important; animation-delay: -${phase}s !important; animation-play-state: paused !important; }';
+      document.head.appendChild(s);
+      window.__gifPhase = s;
+      return 1;
+    })()`);
+    await js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+    const img = await win.webContents.capturePage(rect);
+    pngs.push(img.toPNG());
+    log('GIF 帧 ' + (i + 1) + '/' + frames + '（' + pngs[pngs.length - 1].length + ' B）');
+  }
+  const gif = encodeGif(pngs, { delayMs: interval, targetWidth: CFG.gifWidth });
+  fs.mkdirSync(path.dirname(CFG.exportGif), { recursive: true });
+  fs.writeFileSync(CFG.exportGif, gif);
+  log('拓扑 GIF 已导出: ' + CFG.exportGif + '（' + gif.length + ' B，' + frames + ' 帧 @ ' + interval + 'ms）');
+  setTimeout(() => app.quit(), 150);
+}
+
 app.whenReady().then(() => {
   createWindow();
+  if (CFG.exportGif) {
+    exportTopologyGif().catch((e) => { log('拓扑 GIF 导出失败: ' + (e && e.message)); app.exit(1); });
+    return;
+  }
   createTray();
   app.on('activate', () => {
     if (win && !win.isDestroyed()) win.show();

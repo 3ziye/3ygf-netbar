@@ -1,5 +1,4 @@
 {
   "addr": ":19300",
-  "portal": "http://127.0.0.1:19001",
-  "secret": "netbar-cashier"
+  "cashierd": "http://127.0.0.1:9101"
 }

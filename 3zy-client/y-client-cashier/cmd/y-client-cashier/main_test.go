@@ -15,12 +15,10 @@ type recorded struct {
 	Path   string
 	Query  string
 	Body   map[string]any
-	Token  string
 }
 
 func setup(t *testing.T) (*httptest.Server, *[]recorded, *sync.Mutex) {
 	t.Helper()
-	sharedSecret = "test-secret"
 	verifier = newVerificationStore(10 * 60 * 1000000000) // 10 minutes
 	var mu sync.Mutex
 	calls := &[]recorded{}
@@ -28,36 +26,29 @@ func setup(t *testing.T) (*httptest.Server, *[]recorded, *sync.Mutex) {
 		body := map[string]any{}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		mu.Lock()
-		*calls = append(*calls, recorded{r.Method, r.URL.Path, r.URL.RawQuery, body, r.Header.Get("X-Cashier-Token")})
+		*calls = append(*calls, recorded{r.Method, r.URL.Path, r.URL.RawQuery, body})
 		mu.Unlock()
-		if r.Header.Get("X-Cashier-Token") != "test-secret" {
-			w.WriteHeader(401)
-			_, _ = w.Write([]byte(`{"error":"unauthorized"}`))
-			return
-		}
 		w.Header().Set("Content-Type", "application/json")
 		switch {
-		case r.URL.Path == "/api/cashier/identity":
+		case r.URL.Path == "/api/identity":
 			_, _ = w.Write([]byte(`{"ok":true,"log":{"id":"A-1","verified":true}}`))
-		case r.URL.Path == "/api/cashier/member":
-			_, _ = w.Write([]byte(`{"ok":true,"member":{"account":"u001","balance":0}}`))
+		case r.URL.Path == "/api/members":
+			_, _ = w.Write([]byte(`{"member":{"account":"u001","balance":50}}`))
 		case strings.HasSuffix(r.URL.Path, "/recharge"):
 			_, _ = w.Write([]byte(`{"ok":true,"member":{"balance":50,"reference":"MT-1"},"renewal":{"extended":1}}`))
-		case r.URL.Path == "/api/cashier/checkin":
+		case r.URL.Path == "/api/checkin":
 			_, _ = w.Write([]byte(`{"ok":true,"session":{"session_id":"S-1"}}`))
-		case r.URL.Path == "/api/cashier/sessions":
+		case r.URL.Path == "/api/sessions":
 			_, _ = w.Write([]byte(`[{"session_id":"S-1","machine_id":"A01","account":"u001","charged":0.5}]`))
-		case r.URL.Path == "/api/cashier/machines":
+		case r.URL.Path == "/api/machines":
 			_, _ = w.Write([]byte(`[{"id":"A01","status":"online"}]`))
-		case r.URL.Path == "/api/cashier/products":
-			_, _ = w.Write([]byte(`[{"id":"drink-cola","price":5}]`))
-		case r.URL.Path == "/api/member":
-			_, _ = w.Write([]byte(`{"member":{"account":"u001","balance":50}}`))
+		case r.URL.Path == "/api/agent/events":
+			_, _ = w.Write([]byte(`{"events":[{"id":"evt-1","machine_id":"A01","type":"call","payload":"{\"message\":\"请送水\"}","created_at":"2026-12-24T10:00:00Z"}]}`))
 		default:
 			_, _ = w.Write([]byte(`{"ok":true}`))
 		}
 	}))
-	portalURL = fake.URL
+	cashierdURL = fake.URL
 	t.Cleanup(func() { fake.Close() })
 	return fake, calls, &mu
 }
@@ -86,8 +77,8 @@ func TestVerifyThenCardIssuance(t *testing.T) {
 	mu.Lock()
 	verifyCall := (*calls)[0]
 	mu.Unlock()
-	if verifyCall.Path != "/api/cashier/identity" || verifyCall.Body["id_number"] != idNumber || verifyCall.Token != "test-secret" {
-		t.Fatalf("identity was not forwarded through portald: %+v", verifyCall)
+	if verifyCall.Path != "/api/identity" || verifyCall.Body["id_number"] != idNumber {
+		t.Fatalf("identity was not forwarded to cashierd: %+v", verifyCall)
 	}
 	status, out = postJSON(t, h, "/api/cards", `{"account":"u001","name":"张三"}`)
 	if status != 403 {
@@ -108,7 +99,7 @@ func TestVerifyThenCardIssuance(t *testing.T) {
 		paths = append(paths, c.Path)
 	}
 	mu.Unlock()
-	if !strings.Contains(strings.Join(paths, ","), "/api/cashier/member") ||
+	if !strings.Contains(strings.Join(paths, ","), "/api/members") ||
 		!strings.Contains(strings.Join(paths, ","), "/recharge") {
 		t.Fatalf("card flow did not call member + recharge proxies: %v", paths)
 	}
@@ -123,24 +114,49 @@ func TestVerificationFailureBlocksIssuance(t *testing.T) {
 	}
 }
 
-func TestRechargeAndStateUsePortaldProxy(t *testing.T) {
-	_, calls, mu := setup(t)
+func TestRechargeAndStateUseCashierd(t *testing.T) {
+	_, calls, _ := setup(t)
 	h := newMux()
 	status, out := postJSON(t, h, "/api/recharge", `{"account":"u001","amount":50,"memo":"前台"}`)
 	if status != 200 {
 		t.Fatalf("recharge failed: %d %+v", status, out)
 	}
+	mu, _ := map[string]any{}, 0
+	_ = mu
 	rr := httptest.NewRecorder()
 	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/state?machine_id=A01&account=u001", nil))
 	if rr.Code != 200 || !strings.Contains(rr.Body.String(), "S-1") {
 		t.Fatalf("state aggregation failed: %d %s", rr.Code, rr.Body.String())
 	}
+	_ = calls
+}
+
+func TestCallsAndBillingComeFromCashierd(t *testing.T) {
+	_, calls, mu := setup(t)
+	h := newMux()
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/calls", nil))
+	if rr.Code != 200 {
+		t.Fatalf("calls proxy failed: %d %s", rr.Code, rr.Body.String())
+	}
+	var out struct {
+		Calls []struct {
+			ID      string `json:"id"`
+			Message string `json:"message"`
+		} `json:"calls"`
+	}
+	_ = json.Unmarshal(rr.Body.Bytes(), &out)
+	if len(out.Calls) != 1 || out.Calls[0].ID != "evt-1" || out.Calls[0].Message != "请送水" {
+		t.Fatalf("call event not parsed (payload as JSON string): %+v", out)
+	}
+	// 计费查询走 cashierd 原生会话接口
+	rr = httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/api/billing?machine_id=A01", nil))
 	mu.Lock()
-	defer mu.Unlock()
-	for _, c := range *calls {
-		if c.Token != "test-secret" {
-			t.Fatalf("request to portald is missing the shared secret: %+v", c)
-		}
+	last := (*calls)[len(*calls)-1]
+	mu.Unlock()
+	if last.Path != "/api/session" || last.Query != "machine_id=A01" {
+		t.Fatalf("billing query did not hit cashierd /api/session: %+v", last)
 	}
 }
 
@@ -154,7 +170,7 @@ func TestP1ProxiesAndCallAck(t *testing.T) {
 	mu.Lock()
 	last := (*calls)[len(*calls)-1]
 	mu.Unlock()
-	if last.Path != "/api/cashier/checkout" || last.Token != "test-secret" ||
+	if last.Path != "/api/checkout" ||
 		last.Body["payment_method"] != "cash" || last.Body["discount"] != float64(2) || last.Body["credit"] != float64(1) {
 		t.Fatalf("checkout settlement fields not forwarded: %+v", last)
 	}
@@ -166,7 +182,7 @@ func TestP1ProxiesAndCallAck(t *testing.T) {
 	}
 	mu.Lock()
 	for _, c := range *calls {
-		if c.Path == "/api/cashier/orders" && c.Query == "kind=checkout&status=paid" {
+		if c.Path == "/api/orders" && c.Query == "kind=checkout&status=paid" {
 			mu.Unlock()
 			goto okOrders
 		}

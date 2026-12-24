@@ -26,6 +26,15 @@
 
 ### 新增
 
+- **收银链路架构调整：客户端收银台改连服务端收银台 cashierd**：y-client-cashier 不再直连 portal，
+  上游统一为 cashierd（y-server-cashier :9101，配置键 `portal`/`secret` → `cashierd`，默认
+  `http://127.0.0.1:9101`，删除共享密钥 `X-Cashier-Token`）；全部请求按映射表改走 cashierd 原生路径
+  （`/api/cashier/identity` → `/api/identity`、`/api/cashier/member` → `/api/members`、充值 →
+  `/api/members/{account}/recharge`、`/api/cashier/sessions/{id}/switch` → `/api/sessions/{id}/switch` 等，
+  orders/deposits/shifts/reports/ledger 去前缀同路径），呼叫事件与远程指令改经 cashierd 代理取得。
+  cashierd 新增 portal 连接（`cashierd.json` 新键 `portal`，默认 `http://127.0.0.1:19001`）与三条代理路由
+  `GET /api/agent/events` / `POST /api/commands`（portal 侧免鉴权）/ `GET /api/machines`；portal 的
+  `/api/cashier/*` 代理仅为遗留保留。修复客户端收银台无数据的问题。
 - 服务端看板「连接拓扑」改版：「游戏更新」更名「游戏更新服务」、「收银台」更名「收银台服务端」并
   与「无盘服务」对调位置；底部新增收银台（橙红）、移动端（自然绿系品牌图标）两组，
   与客户机一同用虚线分组框包住并连到门户中心；拓扑标签接入中英文翻译

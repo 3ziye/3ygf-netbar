@@ -123,7 +123,7 @@ build 3zy-server/y-server-clientmgr clientmgrd  "3zy-server/portal/y-server-clie
 build 3zy-server/y-server-plugin   plugind     "3zy-server/portal/y-server-plugin$BIN_EXT"                "NetBarPlugin"         "补丁与营销服务"                         "$PLUGIN_VERSION"
 build 3zy-server/y-server-resource-layer3           layer3d     "3zy-server/y-server-resource-layer3/y-server-resource-layer3$BIN_EXT"  "NetBarLayer3"    "游戏同步服务器"                         "$LAYER3_VERSION"
 build 3zy-server/y-server-diskless         disklessd   "3zy-server/y-server-diskless/y-server-diskless$BIN_EXT"   "NetBarDiskless"       "无盘服务器"                             "$DISKLESS_VERSION"
-build 3zy-client/y-client-netbar-user/guardian  y-client-netbar-user-guardian "3zy-client/y-client-netbar-user/y-client-netbar-user-guardian$BIN_EXT"         "NetBarGuardian"       "顾客机守护服务"                         "$CLIENT_VERSION"
+build 3zy-client/y-client-netbar-user/guardian  y-client-netbar-user-guardian "3zy-client/y-client-netbar-user/guardian$BIN_EXT"                              "NetBarGuardian"       "顾客机守护服务"                         "$CLIENT_VERSION"
 build 3zy-client/y-client-netbar-user/patcher   y-client-netbar-user-patcher      "3zy-client/y-client-netbar-user/patcher$BIN_EXT"          "NetBarPatcher"        "顾客机更新服务"                         "$PATCH_VERSION"
 build 3zy-client/y-client-cashier          y-client-cashier "3zy-client/y-client-cashier/y-client-cashier$BIN_EXT"     "y-client-cashier-uiService" "收银服务（内嵌收银台网页）"             "$CASHIER_VERSION"
 
@@ -486,7 +486,7 @@ for f in "3zy-IDC/3zy-IDC$BIN_EXT" 3zy-IDC/idcd.json \
          "3zy-server/y-server-resource-layer3/y-server-resource-layer3$BIN_EXT" 3zy-server/y-server-resource-layer3/layer3d.json \
          "3zy-server/y-server-diskless/y-server-diskless$BIN_EXT" 3zy-server/y-server-diskless/disklessd.json \
          "3zy-client/y-client-netbar-user/guardian$BIN_EXT" 3zy-client/y-client-netbar-user/y-client-netbar-user-guardian.json \
-         "3zy-client/y-client-netbar-user/y-client-netbar-user-patcher$BIN_EXT" 3zy-client/y-client-netbar-user/y-client-netbar-user-patcher.json \
+         "3zy-client/y-client-netbar-user/patcher$BIN_EXT" 3zy-client/y-client-netbar-user/y-client-netbar-user-patcher.json \
          3zy-client/y-client-netbar-user/y-client-netbar-user-ui.json \
          "3zy-client/y-client-cashier/y-client-cashier$BIN_EXT" 3zy-client/y-client-cashier/y-client-cashier.json \
          3zy-client/y-client-cashier/y-client-cashier-ui.json \

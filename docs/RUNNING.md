@@ -163,7 +163,7 @@ curl -X PATCH -H "Content-Type: application/json" \
 部署时可将发布包 `dist/server/`、`dist/layer3/`、`dist/diskless/` 拷贝到对应服务器，修改各自 `*.json`（端口、IDC 地址、server-id/secret 等），按以下顺序启动。使用源码目录的等价命令：
 
 ```bash
-cd 3zy-server/y-server-cashier          && ./bin/cashierd.exe             # 9101，读 cashierd.json (addr, db, dsn)
+cd 3zy-server/y-server-cashier          && ./bin/cashierd.exe             # 9101，读 cashierd.json (addr, db, dsn, portal)
 cd ../y-server-clientmgr                && ./bin/y-server-clientmgr.exe   # 9103，读 clientmgrd.json
 cd ../y-server-plugin                   && ./bin/y-server-plugin.exe      # 9106，读 plugin.json (addr, portal, ad_slots)
 cd ../y-server-resource-layer3          && ./bin/y-server-resource-layer3.exe      # 19220，读 layer3d.json (idc, server-id, secret, peers, chunk, poll, data, db)
@@ -195,13 +195,13 @@ cd ../portal-ui                         && npm start              # Electron 服
 
 ```bash
 cd 3zy-client/y-client-cashier
-./bin/y-client-cashier.exe    # 读 y-client-cashier.json (addr, portal, secret)
-# portald.json 的 cashier-secret 必须与 y-client-cashier.json 的 secret 一致（默认均为 "netbar-cashier"）
+./bin/y-client-cashier.exe    # 读 y-client-cashier.json (addr, cashierd)
+# cashierd 默认 http://127.0.0.1:9101，须先启动 y-server-cashier（其 cashierd.json 的 portal 指向门户中心，默认 http://127.0.0.1:19001）
 ```
 
-打开 `http://127.0.0.1:19300/` 进入收银台（身份核验 → 发卡 → 充值 → 上机/下机 → 换机 → 呼叫网管收件箱 → 单机计费查询 → 远程锁/解锁 → 状态）。它只调用 `portal` 代理，不直连业务数据库；本机 SQLite 仅保存收银操作日志，身份证号留在服务端（`y-server-cashier` 存储前脱敏）。
+打开 `http://127.0.0.1:19300/` 进入收银台（身份核验 → 发卡 → 充值 → 上机/下机 → 换机 → 呼叫网管收件箱 → 单机计费查询 → 远程锁/解锁 → 状态）。它**只连接服务端收银台 `cashierd`（y-server-cashier），不直连 portal 也不直连业务数据库**；呼叫事件与远程指令经 cashierd 转发 portal 取得，本机 SQLite 仅保存收银操作日志，身份证号留在服务端（`y-server-cashier` 存储前脱敏）。
 
-与客户端界面对应的柜台能力：`GET /api/calls` 列出顾客呼叫网管事件（来自 portal 持久化的 `call` 事件，最新 50 条）；`POST /api/remote-command` 为机位入队 `lock`/`unlock`（portal 指令队列 → guardian 执行，与客户端空闲锁同一链路）；`GET /api/billing?machine_id=` 代理实时计费会话（余额 / 剩余秒数 / 账号）。
+与客户端界面对应的柜台能力：`GET /api/calls` 列出顾客呼叫网管事件（经 cashierd 代理 portal 的 `call` 事件，最新 50 条）；`POST /api/remote-command` 为机位入队 `lock`/`unlock`（经 cashierd 代理 portal 指令队列 → guardian 执行，与客户端空闲锁同一链路）；`GET /api/billing?machine_id=` 代理实时计费会话（余额 / 剩余秒数 / 账号）。
 
 计费费率规则可直接配置：
 

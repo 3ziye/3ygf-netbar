@@ -51,7 +51,7 @@ write_cfg "$ROOT/3zy-IDC/data/e2e-idcd.json" <<'JSON'
 {"addr":":19000","data":"data","db":"data/idcd.db","dsn":"","admin-user":"admin","admin-pass":"admin123","server-secrets":"server-01:netbar-secret,layer3-01:netbar-secret","demo":false,"wechat-appid":"","wechat-secret":"","mobile-demo":true}
 JSON
 write_cfg "$ROOT/3zy-server/y-server-cashier/data/e2e-cashierd.json" <<'JSON'
-{"addr":":9101","db":"data/cashierd.db","dsn":""}
+{"addr":":9101","db":"data/cashierd.db","dsn":"","portal":"http://127.0.0.1:19001"}
 JSON
 write_cfg "$ROOT/3zy-server/y-server-clientmgr/data/e2e-clientmgrd.json" <<'JSON'
 {"addr":":9103","db":"data/clientmgrd.db","dsn":""}
@@ -69,7 +69,7 @@ write_cfg "$ROOT/3zy-client/y-client-netbar-user/guardian/data/e2e-y-client-netb
 {"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-ui":"","watch-ui-dir":"","watch-patcher":""}
 JSON
 write_cfg "$ROOT/3zy-client/y-client-cashier/data/e2e-y-client-cashier.json" <<JSON
-{"addr":":19300","portal":"http://127.0.0.1:19001","secret":"$SECRET"}
+{"addr":":19300","cashierd":"http://127.0.0.1:9101"}
 JSON
 write_cfg "$ROOT/3zy-client/y-client-netbar-user/patcher/data/e2e-y-client-netbar-user-patcher.json" <<'JSON'
 {"peer-addr":":19210","portal":"http://127.0.0.1:19001","peers":"","poll":"2s","data":"data","db":"data/y-client-netbar-user-patcher.db","dsn":"","node-id":""}

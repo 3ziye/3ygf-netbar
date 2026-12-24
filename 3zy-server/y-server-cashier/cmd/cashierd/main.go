@@ -1,9 +1,12 @@
 // cashierd handles check-in/check-out, pricing, and time-based charging. SQLite (transitional) or MySQL storage, switchable via config.
+// 客户端收银台（y-client-cashier）只连接本服务；本服务负责连接 portald 拉取呼叫事件、
+// 下发远程指令并转发客户机列表（按架构：客户端收银台 → 服务端收银台 → portal）。
 package main
 
 import (
 	"encoding/json"
 	"flag"
+	"io"
 	"log"
 	"net/http"
 	"strings"
@@ -19,18 +22,50 @@ import (
 var st *store.Store
 
 type billingConfig struct {
-	Addr string `json:"addr"`
-	DB   string `json:"db"`
-	DSN  string `json:"dsn"`
+	Addr   string `json:"addr"`
+	DB     string `json:"db"`
+	DSN    string `json:"dsn"`
+	Portal string `json:"portal"`
+}
+
+var portalURL string
+
+// portalClient 只在服务端内网与 portald 之间通信，禁用系统代理。
+var portalClient = &http.Client{Timeout: 5 * time.Second}
+
+// proxyPortal 把请求原样转发给 portald 并回写状态与响应体。
+func proxyPortal(path string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		u := portalURL + path
+		if q := r.URL.RawQuery; q != "" {
+			u += "?" + q
+		}
+		req, err := http.NewRequest(r.Method, u, nil)
+		if err != nil {
+			httpx.WriteJSON(w, 502, map[string]any{"error": err.Error()})
+			return
+		}
+		resp, err := portalClient.Do(req)
+		if err != nil {
+			httpx.WriteJSON(w, 502, map[string]any{"error": "portal 不可用: " + err.Error()})
+			return
+		}
+		defer resp.Body.Close()
+		data, _ := io.ReadAll(resp.Body)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(resp.StatusCode)
+		_, _ = w.Write(data)
+	}
 }
 
 func main() {
-	cfg := billingConfig{Addr: ":9101", DB: "data/cashierd.db"}
+	cfg := billingConfig{Addr: ":9101", DB: "data/cashierd.db", Portal: "http://127.0.0.1:19001"}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 cashierd.json）")
 	flag.Parse()
 	if err := config.Load(*configPath, "cashierd.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
+	portalURL = strings.TrimRight(cfg.Portal, "/")
 
 	var err error
 	st, err = store.Open(cfg.DB, cfg.DSN)
@@ -107,6 +142,11 @@ func main() {
 	mux.HandleFunc("POST /api/members/{account}/consume", handleMemberConsume)
 	mux.HandleFunc("POST /api/identity", handleIdentity)
 	mux.HandleFunc("GET /api/identity/logs", handleIdentityLogs)
+	// 面向客户端收银台的 portal 代理：呼叫事件（portal agent events）、远程锁机指令、
+	// 客户机列表（portal 聚合 clientmgrd）。客户端收银台不直连 portal，全部经由本服务。
+	mux.HandleFunc("GET /api/agent/events", proxyPortal("/api/agent/events"))
+	mux.HandleFunc("POST /api/commands", proxyPortal("/api/commands"))
+	mux.HandleFunc("GET /api/machines", proxyPortal("/api/cashier/machines"))
 	// Manually trigger one billing tick (useful for testing and backfilling).
 	mux.HandleFunc("POST /api/tick", func(w http.ResponseWriter, r *http.Request) {
 		details, alerts, err := st.Tick()
@@ -128,7 +168,7 @@ func main() {
 		}
 	}()
 
-	log.Printf("cashierd 已启动 %s，存储=%s", cfg.Addr, st.Mode())
+	log.Printf("cashierd 已启动 %s，存储=%s，portal=%s", cfg.Addr, st.Mode(), portalURL)
 	log.Fatal(http.ListenAndServe(cfg.Addr, mux))
 }
 

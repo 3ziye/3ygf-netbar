@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"netbar-cashier/internal/store"
@@ -226,5 +227,68 @@ func TestCashierP1Flow(t *testing.T) {
 	code, _ = httpCall(t, mux, "POST", "/api/shifts/open", `{"operator":"tester","opening_cash":0}`)
 	if code != 409 {
 		t.Fatalf("duplicate open shift must be rejected, got %d", code)
+	}
+}
+
+func TestPortalProxyRoutes(t *testing.T) {
+	s, err := store.Open(filepath.Join(t.TempDir(), "billing.db"), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	st = s
+	defer s.Close()
+
+	// 模拟 portal：记录请求并回放固定响应
+	var hits []string
+	portal := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits = append(hits, r.Method+" "+r.URL.Path+"?"+r.URL.RawQuery)
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/agent/events":
+			_, _ = w.Write([]byte(`{"events":[{"id":"evt-9","type":"call","machine_id":"A01","payload":"{\"message\":\"网管\"}"}]}`))
+		case "/api/cashier/machines":
+			_, _ = w.Write([]byte(`[{"id":"A01","status":"online"}]`))
+		default:
+			_, _ = w.Write([]byte(`{"ok":true}`))
+		}
+	}))
+	defer portal.Close()
+	portalURL = portal.URL
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/agent/events", proxyPortal("/api/agent/events"))
+	mux.HandleFunc("POST /api/commands", proxyPortal("/api/commands"))
+	mux.HandleFunc("GET /api/machines", proxyPortal("/api/cashier/machines"))
+
+	// 呼叫事件代理（含查询串透传）
+	rr := httptest.NewRecorder()
+	mux.ServeHTTP(rr, httptest.NewRequest("GET", "/api/agent/events?type=call", nil))
+	if rr.Code != 200 || !bytes.Contains(rr.Body.Bytes(), []byte("evt-9")) {
+		t.Fatalf("agent events proxy failed: %d %s", rr.Code, rr.Body.String())
+	}
+	// 远程指令代理（POST 方法透传）
+	rr = httptest.NewRecorder()
+	mux.ServeHTTP(rr, httptest.NewRequest("POST", "/api/commands", bytes.NewBufferString(`{"machine_id":"A01","action":"lock"}`)))
+	if rr.Code != 200 || !bytes.Contains(rr.Body.Bytes(), []byte(`"ok":true`)) {
+		t.Fatalf("commands proxy failed: %d %s", rr.Code, rr.Body.String())
+	}
+	// 客户机列表代理
+	rr = httptest.NewRecorder()
+	mux.ServeHTTP(rr, httptest.NewRequest("GET", "/api/machines", nil))
+	if rr.Code != 200 || !bytes.Contains(rr.Body.Bytes(), []byte("A01")) {
+		t.Fatalf("machines proxy failed: %d %s", rr.Code, rr.Body.String())
+	}
+	want := []string{"GET /api/agent/events?type=call", "POST /api/commands?", "GET /api/cashier/machines?"}
+	for _, w := range want {
+		found := false
+		for _, h := range hits {
+			if strings.HasPrefix(h, w) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("portal did not receive %q; hits=%v", w, hits)
+		}
 	}
 }

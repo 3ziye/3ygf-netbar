@@ -34,6 +34,10 @@ Go + MySQL。上机用 `SELECT ... FOR UPDATE` 保证机位分配原子性；计
 
 计费模型：按开始时间实时计算（时长 × 时价，四舍五入到分，受 `daily_cap` 封顶），明细按分钟落库。计价规则在**上机时**评估（并复制进会话），会话使用中不改价；匹配顺序为 `priority` 最高优先，其次 room > member > time，再按规则 ID。换机与结账在 MySQL 上用 `SELECT ... FOR UPDATE` 事务避免双重结算。会员充值后，portal 携带商城交易 ID 调 `/api/session/renew`，确保进行中的会话恰好延长一次。
 
+### portal 连接（收银端代理）
+
+cashierd 直连 portal（`cashierd.json` 的 `portal`，默认 `http://127.0.0.1:19001`），为只连 cashierd 的客户端收银台（y-client-cashier）代取 portal 侧数据。客户端收银台不再连 portal，portal 的 `/api/cashier/*` 代理仅为遗留保留。代理端点：`GET /api/agent/events`（转发 portal 顾客呼叫事件，供 `GET /api/calls`）、`POST /api/commands`（转发远程锁/解锁指令入队）、`GET /api/machines`（转发 portal 客户机列表）。转发超时 5 秒，portal 侧对这三条路径免鉴权。
+
 ### 收银后台（P1）
 
 前台业务数据存 y-server-cashier，让所有收银端共享同一事实来源：表 `orders`（结账/充值/退款、折扣、应付/实收/挂账、支付方式、操作员、班次）、`member_ledger`、`deposits`、`order_settlements`、`shifts`。

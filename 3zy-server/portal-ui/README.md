@@ -18,8 +18,9 @@
   --gif-frames=24 --gif-interval=100 --gif-width=720
 ```
 
-- `--gif-frames` 帧数（默认 24）、`--gif-interval` 每帧毫秒（默认 100，两者乘积为动画周期）、
-  `--gif-width` 输出宽度（默认 720，内部按 devicePixelRatio 先整帧捕获再盒式缩放）。
+- `--gif-frames` 帧数（默认 24）、`--gif-interval` 每帧毫秒（默认 100，两者乘积为动画周期，
+  帧间隔需为 10 的倍数以对齐 GIF 延迟精度）、`--gif-width` 输出宽度（默认 720）、
+  `--gif-colors` 调色板颜色数（默认 256）。
 - 导出期间快照暂停刷新，全部动画被强制为同一周期并按相位暂停渲染，因此首尾帧严格衔接。
 - 编码为内置 `gifenc.js`（纯 Node：PNG 解码 → 盒式缩放 → 全局中位切分 256 色 → LZW/GIF89a），
   无第三方依赖；`scripts/readme-images.sh`（`make readme-images`）自动调用本模式。

@@ -18,11 +18,11 @@
   --bs-panel-a: rgba(255,255,255,.97); --bs-panel-b: rgba(238,244,251,.97);
   --bs-cell-bg: rgba(241,246,252,.92); --bs-cell-bg-soft: rgba(241,246,252,.85);
   --qr-frame-bg: #ffffff;
-  /* 拓扑：各端独立配色（门户中心紫 / 客户端绯红 / 收银橙 / IDC 银白 / 无盘青绿 / 游戏更新蓝 / 收银台终端橙红） */
-  --c-idc: #7b8ca3; --c-diskless: #0d9488; --c-portal: #7c3aed;
-  --c-cashier: #ea580c; --c-layer: #2563eb; --c-client: #dc143c;
-  --c-cashierterm: #e0492e;
-  --pc-center-0: #c4b5fd; --pc-center-1: #ede9fe; --pc-center-2: #fbfaff;
+  /* 拓扑：各端独立配色，以门户中心靛蓝为锚，统一取 Tailwind 600 系列相近明度/饱和度（IDC 石板灰 / 无盘青绿 / 收银琥珀 / 游戏更新天蓝 / 客户端玫红 / 收银终端深琥珀） */
+  --c-idc: #64748b; --c-diskless: #0d9488; --c-portal: #4f46e5;
+  --c-cashier: #d97706; --c-layer: #0284c7; --c-client: #e11d48;
+  --c-cashierterm: #b45309;
+  --pc-center-0: #a5b4fc; --pc-center-1: #e0e7ff; --pc-center-2: #f8faff;
 }
 :root[data-theme="eye"] {
   color-scheme: light;
@@ -43,10 +43,10 @@
   --bs-panel-a: rgba(251,247,236,.97); --bs-panel-b: rgba(242,234,216,.97);
   --bs-cell-bg: rgba(242,234,216,.92); --bs-cell-bg-soft: rgba(242,234,216,.85);
   --qr-frame-bg: #fffdf7;
-  --c-idc: #8a8272; --c-diskless: #0f766e; --c-portal: #6d28d9;
-  --c-cashier: #c2410c; --c-layer: #1d4ed8; --c-client: #be123c;
-  --c-cashierterm: #c23e22;
-  --pc-center-0: #c4b5fd; --pc-center-1: #ede9fe; --pc-center-2: #fbf7ec;
+  --c-idc: #7d7461; --c-diskless: #0f766e; --c-portal: #4338ca;
+  --c-cashier: #b45309; --c-layer: #0369a1; --c-client: #be123c;
+  --c-cashierterm: #92400e;
+  --pc-center-0: #a5b4fc; --pc-center-1: #e0e7ff; --pc-center-2: #fbf7ec;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -67,10 +67,10 @@
   --bs-panel-a: rgba(22,35,58,.95); --bs-panel-b: rgba(10,18,32,.95);
   --bs-cell-bg: rgba(7,14,26,.6); --bs-cell-bg-soft: rgba(7,14,26,.5);
   --qr-frame-bg: #111b2e;
-  --c-idc: #d5dde8; --c-diskless: #2dd4bf; --c-portal: #c084fc;
-  --c-cashier: #fb923c; --c-layer: #60a5fa; --c-client: #f43f5e;
-  --c-cashierterm: #ff7a52;
-  --pc-center-0: #8b5cf6; --pc-center-1: #4c1d95; --pc-center-2: #0b1120;
+  --c-idc: #cbd5e1; --c-diskless: #2dd4bf; --c-portal: #818cf8;
+  --c-cashier: #fbbf24; --c-layer: #38bdf8; --c-client: #fb7185;
+  --c-cashierterm: #fb923c;
+  --pc-center-0: #6366f1; --pc-center-1: #312e81; --pc-center-2: #0b1120;
 }
 
 * { box-sizing: border-box; }
@@ -236,10 +236,10 @@ button.metric { width: 100%; text-align: left; color: inherit; font-family: inhe
 .stop-portald { stop-color: var(--c-portal); }
 .topo-empty { fill: var(--sub); font-size: 14px; font-family: inherit; }
 
-/* 节点：屏幕 + 底座 + 自端颜色光晕（节点自身不抖动；仅光晕呼吸 / 状态灯脉动 / 中心扫描线） */
+/* 节点：屏幕 + 底座 + 自端颜色光晕（节点自身不抖动；光晕静态，仅流动虚线与中心扫描线有动画） */
 .topo-node .pc-glow { fill: none; stroke: var(--nc); stroke-width: 2; opacity: .18; filter: drop-shadow(0 0 7px var(--nc)); }
-.topo-node.st-ok .pc-glow { opacity: .55; animation: topoBreathe 2.7s ease-in-out infinite; }
-.topo-node.st-warn .pc-glow { opacity: .35; animation: topoBreathe 3.2s ease-in-out infinite; }
+.topo-node.st-ok .pc-glow { opacity: .42; }
+.topo-node.st-warn .pc-glow { opacity: .3; }
 .topo-node.st-bad .pc-glow, .topo-node.st-idle .pc-glow { opacity: .16; }
 .topo-node .pc-screen { fill: color-mix(in srgb, var(--nc) 10%, var(--panel)); stroke: var(--nc); stroke-width: 2; }
 .topo-node.st-bad .pc-screen { fill: color-mix(in srgb, var(--red) 5%, var(--panel)); stroke-dasharray: 6 4; }
@@ -249,7 +249,6 @@ button.metric { width: 100%; text-align: left; color: inherit; font-family: inhe
 .topo-node.st-bad .pc-display, .topo-node.st-idle .pc-display { fill: var(--panel); opacity: .5; }
 .topo-node .pc-stand, .topo-node .pc-base { fill: var(--nc); stroke: var(--nc); stroke-width: 1; opacity: .62; }
 .topo-node .topo-glyph { fill: none; stroke: var(--nc); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px var(--nc)); }
-.topo-node.st-ok .topo-glyph { animation: glyphPulse 2.8s ease-in-out infinite; }
 .topo-node.st-bad .topo-glyph, .topo-node.st-idle .topo-glyph { opacity: .62; }
 .topo-node.st-bad .pc-stand, .topo-node.st-bad .pc-base,
 .topo-node.st-idle .pc-stand, .topo-node.st-idle .pc-base { fill: var(--sub); stroke: var(--sub); opacity: .45; }
@@ -257,15 +256,15 @@ button.metric { width: 100%; text-align: left; color: inherit; font-family: inhe
   paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
 .topo-node.st-bad .pc-label, .topo-node.st-idle .pc-label { fill: var(--sub); }
 
-/* 中心门户：径向渐变屏幕 + 扫描线 + 呼吸光晕（无旋转圆环） */
+/* 中心门户：径向渐变屏幕 + 扫描线 + 静态光晕（无旋转圆环） */
 .topo-node.center .pc-screen { stroke-width: 3; }
 .topo-node.center .pc-display { fill: none; stroke-width: 1; opacity: .45; }
 .topo-node.center .pc-glow { filter: drop-shadow(0 0 12px var(--nc)); }
-.topo-node.center.st-ok .pc-glow { opacity: .85; animation: topoPulse 2.6s ease-in-out infinite; }
+.topo-node.center.st-ok .pc-glow { opacity: .68; }
 .topo-node.center .topo-glyph { stroke-width: 1.7; filter: drop-shadow(0 0 6px var(--nc)); }
 .topo-node .pc-label.center-label { font-size: 15px; font-weight: 800; letter-spacing: 1.5px; stroke: none; }
 .center-label-bg { fill: var(--panel); stroke: var(--nc); stroke-width: 1.5; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--nc) 35%, transparent)); }
-.center-scan { fill: var(--c-portal); opacity: 0; filter: drop-shadow(0 0 4px var(--c-portal)); animation: centerScan 4.4s linear infinite; }
+.center-scan { fill: var(--c-portal); opacity: 0; filter: drop-shadow(0 0 4px var(--c-portal)); animation: centerScan 6s linear infinite; }
 .pc-stop-0 { stop-color: var(--pc-center-0); }
 .pc-stop-1 { stop-color: var(--pc-center-1); }
 .pc-stop-2 { stop-color: var(--pc-center-2); }
@@ -277,16 +276,14 @@ button.metric { width: 100%; text-align: left; color: inherit; font-family: inhe
 .pc-led.bad { fill: var(--red); }
 .pc-led.idle { fill: var(--sub); }
 .pc-led-ring { fill: none; stroke: var(--green); stroke-width: 1.5; opacity: 0; transform-box: fill-box; transform-origin: center; }
-.topo-node.st-ok .pc-led-ring { animation: ledRing 2.2s ease-out infinite; }
-.topo-node.st-warn .pc-led-ring { stroke: var(--amber); animation: ledRing 2.8s ease-out infinite; }
 
 /* 链路：端色→门户色渐变底 + 流动虚线 + 沿线光点 */
 .topo-link { fill: none; stroke-width: 2.2; stroke-linecap: round; opacity: .55; }
 .topo-link.st-warn { opacity: .45; stroke-dasharray: 7 5; }
 .topo-link.st-bad, .topo-link.st-idle { opacity: .28; stroke-dasharray: 5 6; }
 .topo-flow { fill: none; stroke: var(--lc); stroke-width: 2.8; stroke-linecap: round; stroke-dasharray: 2 12;
-  animation: topoFlow 1.5s linear infinite; filter: drop-shadow(0 0 3px var(--lc)); }
-.topo-flow.st-warn { stroke-dasharray: 5 9; animation-duration: 2.4s; }
+  animation: topoFlow 2.6s linear infinite; filter: drop-shadow(0 0 3px var(--lc)); }
+.topo-flow.st-warn { stroke-dasharray: 5 9; animation-duration: 3.2s; }
 .topo-flow.st-bad, .topo-flow.st-idle { display: none; }
 .topo-pkt { fill: var(--lc); filter: drop-shadow(0 0 5px var(--lc)); }
 .topo-pkt.st-warn { opacity: .65; }
@@ -299,7 +296,7 @@ button.metric { width: 100%; text-align: left; color: inherit; font-family: inhe
 .topo-client.client-empty { --nc: var(--sub); }
 .topo-client.offline { opacity: .66; }
 .topo-client .client-glow { fill: none; stroke: var(--nc); stroke-width: 2; opacity: .18; filter: drop-shadow(0 0 5px var(--nc)); }
-.topo-client.online .client-glow { opacity: .5; animation: topoBreathe 2.8s ease-in-out infinite; }
+.topo-client.online .client-glow { opacity: .38; }
 .topo-client .client-screen { fill: color-mix(in srgb, var(--nc) 12%, var(--panel)); stroke: var(--nc); stroke-width: 1.8; }
 .topo-client.offline .client-screen { fill: color-mix(in srgb, var(--c-client) 4%, var(--panel)); stroke: var(--c-client); stroke-dasharray: 5 4; }
 .topo-client .client-name { fill: var(--text); font-size: 11.5px; font-weight: 600; font-family: inherit; }
@@ -310,9 +307,8 @@ button.metric { width: 100%; text-align: left; color: inherit; font-family: inhe
 .topo-client.online .client-led { fill: var(--green); }
 .topo-client.offline .client-led { fill: var(--red); }
 .topo-client .client-led-ring { fill: none; stroke: var(--green); stroke-width: 1.4; opacity: 0; transform-box: fill-box; transform-origin: center; }
-.topo-client.online .client-led-ring { animation: ledRing 2.2s ease-out infinite; }
 .client-more .more-box { fill: color-mix(in srgb, var(--sub) 8%, var(--panel)); stroke: var(--sub); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .85; }
-.client-more .more-dots { font-size: 22px; font-weight: 800; fill: var(--sub); animation: morePulse 1.6s ease-in-out infinite; }
+.client-more .more-dots { font-size: 22px; font-weight: 800; fill: var(--sub); }
 .client-empty .client-screen { fill: var(--panel-hi); stroke: var(--sub); stroke-dasharray: 5 4; }
 .client-summary { fill: var(--sub); font-size: 11px; font-family: inherit; letter-spacing: .5px; }
 .client-summary .num { fill: var(--c-client); font-weight: 700; }
@@ -328,12 +324,7 @@ button.metric { width: 100%; text-align: left; color: inherit; font-family: inhe
 .topo-client .term-name { fill: color-mix(in srgb, var(--nc) 70%, var(--text)); font-weight: 700; }
 
 @keyframes topoFlow { to { stroke-dashoffset: -28; } }
-@keyframes topoPulse { 0%, 100% { opacity: .45; stroke-width: 2.6; } 50% { opacity: .95; stroke-width: 4; } }
-@keyframes topoBreathe { 0%, 100% { opacity: .4; } 50% { opacity: .95; } }
-@keyframes glyphPulse { 0%, 100% { opacity: .82; } 50% { opacity: 1; } }
-@keyframes ledRing { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(2.5); opacity: 0; } }
-@keyframes centerScan { 0% { transform: translateY(0); opacity: 0; } 12% { opacity: .6; } 85% { opacity: .35; } 100% { transform: translateY(106px); opacity: 0; } }
-@keyframes morePulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+@keyframes centerScan { 0% { transform: translateY(0); opacity: 0; } 12% { opacity: .5; } 85% { opacity: .3; } 100% { transform: translateY(106px); opacity: 0; } }
 
 /* ---------- 客户机分组 ---------- */
 .grp-toast { flex: 0 0 auto; margin-bottom: 10px; padding: 8px 12px; border: 1px solid var(--cyan); border-radius: 4px; background: rgba(var(--accent-rgb), .08); color: var(--cyan); font-size: 12px; }

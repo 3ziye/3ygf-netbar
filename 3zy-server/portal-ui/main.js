@@ -56,6 +56,7 @@ function loadConfig() {
     gifFrames: Number(pick('gif-frames', 24)),
     gifInterval: Number(pick('gif-interval', 100)),
     gifWidth: Number(pick('gif-width', 720)),
+    gifColors: Number(pick('gif-colors', 256)),
     debug: Boolean(args.debug || f.debug || false),
   };
 }
@@ -284,12 +285,13 @@ async function exportTopologyGif() {
     await new Promise((r) => setTimeout(r, 200));
   }
   applySnapshot(lastSnapshot || (await pollOnce()));
-  // 等待拓扑渲染完成（svg 已有内容）
+  // 等待真实拓扑渲染完成（出现门户中心节点；连接不可用时 svg 只有错误文本，继续等待）
   for (;;) {
-    const ok = await js(`!!(document.querySelector('.topo-wrap svg') && document.querySelector('.topo-wrap svg').childElementCount > 0)`).catch(() => false);
+    const ok = await js(`!!document.querySelector('.topo-wrap svg .topo-node.center')`).catch(() => false);
     if (ok) break;
-    if (Date.now() - t0 > 60000) throw new Error('等待拓扑渲染超时');
-    await new Promise((r) => setTimeout(r, 300));
+    if (Date.now() - t0 > 90000) throw new Error('等待拓扑渲染超时');
+    await new Promise((r) => setTimeout(r, 500));
+    applySnapshot(lastSnapshot || (await pollOnce())); // 数据源恢复后重推快照
   }
   if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } // 导出期间保持快照稳定，避免重渲染
   await js(`(() => { const t = document.querySelector('.tab[data-view="0"]'); if (t) t.click(); return 1; })()`);
@@ -311,7 +313,7 @@ async function exportTopologyGif() {
     pngs.push(img.toPNG());
     log('GIF 帧 ' + (i + 1) + '/' + frames + '（' + pngs[pngs.length - 1].length + ' B）');
   }
-  const gif = encodeGif(pngs, { delayMs: interval, targetWidth: CFG.gifWidth });
+  const gif = encodeGif(pngs, { delayMs: interval, targetWidth: CFG.gifWidth, maxColors: CFG.gifColors });
   fs.mkdirSync(path.dirname(CFG.exportGif), { recursive: true });
   fs.writeFileSync(CFG.exportGif, gif);
   log('拓扑 GIF 已导出: ' + CFG.exportGif + '（' + gif.length + ' B，' + frames + ' 帧 @ ' + interval + 'ms）');

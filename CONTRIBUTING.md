@@ -47,7 +47,7 @@ bash scripts/version.sh # 查看各工程版本
 
 1. **Issue 先行并一一对应**：每项工作先建一个 Issue；一个 Issue 对应一个 PR，一个 PR 只处理并关闭一个 Issue。PR 正文必须有且仅有一条 `Closes #<issue>`。不同目标拆成不同 Issue 和 PR；自动依赖更新也按此规则登记。安全问题按 [SECURITY.md](SECURITY.md) 私下报告，不创建公开 Issue。
 2. **分支**：从最新 `main` 创建简短描述的分支，如 `feat/cashier-refund`、`fix/guardian-watchdog`、`docs/packaging-cross`。
-3. **提交信息**：使用**中文**，遵循约定式提交格式：`类型: 简要说明`（`feat` / `fix` / `docs` / `refactor` / `test` / `chore` / `ci`），正文用短横线列出要点，重点说明「做了什么、为什么」。一个提交保持一个完整主题，尽量可独立构建与回滚。
+3. **提交信息必须有类型前缀**：每条提交标题都使用 `类型: 简要说明` 或 `类型(范围): 简要说明`，类型只能是 `feat`、`fix`、`docs`、`refactor`、`test`、`chore`、`ci`、`build`、`perf`、`revert` 之一；禁止不带前缀或使用列表外类型。标题使用中文说明，正文用短横线列出要点，重点说明「做了什么、为什么」。一个提交保持一个完整主题，尽量可独立构建与回滚。
 4. **更新分支只用 rebase**：PR 提交前将分支变基到最新 `main`，禁止把 `main` merge 到功能分支，也不创建 merge commit：
 
    ```bash
@@ -57,10 +57,10 @@ bash scripts/version.sh # 查看各工程版本
    ```
 
    rebase 有冲突时，在当前分支解决并继续 rebase。
-5. **提交 PR**：填写 PR 模板。标题格式为 `类型: 简要说明 (Issue #<issue>)`，正文只引用对应 Issue 的 `Closes #<issue>`；CI（`.github/workflows/ci.yml`）会自动运行检查。
-6. **合并方式与最终日志**：只允许使用 GitHub 的 **Squash and merge**；禁止 **Create a merge commit** 和 **Rebase and merge**。合并前确认 PR 分支已 rebase 到最新 `main`。Squash 提交标题必须保留 Issue 编号，GitHub 会追加 PR 编号；最终日志例如：`fix: 修复收银台启动失败 (Issue #123) (#456)`。不要直接向 `main` 推送普通功能提交。
+5. **提交 PR**：填写 PR 模板。标题格式为 `类型: 简要说明 (Issue #<issue>)`，类型必须使用上述允许值；正文只引用对应 Issue 的 `Closes #<issue>`。CI 会检查 PR 标题和 PR 中每条提交标题的类型前缀。
+6. **合并方式与最终日志**：只允许使用 GitHub 的 **Squash and merge**；禁止 **Create a merge commit** 和 **Rebase and merge**。合并前确认 PR 分支已 rebase 到最新 `main`。Squash 提交标题必须保留类型前缀和 Issue 编号，GitHub 会追加 PR 编号；最终日志例如：`fix: 修复收银台启动失败 (Issue #123) (#456)`。不要直接向 `main` 推送普通功能提交。
 
-**历史记录说明**：`8e01910` 之后的旧 PR #4、#6、#11、#12、#13、#14 当时均未关联 Issue；整理后的提交保留各自 PR 编号，不虚构 Issue。此前已有的直接提交也按原日志保留。以上一一对应规则适用于新贡献。
+**历史记录说明**：`8e01910` 之后的旧 PR #4、#6、#11、#12、#13、#14 当时均未关联 Issue；整理后的提交保留各自 PR 编号，不虚构 Issue。此前无类型前缀的直接提交已按内容补齐前缀。以上一一对应规则适用于新贡献。
 
 ## 代码约定
 

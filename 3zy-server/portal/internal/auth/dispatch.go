@@ -92,7 +92,7 @@ func (m *Manager) dispatchMobileCall(p map[string]any) (any, error) {
 	if params == nil {
 		params = map[string]any{}
 	}
-	// Echo for now: the concrete billingd wiring is a thin downstream HTTP
+	// Echo for now: the concrete cashierd wiring is a thin downstream HTTP
 	// call and does not change the auth model. The gate below is what matters.
 	g, err := m.st.Grant(userID, m.storeID)
 	if err != nil || g == nil || g.Role != "customer" {

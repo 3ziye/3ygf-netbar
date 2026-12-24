@@ -22,12 +22,17 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"image/draw"
 	"image/png"
 	"log"
 	"math"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"golang.org/x/image/font"
+	"golang.org/x/image/font/opentype"
+	"golang.org/x/image/math/fixed"
 )
 
 const srcSize = 256
@@ -56,6 +61,7 @@ func main() {
 	syncApps := flag.Bool("sync-apps", false, "按端分配主题同步：ruby 客户端 / royal 服务端 / slate IDC / amber 收银端")
 	previewOnly := flag.Bool("preview-only", false, "只生成预览图 preview.png（用于对比配色）")
 	previewAll := flag.Bool("preview-all", false, "生成全部主题的分组多图预览到 <out>/<theme>/ 与 icon-themes.html")
+	banner := flag.Bool("banner", false, "生成三叶芽横向横幅 banner.png（官网风格 1200×400，GitHub README 展示）")
 	listThemes := flag.Bool("list-themes", false, "列出全部主题并退出")
 	flag.Parse()
 
@@ -127,15 +133,45 @@ func main() {
 		return
 	}
 
+	if *banner {
+		// 横幅写入 <out>/banner.png，并同步到 docs/images/ 供 README 引用。
+		dst := filepath.Join(*outDir, "banner.png")
+		if strings.HasSuffix(strings.ToLower(*outDir), ".png") {
+			dst = *outDir
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			log.Fatalf("创建输出目录失败: %v", err)
+		}
+		img, err := buildBanner(g)
+		if err != nil {
+			log.Fatalf("生成横幅失败: %v", err)
+		}
+		if err := writePNG(dst, img); err != nil {
+			log.Fatalf("写入横幅失败: %v", err)
+		}
+		if root, err := findRepoRoot(); err == nil {
+			docPath := filepath.Join(root, "docs", "images", "banner.png")
+			if data, err := os.ReadFile(dst); err == nil {
+				if err := os.MkdirAll(filepath.Dir(docPath), 0o755); err == nil {
+					if err := os.WriteFile(docPath, data, 0o644); err == nil {
+						fmt.Printf("已同步：%s\n", docPath)
+					}
+				}
+			}
+		}
+		fmt.Printf("横幅已生成：%s（配色 %s %s）\n", dst, pal.name, pal.label)
+		return
+	}
+
 	written, err := writeIconSet(g, *outDir, true)
 	if err != nil {
 		log.Fatalf("生成图标失败: %v", err)
 	}
 	if *syncDirs {
 		if err := syncToDirs(written, *outDir, []string{
-			"3zy-client/ui/icons",
-			"3zy-server/portal/icons",
-			"3zy-cashier/cmd/cashierd/web/icons",
+			"3zy-client/y-client-netbar-user/ui/icons",
+			"3zy-server/portal-ui/icons",
+			"3zy-client/y-client-cashier/cmd/cashierd/web/icons",
 			"3zy-IDC/web/public/icons",
 			"3zy-IDC/web/dist/icons",
 		}); err != nil {
@@ -269,17 +305,17 @@ type appTheme struct {
 }
 
 var appThemes = []appTheme{
-	{label: "客户端", theme: "ruby", dirs: []string{"3zy-client/ui/icons"}},
-	{label: "服务端", theme: "royal", dirs: []string{"3zy-server/portal/icons"}},
+	{label: "客户端", theme: "ruby", dirs: []string{"3zy-client/y-client-netbar-user/ui/icons"}},
+	{label: "服务端", theme: "royal", dirs: []string{"3zy-server/portal-ui/icons"}},
 	{label: "IDC", theme: "slate", dirs: []string{"3zy-IDC/web/public/icons", "3zy-IDC/web/dist/icons"}},
-	{label: "收银端", theme: "amber", dirs: []string{"3zy-cashier/cmd/cashierd/web/icons"},
+	{label: "收银端", theme: "amber", dirs: []string{"3zy-client/y-client-cashier/cmd/cashierd/web/icons"},
 		extras: map[string]string{
-			"favicon.ico":     "3zy-cashier/ui/icon.ico",
-			"icon-source.png": "3zy-cashier/ui/icon.png",
+			"favicon.ico":     "3zy-client/y-client-cashier/ui/icon.ico",
+			"icon-source.png": "3zy-client/y-client-cashier/ui/icon.png",
 		}},
 }
 
-// syncAppsByTheme 一次生成四套主题，分别同步到各端；tools/icons/ 保留 green 作为默认主副本。
+// syncAppsByTheme 一次生成四套主题，分别同步到各端；tools/icongen/icons/ 为 green 默认主副本。
 func syncAppsByTheme(g *glyph) error {
 	root, err := findRepoRoot()
 	if err != nil {
@@ -288,10 +324,10 @@ func syncAppsByTheme(g *glyph) error {
 	if p, ok := findPalette("green"); ok {
 		pal = p
 	}
-	if _, err := writeIconSet(g, filepath.Join(root, "tools", "icons"), false); err != nil {
+	if _, err := writeIconSet(g, filepath.Join(root, "tools", "icongen", "icons"), false); err != nil {
 		return err
 	}
-			fmt.Println("主副本 tools/icons/：green 三叶青")
+	fmt.Println("主副本 tools/icongen/icons/：green 三叶青")
 	for _, at := range appThemes {
 		p, ok := findPalette(at.theme)
 		if !ok {
@@ -847,7 +883,7 @@ type themeGroup struct {
 }
 
 var groups = []themeGroup{
-	{name: "nature", desc: "自然绿系 · 嫩叶与深森绿，最贴近「三子叶」的品牌语义", themes: []string{"green", "sprout", "forest", "mint"}},
+	{name: "nature", desc: "自然绿系 · 嫩叶与深森绿，最贴近「三叶芽」的品牌语义", themes: []string{"green", "sprout", "forest", "mint"}},
 	{name: "tech", desc: "科技风 · 深空蓝、赛博霓虹与极光，冷色调更有未来感", themes: []string{"tech", "blue", "cyber", "neon", "aurora"}},
 	{name: "warm", desc: "温馨暖色 · 面向顾客场景，亲切明亮", themes: []string{"warm", "sunset"}},
 	{name: "leaf-color", desc: "叶片换色 · 底板不变，只把三叶换成金、冰、珊瑚色", themes: []string{"leaf-gold", "leaf-ice", "leaf-coral"}},
@@ -1079,6 +1115,237 @@ func renderIcon(g *glyph, size int, mode iconMode) *image.NRGBA {
 		}
 	}
 	return img
+}
+
+// ---------- 三叶芽横幅（GitHub README） ----------
+
+// roundedRectAlphaRect 任意宽高比的圆角矩形覆盖（u/v 为 0..1 归一化坐标，radius 单位为像素）。
+func roundedRectAlphaRect(u, v float64, w, h int, radius float64) float64 {
+	px := (u - 0.5) * float64(w)
+	py := (v - 0.5) * float64(h)
+	hw, hh := float64(w)/2, float64(h)/2
+	qx, qy := math.Abs(px)-(hw-radius), math.Abs(py)-(hh-radius)
+	ox, oy := math.Max(qx, 0), math.Max(qy, 0)
+	dist := math.Sqrt(ox*ox+oy*oy) + math.Min(math.Max(qx, qy), 0) - radius
+	return clamp01(0.5 - dist)
+}
+
+// loadCJKFonts 依次尝试系统中文字体，返回 (常规, 粗体) 字体；找不到返回 nil（横幅退化为纯图形）。
+func loadCJKFonts() (regular, bold *opentype.Font) {
+	load := func(paths []string) *opentype.Font {
+		for _, p := range paths {
+			data, err := os.ReadFile(p)
+			if err != nil {
+				continue
+			}
+			if strings.HasSuffix(strings.ToLower(p), ".ttc") {
+				col, err := opentype.ParseCollection(data)
+				if err != nil {
+					continue
+				}
+				f, err := col.Font(0)
+				if err != nil {
+					continue
+				}
+				return f
+			}
+			f, err := opentype.Parse(data)
+			if err != nil {
+				continue
+			}
+			return f
+		}
+		return nil
+	}
+	regular = load([]string{
+		`C:\Windows\Fonts\msyh.ttc`,
+		`C:\Windows\Fonts\simhei.ttf`,
+		"/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+		"/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+		"/System/Library/Fonts/PingFang.ttc",
+	})
+	bold = load([]string{
+		`C:\Windows\Fonts\msyhbd.ttc`,
+		"/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+		"/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc",
+		"/System/Library/Fonts/PingFang.ttc",
+	})
+	if bold == nil {
+		bold = regular
+	}
+	return
+}
+
+// blendIcon 把渲染好的图标（含透明背景）按 Over 模式合成到横幅上。
+func blendIcon(dst *image.RGBA, src *image.NRGBA, x0, y0 int) {
+	r := image.Rect(x0, y0, x0+src.Bounds().Dx(), y0+src.Bounds().Dy())
+	draw.Draw(dst, r, src, image.Point{}, draw.Over)
+}
+
+// buildBanner 生成三叶芽横向横幅（官网风格，1200×400）：深藏青 → 青绿对角渐变底板、
+// 左侧发光浅色图标卡（绿→蓝渐变叶片）+ 品牌大标题、青色副标题与一行产品描述、
+// 右侧网络节点点缀，简约大方，用于 GitHub README 顶部展示。
+func buildBanner(g *glyph) (image.Image, error) {
+	const w, h = 1200, 400
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+
+	// 官网配色：左上深藏青 → 中段深青 → 右下青绿，右上荧光青柔光。
+	navy := [3]float64{0x0a / 255.0, 0x14 / 255.0, 0x28 / 255.0}     // #0A1428
+	deepTeal := [3]float64{0x0e / 255.0, 0x3c / 255.0, 0x4a / 255.0} // #0E3C4A
+	teal := [3]float64{0x21 / 255.0, 0x7d / 255.0, 0x72 / 255.0}     // #217D72
+	mint := [3]float64{0x35, 0xe8, 0xc8}                             // 荧光青薄荷绿
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			u := (float64(x) + 0.5) / w
+			v := (float64(y) + 0.5) / h
+			// 对角三段渐变。
+			t := clamp01(u*0.62 + v*0.52 - 0.08)
+			var r, gg, b float64
+			if t < 0.5 {
+				k := t / 0.5
+				r = lerp(navy[0], deepTeal[0], k)
+				gg = lerp(navy[1], deepTeal[1], k)
+				b = lerp(navy[2], deepTeal[2], k)
+			} else {
+				k := (t - 0.5) / 0.5
+				r = lerp(deepTeal[0], teal[0], k)
+				gg = lerp(deepTeal[1], teal[1], k)
+				b = lerp(deepTeal[2], teal[2], k)
+			}
+			// 右上角荧光青柔光泛光。
+			dx, dy := u-0.88, v-0.08
+			d := math.Sqrt(dx*dx+dy*dy) / 0.55
+			if d < 1 {
+				k := (1 - d) * (1 - d) * 0.30
+				r = lerp(r, mint[0]/255, k)
+				gg = lerp(gg, mint[1]/255, k)
+				b = lerp(b, mint[2]/255, k)
+			}
+			// 图标后方柔光晕，让浅色图标卡从深色底上「浮」出来。
+			hx, hy := (u*w-210)/190, (v*h-198)/190
+			hd := math.Sqrt(hx*hx + hy*hy)
+			if hd < 1 {
+				k := (1 - hd) * (1 - hd) * 0.10
+				r = lerp(r, 0.86, k)
+				gg = lerp(gg, 0.99, k)
+				b = lerp(b, 0.95, k)
+			}
+			// 左下角压暗，增强层次。
+			dx, dy = u-0.02, v-1.1
+			d = math.Sqrt(dx*dx+dy*dy) / 0.75
+			if d < 1 {
+				k := (1 - d) * (1 - d) * 0.30
+				r = lerp(r, 0, k)
+				gg = lerp(gg, 0.02, k)
+				b = lerp(b, 0.06, k)
+			}
+			img.SetRGBA(x, y, color.RGBA{
+				uint8(clamp01(r)*255 + 0.5),
+				uint8(clamp01(gg)*255 + 0.5),
+				uint8(clamp01(b)*255 + 0.5),
+				255,
+			})
+		}
+	}
+
+	// 局部混色小工具：把 (x,y) 像素向目标色按系数 k 混合。
+	mix := func(x, y int, tr, tg, tb, k float64) {
+		c := img.RGBAAt(x, y)
+		img.SetRGBA(x, y, color.RGBA{
+			uint8(clamp01(lerp(float64(c.R)/255, tr, k))*255 + 0.5),
+			uint8(clamp01(lerp(float64(c.G)/255, tg, k))*255 + 0.5),
+			uint8(clamp01(lerp(float64(c.B)/255, tb, k))*255 + 0.5),
+			c.A,
+		})
+	}
+
+	// 右上角网络节点点缀：细连线 + 发光圆点（低透明度，不抢主体）。
+	type netPt struct{ x, y float64 }
+	nodes := []netPt{{760, 74}, {905, 98}, {985, 58}, {1066, 40}, {1148, 92}, {1034, 134}, {1184, 164}, {1106, 196}}
+	edges := [][2]int{{2, 1}, {1, 0}, {2, 3}, {3, 4}, {2, 5}, {5, 6}, {6, 4}, {5, 7}, {7, 6}}
+	for _, e := range edges {
+		a, bpt := nodes[e[0]], nodes[e[1]]
+		vx, vy := bpt.x-a.x, bpt.y-a.y
+		l2 := vx*vx + vy*vy
+		minx, maxx := math.Min(a.x, bpt.x), math.Max(a.x, bpt.x)
+		miny, maxy := math.Min(a.y, bpt.y), math.Max(a.y, bpt.y)
+		for y := int(miny) - 1; y <= int(maxy) + 1; y++ {
+			for x := int(minx) - 1; x <= int(maxx) + 1; x++ {
+				if x < 0 || y < 0 || x >= w || y >= h {
+					continue
+				}
+				px, py := float64(x)+0.5, float64(y)+0.5
+				tt := clamp01(((px-a.x)*vx + (py-a.y)*vy) / l2)
+				cx, cy := a.x+tt*vx, a.y+tt*vy
+				if math.Sqrt((px-cx)*(px-cx)+(py-cy)*(py-cy)) <= 0.7 {
+					mix(x, y, 1, 1, 1, 0.10)
+				}
+			}
+		}
+	}
+	for i, npt := range nodes {
+		r := 2.6
+		col := [3]float64{1, 1, 1}
+		k := 0.42
+		if i%3 == 0 {
+			col = [3]float64{mint[0] / 255, mint[1] / 255, mint[2] / 255}
+			k = 0.62
+		}
+		for y := int(npt.y) - 5; y <= int(npt.y) + 5; y++ {
+			for x := int(npt.x) - 5; x <= int(npt.x) + 5; x++ {
+				if x < 0 || y < 0 || x >= w || y >= h {
+					continue
+				}
+				dx, dy := float64(x)+0.5-npt.x, float64(y)+0.5-npt.y
+				d := math.Sqrt(dx*dx + dy*dy)
+				if d <= r {
+					mix(x, y, col[0], col[1], col[2], k)
+				} else if d <= r+2.2 { // 柔光外圈
+					mix(x, y, col[0], col[1], col[2], (1-(d-r)/2.2)*0.18)
+				}
+			}
+		}
+	}
+
+	// 左侧主图标：浅青白圆角底板 + 绿→蓝渐变叶片（官网卡片样式），置于柔光晕中心。
+	saved := pal
+	pal = palette{
+		name: "banner", label: "横幅图标",
+		stops:    [3]rgb{hexRGB(0xF4FFFC), hexRGB(0xE2F8F2), hexRGB(0xD6F1EA)},
+		glyphTop: hexRGB(0x82D96B), glyphBot: hexRGB(0x3E9FD8), sheen: 0.22,
+	}
+	iconImg := renderIcon(g, 220, modeTile)
+	pal = saved
+	blendIcon(img, iconImg, 100, 88)
+
+	// 品牌文字：主名称「三叶芽」+ 副标题「三叶工坊软件套件」+ 一行产品描述。
+	reg, bold := loadCJKFonts()
+	if reg == nil {
+		fmt.Println("未找到系统中文字体，横幅仅含图形（无文字）")
+		return img, nil
+	}
+	titleFace, err := opentype.NewFace(bold, &opentype.FaceOptions{Size: 104, DPI: 72})
+	if err != nil {
+		return nil, err
+	}
+	subFace, err := opentype.NewFace(reg, &opentype.FaceOptions{Size: 40, DPI: 72})
+	if err != nil {
+		return nil, err
+	}
+	descFace, err := opentype.NewFace(reg, &opentype.FaceOptions{Size: 21, DPI: 72})
+	if err != nil {
+		return nil, err
+	}
+	title := &font.Drawer{Dst: img, Src: image.NewUniform(color.RGBA{R: 242, G: 251, B: 255, A: 255}), Face: titleFace}
+	title.Dot = fixed.P(400, 193)
+	title.DrawString("三叶芽")
+	sub := &font.Drawer{Dst: img, Src: image.NewUniform(color.RGBA{R: 124, G: 242, B: 220, A: 255}), Face: subFace}
+	sub.Dot = fixed.P(404, 255)
+	sub.DrawString("三叶工坊软件套件")
+	desc := &font.Drawer{Dst: img, Src: image.NewUniform(color.RGBA{R: 191, G: 217, B: 230, A: 255}), Face: descFace}
+	desc.Dot = fixed.P(404, 292)
+	desc.DrawString("面向网咖、网吧与电竞场馆的一体化软件套件 · 三层更新架构全链路")
+	return img, nil
 }
 
 // ---------- ICO / 预览图 ----------
@@ -1314,8 +1581,44 @@ func buildScene(g *glyph, scene previewScene) *image.NRGBA {
 }
 
 func generateAllPreviews(g *glyph, outDir string) error {
+	root, err := findRepoRoot()
+	if err != nil {
+		return err
+	}
+	// 预览产物固定在 tools/icongen/ 下：场景图 tools/icongen/icon-themes/<主题>/，
+	// 预览页 tools/icongen/icon-themes.html（docs 不存放预览产物）。
+	stdDir := filepath.Join(root, "tools", "icongen", "icon-themes")
+	if outDir == "" || outDir == "icons" {
+		outDir = stdDir // 未显式指定 -out 时归位到固定预览目录
+	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		return err
+	}
+	// 顶部横幅（green 主副本配色）。
+	if p, ok := findPalette("green"); ok {
+		pal = p
+	}
+	bannerImg, err := buildBanner(g)
+	if err != nil {
+		return err
+	}
+	if err := writePNG(filepath.Join(outDir, "banner.png"), bannerImg); err != nil {
+		return err
+	}
+	// 各端应用实际图标（favicon-128x128）复制到 apps/<端>.png，供「各端应用展现」使用。
+	appsDir := filepath.Join(outDir, "apps")
+	if err := os.MkdirAll(appsDir, 0o755); err != nil {
+		return err
+	}
+	for _, at := range appThemes {
+		src := filepath.Join(root, filepath.FromSlash(at.dirs[0]), "favicon-128x128.png")
+		data, err := os.ReadFile(src)
+		if err != nil {
+			return fmt.Errorf("读取 %s 应用图标失败（先执行 go run . -sync-apps）: %w", at.label, err)
+		}
+		if err := os.WriteFile(filepath.Join(appsDir, at.label+".png"), data, 0o644); err != nil {
+			return err
+		}
 	}
 	scenes := []previewScene{sceneLight, sceneDark, sceneTaskbar, sceneFull}
 	for _, grp := range groups {
@@ -1344,7 +1647,7 @@ func generateAllPreviews(g *glyph, outDir string) error {
 			fmt.Printf("  %-12s %-10s 4 场景图 + %d 独立图标 → %s/\n", p.name, p.label, len(singleIcons()), p.name)
 		}
 	}
-	htmlPath := filepath.Join(filepath.Dir(outDir), "icon-themes.html")
+	htmlPath := filepath.Join(root, "tools", "icongen", "icon-themes.html")
 	if err := os.WriteFile(htmlPath, []byte(buildThemesHTML(filepath.Base(outDir))), 0o644); err != nil {
 		return err
 	}
@@ -1390,7 +1693,7 @@ func buildThemesHTML(imageBase string) string {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>3ziye 品牌图标 · 主题分组预览</title>
+<title>三叶芽 品牌图标 · 主题分组预览</title>
 <style>
   :root { --bg:#f4f6fa; --surface:#fff; --text:#172033; --sub:#5b667a; --border:#e3e8f0; --accent:#0c8f96; }
   * { box-sizing:border-box; }
@@ -1423,6 +1726,18 @@ func buildThemesHTML(imageBase string) string {
   .tag { font-size:11px; padding:2px 8px; border-radius:999px; background:#eaf7f6; color:#0b6a70; font-weight:600; }
   .tag.current { background:#172033; color:#fff; }
   .tag.leaf { background:#fff6df; color:#8a5a12; }
+  .tag.unused { background:#eef1f6; color:#8a94a6; }
+  .banner-box { margin-top:20px; background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:18px; box-shadow:0 8px 24px rgba(23,32,51,.05); }
+  .banner-box img { display:block; width:100%; height:auto; border-radius:12px; }
+  .apps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-top:16px; }
+  @media (max-width:900px) { .apps { grid-template-columns:1fr 1fr; } }
+  .app-card { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px; text-align:center; }
+  .app-card img { width:64px; height:64px; }
+  .app-card b { display:block; font-size:14px; margin-top:8px; }
+  .app-card span { color:var(--sub); font-size:12px; }
+  .cmd { margin-top:20px; background:#111b2e; color:#dbe7f5; border-radius:14px; padding:16px 18px; font-family:Consolas,Menlo,monospace; font-size:12.5px; line-height:1.9; overflow-x:auto; white-space:pre; }
+  .cmd .c { color:#7cf2dc; }
+  .cmd .cm { color:#7d8ca6; }
   .desc { margin:0 0 12px; color:var(--sub); font-size:13px; }
   .meta { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:12px; font-size:12px; color:var(--sub); }
   .swatches { display:flex; gap:8px; align-items:center; }
@@ -1434,15 +1749,39 @@ func buildThemesHTML(imageBase string) string {
 <body>
 <div class="wrap">
   <header>
-    <h1>3ziye 品牌图标 · 主题分组预览</h1>
+    <h1>三叶芽 品牌图标 · 主题分组预览</h1>
     <p>每个主题拆成四张独立场景图：浅色背景、深色背景、任务栏、满版/小程序，点击图片可看大图。每组顶部还有该组所有主题的独立图标条，每张主题卡片下是可直接取用的单张图标文件（32/64/128/256/512/maskable）。主题按「自然绿系 / 科技风 / 温馨暖色 / 叶片换色 / 叶片尺寸 / 纯色底板」分组，方便逐组对比与取用。</p>
     <div class="hint">
-      各端当前使用：<code>ruby 客户端</code>、<code>royal 服务端</code>、<code>slate IDC</code>、<code>amber 收银端</code>；<code>tools/icons/</code> 为 green 主副本。按端重新生成：<code>cd tools/icongen &amp;&amp; go run . -sync-apps</code>；单独切换某主题：<code>go run . -theme &lt;主题名&gt; -sync</code>；<br />
+      各端当前使用：<code>ruby 客户端</code>、<code>royal 服务端</code>、<code>slate IDC</code>、<code>amber 收银端</code>；<code>tools/icongen/icons/</code> 为 green 主副本。按端重新生成：<code>cd tools/icongen &amp;&amp; go run . -sync-apps</code>；单独切换某主题：<code>go run . -theme &lt;主题名&gt; -sync</code>；<br />
       只改叶片颜色：<code>-leaf-color #FFD76A</code>（可写两个颜色 <code>#TOP,#BOTTOM</code>）；只改叶片大小：<code>-leaf-scale 0.8</code>（小叶）或 <code>1.2</code>（大叶）。<br />
-      用 <code>cd tools/icongen &amp;&amp; go run . -list-themes</code> 查看全部主题；<code>make icons-preview</code> 重新生成本页与全部场景图。
+      用 <code>cd tools/icongen &amp;&amp; go run . -list-themes</code> 查看全部主题；<code>make icons-preview</code> 重新生成本页与全部场景图（固定输出到 <code>tools/icongen/icon-themes/</code>）。
     </div>
   </header>
 `)
+	// 各端使用状态：green 主副本 / ruby 客户端 / royal 服务端 / slate IDC / amber 收银端，其余主题均未使用。
+	usage := map[string]string{"green": "主副本", "ruby": "客户端", "royal": "服务端", "slate": "IDC", "amber": "收银端"}
+	unused := []string{}
+	for _, p := range palettes {
+		if _, ok := usage[p.name]; !ok {
+			unused = append(unused, p.name+"（"+p.label+"）")
+		}
+	}
+	fmt.Fprintf(&b, `  <div class="hint">配色使用状态：已使用 <b>%d</b> 个 —— <code>green 主副本</code>、<code>ruby 客户端</code>、<code>royal 服务端</code>、<code>slate IDC</code>、<code>amber 收银端</code>；未使用 <b>%d</b> 个（%s）。下方每张主题卡片均标注「使用中 / 未使用」。</div>
+`, 5, len(unused), strings.Join(unused, "、"))
+	fmt.Fprintf(&b, `  <section class="group" id="banner">
+    <div class="group-head"><span class="num">◆</span><h2>品牌横幅</h2><span>官网风格 · 主副本为 tools/icongen/icons/banner.png，README 展示 docs/images/banner.png</span></div>
+    <div class="banner-box"><img src="%s/banner.png" alt="三叶芽品牌横幅" /></div>
+  </section>
+`, imageBase)
+	b.WriteString(`  <section class="group" id="apps">
+    <div class="group-head"><span class="num">◆</span><h2>各端应用展现</h2><span>各端当前实际使用的图标（favicon-128x128）</span></div>
+    <div class="apps">
+`)
+	for _, at := range appThemes {
+		p, _ := findPalette(at.theme)
+		fmt.Fprintf(&b, "      <div class=\"app-card\"><img src=\"%s/apps/%s.png\" alt=\"%s 图标\" loading=\"lazy\" /><b>三叶芽 · %s</b><span>主题 %s · %s</span></div>\n", imageBase, at.label, at.label, at.label, at.theme, p.label)
+	}
+	b.WriteString("    </div>\n  </section>\n")
 	for gi, grp := range groups {
 		fmt.Fprintf(&b, "  <section class=\"group\" id=\"%s\">\n", grp.name)
 		fmt.Fprintf(&b, "    <div class=\"group-head\"><span class=\"num\">%02d</span><h2>%s</h2><span>%s</span></div>\n", gi+1, groupLabel(grp.name), grp.desc)
@@ -1461,18 +1800,9 @@ func buildThemesHTML(imageBase string) string {
 			if !ok {
 				continue
 			}
-			tagClass, tagText := "tag", p.name
-			switch p.name {
-			case "green":
-				tagClass, tagText = "tag current", "主副本 tools/icons/"
-			case "ruby":
-				tagClass, tagText = "tag current", "客户端"
-			case "royal":
-				tagClass, tagText = "tag current", "服务端"
-			case "slate":
-				tagClass, tagText = "tag current", "IDC"
-			case "amber":
-				tagClass, tagText = "tag current", "收银端"
+			tagClass, tagText := "tag unused", "未使用"
+			if by, ok := usage[p.name]; ok {
+				tagClass, tagText = "tag current", "使用中 · "+by
 			}
 			fmt.Fprintf(&b, "      <article class=\"card\">\n        <div class=\"shots\">\n")
 			for _, s := range []previewScene{sceneLight, sceneDark, sceneTaskbar, sceneFull} {
@@ -1504,7 +1834,38 @@ func buildThemesHTML(imageBase string) string {
 		}
 		b.WriteString("    </div>\n  </section>\n")
 	}
-	b.WriteString("  <footer>由 <code>tools/icongen</code> 生成 · 场景图保存在 docs/icon-themes/&lt;主题&gt;/ · 图形源为根目录 favicon.png</footer>\n</div>\n</body>\n</html>\n")
+	b.WriteString(`  <section class="group" id="exe">
+    <div class="group-head"><span class="num">◆</span><h2>icongen.exe 命令使用说明</h2><span>图标生成器命令行用法（等价 make 入口：make icons / make icons-preview / make icons-banner）</span></div>
+    <div class="cmd"><span class="cm"># 编译（在 tools/icongen 下）</span>
+go build -o icongen.exe .
+
+<span class="cm"># 查看全部主题</span>
+<span class="c">icongen.exe</span> -list-themes
+
+<span class="cm"># 以指定主题生成图标到 -out 目录，并同步到各应用图标目录</span>
+<span class="c">icongen.exe</span> -theme ruby -sync [-out icons] [-src favicon.png]
+
+<span class="cm"># 按端分配主题一键同步：ruby 客户端 / royal 服务端 / slate IDC / amber 收银端（green 写入主副本 tools/icongen/icons/）</span>
+<span class="c">icongen.exe</span> -sync-apps
+
+<span class="cm"># 生成 README 横幅（1200×400）并同步 docs/images/banner.png</span>
+<span class="c">icongen.exe</span> -banner
+
+<span class="cm"># 生成全部主题场景图与本预览页（tools/icongen/icon-themes/）</span>
+<span class="c">icongen.exe</span> -preview-all
+
+<span class="cm"># 临时换色 / 换叶片大小（可与任意命令组合）</span>
+<span class="c">icongen.exe</span> -theme amber -leaf-color #FFD76A    <span class="cm"># 单色；#TOP,#BOTTOM 双色渐变</span>
+<span class="c">icongen.exe</span> -theme amber -leaf-scale 0.8         <span class="cm"># 0.8 小叶 / 1.2 大叶</span>
+
+<span class="cm"># 单主题对比预览图</span>
+<span class="c">icongen.exe</span> -preview-only -out preview.png</div>
+  </section>
+  <footer>由 <code>tools/icongen</code> 生成 · 场景图保存在 tools/icongen/icon-themes/&lt;主题&gt;/ · 预览页 tools/icongen/icon-themes.html · 图形源为根目录 favicon.png</footer>
+</div>
+</body>
+</html>
+`)
 	return b.String()
 }
 

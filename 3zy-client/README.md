@@ -1,33 +1,37 @@
-# 3zy-client
+# 3zy-client · 顾客客户端
 
-## Purpose
+## 定位
 
-A local program running on customer machines. An **Electron** UI handles what the customer sees, while a resident Go service handles billing state and fare-evasion prevention.
+运行在顾客机与收银机上的本地程序集合。v0.2.0 按职责分为两块：
 
-## Technology
+- `y-client-netbar-user/`：顾客机端（游戏菜单、守护程序、补丁通道）。
+- `y-client-cashier/`：收银端客户端（收银台服务 `y-client-cashier` 与 Electron 收银界面 `ui`）。
 
-The daemon services are pure Go (standard library); the UI is **Electron** (the Electron main process proxies HTTP to the daemon and the token never reaches the renderer). The UI and daemon communicate over HTTP/JSON + token on `127.0.0.1:19100` (see `guardian/protocol.md` for the protocol). Business data is written to MySQL via the store server; the local machine never connects to the database directly.
+顾客机侧由 **Electron** 界面负责展示，常驻 Go 守护服务负责计费状态与防逃单；收银端连接门店 `y-server-cashier`（计费收银服务端）。
 
-## Included Directories
+## 技术栈
 
-- Release layout (`bash scripts/package.sh` → `dist/`): `dist/client/` is a flat green directory — `guardiand.exe`, `patchd.exe`, `NetBarUI.exe` (the Electron UI packaged as a single portable exe) and their JSON configs (`guardiand.json`, `patchd.json`, `NetBarUI.json`); copy the whole directory to a customer machine. Source builds go to each module's `bin/` directory (`go build -o bin/guardiand.exe ./cmd/guardiand`). Building the UI exe: `npm run dist` in `ui/` (electron-builder, outputs portable + NSIS installer).
-- `ui/`: the Electron UI — frameless window with custom title bar, game menu, skinning, i18n, and customer-facing interactions. **The code lives directly in this directory** (`main.js` main process, `preload.js`, `renderer/`).
-- `guardian/`: heartbeats, billing state, process protection, and remote commands.
-- `patcher/`: an independent Go module, `patchd`, which periodically fetches IDC patch configs, verifies and extracts zip patches, and shares patches between customer machines over P2P.
+守护服务为纯 Go（标准库）；界面为 **Electron**（主进程代理 HTTP 到守护服务，令牌不进入渲染进程）。顾客机界面与守护服务通过 `127.0.0.1:19100` 上的 HTTP/JSON + 令牌通信（协议见 `y-client-netbar-user/guardian/protocol.md`）。业务数据由门店服务端写入数据库，本机不直连业务库。
 
-The front-desk cashier program is deployed separately and is not in this directory.
+## 目录
 
-## Conventions
+- `y-client-netbar-user/ui/`：Electron 顾客机界面（无边框窗口、自定义标题栏、游戏菜单、皮肤、多语言与顾客交互），代码直接位于此目录（`main.js`、`preload.js`、`renderer/`）。
+- `y-client-netbar-user/guardian/`：心跳、计费状态、进程保护与远程指令。
+- `y-client-netbar-user/patcher/`：独立 Go 模块 `patcher`，定时拉取补丁配置、校验解压 zip 并在顾客机间 P2P 共享。
+- `y-client-cashier/`：收银端（`y-client-cashier` 内嵌收银台网页与 `ui/` Electron 界面），经 `portal /api/cashier/*` 访问 `y-server-cashier` 业务数据。
 
-- The UI only handles presentation and contains no security logic. Even after the UI is closed, the Go daemon can still lock or log off the machine.
-- Customer machines do not connect directly to the IDC; all business requests go through the store server.
+发布布局（`bash scripts/package.sh` → `dist/`）：`dist/3zy-client/y-client-netbar-user/` 为顾客客户端绿色目录（`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`y-client-netbar-user-ui.exe` 及对应 JSON）；`dist/3zy-client/y-client-cashier/` 为收银端绿色目录。源码构建输出到各模块 `bin/` 目录，界面 exe 在对应 `ui/` 目录执行 `npm run dist` 生成便携版与 NSIS 安装包。
 
-## Implemented
+## 约定
 
-- `guardian/`: a runnable `guardiand` (independent go.mod) bound only to `127.0.0.1:19100`, with token authentication, a session state machine, an event queue, upstream `portald` synchronization and command polling; **real game process launching** (whitelist check + PID callback + prevention of multiple instances + exit-code reporting), **state persistence** (`-data` writes sessions and queues to disk, restoring sessions and replaying events after a restart), and whitelist launch pre-warming.
-- `ui/`: the Electron UI, connecting only to the local daemon — login, bootstrap pass-through, balance countdown (turns red as a warning), heartbeats, real game launch (echoes the PID), update progress display, call-staff and order-placement buttons, broadcast command acknowledgements, and automatic reconnection.
-- `patcher/`: a runnable `patchd` (independent go.mod) that fetches patch configs hourly, verifies and extracts zips, records applied patches in SQLite (including patch codes), and shares patches over local HTTP P2P; verified on two nodes.
-- **Config files**: all three programs are configured only through JSON config files (default: the same-named `.json` next to the program, or `-config <path>`); CLI flags other than `-config` were removed (guardiand keeps `-service`). Each project has a `VERSION` file embedded at build time and shown by `/health` and the UI About dialog; packaged exes also carry a Windows version resource (right-click → Properties → Details). Release artifacts (flat green directories with JSON configs and portable UI exes, update zips, signed NSIS installers) are produced into `dist/` by `bash scripts/package.sh`.
-- End-to-end verification: auth 401 / bootstrap pass-through / login and heartbeat / whitelist allowed and non-whitelist 404 / real process launch and multi-instance blocking / `game_exit` event reaching portald / session recovery after daemon restart / event backlog and replay / patch application via two-node P2P / end-to-end pass-through and card display of resource codes.
+- 界面仅负责展示，不包含安全逻辑；即使关闭界面，Go 守护服务仍可锁机或下机。
+- 顾客机不直连 IDC；所有业务请求经门户中心 `portal` 转发。
+- 收银端不直连业务数据库；本机 SQLite 仅保存操作日志与指令回执。
 
+## 已实现
 
+- `y-client-netbar-user/guardian/`：可运行的 `guardian`（独立 go.mod），仅绑定 `127.0.0.1:19100`，具备令牌鉴权、会话状态机、事件队列、上游 `portal` 同步与指令轮询；**真实游戏进程启动**（白名单校验 + PID 回调 + 多实例阻止 + 退出码上报）、**状态持久化**（会话与队列落盘，重启恢复与事件重放）及白名单预热。
+- `y-client-netbar-user/ui/`：仅连接本机守护服务的 Electron 界面——登录、bootstrap 透传、余额倒计时、心跳、游戏启动、更新进度、呼叫网管/下单、广播指令应答与自动重连。
+- `y-client-netbar-user/patcher/`：可运行的 `patcher`（独立 go.mod），定时拉取补丁配置、校验解压 zip、在 SQLite 记录已应用补丁（含编码），并通过本机 HTTP P2P 共享；已完成双节点验证。
+- `y-client-cashier/`：收银台 P0/P1 控制台（身份核验、发卡、充值、上下机、换机、订单/退款/押金/交接班/日报、呼叫网管收件箱与远程锁/解锁），端到端测试见 `scripts/e2e.sh`。
+- **配置文件**：所有程序只认 JSON 配置（默认读取程序同目录对应的 `.json`，如 `y-client-netbar-user-guardian.json`、`y-client-netbar-user-patcher.json`、`y-client-cashier.json`，或 `-config <路径>`）；除 `-config` 外无多余命令行参数（`y-client-netbar-user-guardian` 保留 `-service`）。各工程 `VERSION` 编译内嵌并由 `/health` 与「关于」展示，打包 exe 写入 Windows 版本资源。

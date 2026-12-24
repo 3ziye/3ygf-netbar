@@ -2,14 +2,14 @@
 # Run unit then e2e for every endpoint and aggregate PASS / FAIL / SKIP.
 # Usage:
 #   bash tests/run-all.sh
-#   ONLY=idcd bash tests/run-all.sh
+#   ONLY=3zy-IDC bash tests/run-all.sh
 #   SKIP_UNREACHABLE=0 bash tests/run-all.sh
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh" || exit 1
 NB_NAME="run-all"
 
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ENDPOINTS="idcd portald auth billingd clientmgrd layer3d disklessd patchd guardiand cashierd portal-dashboard netbar-ui"
+ENDPOINTS="3zy-IDC portal auth y-server-cashier y-server-clientmgr y-server-resource-layer3 y-server-diskless y-client-netbar-user-patcher y-client-netbar-user-guardian y-client-cashier portal-ui y-client-netbar-user-ui"
 
 TOTAL_PASS=0
 TOTAL_FAIL=0

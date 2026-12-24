@@ -3,6 +3,7 @@ import { getHealth, getToken, setToken, logout } from './api.js'
 import { MODULES } from './presets.js'
 import Login from './Login.jsx'
 import Dashboard from './modules/Dashboard.jsx'
+import { ResourceCenter, ClientsPanel, CashierSummary, DisklessSummary, MarketingSummary } from './modules/CoreMenus.jsx'
 import GamesMenu from './modules/GamesMenu.jsx'
 import SpecialResources from './modules/SpecialResources.jsx'
 import ServerManager from './modules/ServerManager.jsx'
@@ -53,8 +54,8 @@ export default function App() {
     const timer = setInterval(loadHealth, 15000)
     const onHash = () => {
       const raw = window.location.hash.replace('#', '')
-      // 旧书签并入新模块：menu → 游戏与菜单；patch/marketing/oem → 特殊资源
-      const id = ({ menu: 'games', patch: 'special', marketing: 'special', oem: 'special' })[raw] || raw
+      // 旧书签并入新模块：menu → 游戏与菜单；patch/oem → 特殊资源（marketing 现为一级菜单）
+      const id = ({ menu: 'games', patch: 'special', oem: 'special' })[raw] || raw
       if (MODULES.some((m) => m.id === id)) setActive(id)
     }
     window.addEventListener('hashchange', onHash)
@@ -85,6 +86,11 @@ export default function App() {
   const current = MODULES.find((m) => m.id === active) || MODULES[0]
   const content = {
     dashboard: <Dashboard go={go} />,
+    'resource-center': <ResourceCenter />,
+    clients: <ClientsPanel />,
+    cashier: <CashierSummary />,
+    diskless: <DisklessSummary />,
+    marketing: <MarketingSummary />,
     games: <GamesMenu />,
     special: <SpecialResources />,
     servers: <ServerManager />,
@@ -99,10 +105,10 @@ export default function App() {
     <div className="app-shell">
       <aside className="sidebar-nav">
         <div className="brand">
-          <div className="brand-logo"><img src="/icons/favicon-32x32.png" alt="3ziye" /></div>
+          <div className="brand-logo"><img src="/icons/favicon-32x32.png" alt="三叶芽" /></div>
           <div>
-            <div className="brand-name">三子叶科技</div>
-            <div className="brand-sub">3ziye · IDC Console</div>
+            <div className="brand-name">三叶芽</div>
+            <div className="brand-sub">三叶工坊软件套件 · IDC Console</div>
           </div>
         </div>
         <nav>
@@ -119,7 +125,7 @@ export default function App() {
               </Fragment>
             )
           })}
-          <button className="nav-item" onClick={() => setShowAbout(true)} title="关于 3ziye 三子叶科技">
+          <button className="nav-item" onClick={() => setShowAbout(true)} title="关于 三叶芽">
             <span className="nav-icon">ⓘ</span>
             <span>关于</span>
           </button>

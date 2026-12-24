@@ -5,7 +5,7 @@ import {
   listServerUpdates, syncClients,
 } from '../api.js'
 
-const TARGETS = { idc: 'IDC', server: '服务端', layer3: '游戏更新', diskless: '无盘', client: '客户端', cashier: '收银端' }
+const TARGETS = { idc: 'IDC', server: '服务端', client: '顾客客户端' }
 const emptyPkg = { id: '', name: '', target: 'client', version: '', description: '', enabled: true }
 const emptyPatch = { code: '', name: '', version: '1', description: '', effective_at: '', mode: 'ondemand', enabled: true }
 

@@ -1,7 +1,7 @@
 {
-  "name": "网咖资源管理中心（IDC Console）",
-  "short_name": "IDC 控制台",
-  "description": "3ziye 三子叶科技 · 网咖资源管理中心",
+  "name": "三叶芽 · 网咖资源管理中心（IDC Console）",
+  "short_name": "三叶芽",
+  "description": "三叶芽（三叶工坊软件套件）· 网咖资源管理中心",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f4f6fa",

@@ -31,8 +31,15 @@ export const DEFAULT_LAYOUT = {
 export const MODULES = [
   { id: 'dashboard', label: '总览', icon: 'home', group: '', desc: '各区域配置概览与运行状态' },
 
-  { id: 'games', label: '游戏与菜单', icon: 'game', group: '资源中心', desc: '客户端左侧菜单设计 + 游戏资源配置（所见即所得）' },
-  { id: 'special', label: '特殊资源', icon: 'patch', group: '资源中心', desc: '更新包（客户端/服务端/收银端）、客户机补丁、网吧营销配置，每项资源都有唯一 ID' },
+  // v0.2.0 五大一级模块：资源中心、客户机、收银、无盘、营销
+  { id: 'resource-center', label: '资源中心', icon: 'game', group: '', desc: '游戏菜单与游戏资源上传同步' },
+  { id: 'clients', label: '客户机', icon: 'list', group: '', desc: '客户机列表、在线状态与心跳汇总' },
+  { id: 'cashier', label: '收银', icon: 'report', group: '', desc: '门店收银汇总（y-server-cashier 日报）' },
+  { id: 'diskless', label: '无盘', icon: 'server', group: '', desc: '无盘系统汇总（y-server-diskless 与分发进度）' },
+  { id: 'marketing', label: '营销', icon: 'patch', group: '', desc: '补丁与网吧客户端广告位投放汇总（y-server-plugin）' },
+
+  { id: 'games', label: '游戏与菜单', icon: 'game', group: '资源中心 · 明细', desc: '客户端左侧菜单设计 + 游戏资源配置（所见即所得）' },
+  { id: 'special', label: '特殊资源', icon: 'patch', group: '资源中心 · 明细', desc: '更新包（客户端/服务端/收银端）、客户机补丁、网吧营销配置，每项资源都有唯一 ID' },
 
   { id: 'servers', label: '网吧服务端', icon: 'server', group: '门店与分发', desc: '服务端编号/版本/在线状态/客户机列表' },
   { id: 'updates', label: '游戏分发', icon: 'sync', group: '门店与分发', desc: '服务端游戏资源更新情况/分块断点续传/P2P' },

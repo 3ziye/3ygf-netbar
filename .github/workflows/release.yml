@@ -1,7 +1,6 @@
 name: Release
 
-# 推送 v* 标签或手动触发：三平台原生打包（Go + Electron 便携产物/安装包 + 更新包 zip），
-# 汇总后创建 GitHub Release 并上传发布产物。
+# 推送 v* 标签或手动触发：三平台原生打包，按 docs/RELEASE_PACKAGING.md 命名并汇总发布附件。
 
 on:
   push:
@@ -37,13 +36,13 @@ jobs:
       - name: 安装前端与 Electron 依赖
         shell: bash
         run: |
-          for d in 3zy-IDC/web 3zy-client/ui 3zy-server/portal 3zy-cashier/ui; do
+          for d in 3zy-IDC/web 3zy-client/y-client-netbar-user/ui 3zy-server/portal-ui 3zy-client/y-client-cashier/ui; do
             (cd "$d" && npm ci)
           done
-          for d in 3zy-client/ui 3zy-server/portal 3zy-cashier/ui; do
+          for d in 3zy-client/y-client-netbar-user/ui 3zy-server/portal-ui 3zy-client/y-client-cashier/ui; do
             (cd "$d" && node node_modules/electron/install.js)
           done
-      - name: 打包（Go + Electron + 安装包 + 更新包 zip）
+      - name: 打包（Go + Electron + 规范化发布文件）
         shell: bash
         env:
           TARGET_OS: ${{ matrix.target }}
@@ -52,15 +51,9 @@ jobs:
       - name: 归档发布产物
         shell: bash
         run: |
-          mkdir -p pkg release-assets
-          cp dist/packages/*.zip pkg/
-          # 更新包按平台加后缀（netbar-<target>-<version>-<os>-<arch>.zip），避免三平台同名覆盖
-          for f in pkg/netbar-*.zip; do
-            base=$(basename "$f" .zip)
-            cp "$f" "release-assets/${base}-${{ matrix.name }}.zip"
-          done
-          find dist/installers -type f \( -name '*.exe' -o -name '*.deb' -o -name '*.dmg' -o -name '*.zip' \) -exec cp {} release-assets/ \;
-          find dist -maxdepth 2 -type f \( -name '*.AppImage' -o -name 'NetBar*.exe' -o -name 'NetBar*.zip' \) -exec cp {} release-assets/ \;
+          mkdir -p release-assets
+          find dist -maxdepth 1 -type f -name 'netbar-*' -exec cp {} release-assets/ \;
+          test -n "$(find release-assets -maxdepth 1 -type f -print -quit)"
           ls -la release-assets
       - uses: actions/upload-artifact@v7
         with:
@@ -79,12 +72,33 @@ jobs:
           path: assets
           merge-multiple: true
       - name: 创建或更新 Release 并上传产物
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
         run: |
+          set -euo pipefail
+          cd assets
+          artifact_count=$(find . -maxdepth 1 -type f -name 'netbar-*' | wc -l)
+          [ "$artifact_count" -eq 30 ] || {
+            echo "::error::Release 附件数量异常：$artifact_count（期望 30）"
+            exit 1
+          }
+          LC_ALL=C sha256sum netbar-* | LC_ALL=C sort -k2 > SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          duplicate_hashes=$(awk '{print $1}' SHA256SUMS.txt | sort | uniq -d)
+          [ -z "$duplicate_hashes" ] || {
+            echo "::error::发现内容相同的重复发布附件：$duplicate_hashes"
+            exit 1
+          }
+          cd ..
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "3ygf-netbar $TAG" --generate-notes
+            gh release create "$TAG" --title "三叶芽 $TAG" --generate-notes
           fi
           gh release upload "$TAG" assets/* --clobber
+          while IFS= read -r old_asset; do
+            if [ ! -f "assets/$old_asset" ]; then
+              gh release delete-asset "$TAG" "$old_asset" --yes
+            fi
+          done < <(gh release view "$TAG" --json assets --jq '.assets[].name')
           gh release view "$TAG" --json url --jq .url

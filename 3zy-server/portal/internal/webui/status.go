@@ -76,7 +76,7 @@ func StatusPage() string {
   <!-- 上下结构：上=数据中心；中=无盘服务 | 门户中心 | 收银台 | 游戏更新；下=客户端 -->
   <path class="edge" data-edge="idc" d="M480 97 L480 238" marker-end="url(#arrow)"/>
   <path class="edge" data-edge="disklessd" d="M195 300 L348 300" marker-end="url(#arrow)"/>
-  <path class="edge" data-edge="cashierd" d="M760 300 L612 300" marker-end="url(#arrow)"/>
+  <path class="edge" data-edge="y-client-cashier" d="M760 300 L612 300" marker-end="url(#arrow)"/>
   <path class="edge dashed" data-edge="layer3d" d="M920 278 L548 100" marker-end="url(#arrow)"/>
   <path class="edge idle" data-edge="client" d="M480 362 L480 503" marker-end="url(#arrow)"/>
   <text class="edge-label" x="500" y="175">同步 / 探测</text>
@@ -89,13 +89,13 @@ func StatusPage() string {
     <rect x="-130" y="-60" width="260" height="120"/>
     <text y="-40" style="font-size:15px;font-weight:700">门户中心</text>
     <text class="meta" y="-22">portald · :19001</text>
-    <g class="chip" data-chip="billingd"><rect x="-118" y="2" width="118" height="44"/><circle class="dot" cx="-106" cy="14" r="4"/><text x="-54" y="16">billingd</text><text class="meta" x="-54" y="34">计费 · 会员 · 实名</text></g>
+    <g class="chip" data-chip="cashierd"><rect x="-118" y="2" width="118" height="44"/><circle class="dot" cx="-106" cy="14" r="4"/><text x="-54" y="16">cashierd</text><text class="meta" x="-54" y="34">计费 · 会员 · 实名</text></g>
     <g class="chip" data-chip="clientmgrd"><rect x="0" y="2" width="118" height="44"/><circle class="dot" cx="12" cy="14" r="4"/><text x="64" y="16">clientmgrd</text><text class="meta" x="64" y="34">客户机 · 指令</text></g>
   </g>
-  <g class="node" data-node="cashierd" transform="translate(830,300)"><rect x="-70" y="-22" width="140" height="44"/><text y="-3">收银台</text><text class="meta" y="14">cashierd · 入站</text></g>
+  <g class="node" data-node="y-client-cashier" transform="translate(830,300)"><rect x="-70" y="-22" width="140" height="44"/><text y="-3">收银台</text><text class="meta" y="14">y-client-cashier · 入站</text></g>
   <g class="node" data-node="layer3d" transform="translate(990,300)"><rect x="-70" y="-22" width="140" height="44"/><text y="-3">游戏更新</text><text class="meta" y="14">layer3d · 三层更新</text></g>
 
-  <g class="node" data-node="client" transform="translate(480,550)"><rect x="-120" y="-45" width="240" height="90"/><text y="-25" style="font-size:15px;font-weight:700">客户端</text><text class="meta" y="-6">guardiand + 网咖客户端</text><text y="24"><tspan id="client-count" class="count-num">0</tspan><tspan class="meta"> 台在线</tspan></text></g>
+  <g class="node" data-node="client" transform="translate(480,550)"><rect x="-120" y="-45" width="240" height="90"/><text y="-25" style="font-size:15px;font-weight:700">客户端</text><text class="meta" y="-6">y-client-netbar-user-guardian + 顾客客户端</text><text y="24"><tspan id="client-count" class="count-num">0</tspan><tspan class="meta"> 台在线</tspan></text></g>
 </svg>
 <div id="direction-note" class="sub" style="margin-top:8px"></div>
 <table>
@@ -104,7 +104,7 @@ func StatusPage() string {
 </table>
 </div>
 </div>
-<footer>状态：绿色在线 / 红色离线 / 蓝色为门户中心 / 灰色虚线为入站或本机连接（不由 portald 主动探测）。billingd 与 clientmgrd 为门户中心内置业务模块。</footer>
+<footer>状态：绿色在线 / 红色离线 / 蓝色为门户中心 / 灰色虚线为入站或本机连接（不由 portald 主动探测）。cashierd 与 clientmgrd 为门户中心内置业务模块。</footer>
 <div id="qrModal" style="display:none;position:fixed;inset:0;z-index:50;background:rgba(3,7,18,.72);align-items:center;justify-content:center;padding:16px">
   <div style="width:min(500px,100%);background:#111b2e;border:1px solid #1e293b;border-radius:12px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.55)">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #1e293b;font-weight:700;font-size:14px">扫码登录<button id="qrClose" aria-label="关闭" style="border:0;background:transparent;color:#94a3b8;font-size:20px;line-height:1;cursor:pointer">×</button></div>
@@ -138,7 +138,7 @@ function load() {
       var chip = document.querySelector('[data-chip="' + name + '"] .dot');
       if (chip) chip.setAttribute('class', 'dot ' + e.status);
     });
-    // 客户端：守护 + 网咖客户端合并节点，按心跳在线数着色（有客户端在线=绿）。
+    // 客户端：守护 + 顾客客户端合并节点，按心跳在线数着色（有客户端在线=绿）。
     var clients = Number(d.clients_online || 0);
     document.getElementById('client-count').textContent = clients;
     var cNode = document.querySelector('[data-node="client"]');
@@ -148,7 +148,7 @@ function load() {
     if (cEdge) { cEdge.classList.remove('online','offline','idle'); cEdge.classList.add(cSt); }
     var inbound = d.endpoints.filter(function(e){ return e.direction.indexOf('inbound') >= 0; }).length;
     document.getElementById('direction-note').textContent =
-      '上下结构：数据中心（上游）→ 门户中心（billingd / clientmgrd 为其业务模块）→ 客户端（守护 + 网咖客户端合并，当前 ' + clients + ' 台在线）；平行服务：无盘服务、收银台、游戏更新。主动探测 ' + d.summary.total + ' 条，其中入站方向 ' + inbound + ' 条。';
+      '上下结构：数据中心（上游）→ 门户中心（cashierd / clientmgrd 为其业务模块→ 客户端（守护 + 顾客客户端合并，当前 ' + clients + ' 台在线）；平行服务：无盘服务、收银台、游戏更新。主动探测 ' + d.summary.total + ' 条，其中入站方向 ' + inbound + ' 条。';
     var html = d.endpoints.map(function(e) {
       return '<tr><td>' + esc(e.name) + '</td><td>' + esc(e.direction) + '</td><td>' + esc(e.url) + '</td><td>' + esc(e.path) +
         '</td><td><span class="pill ' + e.status + '">' + e.status + '</span></td><td>' + e.latency_ms + ' ms</td><td>' + esc(e.last_ok || '-') +

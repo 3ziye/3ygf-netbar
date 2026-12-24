@@ -302,7 +302,7 @@ type MachineState struct {
 	MachineID string  `json:"machine_id"`
 	Name      string  `json:"name,omitempty"`
 	IP        string  `json:"ip,omitempty"`
-	Version   string  `json:"version,omitempty"` // Client (guardiand) version reported by the machine
+	Version   string  `json:"version,omitempty"` // Client (y-client-netbar-user-guardian) version reported by the machine
 	Status    string  `json:"status"`              // online/offline/active/locked/ended
 	Account   string  `json:"account,omitempty"`   // Currently logged-in account
 	Balance   float64 `json:"balance,omitempty"`   // Current balance
@@ -543,7 +543,7 @@ type ReportSummary struct {
 
 // ComponentHealth is the health of one component on a store server.
 type ComponentHealth struct {
-	Name      string `json:"name"`   // billingd/clientmgrd/layer3d/...
+	Name      string `json:"name"`   // cashierd/clientmgrd/layer3d/...
 	Status    string `json:"status"` // up / degraded / down
 	LatencyMs int    `json:"latency_ms,omitempty"`
 	Detail    string `json:"detail,omitempty"`

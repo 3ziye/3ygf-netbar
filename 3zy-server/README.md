@@ -1,39 +1,38 @@
-# 3zy-server
+# 3zy-server · 门店服务端
 
-## Purpose
+## 定位
 
-Deployed on the internet cafe's local server, it is the business and infrastructure hub of a single store: it connects upward to the IDC and manages all customer machines below. It is not a single program, but a set of independently deployed service processes.
+部署在网咖门店本地服务器，是单店业务与基础设施枢纽：向上连接 IDC，向下管理全部顾客机与收银端。它不是单个程序，而是一组可独立部署的服务进程。v0.2.0 以 `portal` 门户中心为枢纽，汇总四块核心业务数据，并将 Electron 看板独立为 `portal-ui`。
 
-## Technology
+## 技术栈
 
-Go business services + MySQL (the only database); diskless management uses C++. Real-name records and the member wallet live in billingd (future public-security identity integration). Machine status is stored in `machines.status + last_heartbeat`, with an in-process Go `sync.Map` as a short-term cache; Redis is not used. Inter-process communication uses standard-library HTTP/JSON (local loopback, 2-second timeout, directly testable with curl); intra-process events use a MySQL event table. The `portald` `/status` page shows the status and count of every connection in real time, marking unreachable ones in red.
+Go 业务服务（标准库 HTTP/JSON，2 秒超时，curl 可直接测试）+ SQLite（默认，可切换 MySQL）；无盘管理同样是 Go 实现。实名记录与会员钱包在 `y-server-cashier` 中。机器状态保存在 `machines.status + last_heartbeat`，配合进程内 `sync.Map` 短期缓存；不使用 Redis。`portal /status` 页面实时展示全部连接状态与计数，不可达连接标红。
 
-## Program List (4 in Total)
+## 目录与程序
 
-| Program | Directory | Executable | Responsibility |
-| --- | --- | --- | --- |
-| portal | `portal/` | `portald` | Sole connection point for the customer-machine game menu; aggregates menu, balance, update progress, and remote commands |
-| Billing | `billing/` | `billingd` | Session start/end, rates, timed billing, member wallet, real-name records (future public-security identity integration) |
-| Client manager | `clientmgr/` | `clientmgrd` | Client list, online status, heartbeats, grouping, remote commands |
-| Layer 3 (games) | `layer3/` | `layer3d` | The game service: three-tier update download (IDC → store cache → client patcher), node P2P, update status reporting |
-| Diskless service | `diskless/` | `disklessd` | PXE/iSCSI boot, images and differencing write-back (C++) |
+| 目录 | 程序 | 职责 |
+| --- | --- | --- |
+| `portal/` | `portal` | 门户中心：顾客机唯一入口、聚合认证/扫码登录/自动更新/上报；`GET /api/overview` 汇总四块核心业务；`/status` 连接状态页 |
+| `portal-ui/` | Electron 看板 | 服务端管理看板（主题切换、连接拓扑、客户机、游戏分发、服务状态、客户机分组、业务汇总）；最终打包对象 |
+| `y-server-cashier/` | `y-server-cashier` | 计费收银服务端：上机/下机、费率与计时、会员钱包、实名记录、收银 P0/P1（订单/退款/押金/交接班/日报） |
+| `y-server-clientmgr/` | `y-server-clientmgr` | 客户机管理：客户机列表、在线状态、心跳、远程指令 |
+| `y-server-diskless/` | `y-server-diskless` | 无盘服务：只读基础镜像共享、差分回写、秒级还原、机位授权 |
+| `y-server-resource-layer3/` | `y-server-resource-layer3` | 游戏更新：三层分发（IDC → 门店缓存 → 客户端补丁通道）、分块续传、节点 P2P |
+| `y-server-plugin/` | `y-server-plugin` | 补丁与营销服务：补丁配置代理、网吧客户端广告位维护与营销汇总（不参与门户四块汇总） |
+| `common/` | — | 公共库（SQLite/MySQL 打开逻辑、HTTP/JSON、工具等） |
 
-All programs have code in place: `portald`, `billingd`, `clientmgrd`, and `layer3d` each have their own `go.mod` and can be compiled and run; `diskless/` contains C++ sources and CMakeLists. `portald` has implemented concurrent connections and failure degradation to each module. 2026-12-21 simplification: the shop / game / ops / audit services were removed; members and real-name verification moved into billingd; game distribution is handled by layer3d end to end.
+每个目录自带 `go.mod`，由根目录 `go.work` 串联；`bash scripts/package.sh` 生成发布产物到 `dist/`（每个程序与同目录 JSON 配置、`portal-ui` 便携版 `portal-ui.exe`、签名 NSIS 安装包、按端更新包 zip，见 `docs/PACKAGING.md`）。每个程序的输出文件名与目录名一致，读取同目录对应的 JSON 配置（如 `portal` 读 `portald.json`，或 `-config <路径>`），除 `-config` 外无其他命令行参数。
 
-Unified release artifacts are produced by `bash scripts/package.sh` into the repository-root `dist/` (each program next to its JSON config, the dashboard as portable `NetBarDashboard.exe`, signed NSIS installers and per-directory update zips — see `docs/PACKAGING.md`; exes carry a Windows version resource from `VERSION`/`package.json`); every program reads `<program>.json` from its own directory (or `-config <path>`) and has no other CLI flags.
+## 架构说明
 
-## Merge Notes
+- **门户中心汇总**：除补丁服务 `y-server-plugin` 外，四块核心业务（`y-server-cashier`、`y-server-clientmgr`、`y-server-diskless`、`y-server-resource-layer3`）的数据由 `portal /api/overview` 汇总并在 `portal-ui`「业务汇总」页展示；补丁与广告位数据由 IDC「营销」一级菜单汇总。
+- **收银端客户端连接收银台服务端**：`3zy-client/y-client-cashier` 只经 `portal /api/cashier/*` 访问 `y-server-cashier` 业务数据，受 `X-Cashier-Token` 与授权闸门保护；本机 SQLite 仅保存操作日志与指令回执。
+- **顾客机只连门户中心**：游戏菜单与守护服务通过 `portal` 获取资源与指令，不感知后端模块拆分。
+- **前后端分离**：Go 程序留在 `portal/`，Electron 看板独立为 `portal-ui/`，Go 可独立交叉编译，Electron 在目标系统本机打包。
 
-- 2026-12-21: **shop / game / ops / audit removed**. Member wallet + real-name records are in billingd (public-security identity integration goes there); game updates are handled by layer3d (three-tier: IDC → store cache → client patcher, design in `docs/PATCH-SERVICE.md` for the patcher side); gateway/surveillance integration is dropped for now and can be re-scoped later if needed.
-- The customer-machine game menu connects only to **portal**, which aggregates the capabilities of all programs, so the client does not need to know which back-end programs exist.
-- Billing, clientmgr, and diskless remain separate: their responsibilities and crash boundaries differ, and merging them would reduce stability.
+## 约定
 
-## Conventions
-
-- Customer machines must pass billing verification before boot; unauthorized machines cannot enter the system.
-- All business data is written to MySQL; never connect directly to a customer machine's database.
-- Each program has its own config, logs, and start/stop lifecycle; they share a single MySQL initialization script.
-- All resources carry a stable `code` (e.g., `GAME-...`, `PATCH-...`), which is passed through by `portald` and `layer3d` to ease cross-end communication; the internal `id` is still used for file/version addressing.
-- Single-machine status changes must go through a transaction to avoid duplicate sessions.
-
-
+- 顾客机须通过计费校验才能进入系统；未授权机位不能启动。
+- 业务数据写入服务端数据库，收银端与顾客机不得直连业务库。
+- 每个程序拥有独立配置、日志与启停生命周期；状态变更走事务以避免重复会话。
+- 所有资源携带稳定 `code`（如 `GAME-...`、`PATCH-...`），由 `portal` 与 `y-server-resource-layer3` 全链路透传；内部 `id` 仍用于文件/版本定位。

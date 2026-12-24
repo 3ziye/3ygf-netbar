@@ -1,0 +1,220 @@
+# 更新日志（CHANGELOG）
+
+本文件记录整套网咖软件的整体版本变更。各子模块的版本号仍保存在各自目录的 `VERSION` 文件，
+由 `bash scripts/version.sh` 统一查看与修改。
+
+---
+
+## v0.3.0（未发布）
+
+### 发布架构归并
+
+1. **发布产物收敛为四大目录**：`scripts/package.sh` 重写，dist 顶层只保留
+   `3zy-IDC/ 3zy-client/ 3zy-server/ 3zy-wxapp/`（子目录名与工程目录名一致，参考 `tests/` 组织），
+   服务端各业务程序（billingd/clientmgrd/plugind）统一放进 `3zy-server/portal/`；
+   规范文档 `docs/RELEASE_PACKAGING.md` 按新结构重写，`docs/PACKAGING.md`、README 与相关引用同步更新。
+2. **跨端公共代码提取到 `common/`**：原 `3zy-server/common` 迁移为顶层 `common/go/`（模块名 `netbar-common` 不变），
+   `go.work` 与 10 个 `go.mod` 的 replace 路径、dependabot/security CI、相关文档同步更新；
+   `common/` 按语言分目录，后续扩展 `common/js` 等。
+3. **安装包按端细分**：客户端拆分为 client-ui（顾客端）与 client-cashier（收银端）两个安装包，
+   服务端为 server-dashboard（看板），命名 `netbar-<component>-<端>-<version>-<os>-<arch>-setup(.exe/.deb/.dmg)`；
+   electron-builder artifactName 同步更新。
+4. **移动端扩展纳入打包**：新增 `3zy-wxapp/` 工程（含 `VERSION`），
+   `scripts/version.sh` 注册 wxapp，打包产出平台无关 `netbar-wxapp-<version>.zip`。
+5. **IDC 更新包 target 收敛**：`packageTargets` 由 6 个收敛为 `idc / server / client` 三种
+   （与四大发布目录对应），`SpecialResources.jsx` 目标端选项与 `deploy.yml` target 解析同步更新。
+
+### 新增
+
+- **收银链路架构调整：客户端收银台改连服务端收银台 cashierd**：y-client-cashier 不再直连 portal，
+  上游统一为 cashierd（y-server-cashier :9101，配置键 `portal`/`secret` → `cashierd`，默认
+  `http://127.0.0.1:9101`，删除共享密钥 `X-Cashier-Token`）；全部请求按映射表改走 cashierd 原生路径
+  （`/api/cashier/identity` → `/api/identity`、`/api/cashier/member` → `/api/members`、充值 →
+  `/api/members/{account}/recharge`、`/api/cashier/sessions/{id}/switch` → `/api/sessions/{id}/switch` 等，
+  orders/deposits/shifts/reports/ledger 去前缀同路径），呼叫事件与远程指令改经 cashierd 代理取得。
+  cashierd 新增 portal 连接（`cashierd.json` 新键 `portal`，默认 `http://127.0.0.1:19001`）与三条代理路由
+  `GET /api/agent/events` / `POST /api/commands`（portal 侧免鉴权）/ `GET /api/machines`；portal 的
+  `/api/cashier/*` 代理仅为遗留保留。修复客户端收银台无数据的问题。
+- 服务端看板「连接拓扑」改版：「游戏更新」更名「游戏更新服务」、「收银台」更名「收银台服务端」并
+  与「无盘服务」对调位置；底部新增收银台（橙红）、移动端（自然绿系品牌图标）两组，
+  与客户机一同用虚线分组框包住并连到门户中心；拓扑标签接入中英文翻译
+  （`docs/translations.json` 新增 cashierui / wxapp / clients，修正 disklessd / cashierd / layer3d 英文名），
+  随界面语言切换。
+- `tools/testdata`：测试数据模拟工具——向 IDC / 计费 / 客户机管理 / 收银 / 营销各服务
+  的 HTTP API 批量灌入带统一前缀的演示数据（资源、会员、实名、计费会话、在线客户机、
+  收银开卡充值上机闭环、广告位），用于联调、演示与压测准备（详见 `tools/testdata/README.md`）。
+- `tools/uisnap`：README 展示图生成工具——CDP 截图助手（小体积 JPEG / PNG 帧序列，
+  支持导航 / hash 路由 / 点击 / 页面内脚本 / 按元素区域裁剪）+ 纯标准库 GIF 组装器
+  （盒式下采样 + 统一调色板）；`scripts/readme-images.sh`（`make readme-images`）一键拉起
+  三个 Electron 界面与 Chrome headless 自动登录 IDC 后台，生成 8 张 960×600 JPEG 截图与
+  「服务端连接拓扑」动画 GIF 替换 `docs/images/`（体积约为原 PNG 的 1/5）。
+- portal-ui 拓扑导出按钮与主动输出（`--export-gif`）：拓扑工具栏新增「📷 截图」「🎞 导出 GIF」
+  按钮（系统保存对话框选位置，状态栏反馈结果，导出期间暂停快照轮询完成后恢复）；CLI 模式
+  渲染层把 `.topo-wrap` 全部动画统一到同一周期并逐帧设定相位暂停渲染，主进程 capturePage
+  按帧取画面后由内置 `gifenc.js`（纯 Node：PNG 解码 → 盒式缩放 → 中位切分调色板 →
+  LZW/GIF89a，无第三方依赖）合成无缝循环 GIF，替代外部采集；导出等待真实拓扑出现
+  （连接不可用时的错误文本不算渲染完成），渲染层就绪标志修复首帧快照早于监听注册被丢弃的问题。
+- 拓扑动画简化与配色优化：光晕呼吸 / 图标脉动 / 状态灯扩散 / 省略号闪烁全部改为静态，
+  仅保留流动虚线（放慢至 2.6s）与中心扫描线（6s），动效明显收敛；三套主题拓扑配色
+  以门户中心靛蓝为锚统一色系（IDC 石板灰 / 无盘青绿 / 收银琥珀 / 游戏更新天蓝 /
+  客户端玫红 / 收银终端深琥珀，取代紫罗兰 + 绯红 + 橙红的高冲突组合）；
+  README 拓扑 GIF 重导为 40 帧 @60ms（约 16.7fps）消除卡帧，560 宽 705KB。
+- 拓扑显示进一步简化（去除链路流动光点 / 端口圆点 / 延迟毫秒标注，仅剩渐变链路 +
+  流动虚线 + 中心扫描线，画面干净）；修复 gifenc 的 NETSCAPE2.0 循环扩展缺少子块
+  长度字节（0x03 0x01）导致 GIF 只播放一遍不循环的问题；README 拓扑 GIF 改为
+  800 宽 / 36 帧 @70ms（约 2.5s 无缝循环，1.0MB），并保留 `--gif-colors`。
+
+### 重命名
+
+- **服务端计费服务更名 cashierd**：`3zy-server/y-server-cashier` 的模块名 `netbar-billing` → `netbar-cashier`，
+  入口 `cmd/billingd` → `cmd/cashierd`，配置 `billingd.json` → `cashierd.json`，打包产物 `y-server-cashier.exe` →
+  `cashierd.exe`；`portald` 配置键 `billing` → `cashier`（环境变量覆盖相应变为 `NETBAR_CASHIERD_URL`）。
+- **收银端客户端让位更名 cashierui**：`3zy-client/y-client-cashier` 的模块名 `netbar-cashier` → `y-client-cashier`，
+  入口 `cmd/cashierd` → `cmd/cashierui`，配置 `cashierd.json` → `cashierui.json`，数据库 `data/cashierd.db` →
+  `data/cashierui.db`（与端点 id `cashierui` 对齐）。
+- 相关脚本（`scripts/e2e.sh` / `start.sh` / `stop.sh` / `package.sh` / `version.sh`）、测试环境变量
+  `BILLINGD_URL` → `CASHIERD_URL`（服务端 :9101）、原收银端 `CASHIERD_URL` → `CASHIERUI_URL`（客户端 :19300）
+  与 `tools/testdata` 目标名（`billing` → `cashierd`、`cashier` → `cashierui`）
+  及全部文档同步更新；对外 HTTP API 路径（`/api/billing/*`、`/api/cashier/*`）、协议指令（`billing_alert`）
+  与 MySQL 示例库名 `netbar_billing` 保持不变。
+- **收银端最终定名 y-client-cashier 并移除本地数据库**：端点/入口/配置 `cashierui` → `y-client-cashier`
+  （`cmd/y-client-cashier`、`y-client-cashier.json`），按文件夹架构命名；删除本机 `internal/store`
+  与 SQLite 依赖（`go.mod` 不再引用 sqlite/mysql），`db`/`dsn` 配置项取消——**收银客户端不存放任何数据库，
+  业务数据全部在 cashierd（y-server-cashier）**；操作日志与呼叫处理状态不再持久化
+  （`GET /api/operations` 与 `POST /api/calls/{id}/ack` 保留但返回空/不落盘，页面去掉标记按钮与本机日志面板）；
+  测试环境变量 `CASHIERUI_URL` → `Y_CLIENT_CASHIER_URL`。
+- **顾客客户端程序按文件夹体系命名（y-client-netbar-user-*）**：
+  - 守护服务：模块 `netbar-guardian` → `y-client-netbar-user-guardian`，`cmd/guardiand` → `cmd/y-client-netbar-user-guardian`，
+    `guardiand.json` → `y-client-netbar-user-guardian.json`，二进制 `guardian.exe` → `y-client-netbar-user-guardian.exe`，
+    看门狗配置键 `watch-patchd` → `watch-patcher`；
+  - 补丁通道：模块 `netbar-patchd` → `y-client-netbar-user-patcher`，`cmd/patchd` → `cmd/y-client-netbar-user-patcher`，
+    `patchd.json` → `y-client-netbar-user-patcher.json`，二进制 `patcher.exe` → `y-client-netbar-user-patcher.exe`，
+    本地库 `data/patchd.db` → `data/y-client-netbar-user-patcher.db`；
+  - 测试环境变量 `GUARDIAND_URL` → `Y_CLIENT_NETBAR_USER_GUARDIAN_URL`、`PATCHD_URL` → `Y_CLIENT_NETBAR_USER_PATCHER_URL`；
+    翻译/拓扑端点 id 同步改为新程序名（`netbarui` → `y-client-netbar-user-ui`）；
+    界面产品名 `NetBarUI` 与 Windows 服务名 `NetBarGuardian` 保持不变。
+- **界面便携产物与配置统一按工程命名**：
+  - 顾客客户端界面：`NetBarUI.json` → `y-client-netbar-user-ui.json`，便携产物 `NetBarUI.exe`/`.AppImage`/`.zip`（含 `.app`）
+    → `y-client-netbar-user-ui.*`（productName/shortcutName 同步）；看门狗默认 UI 目标与日志名同步更新；
+    守护配置键 `watch-netbarui` → `watch-ui`；
+  - 收银台界面：`CashierUI.json` → `y-client-cashier-ui.json`，便携产物 `NetBarCashier.exe` 等 → `y-client-cashier-ui.*`；
+  - 服务端看板：`portaldgui.json` → `portal-ui.json`，便携产物 `NetBarDashboard.exe` 等 → `portal-ui.*`；
+  - 各界面 npm 包名与 `package-lock.json` 同步；NSIS 安装包名（`netbar-client-*-setup-*`）与
+    Windows 服务名 `NetBarGuardian` 保持不变。
+
+### 修复
+
+- 去除对外展示中的公司全称字样（杭州三子叶科技有限公司）：LICENSE / AUTHORS / README、
+  IDC 管理后台关于页与 meta 描述（含重建的 `web/dist` 产物）、看板与收银台 / 顾客客户端
+  关于页、Windows 版本资源（winres）统一改为 **3ziye（开源项目）** 表述；
+  保留 3ziye 与开源标识。
+
+- `scripts/e2e.sh` / `start.sh` 请求卡住：`CURL="curl --noproxy '*'"` 无引号展开时星号携带字面引号，
+  环境无 `NO_PROXY` 时所有请求走系统代理逐个超时（全程静默，形似卡死）——改为 `curlx()` 函数统一
+  `curl -s -m 10 --noproxy '*'`；`start.sh` 对 guardian / patcher / layer3 补齐缺失时自动构建
+  （此前仅有构建产物检查，清理 exe 后静默启动失败），并修正 patcher 运行命令旧名。
+- `scripts/e2e.sh` 与最新设计对齐：呼叫确认改为校验接口返回 ok（收银端不落盘，列表保持 pending，
+  不再断言 handled / acked_at 持久化）；游戏更新包上传 target 收敛为 `idc / server`
+  （IDC `packageTargets` 已拒绝其他端，同步删除 cashier 相关上传断言）。
+
+---
+
+## v0.2.0（2026-12-23）
+
+### 本次修改的原因
+
+1. **职责命名统一**：v0.1.0 中服务端目录沿用早期内部程序名（`billing`、`clientmgr`、`3zy-layer3`、`3zy-diskless`），
+   与客户端、IDC 的命名体系不一致，新人难以一眼区分「服务端 / 客户端」「业务域 / 部署位置」。
+   统一为 `y-server-*` / `y-client-*` / `portal-ui` 后，目录名即表明部署层级与职责。
+2. **门户中心成为真正的枢纽**：原先 `portald` 只做聚合与代理，四块核心业务数据分散在多个 HTTP 接口与看板轮询中。
+   v0.2.0 在 `portald` 新增 `/api/overview`，将计费收银、客户机、无盘、游戏更新四块数据集中汇总，
+   `portal-ui` 只消费门户中心即可展示整体经营视图；客户端与业务模块的拓扑关系也更清晰。
+3. **前后端分离**：`portal` 的 Go 程序与 Electron 看板混在同一目录，Go 交叉编译与 Electron 本机打包相互干扰。
+   将 Electron 看板拆到独立的 `3zy-server/portal-ui`，最终打包对象明确为 `portal-ui`，
+   Go 服务端可独立交叉编译，Electron 打包配置、图标与 `portaldgui.json` 随看板独立维护。
+4. **补丁服务独立**：补丁/广告位营销属于运营投放能力，不应混入门店四块核心经营汇总。
+   新增 `y-server-plugin`（`plugind`）承接补丁配置代理与客户端广告位投放数据，供 IDC「营销」模块汇总。
+5. **IDC 一级菜单按运营动线重组**：从「按技术模块罗列」改为「按运营动作组织」，
+   新增资源中心、客户机、收银、无盘、营销五大一级菜单，已包含的明细模块保留且避免重复建设。
+
+### 新增
+
+- `tools/icongen`：图形源与全部生成产物统一收进 `tools/icongen/`（原 `tools/icons/` 主副本并入 `tools/icongen/icons/`）；
+  新增 `go run . -banner`（或 `make icons-banner`）生成三叶芽横向横幅（760×120 小图，含品牌名与副标题文字），
+  同步到 `docs/images/banner.png` 并在 README 顶部展示。
+- `tools/icongen` 横幅重绘为官网风格：深藏青渐变底板 + 荧光青薄荷绿点缀 + 玻璃拟态胶囊标签
+  （IDC 中心机房 / 门店服务端 / 顾客客户端）。
+- `tools/icongen` 预览页迁移并增强：`icon-themes.html` 与场景图固定输出到 `tools/icongen/`（`docs/` 不再存放预览产物，
+  `make icons-preview` 无需 `-out`）；页面新增品牌横幅展示、各端应用展现（客户端 / 服务端 / IDC / 收银端实际图标）、
+  主题「使用中 / 未使用」状态标注与已用/未用配色汇总、`icongen.exe` 命令使用说明。
+- 文案统一：「网咖客户端 / 网咖顾客机客户端」改为「顾客客户端」（产品不只面向网咖），
+  涉及 README、客户端与看板关于页、IDC 状态页拓扑、`docs/translations.json` 等。
+- 文档整理：全仓文档统一为中文——重写 `tests/README.md` 与 3zy-IDC、guardian（含 protocol.md）、
+  patcher、客户端 ui、common、y-server-cashier、y-server-clientmgr、y-server-resource-layer3、
+  `deploy/README.md` 的英文文档；删除一次性爬虫同步报告 `docs/SPIDER-SYNC-REPORT.md`
+  （可由 `scripts/spider.sh` 再生成）与第三方通用清单 `docs/SOFTWARE-INVENTORY.md`；
+  修正过时路径引用（`tests/cashierd` → `tests/y-client-cashier`、`3zy-client\ui` →
+  `3zy-client\y-client-netbar-user\ui`、`replace netbar-idc => ../../IDC` → `../../3zy-IDC`）；
+  `docs/RELEASE_PACKAGING.md` 标题改为「三叶芽发布打包规范」。
+- `3zy-server/y-server-plugin`：`plugind` 补丁与营销服务（`/health`、`/api/patches/config`、
+  `/api/marketing/overview`、`/api/marketing/ad-slots`），默认端口 `:9106`。
+- `3zy-server/portal/cmd/portald/overview.go`：`GET /api/overview`，并发汇总四块核心业务模块状态与指标。
+- `3zy-server/portal-ui/renderer`「业务汇总」页签：展示 `y-server-cashier`、`y-server-clientmgr`、
+  `y-server-diskless`、`y-server-resource-layer3` 的在线状态与核心指标。
+- IDC 五大一级菜单：`资源中心`（游戏菜单 + 游戏资源上传同步）、`客户机`（列表与在线汇总）、
+  `收银`（收银汇总）、`无盘`（无盘系统汇总）、`营销`（补丁与客户端广告位汇总）；
+  总览页同步提供五个入口，已有明细模块不重复新增。
+- 本整体版本 `CHANGELOG` 文件。
+
+### 变更与迁移
+
+| 原路径 | 新路径 |
+| --- | --- |
+| `3zy-diskless/` | `3zy-server/y-server-diskless/` |
+| `3zy-layer3/` | `3zy-server/y-server-resource-layer3/` |
+| `3zy-server/billing/` | `3zy-server/y-server-cashier/` |
+| `3zy-server/clientmgr/` | `3zy-server/y-server-clientmgr/` |
+| `3zy-server/portal/` 中的 Electron 前端 | `3zy-server/portal-ui/`（Go 程序保留在 `3zy-server/portal/`） |
+| `3zy-cashier/` | `3zy-client/y-client-cashier/` |
+| `3zy-client/ui/`、`guardian/`、`patcher/` | `3zy-client/y-client-netbar-user/{ui,guardian,patcher}/` |
+
+- `portald` 配置新增 `diskless`、`layer3` 地址（默认 `http://127.0.0.1:9105`、`http://127.0.0.1:19220`），
+  用于 `/api/overview` 汇总。
+- 最终打包目标改为 `portal-ui`；`start.sh` / `stop.sh` / `package.sh` / `version.sh` / CI 工作流同步纳入 `plugind` 与 `portal-ui`。
+- Go 模块总数由 13 个增加到 14 个；`go.work`、`Makefile`、全部 `go.mod` 的相对 `replace` 路径同步更新。
+- 产品品牌统一更名为 **三叶芽**（副标题「三叶工坊软件套件」），定位为面向网咖、网吧与电竞场馆的一体化软件套件，采用三层更新架构，覆盖 IDC 中心机房、门店服务端、游戏软件同步、无盘服务、顾客机与收银台全链路；IDC 管理后台、服务端看板、顾客机客户端、收银台、关于对话框、窗口/托盘标题、安装包描述与 README 同步更新，公司法定名称与仓库地址保持不变。
+- 各端输出程序名统一改为工程目录名，便于在任务管理器、日志与发布目录中查找识别；JSON 配置文件名与 Go `cmd/` 目录名保持不变。
+
+| 工程目录 | 原输出程序名 | 现输出程序名 |
+| --- | --- | --- |
+| `3zy-IDC/` | `idcd.exe` | `3zy-IDC.exe` |
+| `3zy-server/portal/` | `portald.exe` | `portal.exe` |
+| `3zy-server/y-server-cashier/` | `billingd.exe` | `y-server-cashier.exe` |
+| `3zy-server/y-server-clientmgr/` | `clientmgrd.exe` | `y-server-clientmgr.exe` |
+| `3zy-server/y-server-plugin/` | `plugind.exe` | `y-server-plugin.exe` |
+| `3zy-server/y-server-resource-layer3/` | `layer3d.exe` | `y-server-resource-layer3.exe` |
+| `3zy-server/y-server-diskless/` | `disklessd.exe` | `y-server-diskless.exe` |
+| `3zy-client/y-client-netbar-user/guardian/` | `guardiand.exe` | `guardian.exe` |
+| `3zy-client/y-client-netbar-user/patcher/` | `patchd.exe` | `patcher.exe` |
+| `3zy-client/y-client-cashier/` | `cashierd.exe` | `y-client-cashier.exe` |
+
+- `guardian` 的 Windows 服务安装改用 `os.Executable()`，看门狗目标改为同目录 `patcher.exe`；`start.sh` / `stop.sh` / `e2e.sh` 同时清理旧命名残留进程，避免端口被占用。
+- `tests/` 目录按最新工程目录结构重命名：`idcd→3zy-IDC`、`portald→portal`、`billingd→y-server-cashier`、
+  `clientmgrd→y-server-clientmgr`、`layer3d→y-server-resource-layer3`、`disklessd→y-server-diskless`、
+  `patchd→y-client-patcher`、`guardiand→y-client-guardian`、`cashierd→y-client-cashier`、`portal-dashboard→portal-ui`；
+  `run-all.sh` 端点清单、各脚本标签与 `tests/README.md` 同步更新。
+- `scripts/e2e.sh` 按最新 10 个 Go 程序执行：健康检查与版本检查覆盖全部端（新增 `y-server-plugin`），
+  新增广告位更新与补丁配置代理检查，共 113 项。
+
+### 文档与测试
+
+- `README.md`、`docs/*`、各模块 `README.md` 同步路径与 v0.2.0 架构说明，文档保持中文。
+- `scripts/e2e.sh`、`tests/*`、`.github/*` 同步新目录路径；`bash tests/portal-dashboard/unit.sh` 全部通过；
+  14 个 Go 模块 `go build ./...` 全部通过；IDC 前端 `npm run build` 通过。
+
+---
+
+## v0.1.0
+
+- 初始统一版本：IDC 管理后台、门店服务端、游戏同步、无盘、顾客机与收银台全链路；
+  收银台 P0/P1 控制台与端到端测试、portal 主题切换（浅色/护眼/深色）与连接拓扑重做。

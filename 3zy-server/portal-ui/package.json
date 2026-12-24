@@ -1,0 +1,81 @@
+{
+  "name": "portal-ui",
+  "version": "0.2.0",
+  "description": "三叶芽（三叶工坊软件套件）· 管理看板（portal-ui），汇总门户中心四块核心业务数据与连接拓扑",
+  "homepage": "https://github.com/3ziye/3ygf-netbar",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "snapshot": "node tools/snapshot.js",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.netbar.dashboard",
+    "productName": "portal-ui",
+    "electronDist": "node_modules/electron/dist",
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "icons/**/*"
+    ],
+    "extraFiles": [
+      {
+        "from": "portal-ui.json",
+        "to": "portal-ui.json"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icons/favicon.ico"
+    },
+    "portable": {
+      "artifactName": "portal-ui.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "portal-ui",
+      "artifactName": "netbar-server-dashboard-setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "icons/android-chrome-512x512.png",
+      "category": "Utility",
+      "artifactName": "netbar-server-dashboard-${version}-${arch}.${ext}",
+      "maintainer": "3ziye <team@3ziye.com>"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "icon": "icons/android-chrome-512x512.png",
+      "category": "public.app-category.utilities",
+      "artifactName": "netbar-server-dashboard-${version}-${arch}.${ext}"
+    }
+  }
+}

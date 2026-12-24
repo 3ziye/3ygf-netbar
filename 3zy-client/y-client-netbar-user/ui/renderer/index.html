@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' http://127.0.0.1:* http://localhost:* https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src http://127.0.0.1:* http://localhost:*" />
+  <title>游戏菜单</title>
+  <link rel="icon" type="image/x-icon" href="../icons/favicon.ico" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- 自绘游戏风格标题栏 -->
+    <header class="titlebar" id="titlebar">
+      <div class="titlebar-brand">
+        <img class="brand-icon" src="../icons/icon-source.png" alt="三叶芽" />
+        <span class="brand-name" id="brandName">三叶芽</span>
+        <span class="brand-slogan">轻松开玩</span>
+      </div>
+      <div class="titlebar-center" id="titleStatus">正在连接守护服务…</div>
+      <div class="titlebar-tools">
+        <button class="titlebar-info-btn" id="billingBtn" title="计费信息" aria-label="计费信息">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M3 10h18" /><circle cx="16.5" cy="14.5" r="1.2" fill="currentColor" stroke="none" /></svg>
+        </button>
+        <button class="titlebar-info-btn" id="callStaffBtn" title="呼叫网管（留言 / 一键呼叫）" aria-label="呼叫网管">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13v-1a8 8 0 0 1 16 0v1" /><rect x="2.5" y="12" width="4" height="7" rx="2" /><rect x="17.5" y="12" width="4" height="7" rx="2" /><path d="M19 19c0 2-2 3-5 3h-1" /></svg>
+        </button>
+        <button class="titlebar-info-btn" id="qrBtn" title="扫码登录 / 扫码上机（应用内弹窗）" aria-label="扫码登录">▦</button>
+        <button class="titlebar-info-btn" id="lockBtn" title="挂机锁（全屏锁定当前界面）" aria-label="挂机锁">锁</button>
+        <button class="titlebar-info-btn" id="infoBtn" title="关于 / 产品说明" aria-label="关于 / 产品说明">ⓘ</button>
+        <button class="titlebar-info-btn" id="settingsBtn" title="配置" aria-label="配置">⚙</button>
+      </div>
+      <div class="win-controls" id="winControls">
+        <button class="win-btn min" data-win="minimize" title="最小化" aria-label="最小化"></button>
+        <button class="win-btn max" data-win="maximize" title="最大化/还原" aria-label="最大化"></button>
+        <button class="win-btn close" data-win="close" title="关闭（最小化到托盘）" aria-label="关闭"></button>
+      </div>
+    </header>
+
+    <!-- 顶部菜单 / 用户区 / 搜索 -->
+    <section class="topbar" id="topbar">
+      <div class="logo" id="logo">游戏菜单</div>
+      <div class="welcome" id="welcome">打开即玩，快乐不止一局</div>
+      <div class="top-actions">
+        <div class="search-wrap">
+          <input class="search-input" id="searchInput" type="text" autocomplete="off" placeholder="搜索游戏 / 软件" />
+          <button class="search-btn" id="searchBtn">搜 索</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 主体：左侧菜单 + 内容区 -->
+    <main class="body-layout">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-title">导航菜单</div>
+        <nav class="sidebar-nav" id="sidebarNav"></nav>
+      </aside>
+
+      <section class="content" id="content">
+        <div class="submenu-bar" id="submenuBar"></div>
+        <div class="content-scroll" id="contentScroll">
+          <div class="games-grid" id="gamesGrid"></div>
+          <div class="empty-state" id="emptyState" hidden>
+            <div class="empty-icon"></div>
+            <div class="empty-text">暂无内容</div>
+          </div>
+        </div>
+        <div class="pager" id="pager" hidden></div>
+        <div class="status-line" id="statusLine"></div>
+      </section>
+    </main>
+
+    <!-- 底部：广告位 -->
+    <footer class="footer" id="footer">
+      <div class="footer-ad" id="footerAd">
+        <span class="footer-tag">推荐</span>
+        <span class="footer-text" id="footerText"></span>
+      </div>
+    </footer>
+
+    <!-- 游戏详情浮层 -->
+    <div class="modal-mask" id="detailMask" hidden>
+      <div class="detail-dialog" id="detailDialog" role="dialog" aria-modal="true">
+        <button class="detail-close" id="detailClose" aria-label="关闭">×</button>
+        <div class="detail-hero">
+          <img class="detail-cover" id="detailCover" alt="封面" />
+          <div class="detail-hero-shade"></div>
+          <div class="detail-hero-info">
+            <div class="detail-name" id="detailName"></div>
+            <div class="detail-badges" id="detailBadges"></div>
+          </div>
+        </div>
+        <div class="detail-body">
+          <div class="detail-section">
+            <h3>游戏简介</h3>
+            <p class="detail-desc" id="detailDesc"></p>
+          </div>
+          <div class="detail-cols">
+            <div class="detail-section">
+              <h3>配置要求</h3>
+              <p class="detail-req" id="detailReq"></p>
+            </div>
+            <div class="detail-section">
+              <h3>标签</h3>
+              <div class="detail-tags" id="detailTags"></div>
+            </div>
+          </div>
+          <div class="detail-section" id="detailGamesSection">
+            <h3>游戏地址</h3>
+            <div class="detail-url" id="detailUrl"></div>
+          </div>
+          <div class="detail-section" id="detailShotsSection" hidden>
+            <h3>游戏截图</h3>
+            <div class="detail-shots" id="detailShots"></div>
+          </div>
+        </div>
+        <div class="detail-actions">
+          <button class="primary-btn" id="detailLaunch">启动游戏</button>
+          <button class="ghost-btn" id="detailWeb">打开网页</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 配置面板：语言 / 皮肤 / 触屏模式 / 大字体 -->
+    <div class="modal-mask" id="settingsMask" hidden>
+      <div class="settings-dialog" role="dialog" aria-modal="true" aria-label="配置">
+        <button class="detail-close" id="settingsClose" aria-label="关闭">×</button>
+        <h2 class="settings-title">配置</h2>
+        <div class="settings-body">
+          <div class="setting-row">
+            <label for="setLang">语言</label>
+            <select id="setLang">
+              <option value="zh-CN">简体中文</option>
+              <option value="en-US">English</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="setSkin">皮肤 / 主题</label>
+            <select id="setSkin">
+              <option value="yiyoo" selected>易起游明亮风</option>
+              <option value="server">跟随服务端</option>
+              <option value="deepsea">深空青蓝</option>
+              <option value="violet">紫罗兰</option>
+              <option value="emerald">翡翠绿</option>
+              <option value="ember">赤焰红</option>
+              <option value="amber">琥珀金</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label for="setTouch">触屏 / 大按钮模式</label>
+            <label class="switch"><input type="checkbox" id="setTouch" /><span class="slider"></span></label>
+          </div>
+          <div class="setting-row">
+            <label for="setBigFont">大字体模式</label>
+            <label class="switch"><input type="checkbox" id="setBigFont" /><span class="slider"></span></label>
+          </div>
+        </div>
+        <div class="settings-actions">
+          <button class="primary-btn" id="settingsDone">完成</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 关于 / 产品说明 -->
+    <div class="modal-mask" id="aboutMask" hidden>
+      <div class="about-dialog" role="dialog" aria-modal="true" aria-label="关于 / 产品说明">
+        <button class="detail-close" id="aboutClose" aria-label="关闭">×</button>
+        <div class="about-head">
+          <img class="about-logo" src="../icons/icon-source.png" alt="三叶芽" />
+          <div class="about-head-text">
+            <div class="about-product">三叶芽 · 顾客客户端</div>
+            <div class="about-product-en">三叶芽 · NetBar UI</div>
+          </div>
+        </div>
+        <div class="about-body">
+          <div class="about-row"><span>版本</span><b id="aboutVersion">-</b></div>
+          <div class="about-row"><span>发起方</span><b>3ziye（开源）</b></div>
+          <div class="about-row"><span>英文标识</span><b>3ziye</b></div>
+          <div class="about-row"><span>官网</span><b><a class="about-link" id="aboutSite" href="https://3ziye.com">https://3ziye.com</a></b></div>
+          <div class="about-section">
+            <h3>产品说明</h3>
+            <p>顾客客户端面向上网顾客，提供游戏菜单浏览与一键启动、分类导航与排行榜、游戏详情与截图预览、更新进度提示、呼叫网管等服务，帮助顾客快速找到并启动喜欢的游戏。</p>
+          </div>
+        </div>
+        <div class="about-actions">
+          <button class="primary-btn" id="aboutDone">知道了</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 呼叫网管：应用内弹窗，支持快捷留言与自定义留言 -->
+    <div class="modal-mask" id="callStaffMask" hidden>
+      <div class="call-dialog" role="dialog" aria-modal="true" aria-label="呼叫网管">
+        <div class="call-head">
+          <div>
+            <span class="call-kicker">// CALL STAFF</span>
+            <h2>呼叫网管</h2>
+          </div>
+          <button class="call-close" id="callStaffClose" aria-label="关闭">×</button>
+        </div>
+        <div class="call-body">
+          <p class="call-desc">写下需要帮助的内容，网管会收到您的机位与留言。</p>
+          <div class="call-quick" id="callStaffQuick">
+            <button type="button" class="call-chip" data-message="需要帮助">需要帮助</button>
+            <button type="button" class="call-chip" data-message="设备 / 网络问题">设备 / 网络问题</button>
+            <button type="button" class="call-chip" data-message="饮品 / 商品">饮品 / 商品</button>
+            <button type="button" class="call-chip" data-message="续费 / 结账">续费 / 结账</button>
+          </div>
+          <textarea class="call-input" id="callStaffInput" maxlength="100" rows="4" placeholder="例如：鼠标失灵，请帮忙过来看一下"></textarea>
+        </div>
+        <div class="call-foot">
+          <span class="call-count" id="callStaffCount">0 / 100</span>
+          <div class="call-actions">
+            <button class="ghost-btn" id="callStaffCancel">取消</button>
+            <button class="primary-btn" id="callStaffSend">立即呼叫</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 计费信息：应用内弹窗展示当前会话余额与剩余时间 -->
+    <div class="modal-mask" id="billingMask" hidden>
+      <div class="billing-dialog" role="dialog" aria-modal="true" aria-label="计费信息">
+        <div class="billing-head">
+          <div>
+            <span class="billing-kicker">// BILLING INFO</span>
+            <h2>计费信息</h2>
+          </div>
+          <button class="billing-close" id="billingClose" aria-label="关闭">×</button>
+        </div>
+        <div class="billing-body">
+          <div class="billing-status" id="billingStatus">计费中</div>
+          <div class="billing-main">
+            <div class="billing-metric">
+              <span class="billing-label">账户余额</span>
+              <strong class="billing-value" id="billingBalance">¥0.00</strong>
+            </div>
+            <div class="billing-metric">
+              <span class="billing-label">剩余时长</span>
+              <strong class="billing-value" id="billingTime">--:--:--</strong>
+            </div>
+          </div>
+          <div class="billing-details">
+            <div class="billing-row"><span>账号</span><b id="billingAccount">--</b></div>
+            <div class="billing-row"><span>机位</span><b id="billingMachine">--</b></div>
+            <div class="billing-row"><span>会话号</span><b id="billingSession">--</b></div>
+            <div class="billing-row"><span>最近同步</span><b id="billingUpdated">--</b></div>
+          </div>
+          <p class="billing-note">余额与剩余时间由守护服务同步，每 5 秒自动刷新。</p>
+        </div>
+        <div class="billing-foot">
+          <button class="ghost-btn" id="billingRefresh">刷新</button>
+          <button class="primary-btn" id="billingDone">知道了</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 扫码登录：应用内弹窗展示二维码（不跳浏览器） -->
+    <div class="modal-mask" id="qrMask" hidden>
+      <div class="qr-dialog" role="dialog" aria-modal="true" aria-label="扫码登录">
+        <div class="qr-head">
+          <span>扫码登录</span>
+          <button class="qr-close" id="qrClose" aria-label="关闭">×</button>
+        </div>
+        <iframe class="qr-frame" id="qrFrame" title="扫码登录"></iframe>
+      </div>
+    </div>
+
+    <!-- 挂机锁前置：点击挂机锁先输入/确认解锁密码，再进入全屏锁屏 -->
+    <div class="lock-setup-mask" id="lockSetupMask" hidden>
+      <div class="lock-setup-dialog" role="dialog" aria-modal="true" aria-label="挂机锁密码">
+        <div class="lock-setup-head">
+          <div><span class="lock-kicker">// SECURITY PROTOCOL</span><h2>挂机锁密码</h2></div>
+          <button class="lock-setup-close" id="lockSetupCancel" aria-label="取消">×</button>
+        </div>
+        <p class="lock-setup-desc" id="lockSetupDesc">设置解锁密码后，离开时本机将保持锁定状态。</p>
+        <div class="lock-setup-fields" id="lockSetupNewFields">
+          <label for="lockSetupNew">新密码（4-20 位）</label>
+          <input class="lock-input" type="password" id="lockSetupNew" placeholder="输入解锁密码" autocomplete="off" />
+          <label for="lockSetupConfirm">确认密码</label>
+          <input class="lock-input" type="password" id="lockSetupConfirm" placeholder="再输入一次" autocomplete="off" />
+        </div>
+        <div class="lock-setup-fields" id="lockSetupVerifyField" hidden>
+          <label for="lockSetupCurrent">输入当前解锁密码</label>
+          <input class="lock-input" type="password" id="lockSetupCurrent" placeholder="验证后锁定本机" autocomplete="off" />
+        </div>
+        <div class="lock-setup-actions">
+          <button class="lock-ghost" id="lockSetupCancel2">取消</button>
+          <button class="lock-primary" id="lockSetupConfirmBtn">确认并锁定</button>
+        </div>
+        <div class="lock-setup-foot">密码仅保存在本机 · 忘记密码可用手机扫码解锁</div>
+      </div>
+    </div>
+
+    <!-- 挂机锁：全屏覆盖，锁住当前界面；支持密码与手机扫码解锁/登录 -->
+    <div class="lock-screen" id="lockScreen" hidden>
+      <div class="lock-top">
+        <div class="lock-brand"><img src="../icons/icon-source.png" alt="三叶芽" /><span>三叶芽</span></div>
+        <div class="lock-time"><div class="lock-clock" id="lockClock">--:--:--</div><div class="lock-date" id="lockDate"></div></div>
+        <div class="lock-state" id="lockState">已锁定</div>
+      </div>
+      <div class="lock-main">
+        <section class="lock-panel">
+          <h2>密码解锁</h2>
+          <p class="lock-sub" id="lockPinHint">输入挂机锁密码解锁本机</p>
+          <input class="lock-input" type="password" id="lockPinInput" placeholder="挂机锁密码" autocomplete="off" />
+          <button class="lock-primary" id="lockPinUnlock">解锁</button>
+          <button class="lock-link" id="lockPinSetup">设置 / 修改密码</button>
+          <div class="lock-setup" id="lockPinSetupBox" hidden>
+            <input class="lock-input" type="password" id="lockPinNew" placeholder="新密码（4-20 位）" autocomplete="off" />
+            <input class="lock-input" type="password" id="lockPinConfirm" placeholder="再输一次" autocomplete="off" />
+            <button class="lock-primary" id="lockPinSave">保存密码</button>
+          </div>
+        </section>
+        <section class="lock-panel lock-qr-panel">
+          <h2>扫码解锁 / 登录</h2>
+          <p class="lock-sub">手机扫码确认后解锁；选择「扫码登录」会同时完成本机上机登录</p>
+          <div class="lock-tabs">
+            <button class="lock-tab active" data-lock-mode="unlock">扫码解锁</button>
+            <button class="lock-tab" data-lock-mode="login">扫码登录</button>
+          </div>
+          <div class="lock-qr-box"><img id="lockQrImg" alt="挂机锁二维码" /></div>
+          <div class="lock-qr-state" id="lockQrState">正在生成二维码…</div>
+          <button class="lock-link" id="lockQrRefresh">换一张二维码</button>
+        </section>
+      </div>
+      <div class="lock-foot"><span id="lockAccount">当前会话：--</span><span>离开时请锁屏，保护账号与余额安全</span></div>
+    </div>
+
+    <!-- 消息提示 -->
+    <div class="toast-stack" id="toastStack"></div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

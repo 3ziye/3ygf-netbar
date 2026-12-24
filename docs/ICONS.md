@@ -1,17 +1,10 @@
 # 品牌图标生成工具（icongen）
 
-`tools/icongen` 是仓库唯一的图标生成入口，也是唯一需要进入的目录：图形源 `tools/icongen/favicon.png`（内含 256px PNG 的 ICO）随工具一起存放，直接在该目录运行 `go run .` 即可生成。默认按端使用不同主题同步：客户端 ruby、服务端 royal、IDC slate、收银端 amber；`tools/icons/` 保留 green 作为默认主副本。
+`tools/icongen` 是仓库唯一的图标生成入口，也是唯一需要进入的目录：图形源 `tools/icongen/favicon.png`（内含 256px PNG 的 ICO）随工具一起存放，直接在该目录运行 `go run .` 即可生成。默认按端使用不同主题同步：客户端 ruby、服务端 royal、IDC slate、收银端 amber；`tools/icongen/icons/` 为 green 默认主副本（图形源与生成产物统一存放在 icongen 内）。
 
-## 为什么重做旧图标
+## 图标设计要点
 
-旧 `icons/` 的问题：
-
-1. **毛刺与色带**：旧 PNG 大多被量化成 8 位调色板（`colorType=3`）并带抖动，渐变叶面上出现颗粒；源图 `icon-source.png` 的透明通道是 0/255 二值边缘，缩放后直接产生锯齿。
-2. **深浅背景看不清**：旧图形只有深藏青叶子 + 透明底，在深色主题、深色任务栏和深色壁纸上几乎消失；在白色界面上也缺少边界。
-
-新方案的解决方式：
-
-- 从 `favicon.png` 的白底抗锯齿版本反解每个像素的覆盖率，Catmull-Rom 上采样后做轮廓锐化重建，再按目标尺寸 4×4 超采样合成，输出 **8 位真彩 + Alpha（colorType=6）**，不再使用调色板。
+- 从 `favicon.png` 的白底抗锯齿版本反解每个像素的覆盖率，Catmull-Rom 上采样后做轮廓锐化重建，再按目标尺寸 4×4 超采样合成，输出 **8 位真彩 + Alpha（colorType=6）**，不使用调色板，避免量化毛刺与色带。
 - 图标采用 **渐变底板 + 三叶图形**：默认白叶，也可选嫩芽绿、冰蓝、金色、珊瑚等叶色；底板与叶色保证足够对比度，在浅色界面、深色界面、深色/浅色任务栏、手机桌面都能看清。
 - 小尺寸（16 / 20 / 24 / 32px）自动放大并微调图形粗细，保证 Windows 任务栏与浏览器标签页可辨认。
 
@@ -34,6 +27,10 @@ go run . -theme forest -sync
 # 查看全部主题（分组列出）
 go run . -list-themes
 
+# 生成三叶芽横向横幅（GitHub README 顶部展示，官网风格 1200×400）
+# 写入 tools/icongen/icons/banner.png，并同步到 docs/images/banner.png
+go run . -banner
+
 # 切换主题：自然绿 / 科技风 / 暖色 / 叶色 / 叶形
 go run . -theme sprout -sync     # 嫩叶绿
 go run . -theme forest -sync     # 深森绿
@@ -46,10 +43,10 @@ go run . -theme leaf-small -sync # 小叶
 go run . -theme forest -leaf-color '#FFD76A' -sync
 go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 
-# 生成全部主题的分组场景图到 docs/icon-themes/<主题>/ 并重写 icon-themes.html
+# 生成全部主题的分组场景图到 tools/icongen/icon-themes/<主题>/ 并重写 icon-themes.html
 # 在仓库根执行：make icons-preview
-# 等价：go run . -preview-all -out ../../docs/icon-themes
-# 批量预览同一叶色/叶形：go run . -preview-all -leaf-color '#FFD76A' -leaf-scale 0.8 -out ../../docs/icon-themes
+# 等价：go run . -preview-all（预览页固定输出 tools/icongen/icon-themes.html，docs 不存放预览产物）
+# 批量预览同一叶色/叶形：go run . -preview-all -leaf-color '#FFD76A' -leaf-scale 0.8
 ```
 
 参数：
@@ -64,7 +61,7 @@ go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 | `-sync` | `false` | 把当前单个主题同步到所有端（会覆盖按端分配） |
 | `-sync-apps` | `false` | 按端主题一次性生成并同步：ruby / royal / slate / amber |
 | `-preview-only` | `false` | 只输出浅色/深色/任务栏/多尺寸对照图 `preview.png` |
-| `-preview-all` | `false` | 生成全部主题的分组场景图（每主题 4 张）与 `icon-themes.html` |
+| `-preview-all` | `false` | 生成全部主题的分组场景图（每主题 4 张）与 `icon-themes.html`（固定在 `tools/icongen/` 下） |
 | `-list-themes` | `false` | 分组列出全部主题并退出 |
 
 ## 输出物与使用场景
@@ -84,21 +81,40 @@ go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 
 | 端 | 主题 | 目标目录 |
 | --- | --- | --- |
-| 主副本 | `green` 三叶青 | `tools/icons/`（仓库内） |
-| 客户端 | `ruby` 宝石红 | `3zy-client/ui/icons/` |
-| 服务端 | `royal` 皇家紫 | `3zy-server/portal/icons/` |
+| 主副本 | `green` 三叶青 | `tools/icongen/icons/`（仓库内） |
+| 客户端 | `ruby` 宝石红 | `3zy-client/y-client-netbar-user/ui/icons/` |
+| 服务端 | `royal` 皇家紫 | `3zy-server/portal-ui/icons/` |
 | IDC | `slate` 石墨蓝灰 | `3zy-IDC/web/public/icons/`、`3zy-IDC/web/dist/icons/` |
-| 收银端 | `amber` 琥珀棕 | `3zy-cashier/cmd/cashierd/web/icons/` |
+| 收银端 | `amber` 琥珀棕 | `3zy-client/y-client-cashier/cmd/y-client-cashier/web/icons/` |
 
-`-sync` 是旧行为：把 `-theme` 指定的单一主题写到上述所有端目录。
+`-sync` 把 `-theme` 指定的单一主题写到上述所有端目录。
+
+## icongen.exe 命令行
+
+预览开发机以外也可编译成独立 exe 使用（在 `tools/icongen` 下）：
+
+```bash
+go build -o icongen.exe .
+
+icongen.exe -list-themes                 # 查看全部主题
+icongen.exe -theme ruby -sync            # 单主题生成并同步到各端
+icongen.exe -sync-apps                   # 按端主题一键同步（推荐）
+icongen.exe -banner                      # 生成 README 横幅并同步 docs/images/
+icongen.exe -preview-all                 # 生成全部主题场景图与预览页
+icongen.exe -theme amber -leaf-color '#FFD76A'   # 临时换叶色
+icongen.exe -theme amber -leaf-scale 0.8         # 临时换叶片大小
+icongen.exe -preview-only -out preview.png       # 单主题对比预览图
+```
+
+参数与上表一致；仓库根的 `make icons` / `make icons-preview` / `make icons-banner` 是上述命令的等价入口。
 
 ## 主题与预览
 
-预览页 [docs/icon-themes.html](icon-themes.html) 按组展示：每组顶部有该组所有主题的独立图标条，每组下有多张主题卡片，每张卡片下是这一主题的 4 张场景图（浅色背景、深色背景、任务栏、满版/小程序）以及 6 张可直接取用的单张图标（`icon-32/64/128/256/512.png`、`maskable-512.png`），便于直接拿某一颜色的图标去用。场景图在 `docs/icon-themes/<主题>/{light,dark,taskbar,full}.png`，独立图标同目录。
+预览页 [tools/icongen/icon-themes.html](../tools/icongen/icon-themes.html) 按组展示，页面包含：官网风格品牌横幅、各端应用展现（客户端 / 服务端 / IDC / 收银端当前实际图标）、每个主题的「使用中 / 未使用」状态标注与已用/未用配色汇总、`icongen.exe` 命令使用说明。每组顶部有该组所有主题的独立图标条，每组下有多张主题卡片，每张卡片下是这一主题的 4 张场景图（浅色背景、深色背景、任务栏、满版/小程序）以及 6 张可直接取用的单张图标（`icon-32/64/128/256/512.png`、`maskable-512.png`），便于直接拿某一颜色的图标去用。场景图在 `tools/icongen/icon-themes/<主题>/{light,dark,taskbar,full}.png`，独立图标同目录（docs 不存放预览产物）。
 
 | 分组 | `-theme` | 名称 | 底板渐变 / 叶片 | 气质 |
 | --- | --- | --- | --- | --- |
-| 自然绿系 | `green` | 三叶青（主副本） | `#1FA55E → #119B7A → #0C8F96` / 白叶 | 呼应三子叶，清新自然 |
+| 自然绿系 | `green` | 三叶青（主副本） | `#1FA55E → #119B7A → #0C8F96` / 白叶 | 呼应三叶芽，清新自然 |
 | 自然绿系 | `sprout` | 嫩叶绿 | `#2E8B57 → #1F9D6B → #138A80` / 嫩芽黄绿 | 更嫩的叶，春天新绿 |
 | 自然绿系 | `forest` | 深森绿 | `#0B5D3B → #0A4F3C → #073B36` / 雾白叶 | 更深沉的森林绿，稳重 |
 | 自然绿系 | `mint` | 薄荷青 | `#35C9A0 → #16B398 → #0B8F96` / 白叶 | 清凉通透 |

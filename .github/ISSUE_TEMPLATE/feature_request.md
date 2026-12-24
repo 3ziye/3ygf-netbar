@@ -13,12 +13,12 @@ body:
     attributes:
       label: 涉及端 / 模块
       options:
-        - IDC（3zy-IDC / idcd / 管理后台）
-        - 服务端（portald / billingd / clientmgrd / 看板）
-        - 游戏同步（layer3d）
-        - 无盘（disklessd）
-        - 顾客机（NetBarUI / guardiand / patchd）
-        - 收银台（cashierd / NetBarCashier）
+        - IDC（3zy-IDC / 3zy-IDC / 管理后台）
+        - 服务端（portal / y-server-cashier / y-server-clientmgr / 看板）
+        - 游戏同步（y-server-resource-layer3）
+        - 无盘（y-server-diskless）
+        - 顾客机（y-client-netbar-user-ui / y-client-netbar-user-guardian / y-client-netbar-user-patcher）
+        - 收银台（y-client-cashier / y-client-cashier-ui）
         - 打包脚本 / CI
         - 文档
         - 其他

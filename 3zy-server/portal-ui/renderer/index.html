@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src http://127.0.0.1:* http://localhost:*" />
+  <title>三叶芽 · 服务端看板</title>
+  <link rel="icon" type="image/x-icon" href="../icons/favicon.ico" />
+  <link rel="apple-touch-icon" href="../icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="titlebar">
+      <div class="brand"><img class="brand-icon" src="../icons/favicon-32x32.png" alt="" />三叶芽 · 服务端看板</div>
+      <div class="title-center" id="updatedAt">--</div>
+      <div class="theme-select">
+        <button class="title-btn theme-btn" id="themeBtn" type="button" title="切换主题" aria-haspopup="menu" aria-expanded="false">☀ 浅色</button>
+        <div class="theme-menu" id="themeMenu" role="menu" aria-label="主题选择" hidden>
+          <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme="light">☀ 浅色</button>
+          <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme="eye">◐ 护眼</button>
+          <button class="theme-option" type="button" role="menuitemradio" aria-checked="false" data-theme="dark">☾ 深色</button>
+        </div>
+      </div>
+      <button class="title-btn info" id="qrBtn" title="扫码登录（在各端之间互相登录）">▦ 扫码登录</button>
+      <button class="title-btn info" id="infoBtn" title="关于 / 产品说明">ⓘ 关于</button>
+      <div class="win-controls">
+        <button class="win-btn min" data-win="minimize" title="最小化"></button>
+        <button class="win-btn max" data-win="maximize" title="最大化/还原"></button>
+        <button class="win-btn close" data-win="close" title="关闭"></button>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-view="0">连接拓扑</button>
+      <button class="tab" data-view="1">客户机列表</button>
+      <button class="tab" data-view="2">游戏分发</button>
+      <button class="tab" data-view="3">服务状态</button>
+      <button class="tab" data-view="4">客户机分组</button>
+      <button class="tab" data-view="5">业务汇总</button>
+      <button class="refresh-btn" id="refreshBtn" title="立即刷新">↻ 刷新</button>
+    </nav>
+
+    <main class="main">
+      <!-- Connection topology -->
+      <section class="view active" id="view0">
+        <div class="topo-toolbar">
+          <span class="topo-toolbar-title">连接拓扑 · Connection Topology</span>
+          <div class="topo-actions">
+            <button class="lang-btn" id="shotBtn" title="把连接拓扑画布保存为 PNG 图片">📷 截图</button>
+            <button class="lang-btn" id="gifBtn" title="把连接拓扑动画导出为无缝循环 GIF（约 3-6 秒，期间画面暂停属正常）">🎞 导出 GIF</button>
+            <button class="bigscreen-btn" id="bigScreenBtn" title="汇总五个页面的关键信息">▣ 大屏模式</button>
+            <button class="lang-btn" id="langBtn" title="切换程序显示语言（仅显示名称）">中 / EN</button>
+          </div>
+        </div>
+        <div class="topo-wrap">
+          <svg id="topoSvg" viewBox="0 0 1160 660" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+      </section>
+
+      <!-- Client list -->
+      <section class="view" id="view1">
+        <div class="cards" id="machineCards"></div>
+        <div class="table-wrap">
+          <table class="data-table" id="machineTable">
+            <thead><tr><th>客户机（机器名）</th><th>IP 地址</th><th>客户端版本</th><th>状态</th><th>最近心跳</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 游戏分发（layer3d P2P） -->
+      <section class="view" id="view2">
+        <div class="cards" id="layerCards"></div>
+        <div class="topo-toolbar layer-toolbar">
+          <span class="topo-toolbar-title">游戏分发 · 更新任务</span>
+          <div class="layer-actions">
+            <span class="layer-msg" id="layerRetryMsg"></span>
+            <button class="btn-primary" id="layerRetryBtn" title="重试全部失败任务">重试失败任务</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="layerTable">
+            <thead><tr><th>游戏</th><th>版本</th><th>状态</th><th>进度</th><th>来源</th><th>分块</th><th>操作</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Service status -->
+      <section class="view" id="view3">
+        <div class="topo-toolbar service-toolbar">
+          <span class="topo-toolbar-title">服务状态 · Service Status</span>
+          <button class="lang-btn" id="serviceLangBtn" title="切换程序显示语言（仅显示名称）">中 / EN</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="serviceTable">
+            <thead><tr><th>服务</th><th>状态</th><th>延迟</th><th>请求</th><th>失败</th><th>最近检查</th><th>错误</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Client groups -->
+      <section class="view" id="view4">
+        <div class="grp-toast" id="grpToast" hidden></div>
+        <div class="grp-layout">
+          <aside class="grp-clients">
+            <div class="grp-clients-head">
+              <input id="clientPoolSearch" class="grp-input" placeholder="搜索客户机..." />
+              <span class="grp-clients-count" id="clientPoolCount"></span>
+            </div>
+            <div class="grp-clients-hint">拖住客户机，放入中间的分组即可加入</div>
+            <div class="client-pool" id="clientPool"></div>
+            <div class="grp-splitter" id="grpSplitter" title="上下拖动调整客户机列表与游戏树高度"></div>
+            <div class="tree-head">游戏分组树 <span>全部游戏按分类 · 整组或单个拖入分组</span></div>
+            <div class="grp-search-row"><input id="gameTreeSearch" class="grp-input" placeholder="搜索游戏 / 分类..." /><button id="gameTreeSearchBtn" class="btn-ghost">搜索</button></div>
+            <div class="game-tree" id="gameTree"></div>
+          </aside>
+          <aside class="grp-sidebar">
+            <div class="grp-side-head">
+              <input id="grpSearch" class="grp-input" placeholder="搜索客户机分组..." />
+              <button id="grpSearchBtn" class="btn-ghost">搜索</button>
+              <button id="grpNewBtn" class="btn-primary">+ 新建分组</button>
+            </div>
+            <form id="grpCreateForm" class="grp-inline-form" hidden>
+              <input id="newGroupName" class="grp-input" placeholder="分组名称" required />
+              <input id="newGroupImage" class="grp-input" placeholder="无盘系统镜像" />
+              <input id="newGroupDesc" class="grp-input" placeholder="描述" />
+              <div class="grp-form-actions">
+                <button type="submit" class="btn-primary">创建</button>
+                <button type="button" id="newGroupCancel" class="btn-ghost">取消</button>
+              </div>
+            </form>
+            <div class="group-list" id="groupList"></div>
+          </aside>
+          <div class="group-detail" id="groupDetail">
+            <div class="empty-hint">请从左侧选择或新建一个分组</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 四块核心业务汇总（补丁服务 y-server-plugin 不在其中） -->
+      <section class="view" id="view5">
+        <div class="topo-toolbar service-toolbar">
+          <span class="topo-toolbar-title">业务汇总 · 四块核心模块（补丁服务单独由 IDC 营销模块汇总）</span>
+        </div>
+        <div class="cards" id="overviewCards"></div>
+        <div class="table-wrap">
+          <table class="data-table" id="overviewTable">
+            <thead><tr><th>模块</th><th>业务</th><th>状态</th><th>核心指标</th><th>说明 / 错误</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="statusbar" id="statusbar">就绪</footer>
+  </div>
+
+  <!-- 大屏模式：五个页面的信息汇总 -->
+  <div class="bigscreen" id="bigscreen" hidden>
+    <div class="bs-head">
+      <div class="bs-brand"><img src="../icons/favicon-32x32.png" alt="" />三叶芽 · 运营总览</div>
+      <div class="bs-time" id="bsTime">--</div>
+      <button class="bs-exit" id="bsExit" title="退出大屏（Esc）">退出大屏 Esc</button>
+    </div>
+    <div class="bs-grid" id="bsGrid"></div>
+    <div class="bs-foot" id="bsFoot"></div>
+  </div>
+
+  <!-- 通用详情弹窗（连接明细 / 客户机明细 / 失败原因 / 错误内容） -->
+  <div class="modal-overlay" id="dataModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dmTitle">
+      <div class="modal-head">
+        <div class="modal-title"><span id="dmTitle">详情</span></div>
+        <button class="modal-close" id="dmClose" title="关闭">×</button>
+      </div>
+      <div class="modal-body" id="dmBody"></div>
+      <div class="modal-foot">
+        <span id="dmNote"></span>
+        <div class="dm-actions" id="dmActions"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关于 / 产品说明 -->
+  <div class="modal-overlay" id="aboutModal" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+      <div class="modal-head">
+        <div class="modal-title"><img src="../icons/favicon-32x32.png" alt="" /><span id="aboutTitle">关于 / 产品说明</span></div>
+        <button class="modal-close" id="aboutClose" title="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="about-hero">
+          <img class="about-logo" src="../icons/icon-source.png" alt="三叶芽" />
+          <div>
+            <div class="about-product">三叶芽 · 网咖服务端管理看板</div>
+            <div class="about-product-en">三叶芽 Server Dashboard</div>
+            <div class="about-version" id="aboutVersion">版本 -</div>
+          </div>
+        </div>
+        <dl class="about-list">
+          <div><dt>发起方</dt><dd>3ziye（开源项目）</dd></div>
+          <div><dt>英文标识</dt><dd>3ziye</dd></div>
+          <div><dt>官网</dt><dd><a id="siteLink" href="https://3ziye.com">https://3ziye.com</a></dd></div>
+        </dl>
+        <div class="about-section">
+          <h3>产品说明</h3>
+          <p>三叶芽（三叶工坊软件套件）面向网咖、网吧与电竞场馆，采用三层更新架构，覆盖 IDC 中心机房、门店服务端、游戏软件同步、无盘服务、顾客机与收银台全链路。本看板（portal-ui）是网咖服务端的可视化管理面板，以 portal 门户中心为枢纽，汇总 y-server-cashier、y-server-clientmgr、y-server-diskless、y-server-resource-layer3 四块核心业务数据，集中展示连接拓扑、客户机、游戏分发、服务状态与业务汇总。数据每 2 秒自动刷新，任一数据源异常单独标注，不影响其余视图。</p>
+          <ul>
+            <li><b>连接拓扑</b>：上游 IDC、无盘、收银台、游戏更新、客户机与门户中心之间的链路状态与延迟；节点独立配色、门户中心扫描刷新，并可进入大屏模式汇总全部页面。</li>
+            <li><b>客户机列表</b>：在线/离线客户机、IP 地址、客户端版本（y-client-netbar-user-guardian 上报）、状态与最近心跳。</li>
+            <li><b>游戏分发</b>：layer3d P2P 游戏更新任务的下载进度、来源与分块完成情况。</li>
+            <li><b>服务状态</b>：portald / clientmgrd / layer3d 等端点的延迟、请求数、失败数与最近检查时间。</li>
+            <li><b>客户机分组</b>：按分组管理客户机与无盘镜像。</li>
+            <li><b>业务汇总</b>：portal 汇总收银、客户机、无盘、游戏更新四块核心数据；补丁服务 y-server-plugin 不在此汇总内，由 IDC「营销」模块按广告位汇总。</li>
+            <li><b>刷新机制</b>：每 2 秒自动刷新，聚合 portald /api/connections 与 /api/overview。</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <span>© 2026 3ziye · 开源（MIT）</span>
+        <button class="modal-ok" id="aboutOk">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 扫码登录：应用内弹窗展示二维码（不跳浏览器） -->
+  <div class="modal-overlay" id="qrModal" hidden>
+    <div class="modal qr-modal" role="dialog" aria-modal="true" aria-labelledby="qrTitle">
+      <div class="modal-head">
+        <div class="modal-title"><span id="qrTitle">扫码登录</span></div>
+        <button class="modal-close" id="qrClose" title="关闭">×</button>
+      </div>
+      <iframe class="qr-frame" id="qrFrame" title="扫码登录"></iframe>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

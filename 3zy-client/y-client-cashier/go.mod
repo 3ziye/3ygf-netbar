@@ -1,0 +1,7 @@
+module y-client-cashier
+
+go 1.26.12
+
+require netbar-common v0.0.0
+
+replace netbar-common => ../../common/go

@@ -25,7 +25,7 @@ export default function Login({ onSuccess }) {
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={submit}>
-        <div className="login-logo"><img src="/icons/favicon-32x32.png" alt="3ziye" /></div>
+        <div className="login-logo"><img src="/icons/favicon-32x32.png" alt="三叶芽" /></div>
         <h1>网吧资源管理后台</h1>
         <p className="hint">请登录后管理游戏资源、门店服务端与授权</p>
         <label>账号</label>

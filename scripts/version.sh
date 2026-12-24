@@ -6,7 +6,7 @@
 #   bash scripts/version.sh                      # 列出全部工程版本
 #   bash scripts/version.sh set <工程> <版本>    # 修改单个工程，如 set portal 1.2.0
 #   bash scripts/version.sh set all <版本>       # 修改全部工程
-# 工程名：idc portal billing clientmgr layer3 diskless guardian patcher cashier
+# 工程名：idc portal cashierd clientmgr layer3 diskless plugin guardian patcher cashier
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -15,26 +15,28 @@ projects() {
   case "$1" in
     idc)       echo "3zy-IDC" ;;
     portal)    echo "3zy-server/portal" ;;
-    billing)   echo "3zy-server/billing" ;;
-    clientmgr) echo "3zy-server/clientmgr" ;;
-    layer3)    echo "3zy-layer3" ;;
-    diskless)  echo "3zy-diskless" ;;
-    guardian)  echo "3zy-client/guardian" ;;
-    patcher)   echo "3zy-client/patcher" ;;
-    cashier)   echo "3zy-cashier" ;;
+    cashierd)  echo "3zy-server/y-server-cashier" ;;
+    clientmgr) echo "3zy-server/y-server-clientmgr" ;;
+    plugin)    echo "3zy-server/y-server-plugin" ;;
+    layer3)    echo "3zy-server/y-server-resource-layer3" ;;
+    diskless)  echo "3zy-server/y-server-diskless" ;;
+    guardian)  echo "3zy-client/y-client-netbar-user/guardian" ;;
+    patcher)   echo "3zy-client/y-client-netbar-user/patcher" ;;
+    cashier)   echo "3zy-client/y-client-cashier" ;;
+    wxapp)     echo "3zy-wxapp" ;;
     *) return 1 ;;
   esac
 }
-ALL="idc portal billing clientmgr layer3 diskless guardian patcher cashier"
+ALL="idc portal cashierd clientmgr layer3 diskless plugin guardian patcher cashier wxapp"
 
 # 界面 package.json 跟随工程版本（安装包文件名/版本用）。
 sync_pkg() { # $1 工程名  $2 版本
   local dir
   case "$1" in
     idc)      dir="3zy-IDC/web" ;;
-    portal)   dir="3zy-server/portal" ;;
-    guardian) dir="3zy-client/ui" ;;
-    cashier)  dir="3zy-cashier/ui" ;;
+    portal)   dir="3zy-server/portal-ui" ;;
+    guardian) dir="3zy-client/y-client-netbar-user/ui" ;;
+    cashier)  dir="3zy-client/y-client-cashier/ui" ;;
     *) return 0 ;;
   esac
   local f="$ROOT/$dir/package.json"

@@ -18,6 +18,11 @@ export default function Dashboard({ go }) {
   useEffect(() => { loadData() }, [])
 
   const cards = [
+    { id: 'resource-center', label: '资源中心', desc: `${counts.games} 个游戏/软件 · 游戏菜单与资源上传同步`, configured: counts.games > 0, color: '#059669' },
+    { id: 'clients', label: '客户机', desc: '客户机列表与在线状态汇总', configured: counts.servers > 0, color: '#dc143c' },
+    { id: 'cashier', label: '收银', desc: '收银汇总（y-server-cashier 日报）', configured: false, color: '#ea580c' },
+    { id: 'diskless', label: '无盘', desc: '无盘系统汇总（y-server-diskless）', configured: false, color: '#0d9488' },
+    { id: 'marketing', label: '营销', desc: `${counts.patches} 个补丁 · 客户端广告位投放汇总`, configured: counts.patches > 0, color: '#2563eb' },
     { id: 'games', label: '游戏与菜单', desc: `${counts.games} 个游戏/软件 · 客户端菜单与游戏配置`, configured: counts.games > 0, color: '#059669' },
     { id: 'special', label: '特殊资源', desc: `${counts.packages} 个更新包 · ${counts.patches} 个补丁 · 营销配置`, configured: counts.packages + counts.patches > 0, color: '#0d9488' },
     { id: 'servers', label: '网吧服务端', desc: `${counts.servers} 台门店服务端`, configured: counts.servers > 0, color: '#b45309' },

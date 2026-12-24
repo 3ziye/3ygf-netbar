@@ -1,6 +1,6 @@
 # 项目历史
 
-3ygf-netbar 的关键里程碑（更细的历史提交记录见 `git log`，提交信息均为中文）。
+三叶芽（三叶工坊软件套件）的关键里程碑（更细的历史提交记录见 `git log`，提交信息均为中文）。
 
 ## 0.1.0（2026-12-22）
 
@@ -21,7 +21,7 @@
 
 - 仓库重组为 `3zy-` 前缀目录与 Go 工作区（`go.work`，13 个模块），抽取 `3zy-server/common` 公共包（config / httpx / httpclient / db / archive / authkit）。
 - 收银台控制台（工作台、呼叫提醒、订单、支付方式、折扣 / 挂账、退款、押金、交接班、会员流水、日报）与服务端看板的主题切换、连接拓扑重构；扫码登录（PC + 手机 + 小程序确认）与 portal↔IDC 签名通道（`docs/PORTAL-AUTH.md`、`docs/QR-LOGIN.md`）。
-- 移除早期 Go/Ebitengine 界面（NetBarUI 与 portaldgui），统一使用 Electron 界面；四个界面统一 3ziye 品牌、图标与关于对话框。
+- 移除早期 Go/Ebitengine 界面（NetBarUI 与 portaldgui），统一使用 Electron 界面；四个界面统一三叶芽品牌、图标与关于对话框。
 - 游戏资源爬虫 `tools/idcspider`（4399 / 17yoo）与图标生成工具 `tools/icongen`；客户机分组（无盘镜像 + 有序游戏列表）；分端单元 / e2e 测试（`tests/run-all.sh`）。
 - 第一阶段功能：收银模块、费率规则与续费、资源编码接口、跨程序互联闭环（网络放行 / 会话日志 / 呼叫指令 / 补丁上报结果）。
 - 项目起步：IDC（`idcd`）+ 服务端（portald / billingd / clientmgrd）+ 顾客机（guardian / patcher / Electron UI）+ 收银台，SQLite 兜底与 MySQL 可切换，资源编码沿 IDC → portald → guardiand → UI 透传。

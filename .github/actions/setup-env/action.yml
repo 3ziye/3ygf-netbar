@@ -23,6 +23,6 @@ runs:
         cache: npm
         cache-dependency-path: |
           3zy-IDC/web/package-lock.json
-          3zy-client/ui/package-lock.json
-          3zy-server/portal/package-lock.json
-          3zy-cashier/ui/package-lock.json
+          3zy-client/y-client-netbar-user/ui/package-lock.json
+          3zy-server/portal-ui/package-lock.json
+          3zy-client/y-client-cashier/ui/package-lock.json

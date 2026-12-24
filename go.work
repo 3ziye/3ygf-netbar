@@ -2,16 +2,19 @@ go 1.26.12
 
 use (
 	./3zy-IDC
-	./3zy-cashier
-	./3zy-client/guardian
-	./3zy-client/patcher
-	./3zy-diskless
-	./3zy-layer3
-	./3zy-server/billing
-	./3zy-server/clientmgr
-	./3zy-server/common
+	./3zy-client/y-client-cashier
+	./3zy-client/y-client-netbar-user/guardian
+	./3zy-client/y-client-netbar-user/patcher
+	./common/go
 	./3zy-server/portal
+	./3zy-server/y-server-cashier
+	./3zy-server/y-server-clientmgr
+	./3zy-server/y-server-diskless
+	./3zy-server/y-server-plugin
+	./3zy-server/y-server-resource-layer3
 	./tools/icongen
 	./tools/idcspider
+	./tools/testdata
+	./tools/uisnap
 	./tools/winres
 )

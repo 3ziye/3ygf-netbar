@@ -19,9 +19,9 @@ func main() {
 	productName := flag.String("product-name", "", "产品名称（ProductName）")
 	desc := flag.String("file-description", "", "文件说明（FileDescription）")
 	version := flag.String("file-version", "", "版本号，如 1.0.0")
-	company := flag.String("company-name", "杭州三子叶科技有限公司", "公司名称")
+	company := flag.String("company-name", "3ziye", "公司名称")
 	internal := flag.String("internal-name", "", "内部名称（默认同 product-name）")
-	orig := flag.String("original-filename", "", "原始文件名，如 idcd.exe")
+	orig := flag.String("original-filename", "", "原始文件名，如 3zy-IDC.exe")
 	flag.Parse()
 	if *out == "" || *version == "" || *productName == "" {
 		fmt.Fprintln(os.Stderr, "用法: winres -o <file.syso> -product-name <名称> -file-version <x.y.z> [-arch amd64|386|arm64] [-file-description ...] [-original-filename ...]")
@@ -45,7 +45,7 @@ func main() {
 		{"FileDescription", *desc},
 		{"FileVersion", strings.TrimSpace(*version)},
 		{"InternalName", *internal},
-		{"LegalCopyright", "Copyright © 3ziye"},
+		{"LegalCopyright", "Copyright © 三叶芽 · 3ziye（开源）"},
 		{"OriginalFilename", *orig},
 		{"ProductName", *productName},
 		{"ProductVersion", strings.TrimSpace(*version)},

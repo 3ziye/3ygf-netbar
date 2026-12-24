@@ -17,19 +17,19 @@ import (
 
 // Each program listens on a local port by default; override with the NETBAR_<module>_URL environment variable.
 var defaults = map[string]string{
-	"billingd":   "http://127.0.0.1:9101",
+	"cashierd":   "http://127.0.0.1:9101",
 	"clientmgrd": "http://127.0.0.1:9103",
 	"layer3d":    "http://127.0.0.1:19220",
 	"disklessd":  "http://127.0.0.1:9105",
-	"cashierd":   "http://127.0.0.1:19300",
+	"y-client-cashier": "http://127.0.0.1:19300",
 }
 
 var probePaths = map[string]string{
-	"billingd":   "/health",
+	"cashierd":   "/health",
 	"clientmgrd": "/api/machines",
 	"layer3d":    "/health",
 	"disklessd":  "/health",
-	"cashierd":   "/health",
+	"y-client-cashier": "/health",
 	"idc":        "/api/manifest",
 }
 
@@ -61,7 +61,7 @@ type Summary struct {
 type ConnectionReport struct {
 	GeneratedAt   string           `json:"generated_at"`
 	Center        string           `json:"center"`
-	ClientsOnline int              `json:"clients_online"` // 心跳在线的客户机数量（客户端 = 网咖客户端 + 客户机守护）
+	ClientsOnline int              `json:"clients_online"` // 心跳在线的客户机数量（客户端 = 顾客客户端 + 客户机守护）
 	Summary       Summary          `json:"summary"`
 	Endpoints     []EndpointStatus `json:"endpoints"`
 }
@@ -96,11 +96,11 @@ func New(idcURL string) *Hub {
 			Direction: "outbound", Status: "unknown",
 		}
 	}
-	// disklessd 独立部署在无盘服务器（Go 版 3zy-diskless），挂载前反向调用
+	// disklessd 独立部署在无盘服务器（Go 版 3zy-server/y-server-diskless），挂载前反向调用
 	// portald 校验机位授权；这里做健康探测以便拓扑展示。
 	h.stats["disklessd"].Direction = "inbound+probe"
-	// cashierd 由收银端入站连接本程序；这里同样做健康探测以便拓扑展示。
-	h.stats["cashierd"].Direction = "inbound+probe"
+	// y-client-cashier 由收银端入站连接本程序；这里同样做健康探测以便拓扑展示。
+	h.stats["y-client-cashier"].Direction = "inbound+probe"
 	return h
 }
 
@@ -212,7 +212,7 @@ func (h *Hub) Report() ConnectionReport {
 		Center:      "portald",
 		Endpoints:   make([]EndpointStatus, 0, len(h.stats)),
 	}
-	for _, name := range []string{"idc", "billingd", "clientmgrd", "layer3d", "disklessd", "cashierd"} {
+	for _, name := range []string{"idc", "cashierd", "clientmgrd", "layer3d", "disklessd", "y-client-cashier"} {
 		s, ok := h.stats[name]
 		if !ok {
 			continue
@@ -233,7 +233,7 @@ func (h *Hub) Report() ConnectionReport {
 
 // Snapshot is an aggregated snapshot of each module's data for one bootstrap.
 type Snapshot struct {
-	Billing  map[string]any    `json:"billing"`
+	Cashier  map[string]any    `json:"cashier"`
 	Machines []map[string]any  `json:"machines"`
 	Status   map[string]string `json:"status"`
 }
@@ -241,7 +241,7 @@ type Snapshot struct {
 // Snapshot aggregates module data concurrently; one failing module does not affect the rest (marked offline).
 func (h *Hub) Snapshot() Snapshot {
 	s := Snapshot{
-		Billing:  map[string]any{},
+		Cashier:  map[string]any{},
 		Machines: []map[string]any{},
 		Status:   map[string]string{},
 	}
@@ -263,7 +263,7 @@ func (h *Hub) Snapshot() Snapshot {
 		path string
 		out  any
 	}{
-		{"billingd", "/api/sessions", &s.Billing},
+		{"cashierd", "/api/sessions", &s.Cashier},
 		{"clientmgrd", "/api/machines", &s.Machines},
 		{"layer3d", "/health", nil},
 	}

@@ -4,13 +4,13 @@
 
 | 部分 | 位置 | 职责 |
 |---|---|---|
-| `cashierd` 服务 | `3zy-cashier/cmd/cashierd`（Go，`:19300`） | 收银端页面与代理接口；本机 SQLite 只存操作日志与呼叫处理状态 |
-| Electron 收银台窗口 | `3zy-cashier/ui` | 只加载 `http://127.0.0.1:19300` 页面，不持有密钥 |
+| `y-client-cashier` 服务 | `3zy-client/y-client-cashier/cmd/y-client-cashier`（Go，`:19300`） | 收银端页面与代理接口；本机不存放任何数据库，业务数据全部在 cashierd（y-server-cashier） |
+| Electron 收银台窗口 | `3zy-client/y-client-cashier/ui` | 只加载 `http://127.0.0.1:19300` 页面，不持有密钥 |
 
 ## 图标体系
 
 - 收银端主题为 **amber（琥珀棕）**：深琥珀 → 焦糖金 → 古铜，白色三叶。
-- 网页图标在 `cmd/cashierd/web/icons/`（favicon 全套）；页面主色 `#9a5a08`（焦糖金）与图标同源。
+- 网页图标在 `cmd/y-client-cashier/web/icons/`（favicon 全套）；页面主色 `#9a5a08`（焦糖金）与图标同源。
 - Electron 窗口/任务栏图标在 `ui/icon.ico`（16–256 多尺寸 ICO）与 `ui/icon.png`（256 源图），由 `ui/main.js` 的 `BrowserWindow.icon` 挂载。
 - 重新生成（改动图形源或主题后）：
 
@@ -22,10 +22,10 @@ cd tools/icongen && go run . -sync-apps   # amber 会自动同步到 web/icons/ 
 
 ## Electron 壳
 
-- 启动：`cd 3zy-cashier/ui && npm start`，或 `scripts/start.sh` 自动拉起。
-- cashierd 未就绪时每 2 秒自动重试，避免启动顺序竞态。
-- 地址优先级：`--base=` 参数 > `NETBAR_CASHIER_URL` 环境变量 > 同目录 `CashierUI.json` > 默认 `http://127.0.0.1:19300`。
-- `contextIsolation + sandbox` 开启，窗口无菜单栏，标题固定「三叶工坊 · 收银台」。
+- 启动：`cd 3zy-client/y-client-cashier/ui && npm start`，或 `scripts/start.sh` 自动拉起。
+- y-client-cashier 未就绪时每 2 秒自动重试，避免启动顺序竞态。
+- 地址优先级：`--base=` 参数 > `NETBAR_CASHIER_URL` 环境变量 > 同目录 `y-client-cashier-ui.json` > 默认 `http://127.0.0.1:19300`。
+- `contextIsolation + sandbox` 开启，窗口无菜单栏，标题固定「三叶芽 · 收银台」。
 
 ## 托盘
 
@@ -35,7 +35,7 @@ cd tools/icongen && go run . -sync-apps   # amber 会自动同步到 web/icons/ 
 |---|---|
 | 显示收银台 | 还原/聚焦窗口并回到收银台首页 |
 | 刷新页面 | 重载当前页面 |
-| 服务连接状态 | 窗口内打开 `cashierd /health` 查看服务健康 |
+| 服务连接状态 | 窗口内打开 `y-client-cashier /health` 查看服务健康 |
 | 开机自启 | 勾选后写入系统登录启动项（`app.setLoginItemSettings`） |
 | 退出 | 真正退出进程（唯一退出入口） |
 
@@ -62,7 +62,7 @@ cd tools/icongen && go run . -sync-apps   # amber 会自动同步到 web/icons/ 
 |---|---|
 | 实名核验 | 上报核验并发放一次性开卡凭证（10 分钟有效、单次使用），成功后自动填入开卡页 |
 | 开卡 | 凭证 + 会员信息开户，支持普通/VIP 等级与开卡预存 |
-| 会员充值 | 充值金额、赠送金额、支付方式与备注；进行中的会话由 portald 幂等续费 |
+| 会员充值 | 充值金额、赠送金额、支付方式与备注；进行中的会话由 portal 幂等续费 |
 | 会员查询 / 流水 | 查询余额、等级、开卡时间，并展示最近 200 条会员余额流水（充值、赠送、消费、退款、挂账收款等） |
 
 ### 订单流水
@@ -73,7 +73,7 @@ cd tools/icongen && go run . -sync-apps   # amber 会自动同步到 web/icons/ 
 
 ### 现场服务
 
-- **呼叫网管**：顾客机呼叫列表，每 5 秒刷新；待处理数量显示在导航、顶栏铃铛与机位卡片；新呼叫触发提示音与弹窗；支持「标记已处理 / 恢复待处理」，处理结果持久化在 cashierd 本机库。
+- **呼叫网管**：顾客机呼叫列表，每 5 秒刷新；待处理数量显示在导航、顶栏铃铛与机位卡片；新呼叫触发提示音与弹窗；支持「标记已处理 / 恢复待处理」，处理结果持久化在 y-client-cashier 本机库。
 - **远程控制**：对指定机位下发锁定 / 解锁指令（对应客户机全屏挂机锁）。
 - **押金管理**：新增押金、列出未退押金并支持全额/部分退还。
 
@@ -97,12 +97,12 @@ cd tools/icongen && go run . -sync-apps   # amber 会自动同步到 web/icons/ 
 
 ## 约定与边界
 
-- cashierd 只通过 portald 代理访问服务端，**不直连任何业务数据库**；订单、押金、班次、会员钱包与流水全部保存在服务端 billingd，身份证号等敏感数据只在服务端，本机只留操作日志与呼叫认领状态。
-- 所有新增收银代理接口在 portald 侧统一走 `-cashier-secret` 共享密钥与门店授权门禁（与原有收银接口一致）。
+- y-client-cashier 只通过 portal 代理访问服务端，**不直连任何业务数据库**；订单、押金、班次、会员钱包与流水全部保存在服务端 y-server-cashier，身份证号等敏感数据只在服务端，本机只留操作日志与呼叫认领状态。
+- 所有新增收银代理接口在 portal 侧统一走 `-cashier-secret` 共享密钥与门店授权门禁（与原有收银接口一致）。
 - 实名核验必须先于开卡：凭证 10 分钟有效、单次使用；核验失败或网络不通不允许开卡/上机。
-- 商品销售已随商城服务删除（2026-12-21 简化）；会员账本、订单/押金/班次与实名记录在 billingd，公安身份体系对接后续挂在 billingd。
+- 商品销售已随商城服务删除（2026-12-21 简化）；会员账本、订单/押金/班次与实名记录在 y-server-cashier，公安身份体系对接后续挂在 y-server-cashier。
 
 ## 端到端测试
 
 - `bash scripts/e2e.sh`：全链路自启并授权门店，其中 `[6]` 校验呼叫确认（`POST /api/calls/{id}/ack` 后列表反映 `handled` 与操作员），`[7]` 校验收银 P0/P1：开班/重复开班拒绝 → 实名开卡 → 充值赠送与会员流水 → 结账（现金 + 减免 + 挂账）→ 订单筛选 → 挂账收款 → 部分/全额退款 → 充值退款扣余额 → 上机押金自动退还 → 押金部分/全额退还 → 交班（现金差额 0、押金收退/挂账收款/减免/退款汇总）→ 历史班次 → 日结报表（共 25 项收银新增检查，全脚本 60 项）。
-- `bash tests/cashierd/e2e.sh`：对运行中的 `cashierd` 做只读/可恢复检查——页面标记、本地参数校验、呼叫处理状态回写并恢复 `pending`，以及授权有效时的订单/会员流水/押金/班次/日报代理与不存在单据的 409 透传；门店无有效授权（403）时自动记为 SKIP。
+- `bash tests/y-client-cashier/e2e.sh`：对运行中的 `y-client-cashier` 做只读/可恢复检查——页面标记、本地参数校验、呼叫处理状态回写并恢复 `pending`，以及授权有效时的订单/会员流水/押金/班次/日报代理与不存在单据的 409 透传；门店无有效授权（403）时自动记为 SKIP。

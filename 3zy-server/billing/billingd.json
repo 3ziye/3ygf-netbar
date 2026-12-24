@@ -1,5 +1,0 @@
-{
-  "addr": ":9101",
-  "db": "data/billingd.db",
-  "dsn": ""
-}

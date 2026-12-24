@@ -1,93 +1,91 @@
-# IDC (primary program: idcd)
+# IDC（主程序：3zy-IDC）
 
-## Purpose
+## 定位
 
-`idcd` is the **single primary program** of the IDC tier; one process hosts all headquarters capabilities:
+`3zy-IDC` 是 IDC 层的**唯一主程序**：一个进程承载全部总部能力：
 
-1. **Resource center (formerly the update center)**: the central origin for game/software/movie/web/theme/patch resources, the first tier of the three-tier distribution system.
-2. **Licensing** (formerly the license service, now merged): whether a store may open, seat count, feature modules, validity window, and offline grace.
-3. **Operations reports** (formerly the reports service, now merged): cross-store business data aggregation, daily report queries, and CSV export.
-4. **Remote ops** (formerly the ops service, now merged): store server health heartbeats, component status dashboard, and alert center.
+1. **资源中心（原更新中心）**：游戏/软件/影视/网页/主题/补丁资源的中央源站，三层分发体系的第一层。
+2. **授权管理（原授权服务，已并入）**：门店能否开业、机位数量、功能模块、有效期与离线宽限。
+3. **经营报表（原报表服务，已并入）**：跨门店经营数据汇总、日报查询与 CSV 导出。
+4. **远程运维（原运维服务，已并入）**：门店服务端健康心跳、组件状态看板与告警中心。
 
-> Change on 2026-12-07: the `idc/` directory was removed and the three planned modules (license service / operations reports / remote ops) were merged into this program; this directory moved to the repository root as a top-level program (alongside `3zy-server/` and `3zy-client/`).
+> 2026-12-07 变更：移除 `idc/` 目录，授权服务 / 经营报表 / 远程运维三个规划模块合并进本程序；本目录上移到仓库根作为顶层程序（与 `3zy-server/`、`3zy-client/` 平级）。
 
-## Technology
+## 技术
 
-Go + MySQL (SQLite for transition / file-mode fallback) + a Node.js frontend; license results are cached in the store server process with no Redis dependency; reports generate CSV in Go with no ES/BI.
+Go + MySQL（SQLite 过渡 / 文件模式兜底）+ Node.js 前端；授权结果缓存在门店服务端进程内，不依赖 Redis；报表在 Go 里直接生成 CSV，不依赖 ES/BI。
 
-## Layout and conventions
+## 目录与约定
 
-All code lives in this directory: `go.mod` (module `netbar-idc`), `cmd/idcd/` (entry point), `internal/store/` (storage layer: `store.go` for resources, `entities.go` for business records, `business.go` for licensing/reports/ops), `protocol/` (protocol models shared with store servers), `schema.sql` (schema script), `web/` (React admin UI), `output/` (unified deployment artifacts: `idcd.exe` + the `idcd.json` config file; copy the whole directory to run). Store servers reference the `protocol/` package via `go.mod`'s `replace netbar-idc => ../../IDC`.
+代码全部在本目录：`go.mod`（模块 `netbar-idc`）、`cmd/idcd/`（入口）、`internal/store/`（存储层：`store.go` 资源、`entities.go` 业务记录、`business.go` 授权/报表/运维）、`protocol/`（与门店服务端共享的协议模型）、`schema.sql`（建表脚本）、`web/`（React 管理后台）、`output/`（统一部署产物：`3zy-IDC.exe` + `idcd.json` 配置文件；整目录拷贝即可运行）。门店服务端通过 `go.mod` 的 `replace netbar-idc => ../../3zy-IDC` 引用 `protocol/` 包。
 
-- Config file: `idcd.json` next to the executable (or `-config <path>`); all settings live in JSON (no other CLI flags). `idcd.exe` embeds the built admin web (`3zy-IDC/web/dist`, `//go:embed`), so no web files are needed on disk at runtime.
+- 配置文件：exe 同目录的 `idcd.json`（或 `-config <路径>`），全部设置都在 JSON 里（没有其他 CLI 参数）。`3zy-IDC.exe` 内嵌构建好的管理后台（`3zy-IDC/web/dist`，`//go:embed`），运行时磁盘上不需要 web 文件。
 
-- Storage: `dsn` in `idcd.json` (or `NETBAR_MYSQL_DSN`) selects production MySQL; when empty SQLite is used (`db`, default `data/idcd.db`); `db: ""` selects file fallback (`meta.json` + `files/` + `kv.json`). Version comes from `3zy-IDC/VERSION` (`GET /health` → `version`).
-- Auth: admin `POST /api/login` + `X-Admin-Token`; store servers `POST /api/server/login` (pre-shared secret) + `X-Server-Token`.
-- Admin UI top-level menus (9): Overview / 游戏与菜单 (Games & Menus, includes resource center) / 特殊资源 (Special Resources: update packages for idc/server/layer3/diskless/client/cashier, client patches, marketing config placeholder — see `docs/SPECIAL-RESOURCES.md`) / 网吧服务端 (Store Server) / 游戏分发 (Game Distribution) / **License Manager** / **Operations Reports** / **Remote Ops** / System & Tools. (The former UI Theme / OEM Config / Internet-Cafe Marketing / Game Resources / Menu List / Patch Manager menus were merged or removed.)
+- 存储：`idcd.json` 的 `dsn`（或 `NETBAR_MYSQL_DSN`）选择生产 MySQL；为空时用 SQLite（`db`，默认 `data/idcd.db`）；`db: ""` 选择文件模式兜底（`meta.json` + `files/` + `kv.json`）。版本来自 `3zy-IDC/VERSION`（`GET /health` → `version`）。
+- 认证：管理员 `POST /api/login` + `X-Admin-Token`；门店服务端 `POST /api/server/login`（预共享密钥）+ `X-Server-Token`。
+- 管理后台一级菜单（9 个）：总览 / 游戏与菜单（含资源中心）/ 特殊资源（idc/server/layer3/diskless/client/cashier 更新包、客户机补丁、营销配置占位——见 `docs/SPECIAL-RESOURCES.md`）/ 网吧服务端 / 游戏分发 / **授权管理** / **经营报表** / **远程运维** / 系统与工具。（原 UI 主题 / OEM 配置 / 网吧营销 / 游戏资源 / 菜单列表 / 补丁管理菜单已合并或移除。）
 
-## Resource code APIs (implemented)
+## 资源编码接口（已实现）
 
-- `GET /api/resources/by-code?code=` — all versions sharing a stable readable code (case-insensitive).
-- `POST /api/resources/bulk-import` (admin) — register URL-based resources in one batch with explicit codes; file-backed resources must still use `POST /api/resources`. Set `overwrite: true` to update an existing code's entry; conflicts and invalid rows are reported per item without aborting the batch.
-- `GET /api/resources/code-audits?code=` (admin) — creation/import/update history (newest first, capped at 500 entries, stored in the shared KV table so it works in MySQL/SQLite/file modes).
-- Uploads and metadata edits automatically record an audit entry. Legacy rows without a code are backfilled on startup; the generator derives its alphabet length from the character table to avoid index errors.
+- `GET /api/resources/by-code?code=` — 同一稳定可读编码下的全部版本（编码不区分大小写）。
+- `POST /api/resources/bulk-import`（管理员）— 按显式编码批量登记 URL 型资源；文件型资源仍需走 `POST /api/resources`。设 `overwrite: true` 可更新已有编码；冲突行与非法行逐条上报，不中断整批。
+- `GET /api/resources/code-audits?code=`（管理员）— 编码的创建/导入/更新历史（最新在前，最多 500 条，存共享 KV 表，MySQL/SQLite/文件模式均可用）。
+- 上传与元数据修改会自动记录审计；启动时回填无编码的历史行；编码生成器按字符表推导字母表长度，避免索引越界。
 
-## Licensing (merged, implemented)
+## 授权管理（已并入，已实现）
 
-- Data: `LicenseRecord` (KV `lic:<serverID>`) — store name, seat count, feature modules (billing/shop/game/diskless/ops/audit), start/end dates, offline grace days, machine fingerprint binding, and status.
-- Admin APIs: `GET/POST /api/licenses`, `DELETE /api/licenses/{serverID}` (all require an admin token).
-- Store check: `POST /api/server/license/check` (X-Server-Token) → `LicenseCheckResult`. Rules: reject when unlicensed/disabled/fingerprint mismatch/not yet valid; allow within the validity window; after expiry, allow during `grace_days` with a renewal notice; reject once past the grace period.
-- Store side: portald checks on startup and every 30 minutes, caching the result in `Reporter.License()`; `GET /api/license` exposes it.
+- 数据：`LicenseRecord`（KV `lic:<serverID>`）——门店名、机位数、功能模块（billing/shop/game/diskless/ops/audit）、起止日期、离线宽限天数、机器指纹绑定与状态。
+- 管理接口：`GET/POST /api/licenses`、`DELETE /api/licenses/{serverID}`（均需管理员令牌）。
+- 门店校验：`POST /api/server/license/check`（X-Server-Token）→ `LicenseCheckResult`。规则：未授权/禁用/指纹不符/未到生效期一律拒绝；有效期内放行；过期后 `grace_days` 内放行并提示续费；超过宽限期拒绝。
+- 门店侧：portal 启动时与每 30 分钟校验一次，结果缓存在 `Reporter.License()`；`GET /api/license` 对外暴露。
 
-## Operations reports (merged, implemented)
+## 经营报表（已并入，已实现）
 
-- Data: `StoreDailyStats` (KV `stats:<serverID>:<date>`) — session count/revenue, shop/top-up revenue, new/active members, session hours, seat count; store reports overwrite idempotently.
-- Store reporting chain: billingd exposes `GET /api/stats/daily?date=`; portald aggregates every 6 hours and reports via `POST /api/server/stats` (no report on days with no data).
-- HQ APIs: `GET /api/reports/stats?server_id&from&to`, `GET /api/reports/summary?from&to` (cross-store summary), `GET /api/reports/export.csv` (with BOM, opens directly in Excel).
+- 数据：`StoreDailyStats`（KV `stats:<serverID>:<date>`）——上机数/营收、商城/充值营收、新增/活跃会员、上机时长、机位数；门店上报按日期幂等覆盖。
+- 门店上报链路：y-server-cashier 暴露 `GET /api/stats/daily?date=`；portal 每 6 小时汇总并通过 `POST /api/server/stats` 上报（无数据的日子不上报）。
+- 总部接口：`GET /api/reports/stats?server_id&from&to`、`GET /api/reports/summary?from&to`（跨店汇总）、`GET /api/reports/export.csv`（带 BOM，Excel 直接打开中文不乱码）。
 
-## Remote ops (merged, implemented)
+## 远程运维（已并入，已实现）
 
-- Data: `OpsHeartbeat` (KV `ops:<serverID>`) — CPU/memory/disk/network metrics + component health (up/degraded/down).
-- Store reporting chain: portald normalizes module-to-hub connection status every minute and POSTs to `/api/server/heartbeat`.
-- Client machine reporting: portald reports the machine list (machine id, IP, client version, status, last seen) to `POST /api/server/machines` (`ServerReport`, `X-Server-Token`); `ReplaceMachines` overwrites `mach:<serverID>:<machineID>` and updates the server record's `last_sync` / `machine_n`. HQ APIs: `GET /api/servers` and `GET /api/servers/{id}` (`ServerDetail` incl. `machines`); the admin UI 「网吧服务端 → 查看客户机」 shows 客户端版本. Full chain: `docs/REPORTING.md`.
-- HQ APIs: `GET /api/ops/status` (dashboard: servers + health status + latest heartbeat + license summary), `GET /api/ops/alerts` (alerts).
-- Alert rules: server with no heartbeat for >15 min (critical), component down (critical), <20GB disk free (warn), license expiring within 7 days (warn), license expired (critical).
-- Conventions: manage servers and infrastructure only, never remotely control customer machines; staged rollout/rollback of config delivery, notification channels, and audit trails are follow-up TODOs.
+- 数据：`OpsHeartbeat`（KV `ops:<serverID>`）——CPU/内存/磁盘/网络指标 + 组件健康（up/degraded/down）。
+- 门店上报链路：portal 每分钟把模块到中心的连接状态归一化后 POST 到 `/api/server/heartbeat`。
+- 客户机上报：portal 把机器列表（机器 id、IP、客户端版本、状态、最后心跳）上报到 `POST /api/server/machines`（`ServerReport`，`X-Server-Token`）；`ReplaceMachines` 覆写 `mach:<serverID>:<machineID>` 并更新服务端记录的 `last_sync` / `machine_n`。总部接口：`GET /api/servers` 与 `GET /api/servers/{id}`（`ServerDetail` 含 `machines`）；管理后台「网吧服务端 → 查看客户机」展示客户端版本。完整链路见 `docs/REPORTING.md`。
+- 总部接口：`GET /api/ops/status`（看板：服务端 + 健康状态 + 最新心跳 + 授权摘要）、`GET /api/ops/alerts`（告警）。
+- 告警规则：服务端超过 15 分钟无心跳（严重）、组件 down（严重）、磁盘剩余 <20GB（警告）、授权 7 天内到期（警告）、授权已过期（严重）。
+- 约定：只管理服务端与基础设施，绝不远程操控顾客机；配置下发的灰度/回滚、通知渠道与审计留痕是后续待办。
 
-## End-to-end verification (2026-12-07)
+## 端到端验证（2026-12-07）
 
-- Licensing: issue → server login → check passes; expired + 7-day grace → allowed with notice; expired with no grace → rejected; unlicensed store → rejected.
-- Ops: real portald heartbeats reach IDC, component health billingd/clientmgrd/layer3d=up, a stopped module triggers a `component_down` alert.
-- Reports: daily report → summary (35 sessions / CNY 860.5 / 96.5 h / 4.02% occupancy) → CSV export (with BOM, Chinese renders correctly).
+- 授权：签发 → 服务端登录 → 校验通过；过期 + 7 天宽限 → 放行并提示；过期无宽限 → 拒绝；未授权门店 → 拒绝。
+- 运维：真实 portal 心跳到达 IDC，组件健康 cashierd/clientmgrd/layer3d=up；停掉一个模块会触发 `component_down` 告警。
+- 报表：日报 → 汇总（35 单 / 860.5 元 / 96.5 小时 / 4.02% 上座率）→ CSV 导出（带 BOM，中文正常）。
 
-## Game resource crawler (idcspider)
+## 游戏资源爬虫（idcspider）
 
-The crawler is now its own module under `tools/`: `tools/idcspider/` (previously `IDC/cmd/idcspider`). It crawls 4399 and 17yoo into the repo-root `tools/spider/`, and imports into idcd separately.
+爬虫已是 `tools/` 下的独立模块：`tools/idcspider/`（原 `IDC/cmd/idcspider`）。它把 4399 与 17yoo 抓取到仓库根 `tools/spider/`，再分别导入 3zy-IDC。
 
 ```bash
-# From repo root; see docs/GAME-RESOURCE-FORMAT.md for the schema and flags
-./scripts/spider.sh              # crawl + import (sync)
+# 在仓库根执行；字段与参数见 docs/GAME-RESOURCE-FORMAT.md
+./scripts/spider.sh              # 抓取 + 导入（sync）
 ./scripts/spider.sh crawl -source 4399,17yoo -pages 1 -limit 15
 ./scripts/spider.sh import -idc http://127.0.0.1:19000
 ```
 
-- Crawl only writes `tools/spider/<source>/games.json` + `assets/`; it never calls idcd. Import (`-import`) reads `games.json`, copies assets to `IDC/output/spider-assets/<source>/`, and POSTs to `/api/resources` (upsert by `code`).
-- Politeness: one HTTP client/timeout for pages and assets, one `-sleep` interval between requests, one retry on failure; list pages are GBK-decoded via `golang.org/x/text`.
+- 抓取只写 `tools/spider/<source>/games.json` + `assets/`，不会调用 idcd。导入（`-import`）读取 `games.json`，把素材拷到 `IDC/output/spider-assets/<source>/` 并 POST 到 `/api/resources`（按 `code` upsert）。
+- 抓取礼节：页面与素材共用一个 HTTP 客户端/超时，请求间统一 `-sleep` 间隔，失败重试一次；列表页通过 `golang.org/x/text` 做 GBK 解码。
 
-### Menu tree storage design (three top-level menu kinds)
+### 菜单树存储设计（三种一级菜单）
 
-A top-level menu can be "group → submenu → game list", "direct game list", or "web page"; all use the menu tree storage so new kinds need no schema change:
+一级菜单可以是「分组 → 子菜单 → 游戏列表」「直接游戏列表」或「网页」；全部复用菜单树存储，新增种类无需改表结构：
 
-| Level | Storage | Key fields |
+| 层级 | 存储 | 关键字段 |
 | --- | --- | --- |
-| One row per node | `idc_kv` table, key = `menu:node:{id}`, value = `MenuNode` JSON | `id` / `parent_id` / `type` / `label` / `icon` / `sort_order` / `enabled` |
-| Top-level group | `type=group`, empty `parent_id` | Child nodes point to it via `parent_id`; `Children` are the delivered submenus |
-| Submenu list | `type=list`, `parent_id=<top-level ID>` | `filter_cats` (filter by resource category) / `game_ids` (explicit resource IDs, takes precedence) |
-| Top-level list | `type=list`, empty `parent_id` | Same as above, shows the game grid directly, no submenu |
-| Top-level web | `type=web`, empty `parent_id` | `target` (URL) / `display_mode` (`browser` opens the system browser / `iframe` embeds in the content area) |
+| 每节点一行 | `idc_kv` 表，key = `menu:node:{id}`，value = `MenuNode` JSON | `id` / `parent_id` / `type` / `label` / `icon` / `sort_order` / `enabled` |
+| 一级分组 | `type=group`，`parent_id` 为空 | 子节点经 `parent_id` 指向它；`Children` 为下发到客户端的子菜单 |
+| 子菜单列表 | `type=list`，`parent_id=<一级 ID>` | `filter_cats`（按资源分类过滤）/ `game_ids`（显式资源 ID，优先） |
+| 一级列表 | `type=list`，`parent_id` 为空 | 同上，直接展示游戏宫格，无子菜单 |
+| 一级网页 | `type=web`，`parent_id` 为空 | `target`（URL）/ `display_mode`（`browser` 开系统浏览器 / `iframe` 内嵌内容区） |
 
-- APIs: `GET /api/menu` (returns `tree` + flat `nodes`), `POST /api/menu` (insert/update a node, admin token required), `DELETE /api/menu/{id}` (cascading subtree delete).
-- Delivery chain: `GET /api/manifest` carries `menu_tree` → portald caches and merges into `bootstrap.menu_tree` → guardiand passes it through unchanged → the client renders by type.
-- The IDC admin UI's "Menu List" page supports graphical CRUD for all three kinds; demo menus are seeded on first startup (one of each kind), never overwriting existing data.
-
-
+- 接口：`GET /api/menu`（返回 `tree` + 扁平 `nodes`）、`POST /api/menu`（插入/更新节点，需管理员令牌）、`DELETE /api/menu/{id}`（级联删除子树）。
+- 下发链路：`GET /api/manifest` 携带 `menu_tree` → portal 缓存并合并进 `bootstrap.menu_tree` → guardian 原样透传 → 客户端按类型渲染。
+- IDC 管理后台「菜单列表」页对三种类型都提供图形化增删改查；首次启动播种演示菜单（每类一个），不覆盖已有数据。

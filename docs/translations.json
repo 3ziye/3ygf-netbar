@@ -5,38 +5,42 @@
   },
   "disklessd": {
     "zh": "无盘服务",
-    "en": "disklessd"
-  },
-  "guardiand": {
-    "zh": "顾客机守护",
-    "en": "guardiand"
+    "en": "Diskless Service"
   },
   "portald": {
     "zh": "门户中心",
-    "en": "portald"
-  },
-  "billingd": {
-    "zh": "计费服务",
-    "en": "billingd"
+    "en": "Portal Center"
   },
   "clientmgrd": {
     "zh": "客户机管理",
-    "en": "clientmgrd"
+    "en": "Client Manager"
   },
   "layer3d": {
-    "zh": "游戏分发",
-    "en": "Game Distribution"
-  },
-  "patchd": {
-    "zh": "补丁服务",
-    "en": "patchd"
+    "zh": "游戏更新服务",
+    "en": "Game Update Service"
   },
   "cashierd": {
-    "zh": "收银服务",
-    "en": "cashierd"
+    "zh": "收银台服务端",
+    "en": "Cashier Server"
   },
-  "netbarui": {
-    "zh": "网咖客户端",
-    "en": "NetBarUI"
+  "y-client-cashier": {
+    "zh": "收银台",
+    "en": "Cashier Terminal"
+  },
+  "clients": {
+    "zh": "客户机",
+    "en": "Clients"
+  },
+  "y-client-netbar-user-guardian": {
+    "zh": "顾客机守护",
+    "en": "Guardian Service"
+  },
+  "y-client-netbar-user-patcher": {
+    "zh": "补丁服务",
+    "en": "Patch Service"
+  },
+  "y-client-netbar-user-ui": {
+    "zh": "顾客客户端",
+    "en": "Client UI"
   }
 }

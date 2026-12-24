@@ -4,7 +4,6 @@
 [![Release](https://github.com/3ziye/3ygf-netbar/actions/workflows/release.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/release.yml)
 [![Deploy](https://github.com/3ziye/3ygf-netbar/actions/workflows/deploy.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/deploy.yml)
 [![Security](https://github.com/3ziye/3ygf-netbar/actions/workflows/security.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/security.yml)
-![Code Lines](https://tokei.rs/b1/github/3ziye/3ygf-netbar?category=code&label=Code%20Lines)
 ![Repo Size](https://img.shields.io/github/repo-size/3ziye/3ygf-netbar?logo=github&label=Repo%20Size)
 ![Top Language](https://img.shields.io/github/languages/top/3ziye/3ygf-netbar?logo=github&label=Top%20Language)
 ![Languages](https://img.shields.io/github/languages-count/3ziye/3ygf-netbar?logo=github&label=Languages)

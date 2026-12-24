@@ -260,7 +260,7 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 | --- | --- | --- |
 | [`ci.yml`](.github/workflows/ci.yml) | push `main`、PR、手动 | 持续集成总入口：调用 `test.yml` 与 `build.yml` |
 | [`test.yml`](.github/workflows/test.yml) | 被 `ci.yml` 调用 / 手动 | shell 脚本语法检查、`make test` 全部 Go 模块单元测试、重建 `3zy-IDC/web/dist` 并校验与仓库内嵌前端一致 |
-| [`build.yml`](.github/workflows/build.yml) | 被 `ci.yml` 调用 / 手动 | `cross` 矩阵 7 组（`windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}`，`SKIP_WEB=1 SKIP_INSTALLERS=1` 打包 Go 产物并上传 `netbar-<os>-<arch>-go`）；`package` 矩阵在 windows-latest / ubuntu-latest / macos-latest 原生打包完整产物（Go + Electron 便携/安装包 + 更新包 zip，artifact `netbar-<os>-<arch>`） |
+| [`build.yml`](.github/workflows/build.yml) | 被 `ci.yml` 调用 / 手动 | `cross` 矩阵 7 组（`windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}`，`SKIP_WEB=1 SKIP_INSTALLERS=1` 打包 Go 产物并上传 `netbar-<os>-<arch>-go`）；PR 只运行交叉编译，`package` 矩阵在 push `main` / 手动触发时才在 Windows、Linux、macOS 原生打包完整产物 |
 | [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签 / 手动 | 三平台原生打包并创建 GitHub Release，上传安装包、便携产物与按平台加后缀的更新包（`netbar-<target>-<version>-<os>-<arch>.zip`） |
 | [`deploy.yml`](.github/workflows/deploy.yml) | Release 发布 / 手动 | 下载发布产物中对应平台的更新包，上传到 IDC「特殊资源 → 更新包」并触发 `/api/sync`（需 Secrets：`IDC_URL`、`IDC_ADMIN_USER`、`IDC_ADMIN_PASS`，环境 `production`） |
 | [`security.yml`](.github/workflows/security.yml) | push `main`、PR、每周一、手动 | `govulncheck` 扫描全部 Go 模块、PR 依赖变更审查（dependency-review）、npm 生产依赖审计 |
@@ -270,7 +270,7 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 ### 风险与约束
 
 - 仅使用 MySQL 会限制多节点横向扩展；先从单店单节点起步。
-- Linux / macOS 的 Electron 安装包需在对应系统本机打包（CI 的 `package` job 覆盖），Windows 正式代码签名证书与 macOS 公证尚未配置。
+- Linux / macOS 的 Electron 安装包需在对应系统本机打包（CI 的 `package` job 在 push `main` / 手动触发时覆盖；PR 只交叉编译），Windows 正式代码签名证书与 macOS 公证尚未配置。
 - 公安身份核验具体监管接口为后续任务。
 
 ---

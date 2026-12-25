@@ -33,6 +33,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
+      - name: 安装 Linux AppImage 运行库
+        if: matrix.target == 'linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libgtk-4-1 libwebkitgtk-6.0-4 libjavascriptcoregtk-6.0-1 libsoup-3.0-0
       - name: 安装 IDC 前端与 Wails 构建工具
         shell: bash
         run: |

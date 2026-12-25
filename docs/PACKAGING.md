@@ -31,6 +31,7 @@ bash scripts/package.sh
 - **Node.js 18+** 与 `3zy-IDC/web/node_modules`（先构建 IDC 管理后台 `web/dist`，3zy-IDC 编译时**内嵌**它，不再从磁盘读取）。
 - **Wails CLI v3.2.0**（`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`），用于构建和打包三个桌面界面。
 - **NSIS 3**（仅 Windows；脚本会自动检查常见安装目录，或从 `PATH` 查找 `makensis.exe`）。
+- **Linux AppImage** 构建需在构建机安装 GTK4/WebKitGTK 运行库（`libgtk-4-1`、`libwebkitgtk-6.0-4`、`libjavascriptcoregtk-6.0-1`、`libsoup-3.0-0`）；GitHub Release workflow 会自动安装。
 - **Python 3**（生成 zip 更新包与自检）。
 - **PowerShell**（仅 Windows：生成开发用签名证书、调用 Windows SDK SignTool 签名并校验产物、自检 exe 版本资源）。
 

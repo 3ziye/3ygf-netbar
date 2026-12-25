@@ -30,8 +30,9 @@ bash scripts/package.sh
 - **Go 1.26+**（版本见 `go.work`）。在 `go.work` 工作区内构建，固定 `CGO_ENABLED=0`（SQLite 为纯 Go 驱动，无需 CGO）。Windows 版本资源由仓库内 `tools/winres`（纯标准库，按 `GOARCH` 生成 `.syso`）在打包时注入，不需要 Windows SDK / windres；非 Windows 目标不注入版本资源。
 - **Node.js 18+** 与 `3zy-IDC/web/node_modules`（先构建 IDC 管理后台 `web/dist`，3zy-IDC 编译时**内嵌**它，不再从磁盘读取）。
 - **Wails CLI v3.2.0**（`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`），用于构建和打包三个桌面界面。
+- **NSIS 3**（仅 Windows；脚本会自动检查常见安装目录，或从 `PATH` 查找 `makensis.exe`）。
 - **Python 3**（生成 zip 更新包与自检）。
-- **PowerShell**（仅 Windows：生成开发用签名证书、校验安装包/便携版签名、自检 exe 版本资源）。
+- **PowerShell**（仅 Windows：生成开发用签名证书、调用 Windows SDK SignTool 签名并校验产物、自检 exe 版本资源）。
 
 脚本流程：清空并重建输出目录 → 构建 IDC 管理后台 `web/dist` → 编译 10 个 Go 程序（Windows 下 `tools/winres` 注入 VERSIONINFO 版本资源；`-trimpath -ldflags "-s -w"`；`3zy-IDC` 内嵌 `web/dist`，`y-client-cashier` 内嵌收银台网页）→ 拷贝各程序 JSON 配置到程序同目录 → 拷贝 `3zy-wxapp` 小程序源码 → 使用 Wails CLI 在目标系统本机构建三个桌面界面及其便携产物、分端安装包 → 按组件大目录生成 3 个内部更新包 zip（idc / client / server）→ 在 `dist/` 根目录生成规范化组件归档（idc / client / server / wxapp）、分端安装包和 `SHA256SUMS.txt` → 写 `dist/README.md` → 自检产物、归档内容、校验和及 Windows 下 Go 程序的版本资源。Release workflow 仅上传根目录的规范化文件，具体命名见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。任一编译/打包/拷贝失败即中止（`set -euo pipefail`）。
 
@@ -170,7 +171,7 @@ curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
 
 其中 Windows 便携产物后缀为 `.exe`、Linux 为 `.AppImage`、macOS 为 `.zip`。
 
-- **Windows**：Wails 生成单 exe 便携版与可选择安装目录的 NSIS 安装包；WebView2 Runtime 可由安装包引导安装。`package.sh` 使用 `wails3 tool sign` 对便携 exe 与安装包签名，并以 `Get-AuthenticodeSignature` 校验。开发自签名证书由 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sign-cert.ps1 [-Force]` 创建，证书密码取 `NETBAR_CERT_PASSWORD`（默认 `netbar-dev`）；生产环境设置 `NETBAR_CERT_FILE` 与 `NETBAR_CERT_PASSWORD`。证书与密码不入库；自签名证书未导入「受信任的根证书颁发机构」前会提示未知发布者。
+- **Windows**：Wails 生成单 exe 便携版与可选择安装目录的 NSIS 安装包；WebView2 Runtime 可由安装包引导安装。`package.sh` 使用 Windows SDK SignTool 对便携 exe 与安装包签名，并以 `Get-AuthenticodeSignature` 校验，不请求外部时间戳服务器。本机时钟不是可信时间戳；没有可信时间戳时，Windows 会按验证时的本机时间检查签名证书有效期，证书过期后签名不再具有时间戳提供的过期后验证能力。开发自签名证书由 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sign-cert.ps1 [-Force]` 创建，证书密码取 `NETBAR_CERT_PASSWORD`（默认 `netbar-dev`）；生产环境设置 `NETBAR_CERT_FILE` 与 `NETBAR_CERT_PASSWORD`。证书与密码不入库；自签名证书未导入「受信任的根证书颁发机构」前会提示未知发布者。
 - **Linux**：三个 UI 均生成 AppImage + deb；AppImage 为单文件便携产物，deb 通过 `sudo dpkg -i` 安装。Wails 桌面运行依赖系统 WebKitGTK。
 - **macOS**：三个 UI 均生成 `.app` + dmg，`.app` 另压成便携 zip。macOS 打包需在目标架构的 Mac 本机完成。
 

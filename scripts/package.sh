@@ -63,6 +63,19 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
     exit 1
   fi
 fi
+if [ "$TARGET_OS" = "windows" ] && [ "${SKIP_INSTALLERS:-0}" != "1" ] && ! command -v makensis.exe >/dev/null 2>&1; then
+  for nsis_dir in "/c/Program Files (x86)/NSIS" "/c/Program Files/NSIS"; do
+    if [ -x "$nsis_dir/makensis.exe" ]; then
+      PATH="$nsis_dir:$PATH"
+      export PATH
+      break
+    fi
+  done
+  command -v makensis.exe >/dev/null 2>&1 || {
+    echo "缺少 NSIS（makensis.exe）；请安装 NSIS 3，或将其目录添加到 PATH" >&2
+    exit 1
+  }
+fi
 
 PYTHON="${PYTHON:-}"
 if [ -z "$PYTHON" ]; then
@@ -176,6 +189,26 @@ verify_signed() { # $1 安装包/便携版 exe 路径；打印 OK 或 BAD:<状�
   local f; f="$(cygpath -w "$1" 2>/dev/null || echo "$1")"
   powershell -NoProfile -Command "\$s = Get-AuthenticodeSignature -LiteralPath '$f'; if (\$s.SignerCertificate -and \$s.Status -ne 'NotSigned' -and \$s.Status -ne 'HashMismatch') { 'OK' } else { 'BAD:' + \$s.Status }" 2>/dev/null | tr -d '\r'
 }
+sign_wails_binary() { # $1 executable or installer path
+  local input signtool
+  input="$(cygpath -w "$1" 2>/dev/null || echo "$1")"
+  signtool="$(powershell -NoProfile -Command '
+$ErrorActionPreference = "Stop"
+$root = Join-Path ${env:ProgramFiles(x86)} "Windows Kits\10\bin"
+$tool = Get-ChildItem -LiteralPath $root -Directory |
+  Where-Object { $_.Name -match "^\d+(\.\d+)*$" } |
+  Sort-Object { [version]$_.Name } -Descending |
+  ForEach-Object { Join-Path $_.FullName "x64\signtool.exe" } |
+  Where-Object { Test-Path -LiteralPath $_ } |
+  Select-Object -First 1
+if (-not $tool) { throw "Windows SDK signtool.exe not found under $root" }
+$tool
+')" || {
+    echo "找不到 Windows SDK SignTool；请安装 Windows SDK 后重试" >&2
+    return 1
+  }
+  MSYS2_ARG_CONV_EXCL='*' "$signtool" sign /f "$CERT_PATH" /p "$CERT_PASS" /fd SHA256 "$input"
+}
 build_wails_ui() { # $1 UI 目录  $2 installers 子目录  $3 产品名  $4 安装包基础名  $5 版本  $6 dist 端子目录  $7 JSON 配置
   local dir="$1" sub="$2" product="$3" base="$4" ver="$5" bigdir="$6" config="$ROOT/$7"
   local ui="$ROOT/$dir"
@@ -202,6 +235,9 @@ build_wails_ui() { # $1 UI 目录  $2 installers 子目录  $3 产品名  $4 安
     tail -25 "$log" >&2
     exit 1
   fi
+  if [ "$TARGET_OS" = "windows" ]; then
+    rm -rf "$ui/.wails/build/default/$TARGET_OS-$ARCH/package/nsis"
+  fi
   if ! (cd "$ui" && NETBAR_UI_CONFIG="$config_path" WAILS_EXP_USE_WAKE=1 wails3 build --force --targets "$TARGET_OS/$ARCH" --formats "$formats" > "$log" 2>&1); then
     echo "  Wails 打包失败，日志末尾：" >&2
     tail -25 "$log" >&2
@@ -213,9 +249,8 @@ build_wails_ui() { # $1 UI 目录  $2 installers 子目录  $3 产品名  $4 安
       local installer="$ui/bin/$product-installer.exe"
       [ -s "$portable" ] || { echo "缺少 Wails 便携版 exe: $portable" >&2; exit 1; }
       [ -s "$installer" ] || { echo "缺少 Wails NSIS 安装包: $installer" >&2; exit 1; }
-      local cert; cert="$(cygpath -w "$CERT_FILE" 2>/dev/null || echo "$CERT_FILE")"
-      wails3 tool sign --input "$portable" --certificate "$cert" --password "$CERT_PASS" --timestamp https://timestamp.digicert.com
-      wails3 tool sign --input "$installer" --certificate "$cert" --password "$CERT_PASS" --timestamp https://timestamp.digicert.com
+      sign_wails_binary "$portable"
+      sign_wails_binary "$installer"
       cp -f "$portable" "$DIST/$bigdir/$product.exe"
       mv -f "$installer" "$out/netbar-$base-setup-$ver.exe"
       local app_sig installer_sig
@@ -256,6 +291,8 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   if [ "$TARGET_OS" = "windows" ]; then
     CERT_FILE="${NETBAR_CERT_FILE:-$ROOT/certs/netbar-codesign.pfx}"
     CERT_PASS="${NETBAR_CERT_PASSWORD:-netbar-dev}"
+    CERT_PATH="$(cygpath -w "$CERT_FILE" 2>/dev/null || echo "$CERT_FILE")"
+    echo "提示：签名不包含可信时间戳，Windows 将按本机时间校验证书有效期。"
     if [ ! -f "$CERT_FILE" ]; then
       echo "==> 未找到签名证书，生成开发用自签名证书（scripts/sign-cert.ps1）"
       NETBAR_CERT_PASSWORD="$CERT_PASS" powershell -NoProfile -ExecutionPolicy Bypass -File "$ROOT/scripts/sign-cert.ps1"

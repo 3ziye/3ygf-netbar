@@ -269,7 +269,14 @@ build_wails_ui() { # $1 UI 目录  $2 installers 子目录  $3 产品名  $4 安
       if [ ! -s "$appimage" ]; then
         appimage="$ui/bin/$product.AppImage"
       fi
-      [ -s "$appimage" ] || { echo "缺少 Wails AppImage: $appimage" >&2; exit 1; }
+      if [ ! -s "$appimage" ]; then
+        echo "缺少 Wails AppImage: $appimage" >&2
+        echo "Wails bin 目录内容：" >&2
+        find "$ui/bin" -maxdepth 1 -type f -printf '  %f\n' >&2
+        echo "Wails 打包日志末尾：" >&2
+        tail -40 "$log" >&2
+        exit 1
+      fi
       shopt -s nullglob
       local debs=("$ui/bin"/*.deb)
       shopt -u nullglob

@@ -261,7 +261,14 @@ build_wails_ui() { # $1 UI 目录  $2 installers 子目录  $3 产品名  $4 安
       ;;
     linux)
       local appimage deb
-      appimage="$ui/bin/$product.AppImage"
+      case "$ARCH" in
+        amd64) appimage="$ui/bin/$product-x86_64.AppImage" ;;
+        arm64) appimage="$ui/bin/$product-aarch64.AppImage" ;;
+        *)     appimage="$ui/bin/$product.AppImage" ;;
+      esac
+      if [ ! -s "$appimage" ]; then
+        appimage="$ui/bin/$product.AppImage"
+      fi
       [ -s "$appimage" ] || { echo "缺少 Wails AppImage: $appimage" >&2; exit 1; }
       shopt -s nullglob
       local debs=("$ui/bin"/*.deb)

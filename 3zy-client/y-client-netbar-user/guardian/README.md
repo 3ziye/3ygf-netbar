@@ -6,7 +6,7 @@
 
 ## 技术
 
-Go 标准库 + `golang.org/x/sys`（Windows 服务 / WTS）；与本地 UI（Electron）经 `127.0.0.1:19100` HTTP/JSON 通信并带令牌认证（接口稳定后可整体切换 gRPC）；与门店服务端走 HTTP/JSON。
+Go 标准库 + `golang.org/x/sys`（Windows 服务 / WTS）；与本地 Wails UI 经 `127.0.0.1:19100` HTTP/JSON 通信并带令牌认证（接口稳定后可整体切换 gRPC）；与门店服务端走 HTTP/JSON。
 
 ## 职责
 

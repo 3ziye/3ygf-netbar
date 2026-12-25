@@ -5,27 +5,27 @@
 | 部分 | 位置 | 职责 |
 |---|---|---|
 | `y-client-cashier` 服务 | `3zy-client/y-client-cashier/cmd/y-client-cashier`（Go，`:19300`） | 收银端页面与代理接口；本机不存放任何数据库，业务数据全部在 cashierd（y-server-cashier） |
-| Electron 收银台窗口 | `3zy-client/y-client-cashier/ui` | 只加载 `http://127.0.0.1:19300` 页面，不持有密钥 |
+| Wails 收银台窗口 | `3zy-client/y-client-cashier/ui` | 通过 Wails 资源处理器代理本机收银台页面，不持有密钥 |
 
 ## 图标体系
 
 - 收银端主题为 **amber（琥珀棕）**：深琥珀 → 焦糖金 → 古铜，白色三叶。
 - 网页图标在 `cmd/y-client-cashier/web/icons/`（favicon 全套）；页面主色 `#9a5a08`（焦糖金）与图标同源。
-- Electron 窗口/任务栏图标在 `ui/icon.ico`（16–256 多尺寸 ICO）与 `ui/icon.png`（256 源图），由 `ui/main.js` 的 `BrowserWindow.icon` 挂载。
+- Wails 窗口与托盘图标使用 `ui/icon.png`；`ui/icon.ico` 保留为 Windows 图标源文件。
 - 重新生成（改动图形源或主题后）：
 
 ```bash
-cd tools/icongen && go run . -sync-apps   # amber 会自动同步到 web/icons/ 与 ui/icon.ico
+cd tools/icongen && go run . -sync-apps   # amber 会自动同步到 web/icons/ 与 ui/icon.png
 ```
 
-`tools/icongen` 中收银端的 extras 配置把 `favicon.ico` → `ui/icon.ico`、`icon-source.png` → `ui/icon.png`，与其它端共用同一条生成命令。
+`tools/icongen` 中收银端的 extras 配置会同步 `ui/icon.png`，与其它端共用同一条生成命令。
 
-## Electron 壳
+## Wails 壳
 
-- 启动：`cd 3zy-client/y-client-cashier/ui && npm start`，或 `scripts/start.sh` 自动拉起。
+- 开发启动：`cd 3zy-client/y-client-cashier/ui && go run -tags wails .`；`scripts/start.sh` 会自动构建并启动。
 - y-client-cashier 未就绪时每 2 秒自动重试，避免启动顺序竞态。
 - 地址优先级：`--base=` 参数 > `NETBAR_CASHIER_URL` 环境变量 > 同目录 `y-client-cashier-ui.json` > 默认 `http://127.0.0.1:19300`。
-- `contextIsolation + sandbox` 开启，窗口无菜单栏，标题固定「三叶芽 · 收银台」。
+- 窗口无菜单栏，标题固定「三叶芽 · 收银台」。
 
 ## 托盘
 
@@ -36,10 +36,10 @@ cd tools/icongen && go run . -sync-apps   # amber 会自动同步到 web/icons/ 
 | 显示收银台 | 还原/聚焦窗口并回到收银台首页 |
 | 刷新页面 | 重载当前页面 |
 | 服务连接状态 | 窗口内打开 `y-client-cashier /health` 查看服务健康 |
-| 开机自启 | 勾选后写入系统登录启动项（`app.setLoginItemSettings`） |
+| 开机自启 | 勾选后启用/禁用系统登录启动项（Wails Autostart） |
 | 退出 | 真正退出进程（唯一退出入口） |
 
-双击托盘图标等同「显示收银台」。托盘创建失败时自动退化为普通窗口（关闭即退出）。
+双击托盘图标等同「显示收银台」。窗口关闭时隐藏到托盘，只有托盘菜单「退出」会结束进程。
 
 ## 功能清单（营业台工作台）
 

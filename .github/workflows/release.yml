@@ -33,16 +33,24 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
-      - name: 安装前端与 Electron 依赖
+      - name: 安装 IDC 前端与 Wails 构建工具
         shell: bash
         run: |
-          for d in 3zy-IDC/web 3zy-client/y-client-netbar-user/ui 3zy-server/portal-ui 3zy-client/y-client-cashier/ui; do
-            (cd "$d" && npm ci)
-          done
-          for d in 3zy-client/y-client-netbar-user/ui 3zy-server/portal-ui 3zy-client/y-client-cashier/ui; do
-            (cd "$d" && node node_modules/electron/install.js)
-          done
-      - name: 打包（Go + Electron + 规范化发布文件）
+          (cd 3zy-IDC/web && npm ci)
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+      - name: 安装 NSIS
+        if: matrix.target == 'windows'
+        shell: pwsh
+        run: |
+          if (-not (Get-Command makensis -ErrorAction SilentlyContinue)) {
+            choco install nsis --yes --no-progress
+            $nsisPath = Join-Path $env:SystemDrive 'Program Files (x86)\NSIS'
+            if (-not (Test-Path (Join-Path $nsisPath 'makensis.exe'))) {
+              throw "NSIS was not found at $nsisPath"
+            }
+            Add-Content -Path $env:GITHUB_PATH -Value $nsisPath
+          }
+      - name: 打包（Go + Wails + 规范化发布文件）
         shell: bash
         env:
           TARGET_OS: ${{ matrix.target }}

@@ -56,7 +56,7 @@ IDC 后台左侧的 **特殊资源** 模块（`#special`）是 IDC 集中管理�
 
 ## 4. 各端版本
 
-每个工程根目录有 `VERSION` 文件作为唯一版本源；Go 程序编译时内嵌（`version.go` 的 `//go:embed VERSION`），`GET /health` 的 `version` 字段返回；界面「关于」弹窗读取 `/health` 展示；Electron 界面 `package.json` 的 `version` 用 `scripts/version.sh` 同步（便携版/安装包 exe 的版本资源与文件名用）；打包时 `tools/winres` 把 `VERSION` 写入 Go exe 的 Windows 版本资源（右键属性 → 详细信息可见）。
+每个工程根目录有 `VERSION` 文件作为唯一版本源；Go 程序编译时内嵌（`version.go` 的 `//go:embed VERSION`），`GET /health` 的 `version` 字段返回；界面「关于」弹窗读取 `/health` 展示；Wails 界面的 `wails.yaml` 版本由 `scripts/version.sh` 同步（用于安装包元数据与文件名）；打包时 `tools/winres` 把 `VERSION` 写入 Go exe 的 Windows 版本资源（右键属性 → 详细信息可见）。
 
 | 端 | 程序 | 版本文件 | 当前版本 | 展示位置 |
 |---|---|---|---|---|

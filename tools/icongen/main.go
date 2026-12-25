@@ -300,7 +300,7 @@ type appTheme struct {
 	label string
 	theme string
 	dirs  []string
-	// extras 额外拷贝：生成文件名 → 仓库相对目标路径（如 Electron 窗口图标）。
+	// extras 额外拷贝：生成文件名 → 仓库相对目标路径（如 Wails 窗口图标）。
 	extras map[string]string
 }
 

@@ -3,7 +3,7 @@
 ## 1. 连接边界
 
 ```text
-ui (Electron)  --127.0.0.1:19100/X-NetBar-Token-->  Go 守护服务  --HTTP/JSON-->  门店服务端 portal(:19001)
+ui (Wails)  --127.0.0.1:19100/X-NetBar-Token-->  Go 守护服务  --HTTP/JSON-->  门店服务端 portal(:19001)
 ```
 
 - UI **只连本地守护服务**——绝不直连 `portal`、IDC 或任何业务模块。

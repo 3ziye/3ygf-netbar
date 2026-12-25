@@ -20,7 +20,7 @@ bash scripts/readme-images.sh
 ```
 
 前置：门店服务端在线（19000/19001/19100/19300，见 `docs/RUNNING.md`）；
-三个 Electron 界面已 `npm install`；本机装有 Chrome 或 Edge（截 IDC 管理后台用）。
+三个 Wails UI 已构建；本机装有 Chrome 或 Edge（截 IDC 管理后台用）。
 脚本会临时拉起顾客客户端界面、收银台界面、服务端看板（均带 `--remote-debugging-port`）
 与 Chrome headless（自动登录 IDC 后台），生成后自动清理进程，输出到 `docs/images/`：
 
@@ -40,11 +40,11 @@ bash scripts/readme-images.sh
 
 ## 单独使用
 
-对任意带调试端口的目标截图（例如手动拉起的 Electron、Chrome headless 或浏览器）：
+对任意启用了调试端口的目标截图（例如 Wails WebView、Chrome headless 或浏览器）：
 
 ```bash
-# Electron / Chrome 先带调试端口启动
-./node_modules/electron/dist/electron.exe . --remote-debugging-port=9231
+# Wails / Chrome 先带调试端口启动
+./bin/portal-ui.exe --remote-debugging-port=9231
 node tools/uisnap/capture.mjs --cdp 9231 --out shot.jpg --width 960 --height 600 --quality 72
 
 # 支持导航 / hash 路由 / 点击 / 页面内脚本 / 帧序列

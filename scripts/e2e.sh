@@ -19,7 +19,7 @@ cleanup() {
     name="${name//\"/}"
     case "$name" in
       3zy-IDC.exe|portal.exe|y-client-netbar-user-guardian.exe|guardian.exe|cashierd.exe|y-server-cashier.exe|y-server-clientmgr.exe|\
-      y-server-plugin.exe|y-server-resource-layer3.exe|y-server-diskless.exe|y-client-cashier.exe|patcher.exe|pnode.exe|electron.exe|\
+      y-server-plugin.exe|y-server-resource-layer3.exe|y-server-diskless.exe|y-client-cashier.exe|patcher.exe|pnode.exe|\
       idcd.exe|portald.exe|cashierd.exe|clientmgrd.exe|layer3d.exe|disklessd.exe|plugind.exe|y-client-netbar-user-guardian.exe|y-client-netbar-user-patcher.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;

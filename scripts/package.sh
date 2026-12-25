@@ -3,10 +3,10 @@
 #
 # 用法：bash scripts/package.sh
 #   TARGET_OS=windows|linux|darwin  目标系统（默认按本机 uname 自动识别；windows 产物带 .exe 与版本资源）
-#   GOARCH=amd64|arm64|386          目标架构（默认本机架构；linux/darwin 常用 amd64 / arm64，windows 另支持 386）
+#   GOARCH=amd64|arm64|386          目标架构（默认本机架构；Wails 界面仅支持 amd64 / arm64）
 #   DIST_DIR=<目录>                 输出目录（默认仓库根 dist/；交叉验证时可指到别处，避免覆盖 dist）
 #   SKIP_WEB=1                      跳过 IDC 管理后台构建（npm run build），直接使用现有 3zy-IDC/web/dist（idcd 编译时内嵌它）
-#   SKIP_INSTALLERS=1               跳过 Electron 界面打包（不生成便携版/安装包；Go 跨平台/跨架构交叉编译时使用）
+#   SKIP_INSTALLERS=1               跳过桌面界面打包（不生成便携版/安装包；Go 跨平台/跨架构交叉编译时使用）
 #   NETBAR_CERT_FILE                Windows 代码签名证书（默认 certs/netbar-codesign.pfx，不存在时自动用 scripts/sign-cert.ps1 生成开发自签名证书）
 #   NETBAR_CERT_PASSWORD            证书密码（默认 netbar-dev，与开发证书一致）
 #
@@ -16,8 +16,8 @@
 #   dist/3zy-server/               门店侧：portal（门户中心 + 计费 + 客户机管理 + 营销）、portal-ui（服务端看板）、
 #                                  y-server-resource-layer3（游戏同步）、y-server-diskless（无盘）
 #   dist/3zy-wxapp/                移动端扩展：微信小程序源码（导入微信开发者工具）
-#   每个子目录都是可直接运行的绿色版：程序 + 同目录 JSON 配置 + Electron 界面的便携产物（放同目录）。
-#   Go 程序可用 GOOS/GOARCH 交叉编译到任意 TARGET_OS/GOARCH；Electron 界面由 electron-builder 在目标系统本机打包
+#   每个子目录都是可直接运行的绿色版：程序 + 同目录 JSON 配置 + 桌面界面便携产物（放同目录）。
+#   Go 程序可用 GOOS/GOARCH 交叉编译到任意 TARGET_OS/GOARCH；桌面界面需在目标系统本机打包
 #   （Windows: 便携 exe + NSIS；Linux: AppImage + deb；macOS: dmg + zip），要求 TARGET_OS/GOARCH 与本机一致。
 #   Windows 下 Go exe 由 tools/winres 注入 VERSIONINFO 版本资源（右键属性 → 详细信息可见版本号），
 #   版本号取自各工程源码里的 VERSION（编译内嵌，/health 的 version）。
@@ -59,7 +59,7 @@ export GOOS="$TARGET_OS" GOARCH="$ARCH" CGO_ENABLED=0
 cd "$ROOT"
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   if [ "$TARGET_OS" != "$HOST_OS" ] || [ "$ARCH" != "$HOST_ARCH" ]; then
-    echo "错误：Electron 界面只能在目标系统本机打包（本机 ${HOST_OS}/${HOST_ARCH}，目标 ${TARGET_OS}/${ARCH}）；交叉打包 Go 程序请设 SKIP_INSTALLERS=1" >&2
+    echo "错误：桌面界面只能在目标系统本机打包（本机 ${HOST_OS}/${HOST_ARCH}，目标 ${TARGET_OS}/${ARCH}）；交叉打包 Go 程序请设 SKIP_INSTALLERS=1" >&2
     exit 1
   fi
 fi
@@ -150,7 +150,7 @@ cp_file 3zy-client/y-client-cashier/ui/y-client-cashier-ui.json                3
 echo "==> 移动端扩展：微信小程序源码（3zy-wxapp/）"
 cp -r "$ROOT/3zy-wxapp" "$DIST/3zy-wxapp"
 
-# ---------- Electron 界面：便携产物（进各端子目录）+ 分端安装包（dist/installers/） ----------
+# ---------- 桌面界面：便携产物（进各端子目录）+ 分端安装包（dist/installers/） ----------
 # 便携产物按系统：Windows 便携 exe / Linux AppImage / macOS zip（解压得 .app）；
 # 安装包按端命名：netbar-client-ui（顾客客户端）、netbar-client-cashier（收银台）、netbar-server-dashboard（服务端看板）。
 ui_name() { # $1 productName → 放在各端的便携产物文件名
@@ -164,11 +164,11 @@ UI_CLIENT="$(ui_name y-client-netbar-user-ui)"
 UI_DASH="$(ui_name portal-ui)"
 UI_CASH="$(ui_name y-client-cashier-ui)"
 
-check_ui_version() { # $1 UI 目录  $2 期望版本（来自 VERSION）
+check_wails_ui_version() { # $1 UI 目录  $2 期望版本（来自 VERSION）
   local v
-  v="$(node -p "require('./$1/package.json').version" 2>/dev/null || true)"
+  v="$(sed -n 's/^  version:[[:space:]]*//p' "$ROOT/$1/wails.yaml" | head -1 | tr -d "'\"[:space:]")"
   if [ "$v" != "$2" ]; then
-    echo "错误：$1/package.json 版本（${v}）与 VERSION（$2）不一致；先执行 bash scripts/version.sh set <工程> $2" >&2
+    echo "错误：$1/wails.yaml 版本（${v}）与 VERSION（$2）不一致；先执行 bash scripts/version.sh set <工程> $2" >&2
     exit 1
   fi
 }
@@ -176,57 +176,82 @@ verify_signed() { # $1 安装包/便携版 exe 路径；打印 OK 或 BAD:<状�
   local f; f="$(cygpath -w "$1" 2>/dev/null || echo "$1")"
   powershell -NoProfile -Command "\$s = Get-AuthenticodeSignature -LiteralPath '$f'; if (\$s.SignerCertificate -and \$s.Status -ne 'NotSigned' -and \$s.Status -ne 'HashMismatch') { 'OK' } else { 'BAD:' + \$s.Status }" 2>/dev/null | tr -d '\r'
 }
-build_ui() { # $1 UI 目录（相对仓库根）  $2 installers 子目录  $3 产品名  $4 安装包基础名  $5 版本  $6 dist 端子目录
-  local dir="$1" sub="$2" product="$3" base="$4" ver="$5" bigdir="$6"
+build_wails_ui() { # $1 UI 目录  $2 installers 子目录  $3 产品名  $4 安装包基础名  $5 版本  $6 dist 端子目录  $7 JSON 配置
+  local dir="$1" sub="$2" product="$3" base="$4" ver="$5" bigdir="$6" config="$ROOT/$7"
+  local ui="$ROOT/$dir"
   local out="$DIST/installers/$sub"
-  local outwin; outwin="$(cygpath -m "$out" 2>/dev/null || echo "$out")"
-  mkdir -p "$out" "$DIST/$bigdir"
-  local ebflag archflag=""
-  case "$TARGET_OS" in windows) ebflag="--win" ;; linux) ebflag="--linux" ;; darwin) ebflag="--mac" ;; esac
-  if [ "$TARGET_OS" = "darwin" ]; then
-    if [ "$ARCH" = "arm64" ]; then archflag="--arm64"; else archflag="--x64"; fi
+  local log="$out/.build.log"
+  local formats
+  local config_path="$config"
+  if [ "$TARGET_OS" = "windows" ]; then
+    config_path="$(cygpath -w "$config" 2>/dev/null || echo "$config")"
   fi
-  echo "  打包 ${sub}（${TARGET_OS}/${ARCH}）→ dist/${bigdir}/ 与 dist/installers/${sub}/"
-  if ! (cd "$ROOT/$dir" && npx electron-builder "$ebflag" ${archflag:+"$archflag"} -c.directories.output="$outwin" > "$out/.build.log" 2>&1); then
-    echo "  electron-builder 失败，日志末尾：" >&2
-    tail -15 "$out/.build.log" >&2
+  mkdir -p "$out" "$DIST/$bigdir"
+  case "$TARGET_OS" in
+    windows) formats="nsis" ;;
+    linux)   formats="appimage,deb" ;;
+    darwin)  formats="dmg" ;;
+  esac
+  command -v wails3 >/dev/null 2>&1 || {
+    echo "缺少 Wails CLI：go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0" >&2
+    exit 1
+  }
+  echo "  打包 ${sub}（Wails ${TARGET_OS}/${ARCH}，格式 ${formats}）"
+  if ! (cd "$ui" && WAILS_EXP_USE_WAKE=1 wails3 build --targets "$TARGET_OS/$ARCH" > "$log" 2>&1); then
+    echo "  Wails 便携版构建失败，日志末尾：" >&2
+    tail -25 "$log" >&2
     exit 1
   fi
-  shopt -s nullglob
+  if ! (cd "$ui" && NETBAR_UI_CONFIG="$config_path" WAILS_EXP_USE_WAKE=1 wails3 build --force --targets "$TARGET_OS/$ARCH" --formats "$formats" > "$log" 2>&1); then
+    echo "  Wails 打包失败，日志末尾：" >&2
+    tail -25 "$log" >&2
+    exit 1
+  fi
   case "$TARGET_OS" in
     windows)
-      local artifact="netbar-$base-setup-$ver.exe" portable="$product.exe"
-      rm -rf "$out/win-unpacked" "$out"/*.blockmap "$out/builder-debug.yml" "$out/builder-effective-config.yaml" "$out/.build.log"
-      [ -s "$out/$artifact" ] || { echo "缺少安装包: $out/$artifact" >&2; exit 1; }
-      [ -s "$out/$portable" ] || { echo "缺少便携版 exe: ${out}/${portable}（electron-builder 未产出 portable 目标）" >&2; exit 1; }
-      mv -f "$out/$portable" "$DIST/$bigdir/$portable"
-      local sig psig
-      sig="$(verify_signed "$out/$artifact")"
-      [ "$sig" = "OK" ] || { echo "安装包签名校验失败: $sub/$artifact ($sig)" >&2; exit 1; }
-      psig="$(verify_signed "$DIST/$bigdir/$portable")"
-      [ "$psig" = "OK" ] || { echo "便携版签名校验失败: $bigdir/$portable ($psig)" >&2; exit 1; }
+      local portable="$ui/bin/$product.exe"
+      local installer="$ui/bin/$product-installer.exe"
+      [ -s "$portable" ] || { echo "缺少 Wails 便携版 exe: $portable" >&2; exit 1; }
+      [ -s "$installer" ] || { echo "缺少 Wails NSIS 安装包: $installer" >&2; exit 1; }
+      local cert; cert="$(cygpath -w "$CERT_FILE" 2>/dev/null || echo "$CERT_FILE")"
+      wails3 tool sign --input "$portable" --certificate "$cert" --password "$CERT_PASS" --timestamp https://timestamp.digicert.com
+      wails3 tool sign --input "$installer" --certificate "$cert" --password "$CERT_PASS" --timestamp https://timestamp.digicert.com
+      cp -f "$portable" "$DIST/$bigdir/$product.exe"
+      mv -f "$installer" "$out/netbar-$base-setup-$ver.exe"
+      local app_sig installer_sig
+      app_sig="$(verify_signed "$DIST/$bigdir/$product.exe")"
+      installer_sig="$(verify_signed "$out/netbar-$base-setup-$ver.exe")"
+      [ "$app_sig" = "OK" ] || { echo "Wails 便携版签名校验失败 ($app_sig)" >&2; exit 1; }
+      [ "$installer_sig" = "OK" ] || { echo "Wails 安装包签名校验失败 ($installer_sig)" >&2; exit 1; }
       ;;
     linux)
-      appimages=("$out"/*.AppImage); debs=("$out"/*.deb)
-      rm -rf "$out/linux-unpacked" "$out"/*.blockmap "$out/builder-debug.yml" "$out/builder-effective-config.yaml" "$out/.build.log"
-      [ ${#appimages[@]} -gt 0 ] || { echo "缺少 AppImage: $out/*.AppImage" >&2; exit 1; }
-      [ ${#debs[@]} -gt 0 ] || { echo "缺少 deb: $out/*.deb" >&2; exit 1; }
-      mv -f "${appimages[0]}" "$DIST/$bigdir/$product.AppImage"
+      local appimage deb
+      appimage="$ui/bin/$product.AppImage"
+      [ -s "$appimage" ] || { echo "缺少 Wails AppImage: $appimage" >&2; exit 1; }
+      shopt -s nullglob
+      local debs=("$ui/bin"/*.deb)
+      shopt -u nullglob
+      [ ${#debs[@]} -gt 0 ] || { echo "缺少 Wails deb 安装包: $ui/bin/*.deb" >&2; exit 1; }
+      deb="${debs[0]}"
+      cp -f "$appimage" "$DIST/$bigdir/$product.AppImage"
+      mv -f "$deb" "$out/netbar-$base-$ver-$ARCH.deb"
       ;;
     darwin)
-      dmgs=("$out"/*.dmg); zips=("$out"/*.zip)
-      [ ${#dmgs[@]} -gt 0 ] || { echo "缺少 dmg: $out/*.dmg" >&2; exit 1; }
-      [ ${#zips[@]} -gt 0 ] || { echo "缺少 zip: $out/*.zip" >&2; exit 1; }
-      cp -f "${zips[0]}" "$DIST/$bigdir/$product.zip"
-      rm -rf "$out"/mac "$out"/mac-* "$out"/*.blockmap "$out/builder-debug.yml" "$out/builder-effective-config.yaml" "$out/.build.log"
+      local app="$ui/bin/$product.app"
+      local dmg="$ui/bin/$product.dmg"
+      [ -d "$app" ] || { echo "缺少 Wails macOS 应用: $app" >&2; exit 1; }
+      [ -s "$dmg" ] || { echo "缺少 Wails dmg 安装包: $dmg" >&2; exit 1; }
+      cp -f "$config" "$app/Contents/$(basename "$config")"
+      ditto -c -k --sequesterRsrc --keepParent "$app" "$DIST/$bigdir/$product.zip"
+      mv -f "$dmg" "$out/netbar-$base-$ver-$ARCH.dmg"
       ;;
   esac
-  shopt -u nullglob
+  rm -f "$log"
 }
 
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   for spec in "3zy-client/y-client-netbar-user/ui|$CLIENT_VERSION" "3zy-server/portal-ui|$SERVER_VERSION" "3zy-client/y-client-cashier/ui|$CASHIER_VERSION"; do
-    check_ui_version "${spec%%|*}" "${spec##*|}"
+    check_wails_ui_version "${spec%%|*}" "${spec##*|}"
   done
   if [ "$TARGET_OS" = "windows" ]; then
     CERT_FILE="${NETBAR_CERT_FILE:-$ROOT/certs/netbar-codesign.pfx}"
@@ -235,21 +260,17 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
       echo "==> 未找到签名证书，生成开发用自签名证书（scripts/sign-cert.ps1）"
       NETBAR_CERT_PASSWORD="$CERT_PASS" powershell -NoProfile -ExecutionPolicy Bypass -File "$ROOT/scripts/sign-cert.ps1"
     fi
-    export CSC_LINK="$(cygpath -w "$CERT_FILE" 2>/dev/null || echo "$CERT_FILE")"
-    export CSC_KEY_PASSWORD="$CERT_PASS"
-    export CSC_IDENTITY_AUTO_DISCOVERY=false
-    echo "==> Electron 便携版 + 分端安装包（代码签名，证书 $(basename "$CERT_FILE")）"
+    echo "==> Windows Wails 界面打包（代码签名，证书 $(basename "$CERT_FILE")）"
   elif [ "$TARGET_OS" = "linux" ]; then
-    echo "==> Electron AppImage + deb（不签名）"
+    echo "==> 桌面界面 AppImage + deb（不签名）"
   else
-    echo "==> Electron dmg + zip（有可用签名身份时自动签名，否则按 electron-builder 默认处理）"
+    echo "==> 桌面界面 dmg + zip"
   fi
-  # 端：ui（顾客客户端界面）、cashier（收银台界面）、dashboard（服务端看板）
-  build_ui 3zy-client/y-client-netbar-user/ui      ui        y-client-netbar-user-ui        client-ui         "$CLIENT_VERSION"  3zy-client/y-client-netbar-user
-  build_ui 3zy-client/y-client-cashier/ui          cashier   y-client-cashier-ui   client-cashier    "$CASHIER_VERSION" 3zy-client/y-client-cashier
-  build_ui 3zy-server/portal-ui                    dashboard portal-ui server-dashboard  "$SERVER_VERSION"  3zy-server/portal-ui
+  build_wails_ui 3zy-client/y-client-netbar-user/ui ui y-client-netbar-user-ui client-ui "$CLIENT_VERSION" 3zy-client/y-client-netbar-user 3zy-client/y-client-netbar-user/ui/y-client-netbar-user-ui.json
+  build_wails_ui 3zy-client/y-client-cashier/ui cashier y-client-cashier-ui client-cashier "$CASHIER_VERSION" 3zy-client/y-client-cashier 3zy-client/y-client-cashier/ui/y-client-cashier-ui.json
+  build_wails_ui 3zy-server/portal-ui dashboard portal-ui server-dashboard "$SERVER_VERSION" 3zy-server/portal-ui 3zy-server/portal-ui/portal-ui.json
 else
-  echo "==> 跳过 Electron 界面打包（SKIP_INSTALLERS=1：不生成便携产物与安装包）"
+  echo "==> 跳过桌面界面打包（SKIP_INSTALLERS=1：不生成便携产物与安装包）"
 fi
 
 echo "==> 生成更新包 zip（dist/packages/，可上传到 IDC 特殊资源 → 更新包；target = idc / client / server）"
@@ -395,9 +416,9 @@ cat > "$DIST/README.md" <<EOF
 # netbar dist（发布产物）
 
 由 \`bash scripts/package.sh\` 生成（不入库；本次目标 ${TARGET_OS}/${ARCH}）。打包说明见 \`docs/PACKAGING.md\`，Release 附件契约见 \`docs/RELEASE_PACKAGING.md\`，运行与端口说明见 \`docs/RUNNING.md\`。
-顶层只保留 4 个大目录（与源码工程一一对应），每个端子目录都是可直接拷贝运行的绿色版：程序 + 同目录 JSON 配置（另含 Electron 界面的便携产物 ${UI_CLIENT} / ${UI_DASH} / ${UI_CASH}）。
+顶层只保留 4 个大目录（与源码工程一一对应），每个端子目录都是可直接拷贝运行的绿色版：程序 + 同目录 JSON 配置（另含桌面界面的便携产物 ${UI_CLIENT} / ${UI_DASH} / ${UI_CASH}）。
 Go 程序编译时内嵌 \`VERSION\`（\`/health\` 的 \`version\` 与界面「关于」）；Windows 下 exe 右键 → 属性 → 详细信息可见版本号。
-版本号来源是各工程源码里的 \`VERSION\` / \`package.json\`（\`bash scripts/version.sh\` 查看/修改）。
+版本号来源是各工程源码里的 \`VERSION\` 与 Wails 界面的 \`wails.yaml\`（\`bash scripts/version.sh\` 查看/修改）。
 
 | 目录 | 端 | 内容 | 版本 |
 |---|---|---|---|

@@ -91,14 +91,14 @@ button { cursor: pointer; font-family: inherit; }
   position: relative; z-index: 20;
   height: 40px; flex: 0 0 40px; display: flex; align-items: center;
   background: linear-gradient(180deg, var(--titlebar-a), var(--titlebar-b)); border-bottom: 1px solid var(--border);
-  user-select: none; -webkit-app-region: drag;
+  user-select: none; --wails-draggable: drag;
 }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 16px; min-width: 240px; font-weight: 700; font-size: 13px; letter-spacing: 1px; white-space: nowrap; }
 .brand-icon { width: 20px; height: 20px; image-rendering: auto; filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), .45)); }
 .title-center { flex: 1; text-align: center; color: var(--sub); font-size: 12px; }
-.title-btn { height: 100%; padding: 0 14px; border: 0; background: transparent; color: var(--sub); font-size: 12px; -webkit-app-region: no-drag; }
+.title-btn { height: 100%; padding: 0 14px; border: 0; background: transparent; color: var(--sub); font-size: 12px; --wails-draggable: no-drag; }
 .title-btn.info:hover, .title-btn.theme-btn:hover, .title-btn.theme-btn[aria-expanded="true"] { color: var(--cyan); background: rgba(var(--accent-rgb), .12); }
-.win-controls { display: flex; height: 100%; -webkit-app-region: no-drag; }
+.win-controls { display: flex; height: 100%; --wails-draggable: no-drag; }
 .win-btn { width: 46px; height: 100%; border: 0; background: transparent; position: relative; }
 .win-btn:hover { background: rgba(var(--accent-rgb), .2); }
 .win-btn.close:hover { background: #c62f2f; }
@@ -110,13 +110,13 @@ button { cursor: pointer; font-family: inherit; }
 .win-btn.close::after { transform: translate(-50%,-50%) rotate(-45deg); }
 
 /* 右上角主题切换 */
-.theme-select { position: relative; height: 100%; display: flex; align-items: center; -webkit-app-region: no-drag; }
+.theme-select { position: relative; height: 100%; display: flex; align-items: center; --wails-draggable: no-drag; }
 .theme-btn { height: 100%; padding: 0 12px; white-space: nowrap; }
 .theme-menu {
   position: absolute; top: 38px; right: 0; z-index: 60; min-width: 132px; padding: 6px;
   display: flex; flex-direction: column; gap: 2px;
   background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
-  box-shadow: var(--modal-shadow); -webkit-app-region: no-drag;
+  box-shadow: var(--modal-shadow); --wails-draggable: no-drag;
 }
 .theme-option {
   display: flex; align-items: center; gap: 8px; padding: 7px 10px;
@@ -209,7 +209,7 @@ button.metric { width: 100%; text-align: left; color: inherit; font-family: inhe
 /* 拓扑标题栏 / 程序名语言切换 */
 .topo-toolbar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 10px; }
 .topo-toolbar-title { color: var(--sub); font-size: 12px; letter-spacing: 1px; }
-.lang-btn { padding: 5px 12px; border: 1px solid var(--cyan); border-radius: 3px; background: rgba(var(--accent-rgb), .06); color: var(--sub); font-size: 12px; -webkit-app-region: no-drag; }
+.lang-btn { padding: 5px 12px; border: 1px solid var(--cyan); border-radius: 3px; background: rgba(var(--accent-rgb), .06); color: var(--sub); font-size: 12px; --wails-draggable: no-drag; }
 .lang-btn:hover { background: rgba(var(--accent-rgb), .16); }
 .lang-btn span.on { color: var(--cyan); font-weight: 700; }
 .lang-btn .sep { margin: 0 4px; opacity: .5; }

@@ -118,7 +118,8 @@ flowchart LR
 | 工具 | 版本 | 用途 |
 | --- | --- | --- |
 | Go | 1.26+（见 `go.work`） | 全部 15 个 Go 模块（固定 `CGO_ENABLED=0`，SQLite 为纯 Go 驱动） |
-| Node.js / npm | 18+（建议 22） | IDC 管理后台与三个 Electron 界面 |
+| Node.js / npm | 18+（建议 22） | IDC 管理后台构建 |
+| Wails CLI | v3.2.0 | 构建三个 Wails 桌面界面 |
 | Git Bash / PowerShell | — | Windows 下运行 `scripts/*.sh` 或 `scripts/start.ps1` |
 
 ### 获取源码并构建
@@ -179,7 +180,7 @@ bash scripts/stop.sh
 | `y-server-plugin` | `plugin.json` | 补丁配置代理、广告位与营销汇总 |
 | `y-client-netbar-user-guardian` / `y-client-netbar-user-patcher` | `y-client-netbar-user-guardian.json` / `y-client-netbar-user-patcher.json` | 顾客机守护、看门狗与补丁 P2P |
 | `y-client-cashier` | `y-client-cashier.json` | 收银端端口、门户地址与代理密钥 |
-| Electron 界面 | `portal-ui.json` / `y-client-netbar-user-ui.json` / `y-client-cashier-ui.json` | 各界面连接的上游地址 |
+| Wails 界面 | `portal-ui.json` / `y-client-netbar-user-ui.json` / `y-client-cashier-ui.json` | 各界面连接的上游地址 |
 
 默认 SQLite、首次启动自动建库；把各配置中的 `dsn` 换成 MySQL 连接串即可切换数据库。版本源为各工程根目录 `VERSION`（当前统一 `0.2.0`），`bash scripts/version.sh` 查看/修改。
 
@@ -213,7 +214,7 @@ bash scripts/stop.sh
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 技术架构：模块划分、通信链路与技术约定 |
 | [docs/RUNNING.md](docs/RUNNING.md) | 本机运行、配置、端口与各程序说明 |
-| [docs/PACKAGING.md](docs/PACKAGING.md) | 打包、产物结构、Electron 打包与代码签名、跨平台与 CI |
+| [docs/PACKAGING.md](docs/PACKAGING.md) | 打包、产物结构、Wails 打包与代码签名、跨平台与 CI |
 | [docs/REPORTING.md](docs/REPORTING.md) | 客户端版本与机器上报体系 |
 | [docs/PORTAL-AUTH.md](docs/PORTAL-AUTH.md) | 登录认证与 portal↔IDC 签名通道设计 |
 | [docs/QR-LOGIN.md](docs/QR-LOGIN.md) | 扫码登录流程与各端入口 |
@@ -239,14 +240,14 @@ bash scripts/package.sh                                   # 按本机系统与�
 TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.sh   # 交叉编译 Go 程序
 ```
 
-| 目标 | Go 程序（10 个） | Electron 界面（3 个，需在目标系统本机打包；服务端看板打包 `portal-ui`） |
+| 目标 | Go 程序（10 个） | Wails 界面（3 个，需在目标系统本机打包；服务端看板打包 `portal-ui`） |
 | --- | --- | --- |
 | Windows amd64（x64） | ✅ | ✅ 便携 exe + NSIS 安装包（自签名） |
 | Windows 386 / arm64（x86 / ARM） | ✅ 交叉编译（含版本资源） | 仅 `SKIP_INSTALLERS=1` 出 Go 部分 |
 | Linux amd64 / arm64（x86_64 / ARM64） | ✅ 交叉编译 | ✅ AppImage + deb |
 | macOS amd64 / arm64（Intel / Apple Silicon） | ✅ 交叉编译 | ✅ dmg + zip |
 
-每个大目录（`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/`）是可直接运行的绿色版目录：输出程序名与工程目录名一致的程序 + 同目录 JSON 配置 + Electron 界面便携产物（Windows `y-client-netbar-user-ui.exe` 等 / Linux `y-client-netbar-user-ui.AppImage` 等 / macOS `y-client-netbar-user-ui.zip` 等）。另有：
+每个大目录（`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/`）是可直接运行的绿色版目录：输出程序名与工程目录名一致的程序 + 同目录 JSON 配置 + Wails 界面便携产物（Windows `y-client-netbar-user-ui.exe` 等 / Linux `y-client-netbar-user-ui.AppImage` 等 / macOS `y-client-netbar-user-ui.zip` 等）。另有：
 
 - `dist/installers/<端>/`：Windows NSIS `netbar-<端>-setup-<版本>.exe`（自动代码签名）、Linux `netbar-<端>-<版本>-<arch>.deb`、macOS `.dmg` 与 `.zip`；
 - `dist/packages/netbar-{idc,server,layer3,diskless,client,cashier}-<版本>.zip`：按端整包的更新包，可直接上传 IDC 特殊资源 → 更新包，经 `portal` 自动下发到各端。
@@ -264,12 +265,12 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 | [`deploy.yml`](.github/workflows/deploy.yml) | Release 发布 / 手动 | 下载发布产物中对应平台的更新包，上传到 IDC「特殊资源 → 更新包」并触发 `/api/sync`（需 Secrets：`IDC_URL`、`IDC_ADMIN_USER`、`IDC_ADMIN_PASS`，环境 `production`） |
 | [`security.yml`](.github/workflows/security.yml) | push `main`、PR、每周一、手动 | `govulncheck` 扫描全部 Go 模块、PR 依赖变更审查（dependency-review）、npm 生产依赖审计 |
 
-其他平台配置：`.github/actions/setup-env`（Go 版本取自 `go.work` + Node 22 的复合 Action）、`.github/dependabot.yml`（gomod / npm / github-actions 每周更新）、`.github/CODEOWNERS`、`.github/ISSUE_TEMPLATE/`（Bug / 功能需求 / 文档问题模板）、`.github/DISCUSSION_TEMPLATE/`（创意 / 问答模板）、`.github/PULL_REQUEST_TEMPLATE.md`。
+其他平台配置：`.github/actions/setup-env`（Go 版本取自 `go.work` + Node 22 的复合 Action）、`.github/dependabot.yml`（gomod / IDC npm / github-actions 每周更新）、`.github/CODEOWNERS`、`.github/ISSUE_TEMPLATE/`（Bug / 功能需求 / 文档问题模板）、`.github/DISCUSSION_TEMPLATE/`（创意 / 问答模板）、`.github/PULL_REQUEST_TEMPLATE.md`。
 
 ### 风险与约束
 
 - 仅使用 MySQL 会限制多节点横向扩展；先从单店单节点起步。
-- Windows、Linux、macOS 的 Electron 安装包只在 `release.yml` 发布流程中由对应系统 runner 打包；main push、PR、手动 CI 均只交叉编译。Windows 正式代码签名证书与 macOS 公证尚未配置。
+- Windows、Linux、macOS 的 Wails 安装包只在 `release.yml` 发布流程中由对应系统 runner 打包；main push、PR、手动 CI 均只交叉编译。Windows 正式代码签名证书与 macOS 公证尚未配置。
 - 公安身份核验具体监管接口为后续任务。
 
 ---

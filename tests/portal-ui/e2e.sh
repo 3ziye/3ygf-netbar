@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# E2E for the portal-ui Electron dashboard. It has no HTTP server of its
-# own: verify the portal endpoints the dashboard polls via PORTALD_URL.
+# E2E for the portal-ui Wails dashboard. Verify the portal endpoints it polls.
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="portal-ui/e2e"

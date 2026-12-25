@@ -68,8 +68,8 @@ go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 
 | 文件 | 尺寸 / 形态 | 场景 |
 | --- | --- | --- |
-| `favicon-16/32/48/96/128x128.png`、`icon-source.png` | 透明圆角底板 | 浏览器标签页、3zy-IDC/看板/收银台界面 logo、Electron 关于页 |
-| `favicon.ico` | 16/20/24/32/40/48/64/128/256（内嵌 PNG） | Windows 任务栏、资源管理器、快捷方式、Electron 窗口图标 |
+| `favicon-16/32/48/96/128x128.png`、`icon-source.png` | 透明圆角底板 | 浏览器标签页、3zy-IDC/看板/收银台界面 logo、桌面端关于页 |
+| `favicon.ico` | 16/20/24/32/40/48/64/128/256（内嵌 PNG） | Windows 任务栏、资源管理器、快捷方式、Wails 窗口图标 |
 | `apple-touch-icon.png` | 180，满版不透明 | iOS 主屏幕（系统自行裁圆角） |
 | `android-chrome-192/512x192/512.png` | 满版不透明 | Android 主屏幕、PWA `any` 图标 |
 | `maskable-icon-192/512x512.png` | 满版不透明，图形居中收进安全区 | Android 自适应图标 / PWA `maskable` |

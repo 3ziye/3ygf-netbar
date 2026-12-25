@@ -1,6 +1,6 @@
 # y-client-cashier · 收银端
 
-前台开卡、充值、上机/下机、换机与实名核验的服务、页面与 Electron 收银台窗口。
+前台开卡、充值、上机/下机、换机与实名核验的服务、页面与 Wails 收银台窗口。
 
 ## 设计边界
 
@@ -18,15 +18,15 @@ go build -o bin/y-client-cashier.exe ./cmd/y-client-cashier
 
 打开 `http://127.0.0.1:19300/` 使用收银台页面。配置全部在 `y-client-cashier.json`（`-config` 可指定其他文件）。版本见 `VERSION`（编译内嵌，`/health` 与收银台「关于」展示）。
 
-## Electron 收银台（`ui/`）
+## Wails 收银台（`ui/`）
 
 ```bash
-cd 3zy-client/y-client-cashier/ui && npm install && npm start
-# 或 scripts/start.sh 启动时自动拉起（base 默认 http://127.0.0.1:19300，
+cd 3zy-client/y-client-cashier/ui && go run -tags wails .
+# 或 scripts/start.sh 启动时自动构建并拉起（base 默认 http://127.0.0.1:19300，
 # 可用 --base= / NETBAR_CASHIER_URL / y-client-cashier-ui.json 覆盖）
 ```
 
-窗口只加载本机 y-client-cashier 页面，业务逻辑全部在 y-client-cashier，渲染进程不持有密钥。窗口/任务栏图标（amber 主题）由 `tools/icongen -sync-apps` 同步到 `ui/icon.ico`。功能面板、图标体系与操作链路详见 `docs/CASHIER-CONSOLE.md`。
+Wails 窗口通过内置资源处理器代理本机 `y-client-cashier` 页面；业务逻辑仍全部在 Go 服务中。开发构建需要 Go 1.26+，发布打包另外需要 Wails CLI v3.2.0。功能面板、图标体系与操作链路详见 `docs/CASHIER-CONSOLE.md`。
 
 ## 接口
 

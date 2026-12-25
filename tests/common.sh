@@ -263,7 +263,7 @@ go_unit() {
   return 1
 }
 
-# node_check <js_relative_path> [label] -- syntax check for Electron JS.
+# node_check <js_relative_path> [label] -- syntax check for renderer JavaScript.
 node_check() {
   local file="$1" label="${2:-$1}"
   if ! command -v node >/dev/null 2>&1; then

@@ -1,7 +1,7 @@
 # PowerShell entrypoint: run start.sh from PowerShell via .\start.ps1.
 # Reuses start.sh (Git Bash) so the startup logic stays in one place.
 # Usage:
-#   .\start.ps1            start everything (both Electron UIs)
+#   .\start.ps1            start everything (Wails UIs)
 #   .\start.ps1 --no-ui    services + guardian only
 $ErrorActionPreference = 'Stop'
 
@@ -36,9 +36,6 @@ if (-not $bash) {
     Write-Host "Git Bash not found. Install Git for Windows or set NETBAR_BASH." -ForegroundColor Red
     exit 1
 }
-
-# Electron hosts may leak this variable and make electron.exe run as plain Node.
-Remove-Item Env:ELECTRON_RUN_AS_NODE -ErrorAction SilentlyContinue
 
 # Forward any argument (e.g. --no-ui) to start.sh.
 # Git Bash treats backslashes as escapes, so pass a forward-slash path.

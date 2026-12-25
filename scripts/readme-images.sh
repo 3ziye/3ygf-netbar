@@ -4,10 +4,8 @@
 #
 # 用法：bash scripts/readme-images.sh
 # 前置：门店服务端已启动（bash scripts/start.sh 或 scripts/start.ps1，需 19000/19001/19100/19300 在线）；
-#       三个 Electron 界面已 npm install；Node >= 22（内置 fetch/WebSocket）。
+#       Wails UI 已构建；Node >= 22（内置 fetch/WebSocket）。
 set -u
-
-unset ELECTRON_RUN_AS_NODE # 宿主泄漏该变量时 electron.exe 会被当纯 Node
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 IMG="$ROOT/docs/images"
@@ -52,9 +50,12 @@ wait_cdp() { # wait_cdp <port> 等调试端口就绪
   echo "==> CDP 端口 $1 就绪超时"; return 1
 }
 
-launch_electron() { # launch_electron <app-dir> <port> [wait-ms] 启动 Electron（退出时由 cleanup 按端口清理）
-  local dir="$1" port="$2" wm="${3:-5000}"
-  (cd "$ROOT/$dir" && ./node_modules/electron/dist/electron.exe . --remote-debugging-port="$port" \
+launch_wails() { # launch_wails <app-dir> <binary> <port> [wait-ms]
+  local dir="$1" binary="$2" port="$3" wm="${4:-5000}"
+  if [ ! -x "$ROOT/$dir/bin/$binary" ]; then
+    (cd "$ROOT/$dir" && GOOS=windows GOARCH=amd64 go build -tags wails -o "bin/$binary" .) || return 1
+  fi
+  (cd "$ROOT/$dir" && "./bin/$binary" --remote-debugging-port="$port" \
     >/dev/null 2>&1 &)
   wait_cdp "$port" || return 1
   echo "==> $dir 已启动（cdp:$port）"
@@ -62,15 +63,15 @@ launch_electron() { # launch_electron <app-dir> <port> [wait-ms] 启动 Electron
 }
 
 # ---------- 1. 顾客客户端界面：游戏菜单 ----------
-launch_electron "3zy-client/y-client-netbar-user/ui" "$PORT_UI" 4000
+launch_wails "3zy-client/y-client-netbar-user/ui" "y-client-netbar-user-ui.exe" "$PORT_UI" 4000
 capture --cdp "$PORT_UI" --out "$IMG/client-menu.jpg" --wait 10000
 
 # ---------- 2. 收银台界面 ----------
-launch_electron "3zy-client/y-client-cashier/ui" "$PORT_CASHIER" 4000
+launch_wails "3zy-client/y-client-cashier/ui" "y-client-cashier-ui.exe" "$PORT_CASHIER" 4000
 capture --cdp "$PORT_CASHIER" --out "$IMG/cashier.jpg" --wait 6000
 
 # ---------- 3. 服务端看板：连接拓扑 / 客户机列表 / 业务汇总 ----------
-launch_electron "3zy-server/portal-ui" "$PORT_DASH" 5000
+launch_wails "3zy-server/portal-ui" "portal-ui.exe" "$PORT_DASH" 5000
 capture --cdp "$PORT_DASH" --out "$IMG/portal-status.jpg" --wait 5000
 capture --cdp "$PORT_DASH" --click '.tab[data-view="5"]' --out "$IMG/server-dashboard.jpg" --wait 2500
 capture --cdp "$PORT_DASH" --click '.tab[data-view="1"]' --out "$IMG/server-clients.jpg" --wait 2500
@@ -79,7 +80,7 @@ kill_cdp "$PORT_DASH"
 # ---------- 4. 拓扑 GIF：portal-ui 主动导出（统一动画周期逐帧渲染，无缝循环） ----------
 echo "==> portal-ui 导出连接拓扑 GIF"
 rm -f "$IMG/portal-topology.gif"
-(cd "$ROOT/3zy-server/portal-ui" && ./node_modules/electron/dist/electron.exe . \
+(cd "$ROOT/3zy-server/portal-ui" && ./bin/portal-ui.exe \
   --export-gif="$IMG/portal-topology.gif" --gif-frames=36 --gif-interval=70 --gif-width=800 \
   --gif-colors=256 --interval=60000 --remote-debugging-port="$PORT_DASH" >/dev/null 2>&1 &)
 for _ in $(seq 1 90); do [ -f "$IMG/portal-topology.gif" ] && break; sleep 1; done

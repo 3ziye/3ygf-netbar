@@ -108,7 +108,7 @@ func (w *Watchdog) Run(ctx context.Context) {
 	n := len(w.targets)
 	w.mu.Unlock()
 	if n == 0 {
-		log.Printf("[watchdog] 未发现可守护的目标（y-client-netbar-user-ui/electron 与补丁通道均未找到），看门狗空转")
+		log.Printf("[watchdog] 未发现可守护的目标（y-client-netbar-user-ui 与补丁通道均未找到），看门狗空转")
 		return
 	}
 	log.Printf("[watchdog] 启动：守护 %d 个进程，间隔 %s，%s 内重启超过 %d 次触发锁机", n, w.interval, w.window, w.maxRestarts)

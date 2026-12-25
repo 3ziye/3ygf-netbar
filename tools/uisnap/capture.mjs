@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// uisnap CDP 截图助手：连接 Chromium 调试端口（Electron --remote-debugging-port 或
+// uisnap CDP 截图助手：连接 Chromium 调试端口（Wails WebView --remote-debugging-port 或
 // chrome/edge --headless --remote-debugging-port），等待就绪后输出小体积 JPEG 截图
 // 或 PNG 帧序列（供 tools/uisnap 的 Go 程序组装拓扑 GIF）。零第三方依赖，
 // 使用 Node >= 22 内置的 fetch / WebSocket。

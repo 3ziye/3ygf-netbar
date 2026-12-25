@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 查看 / 修改各工程版本号。版本源是各模块根目录的 VERSION 文件：Go 程序编译时内嵌（/health 与界面「关于」展示），
-# 界面 package.json 的 version 随之同步（Electron 安装包文件名用）。
+# 桌面界面版本元数据随之同步（Wails UI 在 wails.yaml 中声明版本）。
 #
 # 用法：
 #   bash scripts/version.sh                      # 列出全部工程版本
@@ -29,22 +29,30 @@ projects() {
 }
 ALL="idc portal cashierd clientmgr layer3 diskless plugin guardian patcher cashier wxapp"
 
-# 界面 package.json 跟随工程版本（安装包文件名/版本用）。
-sync_pkg() { # $1 工程名  $2 版本
-  local dir
+# Interface metadata follows the module version.
+sync_ui_version() { # $1 project name  $2 version
+  local dir file
   case "$1" in
-    idc)      dir="3zy-IDC/web" ;;
-    portal)   dir="3zy-server/portal-ui" ;;
-    guardian) dir="3zy-client/y-client-netbar-user/ui" ;;
-    cashier)  dir="3zy-client/y-client-cashier/ui" ;;
+    idc)      dir="3zy-IDC/web"; file="package.json" ;;
+    portal)   dir="3zy-server/portal-ui"; file="wails.yaml" ;;
+    guardian) dir="3zy-client/y-client-netbar-user/ui"; file="wails.yaml" ;;
+    cashier)  dir="3zy-client/y-client-cashier/ui"; file="wails.yaml" ;;
     *) return 0 ;;
   esac
-  local f="$ROOT/$dir/package.json"
+  local f="$ROOT/$dir/$file"
   [ -f "$f" ] || return 0
   if [ "$(uname -s)" = "Darwin" ]; then
-    sed -i '' -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f"
+    if [ "$file" = "wails.yaml" ]; then
+      sed -i '' -E "s/^(  version:[[:space:]]*).*/\1$2/" "$f"
+    else
+      sed -i '' -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f"
+    fi
   else
-    sed -i -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f"
+    if [ "$file" = "wails.yaml" ]; then
+      sed -i -E "s/^(  version:[[:space:]]*).*/\1$2/" "$f"
+    else
+      sed -i -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f"
+    fi
   fi
 }
 
@@ -53,7 +61,7 @@ set_ver() { # $1 工程名  $2 版本
   dir="$(projects "$1")" || { echo "未知工程: $1（可选: $ALL）" >&2; exit 1; }
   [[ "$2" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]] || { echo "版本号需为 x.y.z 形式: $2" >&2; exit 1; }
   printf '%s\n' "$2" > "$ROOT/$dir/VERSION"
-  sync_pkg "$1" "$2"
+  sync_ui_version "$1" "$2"
   echo "  $1 -> $2（$dir/VERSION）"
 }
 

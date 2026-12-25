@@ -56,7 +56,7 @@ button { cursor: pointer; }
   background: color-mix(in srgb, var(--surface) 92%, var(--header));
   border-bottom: 1px solid var(--border);
   user-select: none;
-  -webkit-app-region: drag;
+  --wails-draggable: drag;
 }
 .titlebar-brand { display: flex; align-items: center; gap: 8px; padding: 0 16px; min-width: 280px; }
 .brand-icon {
@@ -70,7 +70,7 @@ button { cursor: pointer; }
   font-size: 11px; color: var(--sub); white-space: nowrap;
 }
 .titlebar-center { flex: 1; text-align: center; color: var(--sub); font-size: 12px; }
-.win-controls { display: flex; height: 100%; -webkit-app-region: no-drag; }
+.win-controls { display: flex; height: 100%; --wails-draggable: no-drag; }
 .win-btn {
   width: 46px; height: 100%; border: 0; background: transparent; position: relative;
   color: var(--sub); transition: background .12s, color .12s;
@@ -82,7 +82,7 @@ button { cursor: pointer; }
 .win-btn.max::before { width: 10px; height: 10px; border: 1px solid currentColor; background: transparent; transform: translate(-50%, -50%); }
 .win-btn.close::before, .win-btn.close::after { width: 11px; height: 1px; transform: translate(-50%, -50%) rotate(45deg); }
 .win-btn.close::after { transform: translate(-50%, -50%) rotate(-45deg); }
-.titlebar-tools { display: flex; align-items: center; height: 100%; -webkit-app-region: no-drag; }
+.titlebar-tools { display: flex; align-items: center; height: 100%; --wails-draggable: no-drag; }
 .titlebar-info-btn {
   width: 42px; height: 100%; border: 0; background: transparent;
   color: var(--sub); font-size: 18px; line-height: 1;

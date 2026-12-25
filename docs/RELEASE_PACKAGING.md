@@ -44,7 +44,7 @@ netbar-<component>-<端>-<version>-<os>-<arch>.<deb|dmg>
 | `server` | `.tar.gz` | `.zip` | `.zip` |
 | `wxapp` | `.zip`（平台无关） | `.zip`（平台无关） | `.zip`（平台无关） |
 
-分端安装包（Electron 界面，随平台可选）：
+分端安装包（Wails 桌面界面，随平台可选）：
 
 | 端 | 所属组件 | Linux | Windows | macOS |
 |---|---|---|---|---|
@@ -80,11 +80,11 @@ netbar-server-dashboard-0.3.0-windows-amd64-setup.exe
   - `client` 归档包含顾客侧全部端：`y-client-netbar-user/`（guardian + patcher + 顾客客户端界面）与 `y-client-cashier/`（收银端服务 + 收银台界面）。
   - `server` 归档包含门店侧全部端：`portal/`（门户中心 + 计费 + 客户机管理 + 营销）、`portal-ui/`（服务端看板）、`y-server-resource-layer3/`（游戏同步）、`y-server-diskless/`（无盘）。
 - Linux 归档包为 `.tar.gz`；Windows 和 macOS 归档包为 `.zip`。归档内部使用相对于组件目录的路径，不额外套一层带版本号的目录。
-- Linux AppImage、Windows 便携 exe 和 Electron 原始 macOS zip 不作为额外、重复的 Release 附件上传；它们只作为组件归档内的便携产物。
+- Linux AppImage、Windows 便携 exe 和 macOS `.app` 便携 zip 不作为额外、重复的 Release 附件上传；它们只作为组件归档内的便携产物。
 
 ### 分端安装包
 
-- `.deb`、`-setup.exe`、`.dmg` 是可安装的 Electron 界面安装包，安装时按端选择（顾客客户端 / 收银台 / 服务端看板），不替代同组件的完整运行目录归档。
+- `.deb`、`-setup.exe`、`.dmg` 是可安装的 Wails 桌面界面安装包，不替代同组件的完整运行目录归档。
 - 服务端 Go 程序（portal / 游戏同步 / 无盘）为绿色目录部署；为其提供带端选择的原生安装器在后续版本规划中（见 `TODO.md`）。
 
 版本来源：
@@ -117,7 +117,7 @@ Deploy 只上传 `idc`、`server`、`client` 三类更新包；分端安装包�
 Release 附件必须满足以下条件：
 
 1. 只上传本规范列出的最终文件，不上传 `dist/installers/`、`dist/packages/` 等中间目录中的原始产物。
-2. 每个组件、平台和用途只保留一个文件；不得同时上传同一 Electron 文件的原始名与规范名，也不得重复上传内容完全相同的附件。
+2. 每个组件、平台和用途只保留一个文件；不得同时上传同一产物的原始名与规范名，也不得重复上传内容完全相同的附件。
 3. 不混用 `NetBar*`、`netbar-*` 大小写风格；Release 文件名全部以小写 `netbar-` 开头。
 4. 每个组件归档文件名均包含组件、组件版本、操作系统和架构；`wxapp` 为平台无关命名；分端安装包额外携带端名并以 `-setup.exe` / `.deb` / `.dmg` 结尾。
 5. Release 附件齐全后再生成 `SHA256SUMS.txt`，并检查清单中的每个文件都存在且校验通过。

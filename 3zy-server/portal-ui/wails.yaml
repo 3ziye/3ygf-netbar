@@ -1,0 +1,25 @@
+version: 3
+project:
+  name: portal-ui
+  product_name: portal-ui
+  identifier: com.netbar.dashboard
+  version: 0.2.0
+  company: 三叶工坊
+  binary_name: portal-ui
+  icon: icons/android-chrome-512x512.png
+frontend:
+  disabled: true
+build:
+  output: bin
+  tags:
+    - wails
+  trim_path: true
+  strip: true
+packages:
+  nsis:
+    template: packaging/windows/installer.nsi
+  appimage:
+    categories: [Utility]
+  deb:
+    maintainer: 3ziye <team@3ziye.com>
+    section: utils

@@ -2,7 +2,7 @@
 
 ## 定位
 
-`portal` 是顾客机与各端唯一连接入口，也是 v0.2.0 门店服务的枢纽：连接 IDC、收银台服务端（`y-server-cashier`）、客户机管理（`y-server-clientmgr`）、无盘（`y-server-diskless`）、游戏更新（`y-server-resource-layer3`）、补丁与营销（`y-server-plugin`）、收银端（`y-client-cashier`）与顾客机（`y-client-netbar-user`）。Electron 看板已独立为 [`../portal-ui`](../portal-ui)，最终打包 `portal-ui`。
+`portal` 是顾客机与各端唯一连接入口，也是 v0.2.0 门店服务的枢纽：连接 IDC、收银台服务端（`y-server-cashier`）、客户机管理（`y-server-clientmgr`）、无盘（`y-server-diskless`）、游戏更新（`y-server-resource-layer3`）、补丁与营销（`y-server-plugin`）、收银端（`y-client-cashier`）与顾客机（`y-client-netbar-user`）。Wails 看板已独立为 [`../portal-ui`](../portal-ui)，最终打包 `portal-ui`。
 
 ## 核心职责
 

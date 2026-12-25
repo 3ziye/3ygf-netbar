@@ -1,5 +1,5 @@
 # 生成开发用自签名代码签名证书，导出到 certs/netbar-codesign.pfx（certs/ 已 gitignore）。
-# 生产环境请使用正式代码签名证书：设置 NETBAR_CERT_FILE / NETBAR_CERT_PASSWORD，package.sh 会通过 CSC_LINK 传给 electron-builder。
+# 生产环境请使用正式代码签名证书：设置 NETBAR_CERT_FILE / NETBAR_CERT_PASSWORD，package.sh 会用 Wails CLI 签名发布程序和安装包。
 # 用法：powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sign-cert.ps1 [-Force]
 param(
   [string]$Password = '',

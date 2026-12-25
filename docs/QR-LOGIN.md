@@ -19,7 +19,7 @@
 | --- | --- | --- | --- |
 | **客户机 UI**（`3zy-client/y-client-netbar-user/ui`） | 标题栏 `▦` 按钮（"关于"左侧） | 应用内弹窗 iframe：`<portal>/qrshow?scene=seat_login&embed=1` | 扫码上机 |
 | **收银台**（`3zy-client/y-client-cashier`，浏览器 `:19300`） | 顶栏 `▦ 扫码登录` 按钮 | 页面内弹窗 iframe：`<portal>/qrshow?scene=staff_login&embed=1`（portal 地址取自 `/health`） | 员工登录 |
-| **服务端看板**（`3zy-server/portal-ui` Electron） | 标题栏 `▦ 扫码登录` 按钮 | 应用内弹窗 iframe：`<portal>/qrshow?scene=staff_login&embed=1`（portal 地址取自 `config().endpoints.portald`） | 员工登录 |
+| **服务端看板**（`3zy-server/portal-ui` Wails） | 标题栏 `▦ 扫码登录` 按钮 | 应用内弹窗 iframe：`<portal>/qrshow?scene=staff_login&embed=1`（portal 地址取自 `config().endpoints.portald`） | 员工登录 |
 | **portal 控制台**（`:19001/status`） | 标题栏 `▦ 扫码登录` 按钮 | 页面内弹窗 iframe：`/qrshow?scene=staff_login&embed=1` | 员工登录 |
 
 各端都是**在自己的窗口内弹窗显示二维码**，不打开系统浏览器、不跳转页面；弹窗可点右上角 `×` / 遮罩 / `Esc` 关闭，关闭时清空 iframe 以停止轮询。`embed=1` 只去掉出码页外层标题与留白，供 iframe 内嵌；直接访问 `<portal>/qrshow?scene=xxx` 仍可使用完整独立页面。

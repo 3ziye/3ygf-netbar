@@ -36,8 +36,7 @@ bash tests/portal/e2e.sh
 ONLY=3zy-IDC bash tests/run-all.sh
 ```
 
-`unit.sh` 在端的 Go 模块里执行 `go test ./...`。两个 Electron 端没有 Go 模块：
-它们的 `unit.sh` 改为对渲染层（及 main / preload）JavaScript 执行 `node --check`。
+`unit.sh` 在端的 Go 模块里执行 `go test ./...`；两个 Wails UI 还会对各自 renderer JavaScript 执行 `node --check`。
 
 `e2e.sh` 先做前置检查，然后用 `check_http` 验证 `/health` 与 1-3 个关键 HTTP 接口。
 `portal/e2e.sh` 额外覆盖分组接口（`GET/POST /api/groups`、`/api/groups/games?query=`、
@@ -50,7 +49,7 @@ ONLY=3zy-IDC bash tests/run-all.sh
 而不是失败；`scripts/e2e.sh` 会先签发授权再完整走一遍 P0/P1 收银流程
 （结账减免/挂账/结算/退款、押金、交接班汇总、日报）。
 
-`portal-ui` 与 `y-client-netbar-user-ui` 是没有独立 HTTP 端口的 Electron 应用；
+`portal-ui` 与 `y-client-netbar-user-ui` 是没有独立业务 HTTP 端口的 Wails 应用；
 它们的 e2e 只检查各自消费的后端接口（分别为 `portal` 与 `guardian`）。
 
 ## CI 中全量运行

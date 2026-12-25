@@ -9,7 +9,7 @@
 #          ├─ 游戏更新 3zy-server/y-server-resource-layer3 y-server-resource-layer3 :19220（独立机器部署）
 #          ├─ 无盘服务 3zy-server/y-server-diskless y-server-diskless :9105（独立机器部署）
 #          ├─ 收银端 3zy-client/y-client-cashier y-client-cashier :19300（收银机独立部署）
-#          └─ 顾客机 3zy-client/y-client-netbar-user（guardian :19100 / patcher / Electron UI）
+#          └─ 顾客机 3zy-client/y-client-netbar-user（guardian :19100 / patcher / Wails UI）
 #
 # 用法：
 #   bash scripts/start.sh          # 启动全部
@@ -25,10 +25,6 @@
 #   4) curl 访问本机需 --noproxy '*'，否则会被环境里的 HTTP_PROXY 拦截。
 set -u
 
-# 宿主环境可能是 Electron 应用，会泄漏 ELECTRON_RUN_AS_NODE=1，
-# 导致 electron.exe 被当作纯 Node 运行、主进程 app 未定义。启动前必须清掉。
-unset ELECTRON_RUN_AS_NODE
-
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG="${NETBAR_LOG:-/tmp/netbar}"
 NO_UI=0
@@ -43,7 +39,7 @@ stop_all() {
     name="${name//\"/}"
     case "$name" in
       3zy-IDC.exe|portal.exe|y-client-netbar-user-guardian.exe|guardian.exe|cashierd.exe|y-server-cashier.exe|y-server-clientmgr.exe|y-server-plugin.exe|\
-      y-server-resource-layer3.exe|y-server-diskless.exe|y-client-cashier.exe|patcher.exe|pnode.exe|electron.exe|\
+      y-server-resource-layer3.exe|y-server-diskless.exe|y-client-cashier.exe|y-client-cashier-ui.exe|y-client-netbar-user-ui.exe|portal-ui.exe|patcher.exe|pnode.exe|\
       idcd.exe|portald.exe|cashierd.exe|clientmgrd.exe|layer3d.exe|disklessd.exe|plugind.exe|y-client-netbar-user-guardian.exe|y-client-netbar-user-patcher.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
@@ -173,25 +169,42 @@ if [ -x "$ROOT/$PATCHER_DIR/bin/$PATCHER_BIN.exe" ]; then
 fi
 
 CASHIER_UI="$ROOT/3zy-client/y-client-cashier/ui"
-CASHIER_ELECTRON="$CASHIER_UI/node_modules/electron/dist/electron.exe"
-if [ ! -x "$CASHIER_ELECTRON" ] && [ -x "$ROOT/3zy-client/y-client-netbar-user/ui/node_modules/electron/dist/electron.exe" ]; then
-  CASHIER_ELECTRON="$ROOT/3zy-client/y-client-netbar-user/ui/node_modules/electron/dist/electron.exe"
+CASHIER_UI_BIN="$CASHIER_UI/bin/y-client-cashier-ui.exe"
+if [ ! -x "$CASHIER_UI_BIN" ]; then
+  echo "==> 构建收银端 Wails UI"
+  mkdir -p "$CASHIER_UI/bin"
+  (cd "$CASHIER_UI" && GOOS=windows GOARCH=amd64 go build -tags wails -o bin/y-client-cashier-ui.exe .) \
+    || { echo "    收银端 Wails UI 构建失败"; exit 1; }
 fi
-if [ -x "$CASHIER_ELECTRON" ]; then
-  echo "==> 启动收银端 Electron UI"
-  (cd "$CASHIER_UI" && "$CASHIER_ELECTRON" . > "$LOG/cashier-ui.log" 2>&1 &)
+if [ -x "$CASHIER_UI_BIN" ]; then
+  echo "==> 启动收银端 Wails UI"
+  (cd "$CASHIER_UI" && "$CASHIER_UI_BIN" > "$LOG/cashier-ui.log" 2>&1 &)
 else
-  echo "    跳过收银端 Electron UI（未安装 electron）"
+  echo "    跳过收银端 Wails UI（未构建）"
 fi
 
-if [ -f "$ROOT/3zy-server/portal-ui/node_modules/electron/dist/electron.exe" ]; then
-  echo "==> 启动服务端看板（Electron）"
-  (cd "$ROOT/3zy-server/portal-ui" && ./node_modules/electron/dist/electron.exe . > "$LOG/dashboard.log" 2>&1 &)
+PORTAL_UI="$ROOT/3zy-server/portal-ui"
+PORTAL_UI_BIN="$PORTAL_UI/bin/portal-ui.exe"
+if [ ! -x "$PORTAL_UI_BIN" ]; then
+  echo "==> 构建服务端看板 Wails UI"
+  mkdir -p "$PORTAL_UI/bin"
+  (cd "$PORTAL_UI" && GOOS=windows GOARCH=amd64 go build -tags wails -o bin/portal-ui.exe .) \
+    || { echo "    服务端看板 Wails UI 构建失败"; exit 1; }
 fi
+echo "==> 启动服务端看板 Wails UI"
+(cd "$PORTAL_UI" && "$PORTAL_UI_BIN" > "$LOG/dashboard.log" 2>&1 &)
 
 if [ "$NO_UI" = "0" ]; then
-  echo "==> 启动顾客机 Electron UI（3zy-client/y-client-netbar-user/ui）"
-  (cd "$ROOT/3zy-client/y-client-netbar-user/ui" && ./node_modules/electron/dist/electron.exe . > "$LOG/ui.log" 2>&1 &)
+  CLIENT_UI="$ROOT/3zy-client/y-client-netbar-user/ui"
+  CLIENT_UI_BIN="$CLIENT_UI/bin/y-client-netbar-user-ui.exe"
+  if [ ! -x "$CLIENT_UI_BIN" ]; then
+    echo "==> 构建顾客机 Wails UI"
+    mkdir -p "$CLIENT_UI/bin"
+    (cd "$CLIENT_UI" && GOOS=windows GOARCH=amd64 go build -tags wails -o bin/y-client-netbar-user-ui.exe .) \
+      || { echo "    顾客机 Wails UI 构建失败"; exit 1; }
+  fi
+  echo "==> 启动顾客机 Wails UI"
+  (cd "$CLIENT_UI" && "$CLIENT_UI_BIN" > "$LOG/ui.log" 2>&1 &)
   sleep 3
 fi
 

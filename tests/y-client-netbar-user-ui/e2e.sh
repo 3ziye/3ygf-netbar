@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# E2E for the y-client-netbar-user-ui Electron client. It talks to guardian locally:
+# E2E for the y-client-netbar-user-ui Wails client. It talks to guardian locally:
 # verify the y-client-netbar-user-guardian endpoints the UI consumes via Y_CLIENT_NETBAR_USER_GUARDIAN_URL.
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1

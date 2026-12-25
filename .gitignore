@@ -5,6 +5,7 @@
 *.so
 *.dylib
 **/bin/
+**/.wails/
 **/output/
 !**/output/README.md
 !**/output/.gitkeep
@@ -53,7 +54,7 @@ tools/icongen/icon-themes/
 tools/icongen/icon-themes.html
 3zy-wxapp/project.private.config.json
 
-# Electron 代码签名证书（私有，scripts/sign-cert.ps1 生成；生产证书走环境变量注入）
+# 桌面 UI 代码签名证书（私有，scripts/sign-cert.ps1 生成；生产证书走环境变量注入）
 certs/
 *.pfx
 *.p12

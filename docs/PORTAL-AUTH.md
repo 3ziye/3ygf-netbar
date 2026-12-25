@@ -327,7 +327,7 @@ POST https://idc/api/server/login
 ### 3.7 业务模块、看板、无盘
 
 - 模块与无盘、看板、收银台都用 `end_token`（3.1）；模块监听 `127.0.0.1`（或指定内网地址），portal 调用时带 `X-NB-End: <module>` 与 `Authorization: Bearer nbp_e_…`，并附 `X-NB-Actor`（`user:<id>` / `machine:<id>` / `idc:<admin>`）供审计。
-- 看板 Electron：先员工登录（`staff_login` 扫码或密码），`nbp_u_` 只存内存，重开需重登；`manager` 看全部，`cashier` 可只读。
+- 看板 Wails：先员工登录（`staff_login` 扫码或密码），`nbp_u_` 只存内存，重开需重登；`manager` 看全部，`cashier` 可只读。
 - 收银台 `y-client-cashier`：自身用 `cashier` end 凭据转发；收银操作必须带收银员/店长的 `nbp_u_`；旧的 `-cashier-secret` 降级为仅 `cashier` end 的引导密钥（随机 32B），不再代表"人可以收银"。
 
 ---

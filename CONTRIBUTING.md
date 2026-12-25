@@ -18,16 +18,16 @@
 | 工具 | 版本 | 用途 |
 | --- | --- | --- |
 | Go | 1.26+（见 `go.work`） | 全部 Go 模块（固定 `CGO_ENABLED=0`，SQLite 为纯 Go 驱动） |
-| Node.js | 18+（建议 22） | 构建 IDC 管理后台、Electron 界面与打包 |
+| Node.js | 18+（建议 22） | 构建 IDC 管理后台 |
+| Wails CLI | v3.2.0 | 本机开发与打包 Wails 桌面界面 |
 | Python 3 | 3.x | zip 更新包生成、e2e 辅助脚本 |
 | Git Bash / PowerShell | — | Windows 下脚本（`scripts/start.ps1` 会自动寻找 Git Bash） |
 
-各子模块依赖相互独立，首次使用请安装前端依赖：
+首次使用请安装 IDC 管理后台依赖：
 
 ```bash
-for d in 3zy-IDC/web 3zy-client/y-client-netbar-user/ui 3zy-server/portal-ui 3zy-client/y-client-cashier/ui; do
-  (cd "$d" && npm ci)
-done
+(cd 3zy-IDC/web && npm ci)
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
 ```
 
 ## 常用命令
@@ -35,13 +35,13 @@ done
 ```bash
 make build          # 编译全部 13 个 Go 模块
 make test           # 运行全部 Go 模块单元测试（CI 同款）
-make package        # 打包 dist/（TARGET_OS / GOARCH 可交叉；Electron 界面需本机同系统架构）
+make package        # 打包 dist/（Go 可交叉编译；Wails UI 需本机同系统架构）
 make e2e            # 端到端自检（scripts/e2e.sh，约 2 分钟）
 bash tests/run-all.sh   # 15 个端点的分端测试
 bash scripts/version.sh # 查看各工程版本
 ```
 
-修改版本号请使用 `bash scripts/version.sh set <工程|all> <x.y.z>`，它会同时同步界面 `package.json` 的版本，不要手改单个文件。
+修改版本号请使用 `bash scripts/version.sh set <工程|all> <x.y.z>`，它会同时同步各 Wails UI 的 `wails.yaml` 版本，不要手改单个文件。
 
 ## 提交规范
 
@@ -65,7 +65,7 @@ bash scripts/version.sh # 查看各工程版本
 ## 代码约定
 
 - 所有程序使用 **JSON 配置文件**（程序同目录 `<程序>.json`，或 `-config <路径>`），不要新增命令行参数承载业务配置。
-- 服务端/客户端逻辑用 Go，界面逻辑用 Electron；界面只负责展示，不承载安全逻辑，令牌不进入渲染进程。
+- 服务端/客户端逻辑用 Go，桌面界面使用 Wails；界面只负责展示，不承载安全逻辑，令牌不进入 renderer。
 - 请求/响应使用 HTTP/JSON，所有接口都应能用 `curl` 测试；新增接口请同步补充 e2e 检查（`scripts/e2e.sh`）或单元测试。
 - 公共能力优先复用 `common/go`（跨端公共 Go 包）（`config`、`httpx`、`httpclient`、`db`、`archive`、`authkit`），不重复造轮子，不引入不需要的依赖。
 - 代码注释和开发者文档使用中文；面向顾客的界面文案按需保持中文。

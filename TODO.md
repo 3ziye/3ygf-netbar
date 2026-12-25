@@ -11,8 +11,8 @@
 ## 总体进度（已完成）
 
 - **服务端**：IDC 资源/授权/运维报表 + portal 聚合（菜单/计费/指令/事件）+ y-server-cashier（费率/结算/续费/预警/会员钱包/实名记录）+ y-server-clientmgr（客户机/指令）+ y-server-resource-layer3（三层游戏更新下载，IDC→门店缓存→客户机）。
-- **客户端**：guardian 守护服务（会话/指令/事件队列/看门狗/Windows 服务）+ Electron UI（游戏菜单/详情/搜索/皮肤/扫码登录/挂机锁/呼叫网管/计费信息）+ patcher 补丁服务。
-- **收银端**：y-client-cashier（实名核验/开卡/充值/会员查询/上下机/换机 + 呼叫接收/机位计费查询/远程锁机）+ Electron 收银台窗口（amber 图标、托盘常驻，功能见 docs/CASHIER-CONSOLE.md）。
+- **客户端**：guardian 守护服务（会话/指令/事件队列/看门狗/Windows 服务）+ Wails UI（游戏菜单/详情/搜索/皮肤/扫码登录/挂机锁/呼叫网管/计费信息）+ patcher 补丁服务。
+- **收银端**：y-client-cashier（实名核验/开卡/充值/会员查询/上下机/换机 + 呼叫接收/机位计费查询/远程锁机）+ Wails 收银台窗口（amber 图标、托盘常驻，功能见 docs/CASHIER-CONSOLE.md）。
 - **无盘**：3zy-server/y-server-diskless（:9105）— 母盘只读共享 + 每机差分回写 + 秒级还原 + 挂载前经 portal 机位授权；块协议 API 见模块 README。
 - **内容**：idcspider 双源爬虫（4399/17yoo，5654 条资源全本地化素材）+ icongen 图标工具（21 主题按端分配）。
 - **验证**：`bash scripts/e2e.sh` 全链路检查（含 diskless 挂载/写读/还原）；`tests/<端>/e2e.sh` 覆盖全部端点；各模块 `go test ./...` 通过；`tools/testdata` 模拟产生各端测试数据。
@@ -25,12 +25,12 @@
 - [ ] 服务端 Go 程序原生安装器（NSIS/MSI）：单安装包内按端选择安装（dashboard 看板 / portal 聚合 / cashierd 收银台服务端 / clientmgrd 客户机 / layer3d 游戏同步 / disklessd 无盘），独立机器可只装所需端
 - [ ] NSIS 组件选择页细化：分端安装包（client-ui / client-cashier / server-dashboard）支持勾选附属项（开机自启、防火墙规则、开始菜单）
 - [ ] `3zy-wxapp` 移动端扩展纳入 version.sh 版本发布流程的验证（当前已打包 zip，待补 CI 校验）
-- [ ] electron-updater 自动更新（分端安装包已就绪，补更新通道与签名校验）
+- [ ] Wails 桌面端自动更新（分端安装包已就绪，补更新通道与签名校验）
 
 ### 公共代码
 
 - [ ] `common/go` 继续收敛：各模块重复的日志/启动样板、健康检查、store 抽象上提
-- [ ] `common/` 多语言扩展：新增 `common/js/`（Electron 主进程与渲染进程公共工具：托盘、窗口管理、API 客户端）
+- [ ] `common/` 多语言扩展：新增 `common/js/`（跨界面共享的格式化、多语言与展示逻辑；原生窗口/托盘由 Wails Go 壳负责）
 
 ## 待办
 
@@ -61,7 +61,7 @@
 - [ ] 游戏启动失败错误码展示 + 有限重试
 - [ ] 顾客自助下机/结账
 - [ ] 收藏与最近玩过（点击统计已有，缺列表入口）
-- [ ] electron-builder 安装包（图标/版本信息/自动启动）——分端命名已完成（client-ui / client-cashier），补自动启动与签名
+- [ ] Wails 桌面安装包（图标/版本信息/自动启动）——分端命名已完成（client-ui / client-cashier / server-dashboard），补自动启动验证
 
 ### 内容运营
 

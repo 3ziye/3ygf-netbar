@@ -1568,6 +1568,7 @@ async function main() {
     maybeSnapshot();
   });
   window.__appReady = true; // 主进程据此判定渲染层已注册 snapshot 监听（GIF 导出流程重发快照用）
+  await DASH.ready();
 }
 
 main().catch((e) => { $('statusbar').textContent = '界面初始化失败：' + e.message; });

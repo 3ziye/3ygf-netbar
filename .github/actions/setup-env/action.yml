@@ -1,5 +1,5 @@
 name: Setup Go + Node
-description: 安装 Go（版本取自 go.work）与 Node.js 22，并启用 Go 模块与 npm 缓存
+description: 安装 Go（版本取自 go.work）与 Node.js 22，并启用 Go 模块与 IDC 前端 npm 缓存
 inputs:
   go-version-file:
     description: Go 版本来源文件（go.mod / go.work）
@@ -23,6 +23,3 @@ runs:
         cache: npm
         cache-dependency-path: |
           3zy-IDC/web/package-lock.json
-          3zy-client/y-client-netbar-user/ui/package-lock.json
-          3zy-server/portal-ui/package-lock.json
-          3zy-client/y-client-cashier/ui/package-lock.json

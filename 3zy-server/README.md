@@ -2,7 +2,7 @@
 
 ## 定位
 
-部署在网咖门店本地服务器，是单店业务与基础设施枢纽：向上连接 IDC，向下管理全部顾客机与收银端。它不是单个程序，而是一组可独立部署的服务进程。v0.2.0 以 `portal` 门户中心为枢纽，汇总四块核心业务数据，并将 Electron 看板独立为 `portal-ui`。
+部署在网咖门店本地服务器，是单店业务与基础设施枢纽：向上连接 IDC，向下管理全部顾客机与收银端。它不是单个程序，而是一组可独立部署的服务进程。v0.2.0 以 `portal` 门户中心为枢纽，汇总四块核心业务数据，并将 Wails 看板独立为 `portal-ui`。
 
 ## 技术栈
 
@@ -13,7 +13,7 @@ Go 业务服务（标准库 HTTP/JSON，2 秒超时，curl 可直接测试）+ S
 | 目录 | 程序 | 职责 |
 | --- | --- | --- |
 | `portal/` | `portal` | 门户中心：顾客机唯一入口、聚合认证/扫码登录/自动更新/上报；`GET /api/overview` 汇总四块核心业务；`/status` 连接状态页 |
-| `portal-ui/` | Electron 看板 | 服务端管理看板（主题切换、连接拓扑、客户机、游戏分发、服务状态、客户机分组、业务汇总）；最终打包对象 |
+| `portal-ui/` | Wails 看板 | 服务端管理看板（主题切换、连接拓扑、客户机、游戏分发、服务状态、客户机分组、业务汇总）；最终打包对象 |
 | `y-server-cashier/` | `y-server-cashier` | 计费收银服务端：上机/下机、费率与计时、会员钱包、实名记录、收银 P0/P1（订单/退款/押金/交接班/日报） |
 | `y-server-clientmgr/` | `y-server-clientmgr` | 客户机管理：客户机列表、在线状态、心跳、远程指令 |
 | `y-server-diskless/` | `y-server-diskless` | 无盘服务：只读基础镜像共享、差分回写、秒级还原、机位授权 |
@@ -28,7 +28,7 @@ Go 业务服务（标准库 HTTP/JSON，2 秒超时，curl 可直接测试）+ S
 - **门户中心汇总**：除补丁服务 `y-server-plugin` 外，四块核心业务（`y-server-cashier`、`y-server-clientmgr`、`y-server-diskless`、`y-server-resource-layer3`）的数据由 `portal /api/overview` 汇总并在 `portal-ui`「业务汇总」页展示；补丁与广告位数据由 IDC「营销」一级菜单汇总。
 - **收银端客户端连接收银台服务端**：`3zy-client/y-client-cashier` 只经 `portal /api/cashier/*` 访问 `y-server-cashier` 业务数据，受 `X-Cashier-Token` 与授权闸门保护；本机 SQLite 仅保存操作日志与指令回执。
 - **顾客机只连门户中心**：游戏菜单与守护服务通过 `portal` 获取资源与指令，不感知后端模块拆分。
-- **前后端分离**：Go 程序留在 `portal/`，Electron 看板独立为 `portal-ui/`，Go 可独立交叉编译，Electron 在目标系统本机打包。
+- **前后端分离**：Go 服务程序留在 `portal/`，Wails 看板独立为 `portal-ui/`；Wails UI 在目标系统本机打包。
 
 ## 约定
 

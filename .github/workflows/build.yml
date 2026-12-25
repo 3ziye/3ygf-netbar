@@ -25,7 +25,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
-      - name: 打包 Go 产物（跳过 Electron）
+      - name: 打包 Go 产物（跳过桌面 UI）
         shell: bash
         env:
           TARGET_OS: ${{ matrix.os }}

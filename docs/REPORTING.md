@@ -63,7 +63,7 @@ curl --noproxy '*' http://127.0.0.1:9103/api/machines
 curl --noproxy '*' http://127.0.0.1:19000/api/servers/server-01
 ```
 
-- **服务端看板**（Electron，`3zy-server/portal-ui`）：「客户机列表」表格与状态栏客户机明细弹窗均显示 `客户端版本` 列（数据来自 y-server-clientmgr `/api/machines`）。
+- **服务端看板**（Wails，`3zy-server/portal-ui`）：「客户机列表」表格与状态栏客户机明细弹窗均显示 `客户端版本` 列（数据来自 y-server-clientmgr `/api/machines`）。
 - **IDC 管理后台**：「网吧服务端」→ 某服务端「查看客户机」，「客户机列表」中显示 `客户端版本` 列。
 
 ## 验证

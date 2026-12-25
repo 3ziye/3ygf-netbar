@@ -31,13 +31,13 @@ for spec in "guardian|guardian" "patcher|patcher"; do
   dir="${spec%%|*}"; cmd="${spec##*|}"
   (cd "3zy-client/y-client-netbar-user/$dir" && go build -o "bin/$dir.exe" "./cmd/$cmd")
 done
-# Electron 界面无需 Go 编译：顾客机界面在 3zy-client/y-client-netbar-user/ui（见第 5 节）
+# 顾客机、看板和收银端界面均使用 Wails（发布打包流程见 docs/PACKAGING.md）
 (cd 3zy-client/y-client-cashier && go build -o bin/y-client-cashier.exe ./cmd/y-client-cashier)
 ```
 
-发布目录由 `bash scripts/package.sh` 生成到 `dist/`（见 `docs/PACKAGING.md`）：`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/` 每个大目录都是可直接拷贝运行的绿色版，包含程序、同目录 JSON 配置与 Electron 便携版（`y-client-netbar-user-ui.exe`、`portal-ui.exe`、`y-client-cashier-ui.exe`）。服务端看板源自 `3zy-server/portal-ui`；`3zy-IDC.exe` 内嵌 `3zy-IDC/web/dist`，`y-client-cashier.exe` 内嵌收银台网页。版本号来源为各模块根目录 `VERSION` 与界面 `package.json`；Go 程序编译内嵌 `VERSION` 并由 `tools/winres` 写入 Windows 版本资源（右键 → 属性 → 详细信息）。
+发布目录由 `bash scripts/package.sh` 生成到 `dist/`（见 `docs/PACKAGING.md`）：`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/` 每个大目录都是可直接拷贝运行的绿色版，包含程序、同目录 JSON 配置与桌面便携版（`y-client-netbar-user-ui.exe`、`portal-ui.exe`、`y-client-cashier-ui.exe`）。服务端看板源自 `3zy-server/portal-ui`；`3zy-IDC.exe` 内嵌 `3zy-IDC/web/dist`，`y-client-cashier.exe` 内嵌收银台网页。版本号来源为各模块根目录 `VERSION` 与 Wails `wails.yaml`；Go 程序编译内嵌 `VERSION` 并由 `tools/winres` 写入 Windows 版本资源（右键 → 属性 → 详细信息）。
 
-**所有监听地址 / 端口 / 密钥都写在 JSON 配置中，不使用命令行参数。** 启动时依次读取 `-config <路径>` → 程序同目录 `<程序>.json` → 当前目录 `./<程序>.json`；未知键会报错，相对路径按工作目录解析。仅保留 `-config`（全部 Go 程序）与 `guardian -service install|start|stop|uninstall`。版本由 `bash scripts/version.sh [list | set <工程|all> <x.y.z>]` 统一查看/修改并同步界面 `package.json`；`GET /health` 返回 `version`。
+**所有监听地址 / 端口 / 密钥都写在 JSON 配置中，不使用命令行参数。** 启动时依次读取 `-config <路径>` → 程序同目录 `<程序>.json` → 当前目录 `./<程序>.json`；未知键会报错，相对路径按工作目录解析。仅保留 `-config`（Go 服务）与 `guardian -service install|start|stop|uninstall`。版本由 `bash scripts/version.sh [list | set <工程|all> <x.y.z>]` 统一查看/修改并同步 Wails `wails.yaml`；`GET /health` 返回 `version`。
 
 ## 2. 编译 IDC 管理后台（Node.js + Vite + React）
 
@@ -169,7 +169,7 @@ cd ../y-server-plugin                   && ./bin/y-server-plugin.exe      # 9106
 cd ../y-server-resource-layer3          && ./bin/y-server-resource-layer3.exe      # 19220，读 layer3d.json (idc, server-id, secret, peers, chunk, poll, data, db)
 cd ../y-server-diskless                 && ./bin/y-server-diskless.exe    # 9105，读 disklessd.json (portal, data, chunk, strict-auth)
 cd ../portal                            && ./bin/portal.exe      # 19001，读 portald.json (idc, server-id, server-secret, cashier-secret, updates-dir, cashier, clientmgr, diskless, layer3, ...)
-cd ../portal-ui                         && npm start              # Electron 服务端看板：读 portal-ui.json
+cd ../portal-ui                         && go run -tags wails .    # Wails 服务端看板：读 portal-ui.json
 ```
 
 随仓库提供的 `portald.json` 使用 `server-id` `portal-01`（与 `idcd.json` 的 `server-secrets` 匹配）；e2e 测试会自行写入 `data/e2e-*.json` 并通过 `-config` 指定。多门店/多节点时，用各自的 JSON 启动额外的 `y-server-resource-layer3`（`server-id`、`addr`、`data`、`db`、`peers: ["http://其它节点:19220"]`）；节点优先从 P2P 对等节点拉取分块，失败时回退 IDC。
@@ -284,13 +284,13 @@ curl http://127.0.0.1:19000/api/servers/server-01 # IDC 服务端详情（含客
 
 ## 6. 启动顾客机客户端
 
-打包后的顾客机端在 `dist/client/` 中为平铺结构：`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`y-client-netbar-user-ui.exe`（Electron 界面单文件便携版）与三份 JSON 配置（`y-client-netbar-user-guardian.json`、`y-client-netbar-user-patcher.json`、`y-client-netbar-user-ui.json`）；`dist/installers/client/` 另附签名 NSIS 安装包（见 `docs/PACKAGING.md`）。源码位于 `3zy-client/y-client-netbar-user/`。
+打包后的顾客机端在 `dist/client/` 中为平铺结构：`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`y-client-netbar-user-ui.exe`（Wails 单文件便携版）与三份 JSON 配置（`y-client-netbar-user-guardian.json`、`y-client-netbar-user-patcher.json`、`y-client-netbar-user-ui.json`）；`dist/installers/client/` 另附签名 NSIS 安装包（见 `docs/PACKAGING.md`）。源码位于 `3zy-client/y-client-netbar-user/`。
 
 **配置仅用 JSON：优先级 `-config <路径>` > 程序同目录 `<程序>.json` > `./<程序>.json` > 程序默认值**（未知键报错）。无配置文件时使用全部默认值。整个目录可拷贝到顾客机双击运行。
 
 ```bash
 cd 3zy-client/y-client-netbar-user/guardian && ./bin/y-client-netbar-user-guardian.exe    # 守护服务，按 y-client-netbar-user-guardian.json 启动
-cd ../ui && ./node_modules/electron/dist/electron.exe .   # 开发界面（Electron；或 npm start；见该目录 README）
+cd ../ui && go run -tags wails .                         # Wails 开发界面（见该目录 README）
 cd ../patcher && ./bin/y-client-netbar-user-patcher.exe    # 补丁通道（可选），按 y-client-netbar-user-patcher.json 启动
 ```
 
@@ -310,16 +310,16 @@ y-client-netbar-user-guardian.exe -service start     :: 启动服务（同目录
 ```
 
 - `y-client-netbar-user-guardian.json`：`addr`/`portal`/`machine-id`/`token-file`/`data`（状态持久化）/`games-root`（游戏安装根目录）/`apps-root`/`watchdog`（看门狗开关，默认开启）/`watch-interval`/`watch-max-restarts`/`watch-window`/`watch-ui`/`watch-ui-dir`/`watch-patcher`。
-- `y-client-netbar-user-ui.json`：`base`（守护服务地址）/`token-file`（须与 guardian 一致）/`log-file`，对应 Electron 顾客机界面 `3zy-client/y-client-netbar-user/ui/`。
+- `y-client-netbar-user-ui.json`：`base`（守护服务地址）/`token-file`（须与 guardian 一致）/`log-file`，对应 Wails 顾客机界面 `3zy-client/y-client-netbar-user/ui/`。
 - `y-client-netbar-user-patcher.json`：`peer-addr`/`portal`/`peers`（同子网 P2P 节点）/`poll`/`data`/`db`/`dsn`/`node-id`。
 
-Electron 界面只连接本机守护服务，读取同一令牌文件并发送 `X-NetBar-Token` 请求头，处理登录、bootstrap 拉取、心跳、菜单启动（游戏 / 常用软件 / 网页）、更新进度、呼叫网管 / 下单与远程指令轮询；断线后每 5 秒自动重连。余额与剩余时长不再在界面主区域显示，而是由系统托盘基于同一会话数据更新。本机协议见 `3zy-client/y-client-netbar-user/guardian/protocol.md`。
+Wails 界面只连接本机守护服务，Go 壳读取同一令牌文件并发送 `X-NetBar-Token` 请求头，处理登录、bootstrap 拉取、心跳、菜单启动（游戏 / 常用软件 / 网页）、更新进度、呼叫网管 / 下单与远程指令轮询；断线后每 5 秒自动重连。余额与剩余时长不再在界面主区域显示，而是由系统托盘基于同一会话数据更新。本机协议见 `3zy-client/y-client-netbar-user/guardian/protocol.md`。
 
 `patcher` 按配置间隔轮询补丁；对已生效但未应用的 zip 补丁，优先从 P2P 节点下载，失败回退 `portal`（代理 `/api/patches/config` 与 `/api/files/{zipID}`），校验 SHA-256 后解压到 `data/applied/<patchID>/`。`GET :19210/health` 显示应用记录与下载来源统计。
 
 **守护服务未启动时界面不崩溃**：缺少令牌仅记录日志并重试；窗口正常打开并在顶部显示红色横幅「守护服务未就绪…」，守护服务起来后自动连接。
 
-**验证界面渲染（Electron 截图）**：在 `3zy-client/y-client-netbar-user/ui/` 执行 `npm start -- --snapshot=ui.png`，渲染完成后保存 PNG 并退出，用于菜单、游戏网格与详情页回归检查。
+**验证界面渲染（Wails 截图）**：从仓库根目录执行 `bash scripts/snapshot.sh [输出路径]`，脚本通过 WebView 调试端口保存 PNG，用于菜单、游戏网格与详情页回归检查。
 
 ### 顾客机打包
 
@@ -328,6 +328,27 @@ cd 3zy-client/y-client-netbar-user/guardian && go build -o bin/y-client-netbar-u
 cd ../patcher && go build -o bin/y-client-netbar-user-patcher.exe ./cmd/y-client-netbar-user-patcher
 bash scripts/package.sh     # 生成完整 dist/（绿色目录 + 便携界面 + zip + 签名 NSIS 安装包）
 ```
+
+## 6.1 收银端 Wails 界面配置
+
+收银端桌面窗口是 Wails 壳，继续代理本机 `y-client-cashier` 的 `:19300` 页面和 API；桌面端配置独立于服务程序的 `y-client-cashier.json`。配置文件名为 `y-client-cashier-ui.json`，只需设置 `base`，指向运行收银业务服务的 HTTP(S) 地址：
+
+```json
+{
+  "base": "http://127.0.0.1:19300"
+}
+```
+
+配置来源优先级由高到低为 `--base=<URL>`（或 `--base <URL>`）→ `NETBAR_CASHIER_URL` 环境变量 → JSON 的 `base` → 默认值 `http://127.0.0.1:19300`。JSON 默认从桌面程序 exe 同目录读取；macOS `.app` 会在 `Contents/MacOS/` 与 `Contents/` 查找，开发运行时还会查当前目录与其 `ui/` 子目录。用 `--config=<路径>`（或 `--config <路径>`）指定 JSON 文件；相对路径按当前工作目录解析。需要读取 JSON 时，显式指定的配置文件不存在或无法解析会报错，不会静默退回默认值。
+
+开发启动：
+
+```bash
+cd 3zy-client/y-client-cashier/ui
+go run -tags wails .
+```
+
+相关文件：`3zy-client/y-client-cashier/ui/y-client-cashier-ui.json` 是开发配置示例；发布目录 `dist/3zy-client/y-client-cashier/y-client-cashier-ui.json` 与便携桌面程序并列。当前安装包流程未验证是否自动安装配置文件，部署安装版时请确认并将 JSON 放在桌面程序 exe 同目录（macOS 放在 `.app/Contents/`）。
 
 发布包中顾客机端平铺为 `dist/client/`（`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`y-client-netbar-user-ui.exe` 与各自 JSON）。`y-client-netbar-user-ui.exe` 由 `3zy-client/y-client-netbar-user/ui/` 打包为单文件便携版；签名 NSIS 安装包位于 `dist/installers/client/netbar-client-setup-<版本>.exe`。
 

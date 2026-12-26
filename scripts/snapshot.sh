@@ -2,21 +2,21 @@
 # 界面渲染回归验证：启动 Wails UI 并通过 WebView 调试端口截取 PNG。
 #
 # 用法：bash scripts/snapshot.sh [输出路径]
-# 前置：y-client-netbar-user-guardian 已启动（bash scripts/start.sh）。
+# 前置：c-guardian 已启动（bash scripts/start.sh）。
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${1:-$ROOT/.workbuddy/ui_snapshot.png}"
 PORT=9238
-APP="$ROOT/3zy-client/y-client-netbar-user/ui"
-BIN="$APP/bin/y-client-netbar-user-ui.exe"
+APP="$ROOT/y-client/nbclient/c-ui"
+BIN="$APP/bin/c-ui.exe"
 
 mkdir -p "$(dirname "$OUT")"
 
 if [ ! -x "$BIN" ]; then
   echo "==> 构建顾客机 Wails UI"
   mkdir -p "$APP/bin"
-  (cd "$APP" && GOOS=windows GOARCH=amd64 go build -tags wails -o bin/y-client-netbar-user-ui.exe .) || exit 1
+  (cd "$APP" && GOOS=windows GOARCH=amd64 go build -tags wails -o bin/c-ui.exe .) || exit 1
 fi
 
 echo "==> 启动 Wails UI 并等待界面就绪"

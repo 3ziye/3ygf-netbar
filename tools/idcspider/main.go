@@ -14,7 +14,7 @@
 //
 // Import mode (-import, syncs to idcd):
 //  1. Read tools/spider/*/games.json.
-//  2. Hard-link (or copy) local assets to 3zy-IDC/output/spider-assets/<source>/....
+//  2. Hard-link (or copy) local assets to y-IDC/output/spider-assets/<source>/....
 //  3. POST each game to idcd /api/resources as multipart, keyed by a stable code
 //     so repeated imports update the same entry instead of creating duplicates.
 //
@@ -1937,7 +1937,7 @@ func parseGameCSV(r io.Reader) ([]GameResource, error) {
 }
 
 // runImportCSV uploads every row of a catalogue CSV to idcd (upsert by code;
-// icons/covers are references already present under 3zy-IDC/output).
+// icons/covers are references already present under y-IDC/output).
 func runImportCSV(root, csvPath string, s *spider) error {
 	if !filepath.IsAbs(csvPath) {
 		if _, err := os.Stat(csvPath); err != nil {

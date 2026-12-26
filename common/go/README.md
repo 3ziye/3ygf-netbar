@@ -16,7 +16,7 @@
 
 ## 引用
 
-在各模块 `go.mod` 中引用（与 `netbar-idc` 相同的 replace 模式）：
+在各模块 `go.mod` 中引用（与 `y-IDC` 相同的 replace 模式）：
 
 ```
 require netbar-common v0.0.0

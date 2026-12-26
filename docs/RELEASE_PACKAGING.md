@@ -2,20 +2,20 @@
 
 本文规定 GitHub Release 最终附件的命名、格式、内容和校验要求。Release 附件在页面上以扁平列表呈现；构建时的 `dist/` 可以保留中间目录，但 Release 只上传本规范列出的最终文件和 `SHA256SUMS.txt`。
 
-> 0.3.0 起打包组件归并：`client + cashier` 合并为 `3zy-client`（顾客侧），`dashboard + server + layer3 + diskless` 合并为 `3zy-server`（门店侧）；顶层只保留与源码架构目录同名的 `3zy-IDC`、`3zy-client`、`3zy-server`、`3zy-wxapp` 四个组件，安装/部署时再按端区分。
+> 0.3.0 起打包组件归并：`client + cashier` 合并为 `y-client`（顾客侧），`dashboard + server + layer3 + diskless` 合并为 `y-server`（门店侧）；顶层只保留与源码架构目录同名的 `y-IDC`、`y-client`、`y-server`、`y-wxapp` 四个组件，安装/部署时再按端区分。
 
 ## 命名规则
 
 组件归档以架构目录名开头，格式如下（`component` 为 `IDC` / `client` / `server`）：
 
 ```text
-3zy-<component>-<version>-<os>-<arch>.<ext>
+y-<component>-<version>-<os>-<arch>.<ext>
 ```
 
-移动端扩展 `3zy-wxapp` 为平台无关源码包，不带 os/arch：
+移动端扩展 `y-wxapp` 为平台无关源码包，不带 os/arch：
 
 ```text
-3zy-wxapp-<version>.zip
+y-wxapp-<version>.zip
 ```
 
 分端安装包以界面程序名开头，Windows 安装包以 `-setup` 结尾：
@@ -27,9 +27,9 @@
 
 约定：
 
-- 组件名与源码架构目录名一致：`3zy-IDC` / `3zy-client` / `3zy-server` / `3zy-wxapp`，不带 `netbar-` 前缀，也不使用 `idc` / `ui` / `cashier` / `dashboard` 等别名。
-- 界面程序名与界面目录名及配置文件名一致：`y-client-netbar-user-ui` / `y-client-cashier-ui` / `portal-ui`；Go 服务端（portal / 游戏同步 / 无盘）当前通过组件归档 + 配置部署，安装器在规划中（见 TODO）。
-- IDC 更新包的 `target` 仍是 `idc`、`server`、`client` 三个逻辑端点（见「IDC 更新包格式」），与归档文件名的 `3zy-IDC` / `3zy-server` / `3zy-client` 一一对应。
+- 组件名与源码架构目录名一致：`y-IDC` / `y-client` / `y-server` / `y-wxapp`，不带 `netbar-` 前缀，也不使用 `idc` / `ui` / `cashier` / `dashboard` 等别名。
+- 界面程序名与界面目录名及配置文件名一致：`c-ui` / `cashier-ui` / `portal-ui`；Go 服务端（portal-ui / 游戏同步 / 无盘）当前通过组件归档 + 配置部署，安装器在规划中（见 TODO）。
+- IDC 更新包的 `target` 仍是 `idc`、`server`、`client` 三个逻辑端点（见「IDC 更新包格式」），与归档文件名的 `y-IDC` / `y-server` / `y-client` 一一对应。
 - `version` 使用对应组件源码中的版本，不从 Release tag 推导。Release tag 与组件版本通常一致，但两者是独立值。
 - `os` 使用 `linux`、`windows`、`darwin`；macOS 不使用 `mac` 或 `macos`。
 - `arch` 使用 Go 架构名，例如 `amd64`、`arm64`。
@@ -40,62 +40,62 @@
 
 | 组件 | Linux | Windows | macOS |
 |---|---|---|---|
-| `3zy-IDC` | `.tar.gz` | `.zip` | `.zip` |
-| `3zy-client` | `.tar.gz` | `.zip` | `.zip` |
-| `3zy-server` | `.tar.gz` | `.zip` | `.zip` |
-| `3zy-wxapp` | `.zip`（平台无关） | `.zip`（平台无关） | `.zip`（平台无关） |
+| `y-IDC` | `.tar.gz` | `.zip` | `.zip` |
+| `y-client` | `.tar.gz` | `.zip` | `.zip` |
+| `y-server` | `.tar.gz` | `.zip` | `.zip` |
+| `y-wxapp` | `.zip`（平台无关） | `.zip`（平台无关） | `.zip`（平台无关） |
 
-分端安装包（Wails 桌面界面，随平台可选）：
+分端安装包（桌面界面，随平台可选）：
 
 | 端 | 所属组件 | Linux | Windows | macOS |
 |---|---|---|---|---|
-| `y-client-netbar-user-ui`（顾客客户端界面） | `3zy-client` | `.deb` | `-setup.exe` | `.dmg` |
-| `y-client-cashier-ui`（收银台界面） | `3zy-client` | `.deb` | `-setup.exe` | `.dmg` |
-| `portal-ui`（服务端看板） | `3zy-server` | `.deb` | `-setup.exe` | `.dmg` |
+| `c-ui`（顾客客户端界面） | `y-client` | `.deb` | `-setup.exe` | `.dmg` |
+| `cashier-ui`（收银台界面） | `y-client` | `.deb` | `-setup.exe` | `.dmg` |
+| `portal-ui`（门户中心 + 服务端看板） | `y-server` | `.deb` | `-setup.exe` | `.dmg` |
 
 例如，版本为 `0.3.0` 时，附件包括：
 
 ```text
-3zy-IDC-0.3.0-linux-amd64.tar.gz
-3zy-IDC-0.3.0-windows-amd64.zip
-3zy-IDC-0.3.0-darwin-arm64.zip
-3zy-client-0.3.0-linux-amd64.tar.gz
-3zy-client-0.3.0-windows-amd64.zip
-3zy-client-0.3.0-darwin-arm64.zip
-3zy-server-0.3.0-linux-amd64.tar.gz
-3zy-server-0.3.0-windows-amd64.zip
-3zy-server-0.3.0-darwin-arm64.zip
-3zy-wxapp-0.3.0.zip
-y-client-netbar-user-ui-0.3.0-windows-amd64-setup.exe
-y-client-cashier-ui-0.3.0-windows-amd64-setup.exe
+y-IDC-0.3.0-linux-amd64.tar.gz
+y-IDC-0.3.0-windows-amd64.zip
+y-IDC-0.3.0-darwin-arm64.zip
+y-client-0.3.0-linux-amd64.tar.gz
+y-client-0.3.0-windows-amd64.zip
+y-client-0.3.0-darwin-arm64.zip
+y-server-0.3.0-linux-amd64.tar.gz
+y-server-0.3.0-windows-amd64.zip
+y-server-0.3.0-darwin-arm64.zip
+y-wxapp-0.3.0.zip
+c-ui-0.3.0-windows-amd64-setup.exe
+cashier-ui-0.3.0-windows-amd64-setup.exe
 portal-ui-0.3.0-windows-amd64-setup.exe
 ```
 
-每个平台的组件归档为 3 份（`3zy-IDC` / `3zy-client` / `3zy-server`），加上平台无关的 `3zy-wxapp` 与该平台的 3 份分端安装包；此外只发布一份 `SHA256SUMS.txt`。
+每个平台的组件归档为 3 份（`y-IDC` / `y-client` / `y-server`），加上平台无关的 `y-wxapp` 与该平台的 3 份分端安装包；此外只发布一份 `SHA256SUMS.txt`。
 
 ## 文件内容与版本来源
 
 ### 组件归档
 
-- 归档包是对应 `dist/<组件>/` 运行目录的完整包，内部保留相对路径（`dist/3zy-IDC/...` → 归档根为 `3zy-IDC.exe`、`3zy-IDC.json`；`dist/3zy-client/...` → 归档内为 `y-client-netbar-user/`、`y-client-cashier/` 子目录）。
-  - `3zy-client` 归档包含顾客侧全部端：`y-client-netbar-user/`（guardian + patcher + 顾客客户端界面）与 `y-client-cashier/`（收银端服务 + 收银台界面）。
-  - `3zy-server` 归档包含门店侧全部端：`portal/`（门户中心 + 计费 + 客户机管理 + 营销）、`portal-ui/`（服务端看板）、`y-server-resource-layer3/`（游戏同步）、`y-server-diskless/`（无盘）。
+- 归档包是对应 `dist/<组件>/` 运行目录的完整包，内部保留相对路径（`dist/y-IDC/...` → 归档根为 `y-IDC.exe`、`y-IDC.json`；`dist/y-client/...` → 归档内为 `nbclient/`、`cashier/` 子目录；`dist/y-server/...` → 归档内为各服务同名子目录）。
+  - `y-client` 归档包含顾客侧全部端：`nbclient/{c-guardian,c-patcher,c-ui}/` 与 `cashier/`（含 `ui/cashier-ui`）。
+  - `y-server` 归档包含门店侧全部端：`portal-ui/`（门户中心 + 看板）、`cashierd/`（计费）、`clientmgrd/`（客户机管理）、`plugind/`（补丁与营销）、`resource-layer3d/`（游戏同步）、`disklessd/`（无盘）。
 - Linux 归档包为 `.tar.gz`；Windows 和 macOS 归档包为 `.zip`。归档内部使用相对于组件目录的路径，不额外套一层带版本号的目录。
 - Linux 组件归档只包含应用 ELF 可执行文件与配置，不包含 GTK/WebKitGTK 系统运行库；运行目标机需自行安装兼容的系统依赖。Windows 便携 exe 和 macOS `.app` 便携 zip 同样只作为组件归档内的程序产物，不额外重复上传。
 
 ### 分端安装包
 
-- `.deb`、`-setup.exe`、`.dmg` 是可安装的 Wails 桌面界面安装包，不替代同组件的完整运行目录归档。
-- 服务端 Go 程序（portal / 游戏同步 / 无盘）为绿色目录部署；为其提供带端选择的原生安装器在后续版本规划中（见 `TODO.md`）。
+- `.deb`、`-setup.exe`、`.dmg` 是可安装的桌面界面安装包，不替代同组件的完整运行目录归档。
+- 服务端程序（门户中心 / 游戏同步 / 无盘）为绿色目录部署；为其提供带端选择的原生安装器在后续版本规划中（见 `TODO.md`）。
 
 版本来源：
 
 | 组件 | 版本源 |
 |---|---|
-| `3zy-client` | `3zy-client/y-client-netbar-user/guardian/VERSION`（收银端单独版本：`3zy-client/y-client-cashier/VERSION`） |
-| `3zy-server` | `3zy-server/portal/VERSION`（看板/游戏同步/无盘各自 VERSION 见 `bash scripts/version.sh`） |
-| `3zy-IDC` | `3zy-IDC/VERSION` |
-| `3zy-wxapp` | `3zy-wxapp/VERSION` |
+| `y-client` | `y-client/nbclient/c-guardian/VERSION`（收银端单独版本：`y-client/cashier/VERSION`） |
+| `y-server` | `y-server/portal-ui/VERSION`（看板/游戏同步/无盘各自 VERSION 见 `bash scripts/version.sh`） |
+| `y-IDC` | `y-IDC/VERSION` |
+| `y-wxapp` | `y-wxapp/VERSION` |
 
 ### 校验和
 
@@ -119,7 +119,7 @@ Release 附件必须满足以下条件：
 
 1. 只上传本规范列出的最终文件，不上传 `dist/installers/`、`dist/packages/` 等中间目录中的原始产物。
 2. 每个组件、平台和用途只保留一个文件；不得同时上传同一产物的原始名与规范名，也不得重复上传内容完全相同的附件。
-3. Release 文件名统一以架构目录名（`3zy-IDC` / `3zy-client` / `3zy-server` / `3zy-wxapp`）或界面程序名（`y-client-netbar-user-ui` / `y-client-cashier-ui` / `portal-ui`）开头，不使用 `netbar-` 前缀或旧别名。
+3. Release 文件名统一以架构目录名（`y-IDC` / `y-client` / `y-server` / `y-wxapp`）或界面程序名（`c-ui` / `cashier-ui` / `portal-ui`）开头，不使用 `netbar-` 前缀或旧别名。
 4. 每个组件归档文件名均包含组件、组件版本、操作系统和架构；`wxapp` 为平台无关命名；分端安装包额外携带端名并以 `-setup.exe` / `.deb` / `.dmg` 结尾。
 5. Release 附件齐全后再生成 `SHA256SUMS.txt`，并检查清单中的每个文件都存在且校验通过。
 6. 同一 Release 重发时，应移除不符合本规范命名的附件，避免同一产物以多个文件名并存。

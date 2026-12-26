@@ -1,42 +1,43 @@
 #!/usr/bin/env bash
-# 查看 / 修改各工程版本号。版本源是各模块根目录的 VERSION 文件：Go 程序编译时内嵌（/health 与界面「关于」展示），
-# 桌面界面版本元数据随之同步（Wails UI 在 wails.yaml 中声明版本）。
+# 查看 / 修改各工程版本号。版本源是各模块根目录的 VERSION 文件：程序编译时内嵌（/health 与界面「关于」展示），
+# 界面元数据随之同步（桌面界面在 wails.yaml 中声明版本，IDC 后台在 package.json 中）。
 #
 # 用法：
 #   bash scripts/version.sh                      # 列出全部工程版本
-#   bash scripts/version.sh set <工程> <版本>    # 修改单个工程，如 set portal 1.2.0
+#   bash scripts/version.sh set <工程> <版本>    # 修改单个工程，如 set portal-ui 1.2.0
 #   bash scripts/version.sh set all <版本>       # 修改全部工程
-# 工程名：idc portal cashierd clientmgr layer3 diskless plugin guardian patcher cashier
+# 工程名与目录同名：y-IDC portal-ui cashierd clientmgrd plugind resource-layer3d
+#                   disklessd c-guardian c-patcher cashier wxapp
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 projects() {
   case "$1" in
-    idc)       echo "3zy-IDC" ;;
-    portal)    echo "3zy-server/portal" ;;
-    cashierd)  echo "3zy-server/y-server-cashier" ;;
-    clientmgr) echo "3zy-server/y-server-clientmgr" ;;
-    plugin)    echo "3zy-server/y-server-plugin" ;;
-    layer3)    echo "3zy-server/y-server-resource-layer3" ;;
-    diskless)  echo "3zy-server/y-server-diskless" ;;
-    guardian)  echo "3zy-client/y-client-netbar-user/guardian" ;;
-    patcher)   echo "3zy-client/y-client-netbar-user/patcher" ;;
-    cashier)   echo "3zy-client/y-client-cashier" ;;
-    wxapp)     echo "3zy-wxapp" ;;
+    y-IDC)             echo "y-IDC" ;;
+    portal-ui)         echo "y-server/portal-ui" ;;
+    cashierd)          echo "y-server/cashierd" ;;
+    clientmgrd)        echo "y-server/clientmgrd" ;;
+    plugind)           echo "y-server/plugind" ;;
+    resource-layer3d)  echo "y-server/resource-layer3d" ;;
+    disklessd)         echo "y-server/disklessd" ;;
+    c-guardian)        echo "y-client/nbclient/c-guardian" ;;
+    c-patcher)         echo "y-client/nbclient/c-patcher" ;;
+    cashier)           echo "y-client/cashier" ;;
+    wxapp)             echo "y-wxapp" ;;
     *) return 1 ;;
   esac
 }
-ALL="idc portal cashierd clientmgr layer3 diskless plugin guardian patcher cashier wxapp"
+ALL="y-IDC portal-ui cashierd clientmgrd plugind resource-layer3d disklessd c-guardian c-patcher cashier wxapp"
 
-# Interface metadata follows the module version.
-sync_ui_version() { # $1 project name  $2 version
+# 界面元数据跟随各自模块版本。
+sync_ui_version() { # $1 工程名  $2 版本
   local dir file
   case "$1" in
-    idc)      dir="3zy-IDC/web"; file="package.json" ;;
-    portal)   dir="3zy-server/portal-ui"; file="wails.yaml" ;;
-    guardian) dir="3zy-client/y-client-netbar-user/ui"; file="wails.yaml" ;;
-    cashier)  dir="3zy-client/y-client-cashier/ui"; file="wails.yaml" ;;
+    y-IDC)      dir="y-IDC/web"; file="package.json" ;;
+    portal-ui)  dir="y-server/portal-ui"; file="wails.yaml" ;;
+    c-guardian) dir="y-client/nbclient/c-ui"; file="wails.yaml" ;;
+    cashier)    dir="y-client/cashier/ui"; file="wails.yaml" ;;
     *) return 0 ;;
   esac
   local f="$ROOT/$dir/$file"
@@ -75,9 +76,9 @@ case "${1:-list}" in
     fi
     ;;
   list)
-    printf '%-10s %-8s %s\n' "工程" "版本" "目录"
+    printf '%-20s %-8s %s\n' "工程" "版本" "目录"
     for p in $ALL; do
-      printf '%-10s %-8s %s\n' "$p" "$(tr -d ' \r\n' < "$ROOT/$(projects "$p")/VERSION")" "$(projects "$p")"
+      printf '%-20s %-8s %s\n' "$p" "$(tr -d ' \r\n' < "$ROOT/$(projects "$p")/VERSION")" "$(projects "$p")"
     done
     ;;
   *)

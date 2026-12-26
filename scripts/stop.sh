@@ -10,9 +10,9 @@ echo "==> 停止网吧链路进程"
 tasklist //NH //FO CSV 2>/dev/null | while IFS=, read -r name pid _rest; do
   name="${name//\"/}"
   case "$name" in
-    3zy-IDC.exe|portal.exe|y-client-netbar-user-guardian.exe|guardian.exe|y-server-cashier.exe|y-server-clientmgr.exe|y-server-plugin.exe|\
-    y-server-resource-layer3.exe|y-server-diskless.exe|y-client-cashier.exe|y-client-cashier-ui.exe|y-client-netbar-user-ui.exe|portal-ui.exe|patcher.exe|pnode.exe|\
-    idcd.exe|portald.exe|cashierd.exe|clientmgrd.exe|layer3d.exe|disklessd.exe|plugind.exe|y-client-netbar-user-guardian.exe|y-client-netbar-user-patcher.exe)
+    y-IDC.exe|portal-ui.exe|cashierd.exe|clientmgrd.exe|plugind.exe|\
+    resource-layer3d.exe|disklessd.exe|c-guardian.exe|c-patcher.exe|\
+    cashier.exe|cashier-ui.exe|c-ui.exe|pnode.exe)
       pid="${pid//\"/}"
       echo "    停止 $name (PID $pid)"
       taskkill //F //PID "$pid" > /dev/null 2>&1

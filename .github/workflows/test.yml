@@ -28,8 +28,8 @@ jobs:
         run: make test
 
       - name: 安装并构建 IDC 管理后台
-        working-directory: 3zy-IDC/web
+        working-directory: y-IDC/web
         run: npm ci && npm run build
 
       - name: 校验内嵌前端与仓库一致
-        run: git diff --exit-code -- 3zy-IDC/web/dist
+        run: git diff --exit-code -- y-IDC/web/dist

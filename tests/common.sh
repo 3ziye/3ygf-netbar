@@ -63,16 +63,16 @@ unset nb_line nb_key nb_val
 # remaining defaults are reasonable and every value can be overridden by env.
 # ---------------------------------------------------------------------------
 : "${IDC_URL:=http://127.0.0.1:19000}"
-: "${PORTALD_URL:=http://127.0.0.1:19001}"
+: "${PORTAL_UI_URL:=http://127.0.0.1:19001}"
 : "${CASHIERD_URL:=http://127.0.0.1:9101}"
 : "${CLIENTMGRD_URL:=http://127.0.0.1:9103}"
-: "${LAYER3D_URL:=http://127.0.0.1:19220}"
+: "${RESOURCE_LAYER3D_URL:=http://127.0.0.1:19220}"
 : "${DISKLESSD_URL:=http://127.0.0.1:9105}"
-: "${Y_CLIENT_NETBAR_USER_PATCHER_URL:=http://127.0.0.1:19210}"
-: "${Y_CLIENT_NETBAR_USER_GUARDIAN_URL:=http://127.0.0.1:19100}"
-: "${Y_CLIENT_CASHIER_URL:=http://127.0.0.1:19300}"
-export IDC_URL PORTALD_URL CASHIERD_URL CLIENTMGRD_URL \
-       LAYER3D_URL DISKLESSD_URL Y_CLIENT_NETBAR_USER_PATCHER_URL Y_CLIENT_NETBAR_USER_GUARDIAN_URL CASHIERD_URL Y_CLIENT_CASHIER_URL
+: "${C_PATCHER_URL:=http://127.0.0.1:19210}"
+: "${C_GUARDIAN_URL:=http://127.0.0.1:19100}"
+: "${CASHIER_URL:=http://127.0.0.1:19300}"
+export IDC_URL PORTAL_UI_URL CASHIERD_URL CLIENTMGRD_URL \
+       RESOURCE_LAYER3D_URL DISKLESSD_URL C_PATCHER_URL C_GUARDIAN_URL CASHIER_URL
 
 : "${SKIP_UNREACHABLE:=1}"
 : "${HTTP_TIMEOUT:=10}"
@@ -195,7 +195,7 @@ check_http() {
   return 1
 }
 
-# Guardian local API token: guardian writes it to %APPDATA%/netbar/guardian.token
+# Guardian local API token: c-guardian writes it to %APPDATA%/netbar/c-guardian.token
 # and requires the X-NetBar-Token header on every /api/* endpoint.
 nb_guardian_token() {
   local f="${NETBAR_TOKEN_FILE:-}"
@@ -204,14 +204,14 @@ nb_guardian_token() {
     return 0
   fi
   if [ -z "$f" ]; then
-    f="${APPDATA:-}/netbar/guardian.token"
-    [ -f "$f" ] || f="/c/Users/jacky/AppData/Roaming/netbar/guardian.token"
+    f="${APPDATA:-}/netbar/c-guardian.token"
+    [ -f "$f" ] || f="/c/Users/jacky/AppData/Roaming/netbar/c-guardian.token"
   fi
   [ -f "$f" ] && tr -d ' \r\n\t' < "$f" 2>/dev/null
 }
 
 # check_http_auth <method> <url> [expected_code] [json_body]
-# Same as check_http but sends the guardian token header when available.
+# Same as check_http but sends the c-guardian token header when available.
 check_http_auth() {
   local method="$1" url="$2" expected="${3:-200}" body="${4:-}"
   local tok out rc code resp ok=0 c oldifs nl=$'\n'

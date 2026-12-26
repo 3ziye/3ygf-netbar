@@ -7,10 +7,6 @@
     "zh": "无盘服务",
     "en": "Diskless Service"
   },
-  "portald": {
-    "zh": "门户中心",
-    "en": "Portal Center"
-  },
   "clientmgrd": {
     "zh": "客户机管理",
     "en": "Client Manager"
@@ -23,7 +19,7 @@
     "zh": "收银台服务端",
     "en": "Cashier Server"
   },
-  "y-client-cashier": {
+  "cashier": {
     "zh": "收银台",
     "en": "Cashier Terminal"
   },
@@ -31,16 +27,20 @@
     "zh": "客户机",
     "en": "Clients"
   },
-  "y-client-netbar-user-guardian": {
+  "c-guardian": {
     "zh": "顾客机守护",
     "en": "Guardian Service"
   },
-  "y-client-netbar-user-patcher": {
+  "c-patcher": {
     "zh": "补丁服务",
     "en": "Patch Service"
   },
-  "y-client-netbar-user-ui": {
+  "c-ui": {
     "zh": "顾客客户端",
     "en": "Client UI"
+  },
+  "portald": {
+    "zh": "门户中心",
+    "en": "Portal Center"
   }
 }

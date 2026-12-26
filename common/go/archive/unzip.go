@@ -1,4 +1,4 @@
-// Package archive holds zip helpers shared by the store server and the client patcher.
+// Package archive holds zip helpers shared by the store server and the client c-patcher.
 package archive
 
 import (

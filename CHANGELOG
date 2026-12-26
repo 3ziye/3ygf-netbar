@@ -5,6 +5,24 @@
 
 ---
 
+## v0.3.0（未发布）· 目录与命名最终重整
+
+> 本节为当前最终命名约定；下方「发布架构归并」等小节记录本版本开发过程中的中间调整，涉及旧目录名/程序名的描述以本节为准。
+
+1. **顶层目录统一 `y-` 前缀**：`3zy-IDC / 3zy-client / 3zy-server / 3zy-wxapp` → `y-IDC / y-client / y-server / y-wxapp`。
+2. **服务端目录去前缀加 `d`**：`y-server/y-server-{cashier,clientmgr,diskless,plugin,resource-layer3}` →
+   `y-server/{cashierd,clientmgrd,disklessd,plugind,resource-layer3d}`；`portal` 与 `portal-ui` 合并为
+   `y-server/portal-ui`，门户中心后端迁入 `internal/backend`，与看板共用一份 `portal-ui.json` 与 `VERSION`。
+3. **顾客机目录重整**：`y-client/y-client-netbar-user` → `y-client/nbclient`，子目录 `guardian / patcher / ui` →
+   `c-guardian / c-patcher / c-ui`；`y-client/y-client-cashier` → `y-client/cashier`（界面在 `ui/`）。
+4. **输出与配置同名**：`cmd/` 目录、输出程序、JSON 配置与所在目录同名（如 `y-server/cashierd/cashierd.exe` +
+   `cashierd.json`）；`dist/` 目录树与源码架构目录一一对应，Release 附件按 `y-IDC / y-client / y-server / y-wxapp`
+   及 `c-ui / cashier-ui / portal-ui` 命名。
+5. **测试、打包与文档同步**：`tests/` 按新目录重排并合并 portal 测试到 `portal-ui`；e2e 数据完全隔离到 `e2e-*` 目录，
+   修复事件序号冲突与补丁上报等待竞态（107 项 PASS / 0 FAIL）；`tests/run-all.sh` 13 个端全部 PASS；
+   `scripts/start.sh` / `stop.sh` / `package.sh` / `version.sh` / `Makefile` / CI 工作流与全部文档同步更新；
+   外层文档（README、CONTRIBUTING、SECURITY、TODO 及各目录 README）不再包含实现技术细节，仅在技术文档中体现。
+
 ## v0.3.0（未发布）
 
 ### 发布架构归并

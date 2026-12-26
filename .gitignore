@@ -18,9 +18,9 @@ coverage.txt
 # Node.js
 **/node_modules/
 **/dist/
-# idcd 内嵌的 IDC 管理后台构建产物（web/embed.go 编译需要，随仓库提交）
-!3zy-IDC/web/dist/
-!3zy-IDC/web/dist/**
+# y-IDC 内嵌的 IDC 管理后台构建产物（web/embed.go 编译需要，随仓库提交）
+!y-IDC/web/dist/
+!y-IDC/web/dist/**
 npm-debug.log*
 
 # Runtime data and caches (never commit state)
@@ -52,7 +52,7 @@ boot2.json
 *.miora
 tools/icongen/icon-themes/
 tools/icongen/icon-themes.html
-3zy-wxapp/project.private.config.json
+y-wxapp/project.private.config.json
 
 # 桌面 UI 代码签名证书（私有，scripts/sign-cert.ps1 生成；生产证书走环境变量注入）
 certs/
@@ -62,6 +62,5 @@ certs/
 # 打包时临时生成的 Windows 版本资源（tools/winres 产出，放 cmd/<程序>/ 供 go build 链接）
 *.syso
 
-# 运行时更新缓存（portald 与 portal-ui 各自工作目录）
-3zy-server/portal/updates/
-3zy-server/portal-ui/updates/
+# 运行时更新缓存（门户中心 portal-ui 工作目录）
+y-server/portal-ui/updates/

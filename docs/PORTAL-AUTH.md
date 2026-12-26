@@ -1,18 +1,18 @@
 # Portal 登录与 IDC 连接认证设计
 
-> 状态：核心已实现（2026-12-19），四端扫码出码界面已接线并实测，部分能力待外部资质/下游接线（见 §9 与 3zy-wxapp/README.md）
+> 状态：核心已实现（2026-12-19），四端扫码出码界面已接线并实测，部分能力待外部资质/下游接线（见 §9 与 y-wxapp/README.md）
 > 扫码落地细节（QR 在哪、各端入口、e2e）：见 `docs/QR-LOGIN.md`
-> 适用：`portal`（门店服务端）、`guardian` + 顾客机 UI、`y-client-cashier`、服务端看板、移动端 H5、微信小程序、`3zy-IDC`（IDC）
-> 已落地：`3zy-server/portal/internal/auth`（令牌/授权/QR/端点/分发）、`3zy-IDC/internal/auth`（手机身份/enroll/HMAC 登录/签名通道）、`3zy-wxapp/`（微信小程序，导入微信开发者工具即可跑）
-> 关联模块：`3zy-server/portal`、`3zy-client/y-client-netbar-user/guardian`、`3zy-client/y-client-cashier`、`IDC`、`3zy-server/y-server-resource-layer3`
+> 适用：`portal-ui`（门店服务端）、`c-guardian` + 顾客机 UI、`cashier`、服务端看板、移动端 H5、微信小程序、`y-IDC`（IDC）
+> 已落地：`y-server/portal-ui/internal/auth`（令牌/授权/QR/端点/分发）、`y-IDC/internal/auth`（手机身份/enroll/HMAC 登录/签名通道）、`y-wxapp/`（微信小程序，导入微信开发者工具即可跑）
+> 关联模块：`y-server/portal-ui`、`y-client/nbclient/c-guardian`、`y-client/cashier`、`IDC`、`y-server/resource-layer3d`
 
 ## 设计思想
 
-全系统只有 **5 个 id**（`idc_id`、`server_id`、`machine_id`、`end_id`、`user_id`）、**5 个角色**（超级管理员、店长、收银员、顾客、游客）和 **1 个签发方**（portal；IDC 只签自己那层的手机身份与门店令牌）。人是 `user_id + 角色`，端是 `end_id + 密钥`，哪个端、哪家店、什么角色全部写在同一张授权表里，不再为会员、员工、收银台、无盘各造一套账号体系。顾客机、收银台、看板、portal 控制台这四类有界面的程序也不各造登录框，而是共用同一条"扫码确认"通道：界面按场景领一张 120 秒一次性 ticket 展示二维码，已登录的手机扫码确认，界面轮询直接拿到对应令牌。长期密钥只留在后台进程，界面只认二维码和短令牌；新增场景只加一个 `scene` 枚举，不新增鉴权体系。
+全系统只有 **5 个 id**（`idc_id`、`server_id`、`machine_id`、`end_id`、`user_id`）、**5 个角色**（超级管理员、店长、收银员、顾客、游客）和 **1 个签发方**（portal-ui；IDC 只签自己那层的手机身份与门店令牌）。人是 `user_id + 角色`，端是 `end_id + 密钥`，哪个端、哪家店、什么角色全部写在同一张授权表里，不再为会员、员工、收银台、无盘各造一套账号体系。顾客机、收银台、看板、portal-ui 控制台这四类有界面的程序也不各造登录框，而是共用同一条"扫码确认"通道：界面按场景领一张 120 秒一次性 ticket 展示二维码，已登录的手机扫码确认，界面轮询直接拿到对应令牌。长期密钥只留在后台进程，界面只认二维码和短令牌；新增场景只加一个 `scene` 枚举，不新增鉴权体系。
 
 ## 0. 结论摘要
 
-1. **5 个 ID**：`idc_id`（平台，仅超管）、`server_id`（= portal id，门店主键）、`machine_id`（客户机）、`end_id`（收银台/看板/分发/无盘/业务模块等其他端）、`user_id`（人，顾客/员工/管理员统一，由 IDC 按手机号生成）。`guest` 没有 id、没有令牌。
+1. **5 个 ID**：`idc_id`（平台，仅超管）、`server_id`（= portal-ui id，门店主键）、`machine_id`（客户机）、`end_id`（收银台/看板/分发/无盘/业务模块等其他端）、`user_id`（人，顾客/员工/管理员统一，由 IDC 按手机号生成）。`guest` 没有 id、没有令牌。
 2. **5 个角色**：`super`（超级管理员，仅 IDC）、`manager`（网吧侧管理员/店长/网管，可多店）、`cashier`（收银员，可多店）、`customer`（顾客）、`guest`（游客，未登录）。人与门店的关系只存在一张 `auth_grants(user_id, store_id, role, account)`：多店就是多行，不同店角色可不同。
 3. **2 种凭据换 5 类令牌**：
    - 端（客户机 + 其他端同机制）：`end_id + end_secret` HMAC 登录 → `nbp_e_` 端令牌（24h）；
@@ -20,10 +20,10 @@
    - `nbp_q_` 二维码票（120s 一次）、`nbi_s_` 门店↔IDC 令牌（1h）、`nbi_u_` 手机在 IDC 的身份令牌（24h 滑动）。全部不透明随机、库里只存 SHA-256、可即时吊销。
 4. **端登录一套**：客户机 `machine_id` 与其他端 `end_id` 用同一个 `POST /api/auth/end/login`，令牌按 `kind` 限定可用端点（machine / cashier / board / module / diskless / layer3）。
 5. **人登录一套**：`POST /api/auth/user/login`，返回 `user_id + 该店角色`。顾客与员工的区别只是 `auth_grants` 里的 `role`，没有第二张账号表。
-6. **四端统一出码（4 个 scene）**：`seat_login`（顾客机上机）、`mobile_entry`（进手机端）、`staff_login`（收银台/看板/portal 控制台员工登录）、`store_enroll`（portal 控制台绑定 IDC）。同一 ticket 状态机、同一组接口、同一个前端 `<QrAuth>` 组件。
-7. **移动端与小程序走 IDC**：IDC 统一发手机号登录（微信 `getPhoneNumber` / 短信），产出 `user_id`；IDC 通过 portal 主动建立的**出站长连接**回传扫码确认、移动端操作与运维指令，portal 再按本店 `auth_grants` 二次校验。
-8. **portal ↔ IDC**：一次性注册码/扫码绑定换 32B `server_secret`；登录用 HMAC（不明文传密钥）换 1h `nbi_s_`；业务请求只带 Bearer（TLS），通道下行消息逐条 HMAC 签名；`y-server-resource-layer3` 不再单独登录 IDC。
-9. 分 4 期落地；portal 加 `-auth-mode=compat|strict` 平滑迁移。
+6. **四端统一出码（4 个 scene）**：`seat_login`（顾客机上机）、`mobile_entry`（进手机端）、`staff_login`（收银台/看板/portal 控制台员工登录）、`store_enroll`（portal-ui 控制台绑定 IDC）。同一 ticket 状态机、同一组接口、同一个前端 `<QrAuth>` 组件。
+7. **移动端与小程序走 IDC**：IDC 统一发手机号登录（微信 `getPhoneNumber` / 短信），产出 `user_id`；IDC 通过 portal-ui 主动建立的**出站长连接**回传扫码确认、移动端操作与运维指令，portal-ui 再按本店 `auth_grants` 二次校验。
+8. **portal-ui ↔ IDC**：一次性注册码/扫码绑定换 32B `server_secret`；登录用 HMAC（不明文传密钥）换 1h `nbi_s_`；业务请求只带 Bearer（TLS），通道下行消息逐条 HMAC 签名；`resource-layer3d` 不再单独登录 IDC。
+9. 分 4 期落地；portal-ui 加 `-auth-mode=compat|strict` 平滑迁移。
 
 ---
 
@@ -34,10 +34,10 @@
 ```
                         公网（仅出站）              ┌──────────────────────────┐
    ┌───────────┐  HTTPS + HMAC   ┌──────────────┐  │  门店局域网               │
-   │   3zy-IDC    │◀───────────────▶│  portal     │  │                          │
-   │  (IDC)    │  出站长连接/中继  │  19001       │─▶│ guardian 19100 ──▶ 顾客机 UI │
+   │   y-IDC    │◀───────────────▶│  portal-ui     │  │                          │
+   │  (IDC)    │  出站长连接/中继  │  19001       │─▶│ c-guardian 19100 ──▶ 顾客机 UI │
    └─────▲─────┘                 └──────┬───────┘  │                          │
-         │ HTTPS                        │ HTTP/JSON │ y-client-cashier 19300 ──▶ 收银台  │
+         │ HTTPS                        │ HTTP/JSON │ cashier 19300 ──▶ 收银台  │
    ┌─────┴─────┐                        ├──────────▶│ 看板 / 业务模块 9101~9107  │
    │ 微信/手机  │── 中继(经 IDC) ────────┘           │ 无盘 / 分发（均为 end）     │
    └───────────┘                                   └──────────────────────────┘
@@ -46,7 +46,7 @@
 | 信任域 | 成员 | 边界 | 基线 |
 | --- | --- | --- | --- |
 | 门店 LAN | 顾客机、收银台、看板、无盘、业务模块 | 顾客物理可达，**不可信** | 每端 end 凭据 + 短期令牌 |
-| 门店 ↔ IDC | portal ↔ 3zy-IDC | 公网，仅 portal 出站 | HMAC 登录 + Bearer + 通道签名 + TLS |
+| 门店 ↔ IDC | portal-ui ↔ y-IDC | 公网，仅 portal-ui 出站 | HMAC 登录 + Bearer + 通道签名 + TLS |
 | 公网用户 | 手机 H5、小程序 | 完全不可信 | IDC 身份 + 中继二次校验 |
 | IDC 后台 | 超管 | 公网/专线 | 现有 admin 登录（视为 `super`） |
 
@@ -54,12 +54,12 @@
 
 | 链路 | 现状 | 问题 |
 | --- | --- | --- |
-| guardian ↔ portal | `machine_id` 明文参数，bootstrap/agent 无鉴权 | 任何人可伪造机器上报、拉配置 |
-| 顾客会话 | guardian 本地直接造会话，余额写死演示值 | 无会员校验；换机可冒用 |
+| c-guardian ↔ portal-ui | `machine_id` 明文参数，bootstrap/agent 无鉴权 | 任何人可伪造机器上报、拉配置 |
+| 顾客会话 | c-guardian 本地直接造会话，余额写死演示值 | 无会员校验；换机可冒用 |
 | 收银 `/api/cashier/*` | 共享密钥 `-cashier-secret`，空则全禁用 | 没有操作员身份与角色 |
-| 其他 portal API | groups/member/commands/diskless/config 基本开放 | LAN 内任意设备可改配置、充值、发指令 |
+| 其他 portal-ui API | groups/member/commands/diskless/config 基本开放 | LAN 内任意设备可改配置、充值、发指令 |
 | 看板 / 业务模块 | 看板无登录；模块回环无凭据 | 严格模式下需员工身份/服务凭据 |
-| portal ↔ IDC | 明文 `server_id + secret`，默认 `netbar`，`y-server-resource-layer3` 也单独登录 | 弱密钥、静态 24h 令牌、无签名、IDC 侧接口开放 |
+| portal-ui ↔ IDC | 明文 `server_id + secret`，默认 `netbar`，`resource-layer3d` 也单独登录 | 弱密钥、静态 24h 令牌、无签名、IDC 侧接口开放 |
 | 移动端/小程序 | 未实现 | 本设计补齐 |
 | IDC 管理端 | 账号密码 + `X-Admin-Token` | 沿用，归入 `super` |
 
@@ -72,7 +72,7 @@
 | ID | 示例 | 是谁 | 长期凭据 / 来源 |
 | --- | --- | --- | --- |
 | `idc_id` | `idc-main` | IDC 平台实例；超管归属、门店授权与跨店运维的接收方 | IDC 后台管理员账号密码 |
-| `server_id`（portal id） | `store-001` | 一家门店的 `portal`，IDC 侧门店主键 | `server_secret`（32B 随机，HMAC） |
+| `server_id`（portal-ui id） | `store-001` | 一家门店的 `portal-ui`，IDC 侧门店主键 | `server_secret`（32B 随机，HMAC） |
 | `machine_id` | `A01` | 客户机（座位/机器编号），`kind=machine` 的 end | `end_secret`（绑定机器时生成） |
 | `end_id`（其他端 id） | `cashier-01`、`board-01`、`layer3`、`diskless-01`、`billing` | 收银台、看板、游戏分发、无盘、业务模块，各有 `kind` | `end_secret`（每端一把） |
 | `user_id` | `u_7f3a2c9b1d0e4a55` | 一个自然人（顾客 = 员工 = 管理员同一 id） | 由 IDC 按**手机号**生成：`u_` + sha256(phone) 前 16 hex；登录方式：密码 / 短信验证码 / 微信（须授权手机号） |
@@ -93,7 +93,7 @@
 **唯一授权表** `auth_grants(user_id, store_id, role, account)`：
 
 - 一个 `(user_id, store_id)` 一行、一个角色；多店 = 多行；同一个人可以在 A 店是 `cashier`、B 店是 `manager`、C 店是 `customer`。
-- `account` 是该店里的业务账号：`customer` 存会员号（账本在 `y-server-cashier` 会员表）；`manager`/`cashier` 存员工用户名（审计展示用）。顾客/员工不再各自维护第二套账号表。
+- `account` 是该店里的业务账号：`customer` 存会员号（账本在 `cashierd` 会员表）；`manager`/`cashier` 存员工用户名（审计展示用）。顾客/员工不再各自维护第二套账号表。
 - 店长开员工：填 `username + 手机号 + 角色 + 初始密码` → 直接写入 `auth_grants`（`user_id` 由手机号算出）和本店 `auth_passwords`；员工用该手机号微信/短信登录即自动对应上。
 - 顾客成会员：扫码后无 `auth_grants` 行 → 输入会员号/手机号 + 会员密码（或门店允许自动开卡）→ 写 `role=customer, account=<会员号>`。
 - `super` 只在 IDC 生效；门店侧任何接口不认 `store_id='*'`。IDC 要操作门店只能走签名运维通道（`ops.command`），审计记 `idc:<admin>`。
@@ -104,17 +104,17 @@
 
 | 令牌 | 前缀 | 主体与绑定 | TTL | 谁持有 |
 | --- | --- | --- | --- | --- |
-| 人令牌 | `nbp_u_` | `user_id + role + store_id`；顾客另绑 `machine_id + session_id` | 员工 8h（空闲 2h 失效）；顾客到会话结束 +5 分钟 | 员工：收银台/看板/portal 控制台**内存**；顾客：guardian 持有（UI 不接触） |
-| 端令牌 | `nbp_e_` | `end_id + kind + store_id` | 24h，到期前自动续 | guardian、y-client-cashier、看板、模块、y-server-diskless、y-server-resource-layer3 |
+| 人令牌 | `nbp_u_` | `user_id + role + store_id`；顾客另绑 `machine_id + session_id` | 员工 8h（空闲 2h 失效）；顾客到会话结束 +5 分钟 | 员工：收银台/看板/portal 控制台**内存**；顾客：c-guardian 持有（UI 不接触） |
+| 端令牌 | `nbp_e_` | `end_id + kind + store_id` | 24h，到期前自动续 | c-guardian、cashier、看板、模块、disklessd、resource-layer3d |
 | 二维码票 | `nbp_q_` | `scene + 出码端标识` | 120s 一次 | 只出现在二维码与轮询接口 |
-| 门店令牌（IDC） | `nbi_s_` | `server_id` | 1h，到期前自动续 | portal 内存 |
+| 门店令牌（IDC） | `nbi_s_` | `server_id` | 1h，到期前自动续 | portal-ui 内存 |
 | 手机身份令牌（IDC） | `nbi_u_` | `user_id` | 24h 滑动续期至 7d | 小程序 storage / H5 `HttpOnly` cookie |
 
 - 省掉的旧令牌：`machine_token`/`staff_token`/`seat_token` 统一为 `nbp_u_` 或 `nbp_e_`；`service_token`/`diskless_token` 统一为 `nbp_e_`；`mobile_token` 即 `nbi_u_`。
 - 游客没有令牌：`guest` 只是"未登录"的描述，扫码页只允许看公开信息并引导登录。
 - 传输统一 `Authorization: Bearer <token>`；不写 URL（仅 IDC 现有下载类 GET 暂时兼容 `?token=`）。`401`=无/过期/无效，`403`=身份有效但角色或绑定不符。兼容模式下额外接受旧 `X-Cashier-Token`、`X-Server-Token` 并打弃用日志。
 
-### 2.4 校验中间件（portal）
+### 2.4 校验中间件（portal-ui）
 
 ```
 require(场景: 角色下限 或 end kind) -> handler:
@@ -142,7 +142,7 @@ POST /api/auth/end/login
 → 200 { end_token, end_id, kind, store_id, ttl:86400 }
 ```
 
-- 注册：客户机由收银台/看板"绑定机器"生成 `end_secret` 写入 guardian 配置（0600）；其他端由 portal 控制台/部署脚本生成 `end_id + end_secret` 写入各自配置。
+- 注册：客户机由收银台/看板"绑定机器"生成 `end_secret` 写入 c-guardian 配置（0600）；其他端由 portal-ui 控制台/部署脚本生成 `end_id + end_secret` 写入各自配置。
 - 令牌按 `kind` 限定端点：
 
 | kind | 典型 end_id | 可用端点 |
@@ -154,7 +154,7 @@ POST /api/auth/end/login
 | `diskless` | `diskless-01` | `/api/diskless/auth`（不再接受裸 `machine_id`） |
 | `layer3` | `layer3` | 分发同步接口；不再单独登录 IDC（见 3.6） |
 
-- guardian 到期前 10% 自动用 HMAC 重登；遇 401 立即重登一次。每个请求带 `X-NB-End: <end_id>`，服务器侧**不再信任 body/query 里的 machine_id**。
+- c-guardian 到期前 10% 自动用 HMAC 重登；遇 401 立即重登一次。每个请求带 `X-NB-End: <end_id>`，服务器侧**不再信任 body/query 里的 machine_id**。
 
 ### 3.2 人登录（顾客 / 员工 / 管理员同一机制）
 
@@ -165,42 +165,42 @@ POST /api/auth/user/login
  420/403 未开通：该手机号在本店无授权（提示联系店长或去绑定会员）
 ```
 
-- 密码：员工与顾客均存本店 `auth_passwords`（argon2id）；会员钱包在 `y-server-cashier` 会员表。
+- 密码：员工与顾客均存本店 `auth_passwords`（argon2id）；会员钱包在 `cashierd` 会员表。
 - 短信验证码：复用 §4.5 的 IDC OTP，或店内直连兜底（见 §4.5）。
-- 手机端走微信/短信时由 IDC 完成认证，portal 经中继拿 `user_id` 后查出本店 `auth_grants` 行并签发 `nbp_u_`（绑定该店与角色）。
+- 手机端走微信/短信时由 IDC 完成认证，portal-ui 经中继拿 `user_id` 后查出本店 `auth_grants` 行并签发 `nbp_u_`（绑定该店与角色）。
 - 登录与权限全部由 `auth_grants` 决定；不区分"员工账号表"与"会员账号表"。
 
 ### 3.3 顾客上机（客户机）
 
-- UI 不直连 portal；`guardian` 持 `end_token` 代为调用 `POST /api/auth/seat/login`（可由 `/api/billing/session` 会话创建入口承载）：
-  - 扫码（主）：见 3.4 `seat_login`，手机确认后由 guardian 轮询拿到 `nbp_u_`（role=`customer`，绑定 `machine_id + session_id`）。
-  - 本机登录（兜底）：`account + password` 或证件核验（调 `y-server-cashier /api/identity`，只存脱敏号）→ 校验 `auth_grants` 有 `customer` 行（无则按门店配置自动开卡）→ 创建 `y-server-cashier` 会话 → 发 `nbp_u_`。
+- UI 不直连 portal-ui；`c-guardian` 持 `end_token` 代为调用 `POST /api/auth/seat/login`（可由 `/api/billing/session` 会话创建入口承载）：
+  - 扫码（主）：见 3.4 `seat_login`，手机确认后由 c-guardian 轮询拿到 `nbp_u_`（role=`customer`，绑定 `machine_id + session_id`）。
+  - 本机登录（兜底）：`account + password` 或证件核验（调 `cashierd /api/identity`，只存脱敏号）→ 校验 `auth_grants` 有 `customer` 行（无则按门店配置自动开卡）→ 创建 `cashierd` 会话 → 发 `nbp_u_`。
   - 访客上机（门店开关）：不发 grant，直接发 `role=customer, account="guest"` 的临时 `nbp_u_`，仅限本次会话、余额现金结算。
-- 下机/退费/余额耗尽/收银强退 → 立即吊销顾客 `nbp_u_`；结算（checkout）必须带该令牌，portal 校验 `machine_id` 与 `session_id`。
-- 余额/倒计时由 guardian 用 `end_token` 或顾客 `nbp_u_` 代查。
+- 下机/退费/余额耗尽/收银强退 → 立即吊销顾客 `nbp_u_`；结算（checkout）必须带该令牌，portal-ui 校验 `machine_id` 与 `session_id`。
+- 余额/倒计时由 c-guardian 用 `end_token` 或顾客 `nbp_u_` 代查。
 
 ### 3.4 四端统一出码（一套 ticket，4 个场景）
 
-顾客机、收银台、服务端看板、portal 控制台全部复用同一个 ticket 状态机与同一组接口，差别只在 `scene`：
+顾客机、收银台、服务端看板、portal-ui 控制台全部复用同一个 ticket 状态机与同一组接口，差别只在 `scene`：
 
 | `scene` | 出码界面 | 谁扫码（确认方） | 轮询得到 |
 | --- | --- | --- | --- |
-| `seat_login` | 客户机 UI（guardian 持 `end_token` 领票） | 已登录的 `customer`（本店已绑定） | `nbp_u_`（顾客，绑机器+会话） |
+| `seat_login` | 客户机 UI（c-guardian 持 `end_token` 领票） | 已登录的 `customer`（本店已绑定） | `nbp_u_`（顾客，绑机器+会话） |
 | `mobile_entry` | 客户机 UI、收银台 | 任意手机（含 `guest`） | 无令牌，引导打开本店手机页 |
-| `staff_login` | 收银台、看板、portal 控制台 | 本店 `manager` / `cashier` 的手机 | `nbp_u_`（员工，绑角色） |
-| `store_enroll` | portal 控制台（未绑 IDC 时） | 已登录 IDC 的 `super` 手机 | portal 领取 `server_id + 注册码`，完成绑定 |
+| `staff_login` | 收银台、看板、portal-ui 控制台 | 本店 `manager` / `cashier` 的手机 | `nbp_u_`（员工，绑角色） |
+| `store_enroll` | portal-ui 控制台（未绑 IDC 时） | 已登录 IDC 的 `super` 手机 | portal-ui 领取 `server_id + 注册码`，完成绑定 |
 
 **票与载荷**
 
 ```
-POST /api/auth/qr/challenges        (end_token；portal 控制台用本机身份)
+POST /api/auth/qr/challenges        (end_token；portal-ui 控制台用本机身份)
 { "scene": "seat_login", "end_ref": "A01" }
 → 200 { "ticket":"nbp_q_…", "expires_at":"+120s", "poll_interval_ms":2000,
-        "qr_payload":"netbar://auth?store=store-001&scene=seat_login&ticket=nbp_q_…&portal=http%3A%2F%2F192.168.1.10%3A19001&idc=https%3A%2F%2Fidc.example.com" }
+        "qr_payload":"netbar://auth?store=store-001&scene=seat_login&ticket=nbp_q_…&portal-ui=http%3A%2F%2F192.168.1.10%3A19001&idc=https%3A%2F%2Fidc.example.com" }
 ```
 
 - ticket 128 位随机、只存哈希；状态 `pending → approved → consumed`（或 `expired/cancelled`）；一次性，`approved` 后 30 秒未取走即作废；每个出码端同时只有 1 个有效票，重复申请使旧票失效。
-- 二维码只含随机 ticket、门店与入口地址，不含任何个人信息；手机先试 `portal`（店内直连），失败走 `idc`（中继）。
+- 二维码只含随机 ticket、门店与入口地址，不含任何个人信息；手机先试 `portal-ui`（店内直连），失败走 `idc`（中继）。
 
 **确认方接口（手机，带 `nbp_u_` 或经 IDC 中继）**
 
@@ -213,7 +213,7 @@ POST /api/auth/qr/approve/{ticket}   { confirm: true }                   校验�
 校验规则：
 - `seat_login`：确认方必须有本店 `customer` 行；没有则先走绑定会员流程（3.5）；访客手机提示"游客不能扫码上机"。
 - `staff_login`：确认方必须有本店 `manager` 或 `cashier` 行；没有则页面提示"未开通员工权限，请联系店长"。
-- `store_enroll`：确认方是 IDC `super`；批准后 IDC 生成 `server_id` 与一次性注册码，portal 轮询 `enroll/poll` 领取（见 3.6）。
+- `store_enroll`：确认方是 IDC `super`；批准后 IDC 生成 `server_id` 与一次性注册码，portal-ui 轮询 `enroll/poll` 领取（见 3.6）。
 - `mobile_entry`：无门槛，直接跳本店 H5 页，不签任何令牌；游客由此进入公开页或登录页。
 
 **四端摆放（已落地，2026-12-19）**
@@ -222,12 +222,12 @@ POST /api/auth/qr/approve/{ticket}   { confirm: true }                   校验�
 
 | 界面 | 入口位置 | 本端弹窗内嵌 | 场景 |
 | --- | --- | --- | --- |
-| 客户机 UI | 标题栏 `▦` 按钮 | `/qrshow?scene=seat_login&embed=1` | 扫码上机（真实出码由 guardian 持 machine 令牌，匿名页仅说明） |
+| 客户机 UI | 标题栏 `▦` 按钮 | `/qrshow?scene=seat_login&embed=1` | 扫码上机（真实出码由 c-guardian 持 machine 令牌，匿名页仅说明） |
 | 收银台 | 顶栏 `▦ 扫码登录` 按钮 | `/qrshow?scene=staff_login&embed=1` | 员工登录 |
 | 服务端看板 | 标题栏 `▦ 扫码登录` 按钮 | `/qrshow?scene=staff_login&embed=1` | 员工登录 |
-| portal 控制台 | `/status` 标题栏 `▦ 扫码登录` 按钮 | `/qrshow?scene=staff_login&embed=1` | 员工登录 |
+| portal-ui 控制台 | `/status` 标题栏 `▦ 扫码登录` 按钮 | `/qrshow?scene=staff_login&embed=1` | 员工登录 |
 
-- 手机扫码打开 `qr_payload`（默认 `<portal>/qrlogin?scene=&ticket=&store=`，可用 `-qr-base` 指向公网域名），在 `/qrlogin` 页确认；屏幕端轮询 `/api/auth/qr/info/{ticket}` 拿状态。
+- 手机扫码打开 `qr_payload`（默认 `<portal-ui>/qrlogin?scene=&ticket=&store=`，可用 `-qr-base` 指向公网域名），在 `/qrlogin` 页确认；屏幕端轮询 `/api/auth/qr/info/{ticket}` 拿状态。
 - PNG 端点 `GET /api/auth/qr/png?ticket=` 返回 `image/png`；payload 不再写死 `idc.local` 占位域名。
 - 防滥用：每端出码 6 次/分钟、每手机确认 10 次/分钟；过期票保留 5 分钟返回 `expired`；日志只记 ticket 前 8 位；界面显示倒计时环、过期自动换码。
 - 具体入口、流程、边界与 e2e 见 `docs/QR-LOGIN.md`。
@@ -242,7 +242,7 @@ POST /api/auth/qr/approve/{ticket}   { confirm: true }                   校验�
 | --- | --- | --- |
 | 微信小程序 | `wx.login()` → `POST https://idc/api/mobile/wechat/login {code}` → `POST /api/mobile/wechat/phone {phone_code}` 取手机号 | `user_id`（手机号派生）+ `nbi_u_` |
 | H5 手机号 | `POST /api/mobile/otp/send {phone}` → `verify` | 同上，`nbi_u_` 放 `HttpOnly` cookie |
-| H5 会员密码（店内兜底） | 店内 Wi-Fi 直连 portal `POST /api/auth/user/login` | portal 直接发 `nbp_u_`，不经 IDC |
+| H5 会员密码（店内兜底） | 店内 Wi-Fi 直连 portal-ui `POST /api/auth/user/login` | portal-ui 直接发 `nbp_u_`，不经 IDC |
 
 - 微信必须授权手机号才给 `user_id`；不授权即 `guest`（只能看公开页、不能扫码上机/充值）。这样 `user_id` 全系统只有一种来源、不需要合并/别名表。
 - 游客 `guest` = 未登录的手机；H5/小程序只给他看门店公开信息、引导登录，不签发任何 token。
@@ -251,14 +251,14 @@ POST /api/auth/qr/approve/{ticket}   { confirm: true }                   校验�
 
 ```
 手机(iDC 登录后 nbi_u_) → 扫某店码/选某店
-  → 经通道向该店 portal 查 auth_grants(user_id, store_id)
+  → 经通道向该店 portal-ui 查 auth_grants(user_id, store_id)
   → 有：直接可确认二维码/查余额/充值/续费
-  → 无且是顾客：手机端绑定会员（已有会员号+密码，或门店允许自动开卡 via y-server-cashier）
-                → portal 写 auth_grants(user_id, store_id, "customer", 会员号)
+  → 无且是顾客：手机端绑定会员（已有会员号+密码，或门店允许自动开卡 via cashierd）
+                → portal-ui 写 auth_grants(user_id, store_id, "customer", 会员号)
   → 无且想登录员工端：提示"未开通员工权限，请联系店长"
 ```
 
-**中继白名单动作**（IDC 只转发 `action`，不透传 URL；portal 每笔都按本店 `auth_grants` 再校验）
+**中继白名单动作**（IDC 只转发 `action`，不透传 URL；portal-ui 每笔都按本店 `auth_grants` 再校验）
 
 | action | 作用 | 要求 |
 | --- | --- | --- |
@@ -267,21 +267,21 @@ POST /api/auth/qr/approve/{ticket}   { confirm: true }                   校验�
 | `session.status` / `session.renew` | 查上机状态 / 续费 | 本人 |
 | `order.create` / `order.pay` | 扫码点单 | 本人 |
 
-- 每个中继请求带 `request_id`，portal 按它幂等缓存 5 分钟；超时 10s 返回 504。
+- 每个中继请求带 `request_id`，portal-ui 按它幂等缓存 5 分钟；超时 10s 返回 504。
 - 支付回调（微信支付）→ IDC 验签 → 同一通道 `member.recharge`（带支付单号做幂等键）。
 
-### 3.6 portal ↔ IDC 连接与登录
+### 3.6 portal-ui ↔ IDC 连接与登录
 
-**两条通道，都由 portal 主动发起**：
+**两条通道，都由 portal-ui 主动发起**：
 
 1. **API（HTTPS 短连接）**：登录、授权校验、上报、同步；只带 `Authorization: Bearer nbi_s_…`（TLS 保护，不再每请求 HMAC）。
-2. **事件通道（长轮询，常驻）**：登录返回的 `channel_url`，25s 一次空轮询、有消息立即返回；IDC→portal 每条消息用 `server_secret` 签名防伪造。
+2. **事件通道（长轮询，常驻）**：登录返回的 `channel_url`，25s 一次空轮询、有消息立即返回；IDC→portal-ui 每条消息用 `server_secret` 签名防伪造。
 
 **首次绑定（enroll）**
 
-- **方式 A：portal 控制台扫码（推荐）**：未绑定时控制台显示 `store_enroll` 二维码（载荷含 `rid`、portal 局域网地址、店名、IDC 地址）。IDC `super` 手机扫码确认 → IDC 生成 `server_id + 一次性注册码` 并绑定 `rid` → portal 每 2s 轮询 `GET /api/server/enroll/poll?rid=…`（带 `X-NB-Proof: sha256(rid_secret)`）领取 → 继续下面第 2~4 步。
-- **方式 B：命令行**：IDC 后台建店生成 8 位分组注册码（哈希存、24h、单次）→ 门店执行 `portal enroll -idc https://idc -code XXXX-XXXX`。
-- 绑定步骤：portal 本地生成 32B `server_secret` → `POST /api/server/enroll {code, server_id?, name, version, secret_proof}` → IDC 校验后存 `SHA256(server_secret)`、激活门店，返回 `server_id` → portal 写 `portal.json`（0600），注册码作废。
+- **方式 A：portal-ui 控制台扫码（推荐）**：未绑定时控制台显示 `store_enroll` 二维码（载荷含 `rid`、portal-ui 局域网地址、店名、IDC 地址）。IDC `super` 手机扫码确认 → IDC 生成 `server_id + 一次性注册码` 并绑定 `rid` → portal-ui 每 2s 轮询 `GET /api/server/enroll/poll?rid=…`（带 `X-NB-Proof: sha256(rid_secret)`）领取 → 继续下面第 2~4 步。
+- **方式 B：命令行**：IDC 后台建店生成 8 位分组注册码（哈希存、24h、单次）→ 门店执行 `portal-ui enroll -idc https://idc -code XXXX-XXXX`。
+- 绑定步骤：portal-ui 本地生成 32B `server_secret` → `POST /api/server/enroll {code, server_id?, name, version, secret_proof}` → IDC 校验后存 `SHA256(server_secret)`、激活门店，返回 `server_id` → portal-ui 写 `portal-ui.json`（0600），注册码作废。
 - 兼容：保留手工配 `-server-id/-server-secret` 作为迁移路径；`strict` 下拒绝 `netbar` 或不足 32B 的密钥。
 
 **登录（HMAC，不明文传 secret）**
@@ -307,37 +307,37 @@ POST https://idc/api/server/login
 
 | 方向 | type | 说明 |
 | --- | --- | --- |
-| IDC→portal | `license.update` | 授权签发/变更/吊销，portal 落库立即生效 |
-| IDC→portal | `ops.command` | 远程运维（重启/下发指令），带 `admin_id` 与幂等 `id` |
-| IDC→portal | `mobile.call` | 手机端白名单动作（3.5） |
-| IDC→portal | `qr.lookup` / `qr.approve` | 小程序扫 PC 码时的查票与代确认 |
-| IDC→portal | `sync.hint` / `token.revoke` / `ping` | 提示同步 / 强制重登 / 保活 |
-| portal→IDC | `hello` / `heartbeat` | 上线信息；15~30s 心跳，连续 3 次缺失判 offline |
-| portal→IDC | `response` | `POST /api/server/channel/reply {id, ok, data\|error}`，作为回执与重试依据 |
+| IDC→portal-ui | `license.update` | 授权签发/变更/吊销，portal-ui 落库立即生效 |
+| IDC→portal-ui | `ops.command` | 远程运维（重启/下发指令），带 `admin_id` 与幂等 `id` |
+| IDC→portal-ui | `mobile.call` | 手机端白名单动作（3.5） |
+| IDC→portal-ui | `qr.lookup` / `qr.approve` | 小程序扫 PC 码时的查票与代确认 |
+| IDC→portal-ui | `sync.hint` / `token.revoke` / `ping` | 提示同步 / 强制重登 / 保活 |
+| portal-ui→IDC | `hello` / `heartbeat` | 上线信息；15~30s 心跳，连续 3 次缺失判 offline |
+| portal-ui→IDC | `response` | `POST /api/server/channel/reply {id, ok, data\|error}`，作为回执与重试依据 |
 
-- 至少一次投递：IDC 未收到 `response` 15s 后重试（最多 3 次）；portal 按 `id` 去重（缓存最近 1000 条）。
-- 通道请求带 `Bearer access_token`；令牌过期返回 401，portal 重登并重连。
+- 至少一次投递：IDC 未收到 `response` 15s 后重试（最多 3 次）；portal-ui 按 `id` 去重（缓存最近 1000 条）。
+- 通道请求带 `Bearer access_token`；令牌过期返回 401，portal-ui 重登并重连。
 
 **授权与离线**
 
-- 授权变更/门店停用：IDC 推 `license.update` / `token.revoke` 并吊销 `nbi_s_`；停用后 portal 只读，资金接口 403。
+- 授权变更/门店停用：IDC 推 `license.update` / `token.revoke` 并吊销 `nbi_s_`；停用后 portal-ui 只读，资金接口 403。
 - IDC 不可达：用本地缓存的上次已签名授权 + 7 天宽限（沿用现有）；超期后资金接口 403，开台按门店配置降级；指数退避重连（1s→…→60s 带抖动）。
-- `y-server-resource-layer3`：不再持有 `server_id/secret`，改为 `kind=layer3` 的 `end_token` 只与 portal 通信，上游同步由 portal 代理或由 portal 下发同步结果。
+- `resource-layer3d`：不再持有 `server_id/secret`，改为 `kind=layer3` 的 `end_token` 只与 portal-ui 通信，上游同步由 portal-ui 代理或由 portal-ui 下发同步结果。
 
 ### 3.7 业务模块、看板、无盘
 
-- 模块与无盘、看板、收银台都用 `end_token`（3.1）；模块监听 `127.0.0.1`（或指定内网地址），portal 调用时带 `X-NB-End: <module>` 与 `Authorization: Bearer nbp_e_…`，并附 `X-NB-Actor`（`user:<id>` / `machine:<id>` / `idc:<admin>`）供审计。
+- 模块与无盘、看板、收银台都用 `end_token`（3.1）；模块监听 `127.0.0.1`（或指定内网地址），portal-ui 调用时带 `X-NB-End: <module>` 与 `Authorization: Bearer nbp_e_…`，并附 `X-NB-Actor`（`user:<id>` / `machine:<id>` / `idc:<admin>`）供审计。
 - 看板 Wails：先员工登录（`staff_login` 扫码或密码），`nbp_u_` 只存内存，重开需重登；`manager` 看全部，`cashier` 可只读。
-- 收银台 `y-client-cashier`：自身用 `cashier` end 凭据转发；收银操作必须带收银员/店长的 `nbp_u_`；旧的 `-cashier-secret` 降级为仅 `cashier` end 的引导密钥（随机 32B），不再代表"人可以收银"。
+- 收银台 `cashier`：自身用 `cashier` end 凭据转发；收银操作必须带收银员/店长的 `nbp_u_`；旧的 `-cashier-secret` 降级为仅 `cashier` end 的引导密钥（随机 32B），不再代表"人可以收银"。
 
 ---
 
 ## 4. 数据模型
 
-### 4.1 portal（`portald.db`，SQLite/MySQL）
+### 4.1 portal-ui（`portald.db`，SQLite/MySQL）
 
 ```sql
--- 唯一授权表：人 × 门店 × 角色。store_id='*' 只属于 IDC，portal 不认
+-- 唯一授权表：人 × 门店 × 角色。store_id='*' 只属于 IDC，portal-ui 不认
 auth_grants(
   user_id TEXT, store_id TEXT, role TEXT,      -- manager | cashier | customer
   account TEXT,                                 -- 会员号或员工用户名
@@ -404,7 +404,7 @@ idc_nonces(nonce TEXT PRIMARY KEY, seen_at TEXT);   -- 仅登录防重放，保�
 
 ## 5. API 清单（新增/改造）
 
-### 5.1 portal（portal）
+### 5.1 portal-ui（portal-ui）
 
 | 方法 | 路径 | 鉴权 | 说明 |
 | --- | --- | --- | --- |
@@ -422,7 +422,7 @@ idc_nonces(nonce TEXT PRIMARY KEY, seen_at TEXT);   -- 仅登录防重放，保�
 | POST | `/api/auth/refresh` | Bearer | 端/员工令牌滑动续期 |
 | — | 现有 `/api/*` | 按 §6 挂中间件 | 行为不变，鉴权收紧；`/api/diskless/auth` 改认 `diskless` end 令牌 |
 
-### 5.2 IDC（3zy-IDC）
+### 5.2 IDC（y-IDC）
 
 | 方法 | 路径 | 鉴权 | 说明 |
 | --- | --- | --- | --- |
@@ -457,7 +457,7 @@ idc_nonces(nonce TEXT PRIMARY KEY, seen_at TEXT);   -- 仅登录防重放，保�
 | bootstrap / agent 事件与指令 | — | — | — | — | — | machine |
 | 模块内部接口 | — | — | — | — | — | module（own 前缀） |
 | 无盘启动 | — | — | — | — | — | diskless |
-| 分发同步 | — | — | — | — | — | layer3（只连 portal） |
+| 分发同步 | — | — | — | — | — | layer3（只连 portal-ui） |
 | 远程运维指令 | 经通道签名 | — | — | — | — | 记审计 `idc:<admin>` |
 
 - 资金类接口（收银、充值、退款）再叠加现有 `licenseGate`：授权无效时连 `manager` 也不能操作。
@@ -478,7 +478,7 @@ idc_nonces(nonce TEXT PRIMARY KEY, seen_at TEXT);   -- 仅登录防重放，保�
 | 重放 IDC 登录 | 抓包重放 login | HMAC + `ts` ±300s + `nonce` 10 分钟去重；失败限流 |
 | 令牌被盗 | 截获 token | 不透明短时效 + 可吊销；顾客令牌绑 `machine + session`，别人机器不可用；员工令牌只存内存 |
 | 越权（收银→店长） | cashier 调员工/配置接口 | 中间件按角色下限拦截；角色变更即时踢令牌 |
-| 跨店访问 | A 店手机操作 B 店 | portal 只认本店 `auth_grants`；中继按 `server_id` 定向且只透传白名单 action |
+| 跨店访问 | A 店手机操作 B 店 | portal-ui 只认本店 `auth_grants`；中继按 `server_id` 定向且只透传白名单 action |
 | 内部进程冒充 | 同机进程调模块端口 | 模块只监听回环 + 每端 `end_secret`；无凭据 401 |
 | 离线绕过授权 | 断网继续收银 | 本地已签名授权 + 7 天宽限；超期资金接口 403 |
 | 密码库泄漏 | DB 被拖 | argon2id + 独立盐；令牌只存 SHA-256；日志脱敏（密钥只显示前 6 位） |
@@ -489,20 +489,20 @@ idc_nonces(nonce TEXT PRIMARY KEY, seen_at TEXT);   -- 仅登录防重放，保�
 
 ## 8. 落地路径
 
-### Phase 1 — 身份基础（portal）
+### Phase 1 — 身份基础（portal-ui）
 - 建 `auth_grants/auth_passwords/auth_ends/auth_tokens/auth_audit`；`internal/auth` 令牌签发/校验/吊销 + 中间件 + `-auth-mode=compat|strict`。
-- `/api/auth/end/login`、`/api/auth/user/login`；guardian 接入 `end_secret` 登录与 401 自动重登；现有 `/api/bootstrap`、`/api/agent/*`、`/api/cashier/*`、`/api/groups*`、`/api/member*`、`/api/commands*` 挂中间件。
+- `/api/auth/end/login`、`/api/auth/user/login`；c-guardian 接入 `end_secret` 登录与 401 自动重登；现有 `/api/bootstrap`、`/api/agent/*`、`/api/cashier/*`、`/api/groups*`、`/api/member*`、`/api/commands*` 挂中间件。
 - 看板、收银台按员工角色登录；首个 `manager` 账号由首次启动打印一次性密码创建。
 - 测试：令牌签发/过期/吊销/角色/绑定、compat 与 strict 行为。
 
 ### Phase 2 — 顾客上机与全端出码
 - `seat` 登录入口（密码/证件/访客）+ `nbp_u_` 绑机器/会话，checkout 校验；扫码 `seat_login`。
-- `/api/auth/qr/*` 四场景 + `<QrAuth>`；顾客机 UI（上机大码 + 手机端小码）、收银台、看板、portal 控制台接入出码。
+- `/api/auth/qr/*` 四场景 + `<QrAuth>`；顾客机 UI（上机大码 + 手机端小码）、收银台、看板、portal-ui 控制台接入出码。
 - 验收：strict 下无令牌访问全部 401；四端扫码可完成各自登录；兼容模式原 e2e 可跑。
 
 ### Phase 3 — IDC 手机身份、通道与门户↔IDC
 - IDC：`enroll`（扫码/注册码）、HMAC `login`、`channel` 长轮询与签名、`mobile/wechat|otp|qr|store` 接口、受保护端点补齐鉴权。
-- portal：`idcreport` 改 HMAC 登录 + 自动续期 + 通道客户端/消息分发；`y-server-resource-layer3` 去掉独立 IDC 登录；移动端中继白名单接入 `y-server-cashier`。
+- portal-ui：`idcreport` 改 HMAC 登录 + 自动续期 + 通道客户端/消息分发；`resource-layer3d` 去掉独立 IDC 登录；移动端中继白名单接入 `cashierd`。
 - 验收：扫码 `seat_login` 全链路（含小程序）；断网重连；吊销门店 5 秒内资金接口 403。
 
 ### Phase 4 — 收口加固
@@ -512,11 +512,11 @@ idc_nonces(nonce TEXT PRIMARY KEY, seen_at TEXT);   -- 仅登录防重放，保�
 
 ## 9. 待确认
 
-1. **微信 AppID/支付商户号归属**：默认 IDC 统一持有；若门店自行申请，`code2session` 需下沉到 portal。
-2. **会员跨店**：会员钱包在 `y-server-cashier` 按店独立库；IDC 只做手机身份，不存余额。跨店通用会员不在本设计范围。
+1. **微信 AppID/支付商户号归属**：默认 IDC 统一持有；若门店自行申请，`code2session` 需下沉到 portal-ui。
+2. **会员跨店**：会员钱包在 `cashierd` 按店独立库；IDC 只做手机身份，不存余额。跨店通用会员不在本设计范围。
 3. **短信服务商**：默认 IDC 统一采购；店内断外网时，H5 直连改用员工/会员密码兜底（`auth_passwords`）。
 4. **顾客机 HTTPS**：Phase 2 先收银/员工端强制，顾客机按门店 VLAN 情况决定。
-5. **访客上机规则**：门店开关，默认关闭；开启时仍须发临时 `nbp_u_` 并实名登记（经 `y-server-cashier /api/identity`）。
+5. **访客上机规则**：门店开关，默认关闭；开启时仍须发临时 `nbp_u_` 并实名登记（经 `cashierd /api/identity`）。
 
 ---
 
@@ -524,11 +524,11 @@ idc_nonces(nonce TEXT PRIMARY KEY, seen_at TEXT);   -- 仅登录防重放，保�
 
 **扫屏幕上机（`seat_login`）**
 ```
-UI/guardian → portal: POST /api/auth/qr/challenges (end_token) → ticket + qr_payload
+UI/c-guardian → portal-ui: POST /api/auth/qr/challenges (end_token) → ticket + qr_payload
 手机扫 → 已登录（H5 或小程序经 IDC）→ GET /api/auth/qr/info/{ticket}
   → 本店 auth_grants 有 customer 行？无则先绑会员
   → POST /api/auth/qr/approve/{ticket} {confirm:true}
-guardian 轮询 /api/auth/qr/challenges/{ticket} → {approved, nbp_u_(顾客, 绑机器+会话)} → 开台
+c-guardian 轮询 /api/auth/qr/challenges/{ticket} → {approved, nbp_u_(顾客, 绑机器+会话)} → 开台
 ```
 
 **员工扫码登录（`staff_login`，收银台/看板/portal 控制台通用）**
@@ -538,11 +538,11 @@ guardian 轮询 /api/auth/qr/challenges/{ticket} → {approved, nbp_u_(顾客, �
 界面轮询 → {approved, nbp_u_(员工, 绑角色)} → 进入界面
 ```
 
-**portal 控制台扫码绑定 IDC（`store_enroll`）**
+**portal-ui 控制台扫码绑定 IDC（`store_enroll`）**
 ```
-portal 控制台出码：netbar://auth?scene=store_enroll&rid=R&portal=http://192.168.1.10:19001&idc=https://idc
+portal-ui 控制台出码：netbar://auth?scene=store_enroll&rid=R&portal-ui=http://192.168.1.10:19001&idc=https://idc
 IDC 超管手机扫码确认 → POST /api/admin/enroll/requests/{rid}/approve → 生成 server_id + 注册码
-portal 轮询 GET /api/server/enroll/poll?rid=R（X-NB-Proof）→ 生成 server_secret → POST /api/server/enroll → 完成
+portal-ui 轮询 GET /api/server/enroll/poll?rid=R（X-NB-Proof）→ 生成 server_secret → POST /api/server/enroll → 完成
 ```
 
 **Portal 登录 IDC 与通道**

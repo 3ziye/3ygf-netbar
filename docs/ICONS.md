@@ -68,7 +68,7 @@ go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 
 | 文件 | 尺寸 / 形态 | 场景 |
 | --- | --- | --- |
-| `favicon-16/32/48/96/128x128.png`、`icon-source.png` | 透明圆角底板 | 浏览器标签页、3zy-IDC/看板/收银台界面 logo、桌面端关于页 |
+| `favicon-16/32/48/96/128x128.png`、`icon-source.png` | 透明圆角底板 | 浏览器标签页、y-IDC/看板/收银台界面 logo、桌面端关于页 |
 | `favicon.ico` | 16/20/24/32/40/48/64/128/256（内嵌 PNG） | Windows 任务栏、资源管理器、快捷方式、Wails 窗口图标 |
 | `apple-touch-icon.png` | 180，满版不透明 | iOS 主屏幕（系统自行裁圆角） |
 | `android-chrome-192/512x192/512.png` | 满版不透明 | Android 主屏幕、PWA `any` 图标 |
@@ -82,10 +82,10 @@ go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 | 端 | 主题 | 目标目录 |
 | --- | --- | --- |
 | 主副本 | `green` 三叶青 | `tools/icongen/icons/`（仓库内） |
-| 客户端 | `ruby` 宝石红 | `3zy-client/y-client-netbar-user/ui/icons/` |
-| 服务端 | `royal` 皇家紫 | `3zy-server/portal-ui/icons/` |
-| IDC | `slate` 石墨蓝灰 | `3zy-IDC/web/public/icons/`、`3zy-IDC/web/dist/icons/` |
-| 收银端 | `amber` 琥珀棕 | `3zy-client/y-client-cashier/cmd/y-client-cashier/web/icons/` |
+| 客户端 | `ruby` 宝石红 | `y-client/nbclient/c-ui/icons/` |
+| 服务端 | `royal` 皇家紫 | `y-server/portal-ui/icons/` |
+| IDC | `slate` 石墨蓝灰 | `y-IDC/web/public/icons/`、`y-IDC/web/dist/icons/` |
+| 收银端 | `amber` 琥珀棕 | `y-client/cashier/cmd/cashier/web/icons/` |
 
 `-sync` 把 `-theme` 指定的单一主题写到上述所有端目录。
 

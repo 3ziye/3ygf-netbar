@@ -1,10 +1,10 @@
 # 分端单元 / e2e 测试脚本
 
-每个端都有自己的独立脚本组合。脚本**从不启动或停止服务**：只测试已在运行的服务（或执行进程内单元测试）。原有的一键链路脚本 `scripts/e2e.sh` 不受影响。
+每个端都有自己的独立脚本组合。脚本**从不启动或停止服务**：只测试已在运行的服务（或执行进程内单元测试）。一键全链路测试脚本 `scripts/e2e.sh` 不受影响。
 
 ## 目录结构
 
-```
+```text
 tests/
   common.sh                公共辅助函数（被 source，不直接执行）
   run-all.sh               依次运行全部端：先 unit，后 e2e
@@ -12,45 +12,44 @@ tests/
   <端名>/e2e.sh            单个端的 HTTP e2e 检查
 ```
 
-端名即 `tests/` 下的目录名（与 Go 模块目录名一致）：`3zy-IDC`、`portal`、`auth`、
-`y-server-cashier`、`y-server-clientmgr`、`y-server-diskless`、`y-server-resource-layer3`、
-`y-client-netbar-user-patcher`、`y-client-netbar-user-guardian`、`y-client-cashier`、
-`portal-ui`、`y-client-netbar-user-ui`。
+端名即 `tests/` 下的目录名（与程序目录名一致），与 [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) 对应：
 
-所有脚本都会向上层目录查找 `go.work` 来定位仓库根，因此在任意工作目录下都能运行；
-脚本内路径均相对仓库根。
+`y-IDC`、`portal-ui`、`auth`、`cashierd`、`clientmgrd`、`plugind`、`resource-layer3d`、`disklessd`、`c-patcher`、`c-guardian`、`c-ui`、`cashier`、`cashier-ui`。
+
+所有脚本都会向上层目录查找 `go.work` 来定位仓库根，因此在任意工作目录下都能运行；脚本内路径均相对仓库根。
 
 ## 运行单个端
 
 ```bash
-bash tests/3zy-IDC/unit.sh
-bash tests/3zy-IDC/e2e.sh
+bash tests/y-IDC/unit.sh
+bash tests/y-IDC/e2e.sh
 
-bash tests/portal/unit.sh
-bash tests/portal/e2e.sh
+bash tests/portal-ui/unit.sh
+bash tests/portal-ui/e2e.sh
 ```
 
 或用 `run-all.sh` 的过滤参数：
 
 ```bash
-ONLY=3zy-IDC bash tests/run-all.sh
+ONLY=y-IDC bash tests/run-all.sh
 ```
 
-`unit.sh` 在端的 Go 模块里执行 `go test ./...`；两个 Wails UI 还会对各自 renderer JavaScript 执行 `node --check`。
+`unit.sh` 在端的 Go 模块里执行 `go test ./...`；界面端还会对各自 renderer JavaScript 执行 `node --check`。
 
 `e2e.sh` 先做前置检查，然后用 `check_http` 验证 `/health` 与 1-3 个关键 HTTP 接口。
-`portal/e2e.sh` 额外覆盖分组接口（`GET/POST /api/groups`、`/api/groups/games?query=`、
+`portal-ui/e2e.sh` 额外覆盖分组接口（`GET/POST /api/groups`、`/api/groups/games?query=`、
 `/api/groups/machine?machine_id=A01`）、`GET /api/bootstrap?lang=zh-CN&machine_id=A01`
 以及携带 `machine_id` 的 `POST /api/diskless/auth`；POST 使用随机分组名，避免 CI 重复运行时冲突。
 
-`y-client-cashier/e2e.sh` 额外检查收银台页面标记、本地参数校验、呼叫处理状态持久化
+`cashier/e2e.sh` 额外检查收银台页面标记、本地参数校验、呼叫处理状态持久化
 （`POST /api/calls/{id}/ack`，之后恢复为 `pending`）以及 P1 代理（订单、会员流水、押金、
-班次、日报）。这些代理位于 portal 的门店授权门禁之后：授权无效（403）时记为一个 `SKIP`
+班次、日报）。这些代理位于 `cashierd` 上游链路之后：授权无效（403）时记为一个 `SKIP`
 而不是失败；`scripts/e2e.sh` 会先签发授权再完整走一遍 P0/P1 收银流程
 （结账减免/挂账/结算/退款、押金、交接班汇总、日报）。
 
-`portal-ui` 与 `y-client-netbar-user-ui` 是没有独立业务 HTTP 端口的 Wails 应用；
-它们的 e2e 只检查各自消费的后端接口（分别为 `portal` 与 `guardian`）。
+`portal-ui`、`c-ui` 与 `cashier-ui` 是桌面界面端；它们的 e2e 只检查各自消费的后端接口
+（分别为 `portal-ui`、`c-guardian` 与 `cashier`）。`auth` 是按功能划分的认证与扫码登录测试套件，
+同样消费 `portal-ui` 的接口。
 
 ## CI 中全量运行
 
@@ -81,19 +80,21 @@ SKIP_UNREACHABLE=0 bash tests/run-all.sh
 
 | 变量 | 默认地址 | 端 |
 | --- | --- | --- |
-| `IDC_URL` | `http://127.0.0.1:19000` | 3zy-IDC |
-| `PORTALD_URL` | `http://127.0.0.1:19001` | portal / portal-ui |
-| `CASHIERD_URL` | `http://127.0.0.1:9101` | y-server-cashier |
-| `CLIENTMGRD_URL` | `http://127.0.0.1:9103` | y-server-clientmgr |
-| `LAYER3D_URL` | `http://127.0.0.1:19220` | y-server-resource-layer3 |
-| `Y_CLIENT_NETBAR_USER_PATCHER_URL` | `http://127.0.0.1:19210` | y-client-netbar-user-patcher |
-| `Y_CLIENT_NETBAR_USER_GUARDIAN_URL` | `http://127.0.0.1:19100` | y-client-netbar-user-guardian / y-client-netbar-user-ui |
-| `Y_CLIENT_CASHIER_URL` | `http://127.0.0.1:19300` | y-client-cashier |
+| `IDC_URL` | `http://127.0.0.1:19000` | y-IDC |
+| `PORTAL_UI_URL` | `http://127.0.0.1:19001` | portal-ui / auth |
+| `CASHIERD_URL` | `http://127.0.0.1:9101` | cashierd |
+| `CLIENTMGRD_URL` | `http://127.0.0.1:9103` | clientmgrd |
+| `PLUGIND_URL` | `http://127.0.0.1:9106` | plugind |
+| `RESOURCE_LAYER3D_URL` | `http://127.0.0.1:19220` | resource-layer3d |
+| `DISKLESSD_URL` | `http://127.0.0.1:9105` | disklessd |
+| `C_PATCHER_URL` | `http://127.0.0.1:19210` | c-patcher |
+| `C_GUARDIAN_URL` | `http://127.0.0.1:19100` | c-guardian / c-ui |
+| `CASHIER_URL` | `http://127.0.0.1:19300` | cashier / cashier-ui |
 
 示例：
 
 ```bash
-IDC_URL=http://10.0.0.8:19000 bash tests/3zy-IDC/e2e.sh
+IDC_URL=http://10.0.0.8:19000 bash tests/y-IDC/e2e.sh
 ```
 
 其他开关：

@@ -63,15 +63,15 @@ launch_wails() { # launch_wails <app-dir> <binary> <port> [wait-ms]
 }
 
 # ---------- 1. 顾客客户端界面：游戏菜单 ----------
-launch_wails "3zy-client/y-client-netbar-user/ui" "y-client-netbar-user-ui.exe" "$PORT_UI" 4000
+launch_wails "y-client/nbclient/c-ui" "c-ui.exe" "$PORT_UI" 4000
 capture --cdp "$PORT_UI" --out "$IMG/client-menu.jpg" --wait 10000
 
 # ---------- 2. 收银台界面 ----------
-launch_wails "3zy-client/y-client-cashier/ui" "y-client-cashier-ui.exe" "$PORT_CASHIER" 4000
+launch_wails "y-client/cashier/ui" "cashier-ui.exe" "$PORT_CASHIER" 4000
 capture --cdp "$PORT_CASHIER" --out "$IMG/cashier.jpg" --wait 6000
 
 # ---------- 3. 服务端看板：连接拓扑 / 客户机列表 / 业务汇总 ----------
-launch_wails "3zy-server/portal-ui" "portal-ui.exe" "$PORT_DASH" 5000
+launch_wails "y-server/portal-ui" "portal-ui.exe" "$PORT_DASH" 5000
 capture --cdp "$PORT_DASH" --out "$IMG/portal-status.jpg" --wait 5000
 capture --cdp "$PORT_DASH" --click '.tab[data-view="5"]' --out "$IMG/server-dashboard.jpg" --wait 2500
 capture --cdp "$PORT_DASH" --click '.tab[data-view="1"]' --out "$IMG/server-clients.jpg" --wait 2500
@@ -80,7 +80,7 @@ kill_cdp "$PORT_DASH"
 # ---------- 4. 拓扑 GIF：portal-ui 主动导出（统一动画周期逐帧渲染，无缝循环） ----------
 echo "==> portal-ui 导出连接拓扑 GIF"
 rm -f "$IMG/portal-topology.gif"
-(cd "$ROOT/3zy-server/portal-ui" && ./bin/portal-ui.exe \
+(cd "$ROOT/y-server/portal-ui" && ./bin/portal-ui.exe \
   --export-gif="$IMG/portal-topology.gif" --gif-frames=36 --gif-interval=70 --gif-width=800 \
   --gif-colors=256 --interval=60000 --remote-debugging-port="$PORT_DASH" >/dev/null 2>&1 &)
 for _ in $(seq 1 90); do [ -f "$IMG/portal-topology.gif" ] && break; sleep 1; done

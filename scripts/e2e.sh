@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Full end-to-end check: all 10 Go programs (IDC, portal, 4 server business
-# modules + y-server-plugin, guardian, patcher, cashier).
+# Full end-to-end check: 全部 Go 程序（y-IDC、portal-ui、cashierd、clientmgrd、plugind、
+# resource-layer3d、disklessd、c-guardian、c-patcher、cashier）。
 # Usage: bash scripts/e2e.sh
 # All services are started in this one shell invocation so they are reaped on exit.
 set -u
@@ -18,9 +18,8 @@ cleanup() {
   tasklist //NH //FO CSV 2>/dev/null | while IFS=, read -r name pid rest; do
     name="${name//\"/}"
     case "$name" in
-      3zy-IDC.exe|portal.exe|y-client-netbar-user-guardian.exe|guardian.exe|cashierd.exe|y-server-cashier.exe|y-server-clientmgr.exe|\
-      y-server-plugin.exe|y-server-resource-layer3.exe|y-server-diskless.exe|y-client-cashier.exe|patcher.exe|pnode.exe|\
-      idcd.exe|portald.exe|cashierd.exe|clientmgrd.exe|layer3d.exe|disklessd.exe|plugind.exe|y-client-netbar-user-guardian.exe|y-client-netbar-user-patcher.exe)
+      y-IDC.exe|portal-ui.exe|cashierd.exe|clientmgrd.exe|plugind.exe|resource-layer3d.exe|\
+      disklessd.exe|c-guardian.exe|c-patcher.exe|cashier.exe|cashier-ui.exe|c-ui.exe|pnode.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -29,8 +28,17 @@ cleanup() {
 cleanup
 sleep 1
 # 特殊资源 e2e：每次从干净的更新目录开始，避免上次运行的已安装版本影响版本比较。
-rm -rf "$ROOT/3zy-server/portal/data/e2e-updates" "$ROOT/3zy-server/portal/data/e2e-pkg1.zip" \
-  "$ROOT/3zy-server/portal/data/e2e-pkg2.zip" "$ROOT/3zy-server/portal/data/e2e-cashier.bin"
+# e2e 全部使用独立的数据/缓存目录，避免与开发/演示数据混用（事件序号冲突会导致呼叫事件被去重丢弃）。
+rm -rf "$ROOT/y-server/portal-ui/data/e2e-updates" "$ROOT/y-server/portal-ui/data/e2e-pkg1.zip" \
+  "$ROOT/y-server/portal-ui/data/e2e-pkg2.zip" "$ROOT/y-server/portal-ui/data/e2e-cashier.bin" \
+  "$ROOT/y-IDC/data/e2e-idcd.db"* "$ROOT/y-server/cashierd/data/e2e-cashierd.db"* \
+  "$ROOT/y-server/clientmgrd/data/e2e-clientmgrd.db"* "$ROOT/y-server/resource-layer3d/data/e2e-layer3d.db"* \
+  "$ROOT/y-server/portal-ui/data/e2e-portald.db"* "$ROOT/y-server/portal-ui/data/e2e-cache" \
+  "$ROOT/y-client/nbclient/c-guardian/data/e2e-guardian" \
+  "$ROOT/y-client/nbclient/c-patcher/data/e2e-c-patcher.db"* \
+  "$ROOT/y-server/disklessd/data/e2e-diskless" \
+  "$ROOT/y-IDC/data/e2e-idc-files" "$ROOT/y-client/nbclient/c-patcher/data/e2e-patcher" \
+  "$ROOT/y-server/resource-layer3d/data/e2e-layer3"
 
 check() {
   local label="$1" condition="$2"
@@ -47,41 +55,60 @@ json_get() {
 
 # ---- e2e 专用配置：写到各模块 data/ 下（已 gitignore），不改动仓库内的正式配置 ----
 write_cfg() { mkdir -p "$(dirname "$1")"; cat > "$1"; }
-write_cfg "$ROOT/3zy-IDC/data/e2e-3zy-IDC.json" <<'JSON'
-{"addr":":19000","data":"data","db":"data/idcd.db","dsn":"","admin-user":"admin","admin-pass":"admin123","server-secrets":"server-01:netbar-secret,layer3-01:netbar-secret","demo":false,"wechat-appid":"","wechat-secret":"","mobile-demo":true}
+write_cfg "$ROOT/y-IDC/data/e2e-y-IDC.json" <<'JSON'
+{"addr":":19000","data":"data/e2e-idc-files","db":"data/e2e-idcd.db","dsn":"","admin-user":"admin","admin-pass":"admin123","server-secrets":"server-01:netbar-secret,layer3-01:netbar-secret","demo":false,"wechat-appid":"","wechat-secret":"","mobile-demo":true}
 JSON
-write_cfg "$ROOT/3zy-server/y-server-cashier/data/e2e-y-server-cashier.json" <<'JSON'
-{"addr":":9101","db":"data/cashierd.db","dsn":"","portal":"http://127.0.0.1:19001"}
+write_cfg "$ROOT/y-server/cashierd/data/e2e-cashierd.json" <<'JSON'
+{"addr":":9101","db":"data/e2e-cashierd.db","dsn":"","portal":"http://127.0.0.1:19001"}
 JSON
-write_cfg "$ROOT/3zy-server/y-server-clientmgr/data/e2e-y-server-clientmgr.json" <<'JSON'
-{"addr":":9103","db":"data/clientmgrd.db","dsn":""}
+write_cfg "$ROOT/y-server/clientmgrd/data/e2e-clientmgrd.json" <<'JSON'
+{"addr":":9103","db":"data/e2e-clientmgrd.db","dsn":""}
 JSON
-write_cfg "$ROOT/3zy-server/y-server-resource-layer3/data/e2e-y-server-resource-layer3.json" <<'JSON'
-{"addr":":19220","idc":"http://127.0.0.1:19000","server-id":"layer3-01","secret":"netbar-secret","name":"","peers":"","data":"data","db":"data/layer3d.db","dsn":"","chunk":4,"poll":10,"report":30}
+write_cfg "$ROOT/y-server/resource-layer3d/data/e2e-resource-layer3d.json" <<'JSON'
+{"addr":":19220","idc":"http://127.0.0.1:19000","server-id":"layer3-01","secret":"netbar-secret","name":"","peers":"","data":"data/e2e-layer3","db":"data/e2e-layer3d.db","dsn":"","chunk":4,"poll":10,"report":30}
 JSON
-write_cfg "$ROOT/3zy-server/y-server-diskless/data/e2e-y-server-diskless.json" <<'JSON'
-{"addr":":9105","portal":"http://127.0.0.1:19001","data":"data","chunk":4,"strict-auth":false}
+write_cfg "$ROOT/y-server/disklessd/data/e2e-disklessd.json" <<'JSON'
+{"addr":":9105","portal":"http://127.0.0.1:19001","data":"data/e2e-diskless","chunk":4,"strict-auth":false}
 JSON
-write_cfg "$ROOT/3zy-server/y-server-plugin/data/e2e-y-server-plugin.json" <<'JSON'
-{"addr":":9106","portald":"http://127.0.0.1:19001","ad_slots":[{"id":"desktop-wallpaper","name":"桌面壁纸","placement":"client_desktop","content":"","status":"idle"},{"id":"popup-banner","name":"弹窗横幅","placement":"client_login","content":"","status":"idle"},{"id":"menu-banner","name":"游戏菜单横幅","placement":"game_menu","content":"","status":"idle"}]}
+write_cfg "$ROOT/y-server/plugind/data/e2e-plugind.json" <<'JSON'
+{"addr":":9106","portal":"http://127.0.0.1:19001","ad_slots":[{"id":"desktop-wallpaper","name":"桌面壁纸","placement":"client_desktop","content":"","status":"idle"},{"id":"popup-banner","name":"弹窗横幅","placement":"client_login","content":"","status":"idle"},{"id":"menu-banner","name":"游戏菜单横幅","placement":"game_menu","content":"","status":"idle"}]}
 JSON
-write_cfg "$ROOT/3zy-client/y-client-netbar-user/guardian/data/e2e-guardian.json" <<'JSON'
-{"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-ui":"","watch-ui-dir":"","watch-patcher":""}
+write_cfg "$ROOT/y-client/nbclient/c-guardian/data/e2e-c-guardian.json" <<'JSON'
+{"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data/e2e-guardian","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-ui":"","watch-ui-dir":"","watch-patcher":""}
 JSON
-write_cfg "$ROOT/3zy-client/y-client-cashier/data/e2e-y-client-cashier.json" <<JSON
+write_cfg "$ROOT/y-client/cashier/data/e2e-cashier.json" <<JSON
 {"addr":":19300","cashierd":"http://127.0.0.1:9101"}
 JSON
-write_cfg "$ROOT/3zy-client/y-client-netbar-user/patcher/data/e2e-patcher.json" <<'JSON'
-{"peer-addr":":19210","portal":"http://127.0.0.1:19001","peers":"","poll":"2s","data":"data","db":"data/y-client-netbar-user-patcher.db","dsn":"","node-id":""}
+write_cfg "$ROOT/y-client/nbclient/c-patcher/data/e2e-c-patcher.json" <<'JSON'
+{"peer-addr":":19210","portal":"http://127.0.0.1:19001","peers":"","poll":"2s","data":"data/e2e-patcher","db":"data/e2e-c-patcher.db","dsn":"","node-id":""}
 JSON
-write_cfg "$ROOT/3zy-server/portal/data/e2e-portal.json" <<JSON
-{"addr":":19001","idc":"http://127.0.0.1:19000","cache":"cache","updates-dir":"data/e2e-updates","lang":"zh-CN","db":"data/portald.db","dsn":"","cashier":"http://127.0.0.1:9101","clientmgr":"http://127.0.0.1:9103","cashier-secret":"$SECRET","server-id":"server-01","server-name":"","server-secret":"netbar-secret","report-interval":"30s","auth-mode":"compat","qr-base":""}
+write_cfg "$ROOT/y-server/portal-ui/data/e2e-portal-ui.json" <<JSON
+{"addr":":19001","idc":"http://127.0.0.1:19000","cache":"data/e2e-cache","updates-dir":"data/e2e-updates","lang":"zh-CN","db":"data/e2e-portald.db","dsn":"","cashier":"http://127.0.0.1:9101","clientmgr":"http://127.0.0.1:9103","cashier-secret":"$SECRET","server-id":"server-01","server-name":"","server-secret":"netbar-secret","report-interval":"30s","auth-mode":"compat","qr-base":""}
 JSON
 
+# build_bin <模块目录> <cmd名或.> <输出名>
+build_bin() {
+  local dir="$1" cmd="$2" bin="$3" target
+  if [ "$cmd" = "." ]; then target="."; else target="./cmd/$cmd"; fi
+  mkdir -p "$ROOT/$dir/bin"
+  (cd "$ROOT/$dir" && go build -o "bin/$bin.exe" "$target") || { echo "    $dir 构建失败"; FAIL=$((FAIL+1)); return 1; }
+}
+
+echo "==> 构建全部 Go 程序"
+build_bin y-IDC y-IDC y-IDC || exit 1
+for spec in "cashierd" "clientmgrd" "plugind" "resource-layer3d" "disklessd"; do
+  build_bin "y-server/$spec" "$spec" "$spec" || exit 1
+done
+build_bin y-server/portal-ui . portal-ui || exit 1
+for spec in "c-guardian" "c-patcher"; do
+  build_bin "y-client/nbclient/$spec" "$spec" "$spec" || exit 1
+done
+build_bin y-client/cashier cashier cashier || exit 1
+
 echo "==> 启动 IDC (:19000)"
-(cd "$ROOT/3zy-IDC" && ./bin/3zy-IDC.exe -config data/e2e-3zy-IDC.json > "$LOG/3zy-IDC.log" 2>&1 &)
+(cd "$ROOT/y-IDC" && ./bin/y-IDC.exe -config data/e2e-y-IDC.json > "$LOG/y-IDC.log" 2>&1 &)
 sleep 3
-# portald 的授权门禁在 IDC 登录成功后会严格执行，先给门店发长期授权，否则实名核验等收费接口 403。
+# portal-ui 的授权门禁在 IDC 登录成功后会严格执行，先给门店发长期授权，否则实名核验等收费接口 403。
 ADMIN_TOKEN_EARLY=$(curlx -X POST -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"admin123"}' http://127.0.0.1:19000/api/login | json_get "d.get('token','')")
 curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN_EARLY" -H 'Content-Type: application/json' \
@@ -89,46 +116,31 @@ curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN_EARLY" -H 'Content-Type: applicati
   http://127.0.0.1:19000/api/licenses > /dev/null
 
 echo "==> 启动服务端业务模块（计费/客户机/补丁与营销）+ 游戏同步 (:19220)"
-for spec in "y-server-cashier|cashierd|y-server-cashier" "y-server-clientmgr|clientmgrd|y-server-clientmgr" "y-server-plugin|plugind|y-server-plugin"; do
-  dir="${spec%%|*}"; rest="${spec#*|}"; cmd="${rest%%|*}"; bin="${rest##*|}"
-  if [ ! -x "$ROOT/3zy-server/$dir/bin/$bin.exe" ]; then
-    (cd "$ROOT/3zy-server/$dir" && go build -o "bin/$bin.exe" "./cmd/$cmd") || echo "    $dir 构建失败"
-  fi
+for bin in cashierd clientmgrd plugind resource-layer3d disklessd; do
+  (cd "$ROOT/y-server/$bin" && ./bin/$bin.exe -config "data/e2e-$bin.json" > "$LOG/$bin.log" 2>&1 &)
 done
-for spec in "y-server-cashier|cashierd|y-server-cashier" "y-server-clientmgr|clientmgrd|y-server-clientmgr" "y-server-plugin|plugind|y-server-plugin"; do
-  dir="${spec%%|*}"; rest="${spec#*|}"; cmd="${rest%%|*}"; bin="${rest##*|}"
-  (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe -config "data/e2e-$bin.json" > "$LOG/$dir.log" 2>&1 &)
-done
-(cd "$ROOT/3zy-server/y-server-resource-layer3" && ./bin/y-server-resource-layer3.exe -config data/e2e-y-server-resource-layer3.json > "$LOG/y-server-resource-layer3.log" 2>&1 &)
-if [ ! -x "$ROOT/3zy-server/y-server-diskless/bin/y-server-diskless.exe" ]; then
-  (cd "$ROOT/3zy-server/y-server-diskless" && go build -o bin/y-server-diskless.exe ./cmd/disklessd) || echo "    disklessd 构建失败"
-fi
-[ -x "$ROOT/3zy-server/y-server-diskless/bin/y-server-diskless.exe" ] && \
-(cd "$ROOT/3zy-server/y-server-diskless" && ./bin/y-server-diskless.exe -config data/e2e-y-server-diskless.json > "$LOG/y-server-diskless.log" 2>&1 &)
 sleep 4
 
-echo "==> 启动 portald (:19001) + y-client-netbar-user-guardian (:19100) + y-client-cashier (:19300)"
-(cd "$ROOT/3zy-server/portal" && ./bin/portal.exe -config data/e2e-portal.json > "$LOG/portal.log" 2>&1 &)
+echo "==> 启动 portal-ui (:19001) + c-guardian (:19100) + cashier (:19300)"
+(cd "$ROOT/y-server/portal-ui" && ./bin/portal-ui.exe -config data/e2e-portal-ui.json > "$LOG/portal-ui.log" 2>&1 &)
 sleep 4
-(cd "$ROOT/3zy-client/y-client-netbar-user/guardian" && ./bin/guardian.exe -config data/e2e-guardian.json > "$LOG/guardian.log" 2>&1 &)
-mkdir -p "$ROOT/3zy-client/y-client-cashier/bin/data"
-(cd "$ROOT/3zy-client/y-client-cashier" && ./bin/y-client-cashier.exe -config data/e2e-y-client-cashier.json > "$LOG/y-client-cashier.log" 2>&1 &)
-if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" ]; then
-  mkdir -p "$ROOT/3zy-client/y-client-netbar-user/patcher/data"
-  (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && ./bin/patcher.exe -config data/e2e-patcher.json > "$LOG/patcher.log" 2>&1 &)
-  sleep 2
-  # 受限环境会拒绝执行新构建的 patcher.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
-  if ! curlx -m 2 -o /dev/null http://127.0.0.1:19210/health; then
-    cp "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" "$LOG/pnode.exe"
-    (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && "$LOG/pnode.exe" -config data/e2e-patcher.json > "$LOG/patcher.log" 2>&1 &)
-  fi
+(cd "$ROOT/y-client/nbclient/c-guardian" && ./bin/c-guardian.exe -config data/e2e-c-guardian.json > "$LOG/c-guardian.log" 2>&1 &)
+mkdir -p "$ROOT/y-client/cashier/bin/data"
+(cd "$ROOT/y-client/cashier" && ./bin/cashier.exe -config data/e2e-cashier.json > "$LOG/cashier.log" 2>&1 &)
+mkdir -p "$ROOT/y-client/nbclient/c-patcher/data"
+(cd "$ROOT/y-client/nbclient/c-patcher" && ./bin/c-patcher.exe -config data/e2e-c-patcher.json > "$LOG/c-patcher.log" 2>&1 &)
+sleep 2
+# 受限环境会拒绝执行新构建的 c-patcher.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
+if ! curlx -m 2 -o /dev/null http://127.0.0.1:19210/health; then
+  cp "$ROOT/y-client/nbclient/c-patcher/bin/c-patcher.exe" "$LOG/pnode.exe"
+  (cd "$ROOT/y-client/nbclient/c-patcher" && "$LOG/pnode.exe" -config data/e2e-c-patcher.json > "$LOG/c-patcher.log" 2>&1 &)
 fi
 sleep 4
 
 echo
 echo "==> [1] 各端健康状态"
-for spec in "3zy-IDC:19000" "y-server-cashier:9101" "y-server-clientmgr:9103" "y-server-plugin:9106" \
-            "y-server-resource-layer3:19220" "y-server-diskless:9105" "portal:19001" "guardian:19100" "y-client-cashier:19300"; do
+for spec in "y-IDC:19000" "cashierd:9101" "clientmgrd:9103" "plugind:9106" \
+            "resource-layer3d:19220" "disklessd:9105" "portal-ui:19001" "c-guardian:19100" "c-patcher:19210" "cashier:19300"; do
   name="${spec%%:*}"; port="${spec##*:}"
   code=$(curlx -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health")
   check "$name :$port" "$([ "$code" = "200" ] && echo 1 || echo 0)"
@@ -136,17 +148,17 @@ done
 OVERVIEW=$(curlx "http://127.0.0.1:19001/api/overview")
 check "门户中心四块业务汇总 /api/overview" "$(echo "$OVERVIEW" | json_get "1 if len(d.get('blocks',[]))==4 and all(b.get('online') for b in d['blocks']) else 0")"
 
-# 补丁与营销服务 y-server-plugin（IDC「营销」模块数据源；不参与门户四块汇总）
+# 补丁与营销服务 plugind（IDC「营销」模块数据源；不参与门户四块汇总）
 PLUGIN="http://127.0.0.1:9106"
 MKT=$(curlx "$PLUGIN/api/marketing/overview")
-check "y-server-plugin 营销汇总可见默认广告位" "$(echo "$MKT" | json_get "1 if d.get('total_slots',0)>=3 else 0")"
+check "plugind 营销汇总可见默认广告位" "$(echo "$MKT" | json_get "1 if d.get('total_slots',0)>=3 else 0")"
 curlx -X POST -H 'Content-Type: application/json' \
   -d '{"id":"desktop-wallpaper","name":"桌面壁纸","placement":"client_desktop","content":"e2e-banner.png","status":"active"}' \
   "$PLUGIN/api/marketing/ad-slots" > /dev/null
 MKT2=$(curlx "$PLUGIN/api/marketing/overview")
-check "y-server-plugin 广告位更新生效（active +1）" "$(echo "$MKT2" | json_get "1 if d.get('active_slots',0)>=1 and any(s.get('id')=='desktop-wallpaper' and s.get('status')=='active' for s in d.get('ad_slots',[])) else 0")"
+check "plugind 广告位更新生效（active +1）" "$(echo "$MKT2" | json_get "1 if d.get('active_slots',0)>=1 and any(s.get('id')=='desktop-wallpaper' and s.get('status')=='active' for s in d.get('ad_slots',[])) else 0")"
 PCC_CODE=$(curlx -o /dev/null -w '%{http_code}' "$PLUGIN/api/patches/config")
-check "y-server-plugin 补丁配置代理可达 portal" "$([ "$PCC_CODE" = "200" ] && echo 1 || echo 0)"
+check "plugind 补丁配置代理可达 portal" "$([ "$PCC_CODE" = "200" ] && echo 1 || echo 0)"
 
 echo
 echo "==> [2] 计费费率规则 + 收银闭环"
@@ -157,8 +169,8 @@ curlx -X POST -H 'Content-Type: application/json' \
   -d '{"id":"e2e-vip","name":"VIP 测试价","scope":"member","match":"vip","hourly_price":2,"daily_cap":100,"priority":9}' \
   http://127.0.0.1:9101/api/pricing-rules > /dev/null
 
-TOKEN_FILE="$APPDATA/netbar/guardian.token"
-[ -f "$TOKEN_FILE" ] || TOKEN_FILE="/c/Users/jacky/AppData/Roaming/netbar/guardian.token"
+TOKEN_FILE="$APPDATA/netbar/c-guardian.token"
+[ -f "$TOKEN_FILE" ] || TOKEN_FILE="/c/Users/jacky/AppData/Roaming/netbar/c-guardian.token"
 GTOKEN=$(cat "$TOKEN_FILE" 2>/dev/null || true)
 
 VERIFY=$(curlx -X POST -H 'Content-Type: application/json' \
@@ -181,7 +193,7 @@ check "按会员等级锁定 2 元/小时" "$([ "$PRICE" = "2" ] && echo 1 || ec
 check "上机会话已创建" "$([ -n "$SID" ] && echo 1 || echo 0)"
 
 SESSION=$(curlx "http://127.0.0.1:19001/api/billing/session?machine_id=E01")
-check "portald 计费代理可见会话" "$(echo "$SESSION" | json_get "1 if d.get('session_id') else 0")"
+check "portal-ui 计费代理可见会话" "$(echo "$SESSION" | json_get "1 if d.get('session_id') else 0")"
 
 BILL=$(curlx "http://127.0.0.1:19300/api/billing?machine_id=E01")
 check "收银台计费查询可见会话" "$(echo "$BILL" | json_get "1 if d.get('session_id') else 0")"
@@ -245,7 +257,7 @@ RES_PATCH=$(printf '%s' "{\"code\":\"$TMP_CODE\",\"name\":\"$TMP_NAME\",\"catego
 check "资源修改 PATCH /api/resources/{id}" "$(echo "$RES_PATCH" | json_get "1 if d.get('ok') else 0")"
 check "资源修改后中文名称、分类与热标生效" "$(curlx "$IDC/api/resources/by-code?code=$TMP_CODE" | json_get "1 if d.get('count')==1 and d['resources'][0].get('name')=='$TMP_NAME' and d['resources'][0].get('category')=='休闲' and d['resources'][0].get('hot') else 0")"
 
-# 同步到客户端：IDC 签名通道 → portald 立即拉取 manifest → bootstrap 可见（否则要等 30s 定时同步）
+# 同步到客户端：IDC 签名通道 → portal-ui 立即拉取 manifest → bootstrap 可见（否则要等 30s 定时同步）
 SYNCED=""
 for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
   SYNC=$(curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync")
@@ -272,7 +284,7 @@ E2E01_ID=$(curlx "$IDC/api/resources/by-code?code=WEB-E2E01" | json_get "next((r
 [ -n "$E2E01_ID" ] && curlx -X DELETE "$IDC/api/resources/$E2E01_ID" > /dev/null
 
 echo
-echo "==> [4] portald 聚合与指令统计"
+echo "==> [4] portal-ui 聚合与指令统计"
 curlx -X POST http://127.0.0.1:19001/api/sync > /dev/null
 MODULES=$(curlx http://127.0.0.1:19001/api/modules)
 check "模块连接状态可读" "$(echo "$MODULES" | json_get "1 if isinstance(d,dict) and len(d)>=3 else 0")"
@@ -282,7 +294,7 @@ BOOT=$(curlx "http://127.0.0.1:19001/api/bootstrap?lang=zh-CN")
 check "bootstrap 聚合可用" "$(echo "$BOOT" | json_get "1 if 'menu' in d else 0")"
 
 echo
-echo "==> [4b] 无盘服务 y-server-diskless"
+echo "==> [4b] 无盘服务 disklessd"
 check "diskless 状态可读" "$(curlx http://127.0.0.1:9105/api/status | json_get "1 if 'images' in d else 0")"
 curlx -X POST http://127.0.0.1:9105/api/images -d '{"name":"e2e-img","size_gb":1}' > /dev/null
 DSESSION=$(curlx -X POST http://127.0.0.1:9105/api/session -d '{"machine_id":"E2E-PC-01"}')
@@ -335,20 +347,28 @@ curlx -X POST -H "X-NetBar-Token: $GTOKEN" http://127.0.0.1:19100/api/session/lo
 BADCMD=$(curlx -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E01","action":"reboot"}' http://127.0.0.1:19300/api/remote-command)
 check "远程锁机拒绝非法动作" "$([[ "$BADCMD" == *lock\ /\ unlock* ]] && echo 1 || echo 0)"
 
-PATCH_ZIP="3zy-client/y-client-netbar-user/patcher/data/e2e-patch.zip"
+PATCH_ZIP="y-client/nbclient/c-patcher/data/e2e-patcher/e2e-patch.zip"
 PATCH_VER="e2e-$(date +%s)-$RANDOM"
 # 内容里嵌入唯一 version：保证每次 zip 的 hash 不同，否则 IDC 按 name+version+日期 派生同一 ID/hash，
-# y-client-netbar-user-patcher 的 IsApplied(id,hash) 会命中旧记录而跳过应用，patch_applied 事件永远不再产生（e2e 幂等缺陷）。
+# c-patcher 的 IsApplied(id,hash) 会命中旧记录而跳过应用，patch_applied 事件永远不再产生（e2e 幂等缺陷）。
+mkdir -p "$(dirname "$ROOT/$PATCH_ZIP")"
 python -c "import zipfile,sys; z=zipfile.ZipFile(r'$PATCH_ZIP','w'); z.writestr('e2e-patch/readme.txt','connectivity test '+sys.argv[1]); z.close()" "$PATCH_VER"
 # name 必须唯一：IDC 按 name 生成稳定资源 code，同名补丁重复上传会因 code 冲突被拒（400）。
 # 名称含中文：写文件后以 -F name=<file 发送原始 UTF-8（命令行 -F 会被 ANSI 编码写坏）。
-PATCH_NAME_FILE="3zy-client/y-client-netbar-user/patcher/data/e2e-patch-name.txt"
+PATCH_NAME_FILE="y-client/nbclient/c-patcher/data/e2e-patcher/e2e-patch-name.txt"
 printf '%s' "e2e 联通补丁 $PATCH_VER" > "$PATCH_NAME_FILE"
 curlx -H "X-Admin-Token: $ADMIN_TOKEN" -F "name=<$PATCH_NAME_FILE" -F "version=$PATCH_VER" -F "enabled=1" \
   -F "file=@$PATCH_ZIP" http://127.0.0.1:19000/api/patches > /dev/null
-sleep 6
-EVENTS=$(curlx "http://127.0.0.1:19001/api/agent/events")
-check "y-client-netbar-user-patcher 应用结果上报落库（patch_applied）" "$([[ "$EVENTS" == *patch_applied* ]] && echo 1 || echo 0)"
+# 触发 IDC → 门户中心立即同步，再轮询等待 c-patcher 下载应用并上报（避免固定 sleep 竞态）
+curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
+PATCH_OK=""
+for i in $(seq 1 30); do
+  EVENTS=$(curlx "http://127.0.0.1:19001/api/agent/events")
+  if [[ "$EVENTS" == *patch_applied* ]]; then PATCH_OK=1; break; fi
+  curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
+  sleep 1
+done
+check "c-patcher 应用结果上报落库（patch_applied）" "$([ -n "$PATCH_OK" ] && echo 1 || echo 0)"
 
 echo
 echo "==> [7] 收银台 P0/P1 端到端（开卡充值 / 结账挂账退款 / 押金 / 交接班 / 报表）"
@@ -482,17 +502,17 @@ check "日结报表汇总当日订单与押金" "$(echo "$REPORT" | json_get "(l
 
 echo
 echo "==> [8] 特殊资源：更新包上传 → 同步 → 服务端自动更新 + 各端版本"
-PORTAL="http://127.0.0.1:19001"
-UPD_DIR="$ROOT/3zy-server/portal/data/e2e-updates"
-UPD_STATE="3zy-server/portal/data/e2e-updates/state.json"
+PORTAL_UI="http://127.0.0.1:19001"
+UPD_DIR="$ROOT/y-server/portal-ui/data/e2e-updates"
+UPD_STATE="y-server/portal-ui/data/e2e-updates/state.json"
 NOW=$(date +%s)
 PKG_ID="pkg-client-e2e-$NOW"
 
 VER1="1.$NOW"
 VER2="1.$((NOW+1))"
 CVER="2.$NOW"
-PKG1_ZIP="3zy-server/portal/data/e2e-pkg1.zip"
-PKG2_ZIP="3zy-server/portal/data/e2e-pkg2.zip"
+PKG1_ZIP="y-server/portal-ui/data/e2e-pkg1.zip"
+PKG2_ZIP="y-server/portal-ui/data/e2e-pkg2.zip"
 
 # 版本号用纯数字段（1.<时间戳>），compareVersion 按数值比较即可单调递增；旧 e2e 残留包先清掉
 for _pid in $(curlx "$IDC/api/packages" | json_get "' '.join(p.get('id','') for p in (d.get('packages') or []) if '-e2e-' in p.get('id',''))"); do
@@ -515,12 +535,12 @@ check "更新包上传 POST /api/packages（资源 ID + 目标端 + 版本，生
 check "GET /api/packages 列表可见新更新包" \
   "$(curlx "$IDC/api/packages" | json_get "1 if any(p.get('id')=='$PKG_ID' and p.get('version')=='$VER1' for p in (d.get('packages') or [])) else 0")"
 
-# 同步到服务端：portald 下载更新包 → 自动解压安装到 updates/client/<version>/ → 回报 IDC
+# 同步到服务端：portal-ui 下载更新包 → 自动解压安装到 updates/client/<version>/ → 回报 IDC
 sync_until() { # $1 = /health 的 python 表达式（结果为 1 即成功）
   local _i
   for _i in 1 2 3 4 5 6 7 8 9 10 11 12; do
     curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
-    [ "$(curlx "$PORTAL/health" | json_get "$1")" = "1" ] && return 0
+    [ "$(curlx "$PORTAL_UI/health" | json_get "$1")" = "1" ] && return 0
     sleep 1
   done
   return 1
@@ -541,7 +561,7 @@ check "同步后升级到 v$VER2，旧版本目录被清理" \
   "$(sync_until "1 if ((d.get('updates') or {}).get('client') or {}).get('version')=='$VER2' else 0" && [ ! -d "$UPD_DIR/client/$VER1" ] && [ -f "$UPD_DIR/client/$VER2/app.txt" ] && [ "$(cat "$UPD_DIR/client/$VER2/app.txt")" = "pkg two" ] && echo 1 || echo 0)"
 
 # 其余目录模块（idc / server）：更新包 target 已收敛为 idc/server/client，按大目录各自安装到 updates/<target>/<version>/
-ALL_ZIP="3zy-server/portal/data/e2e-pkg-all.zip"
+ALL_ZIP="y-server/portal-ui/data/e2e-pkg-all.zip"
 NOW_VER="1.$NOW"
 python -c "import zipfile; z=zipfile.ZipFile(r'$ALL_ZIP','w'); z.writestr('app.txt','pkg dir'); z.close()"
 for t in idc server; do
@@ -570,26 +590,26 @@ curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -F "id=$PKG_ID" -F "name=E2E Clie
 curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
 sleep 2
 check "低版本更新包不会降级（服务端保持 v$VER2）" \
-  "$(curlx "$PORTAL/health" | json_get "1 if ((d.get('updates') or {}).get('client') or {}).get('version')=='$VER2' else 0")"
+  "$(curlx "$PORTAL_UI/health" | json_get "1 if ((d.get('updates') or {}).get('client') or {}).get('version')=='$VER2' else 0")"
 
 # 各端版本：来自各工程 VERSION 文件（编译时内嵌），/health 的 version 字段展示
 ver_of() { tr -d ' \r\n' < "$ROOT/$1/VERSION"; }
-GUARD_VER=$(ver_of 3zy-client/y-client-netbar-user/guardian); PATCH_VER_NUM=$(ver_of 3zy-client/y-client-netbar-user/patcher)
-CASH_VER=$(ver_of 3zy-client/y-client-cashier); SERVER_VER=$(ver_of 3zy-server/portal)
-IDC_VER=$(ver_of 3zy-IDC); LAYER3_VER=$(ver_of 3zy-server/y-server-resource-layer3); DISKLESS_VER=$(ver_of 3zy-server/y-server-diskless)
-PLUGIN_VER=$(ver_of 3zy-server/y-server-plugin)
+GUARD_VER=$(ver_of y-client/nbclient/c-guardian); PATCH_VER_NUM=$(ver_of y-client/nbclient/c-patcher)
+CASH_VER=$(ver_of y-client/cashier); SERVER_VER=$(ver_of y-server/portal-ui)
+IDC_VER=$(ver_of y-IDC); LAYER3_VER=$(ver_of y-server/resource-layer3d); DISKLESS_VER=$(ver_of y-server/disklessd)
+PLUGIN_VER=$(ver_of y-server/plugind)
 check "各端版本：IDC /health version=$IDC_VER" "$(curlx http://127.0.0.1:19000/health | json_get "1 if d.get('version')=='$IDC_VER' else 0")"
-check "各端版本：y-server-resource-layer3 /health version=$LAYER3_VER" "$(curlx http://127.0.0.1:19220/health | json_get "1 if d.get('version')=='$LAYER3_VER' else 0")"
-check "各端版本：y-server-diskless /health version=$DISKLESS_VER" "$(curlx http://127.0.0.1:9105/health | json_get "1 if d.get('version')=='$DISKLESS_VER' else 0")"
-check "各端版本：y-server-plugin /health version=$PLUGIN_VER" "$(curlx http://127.0.0.1:9106/health | json_get "1 if d.get('version')=='$PLUGIN_VER' else 0")"
-check "各端版本：guardian /health version=$GUARD_VER" "$(curlx http://127.0.0.1:19100/health | json_get "1 if d.get('version')=='$GUARD_VER' else 0")"
-check "各端版本：y-client-cashier /health version=$CASH_VER" "$(curlx "$CASHIER/health" | json_get "1 if d.get('version')=='$CASH_VER' else 0")"
-check "各端版本：portal /health version=$SERVER_VER" "$(curlx "$PORTAL/health" | json_get "1 if d.get('version')=='$SERVER_VER' else 0")"
-if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" ]; then
-  check "各端版本：patcher /health version=$PATCH_VER_NUM" "$(curlx http://127.0.0.1:19210/health | json_get "1 if d.get('version')=='$PATCH_VER_NUM' else 0")"
+check "各端版本：resource-layer3d /health version=$LAYER3_VER" "$(curlx http://127.0.0.1:19220/health | json_get "1 if d.get('version')=='$LAYER3_VER' else 0")"
+check "各端版本：disklessd /health version=$DISKLESS_VER" "$(curlx http://127.0.0.1:9105/health | json_get "1 if d.get('version')=='$DISKLESS_VER' else 0")"
+check "各端版本：plugind /health version=$PLUGIN_VER" "$(curlx http://127.0.0.1:9106/health | json_get "1 if d.get('version')=='$PLUGIN_VER' else 0")"
+check "各端版本：c-guardian /health version=$GUARD_VER" "$(curlx http://127.0.0.1:19100/health | json_get "1 if d.get('version')=='$GUARD_VER' else 0")"
+check "各端版本：cashier /health version=$CASH_VER" "$(curlx "$CASHIER/health" | json_get "1 if d.get('version')=='$CASH_VER' else 0")"
+check "各端版本：portal-ui /health version=$SERVER_VER" "$(curlx "$PORTAL_UI/health" | json_get "1 if d.get('version')=='$SERVER_VER' else 0")"
+if [ -x "$ROOT/y-client/nbclient/c-patcher/bin/c-patcher.exe" ]; then
+  check "各端版本：c-patcher /health version=$PATCH_VER_NUM" "$(curlx http://127.0.0.1:19210/health | json_get "1 if d.get('version')=='$PATCH_VER_NUM' else 0")"
 fi
 
-# 上报体系：y-client-netbar-user-guardian 上报运行机器 + 客户端版本 → portald → clientmgrd → IDC（详见 docs/REPORTING.md）
+# 上报体系：c-guardian 上报运行机器 + 客户端版本 → portal-ui → clientmgrd → IDC（详见 docs/REPORTING.md）
 check "上报：clientmgrd 记录 A01 的客户端版本=$GUARD_VER 与 IP" \
   "$(curlx http://127.0.0.1:9103/api/machines | json_get "1 if any(m.get('id')=='A01' and m.get('version')=='$GUARD_VER' and m.get('ip')=='127.0.0.1' for m in d) else 0")"
 MACH_IDC_OK=""
@@ -604,7 +624,7 @@ check "删除更新包 DELETE /api/packages/{id}" "$(curlx -X DELETE -H "X-Admin
 check "删除后 /api/packages 不再包含" "$(curlx "$IDC/api/packages" | json_get "1 if not any(p.get('id') in ('$PKG_ID',) for p in (d.get('packages') or [])) else 0")"
 curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
 sleep 1
-check "删除更新包不卸载服务端已安装版本" "$(curlx "$PORTAL/health" | json_get "1 if ((d.get('updates') or {}).get('client') or {}).get('version')=='$VER2' else 0")"
+check "删除更新包不卸载服务端已安装版本" "$(curlx "$PORTAL_UI/health" | json_get "1 if ((d.get('updates') or {}).get('client') or {}).get('version')=='$VER2' else 0")"
 rm -rf "$UPD_DIR" "$PKG1_ZIP" "$PKG2_ZIP" "$ALL_ZIP"
 
 echo

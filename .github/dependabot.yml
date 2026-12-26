@@ -12,19 +12,19 @@ updates:
 
   - package-ecosystem: gomod
     directories:
-      - /3zy-IDC
-      - /3zy-client/y-client-netbar-user/ui
+      - /y-IDC
+      - /y-client/nbclient/c-ui
       - /common/go
-      - /3zy-server/portal-ui
-      - /3zy-server/y-server-cashier
-      - /3zy-server/y-server-clientmgr
-      - /3zy-server/y-server-plugin
-      - /3zy-client/y-client-netbar-user/guardian
-      - /3zy-client/y-client-netbar-user/patcher
-      - /3zy-client/y-client-cashier
-      - /3zy-client/y-client-cashier/ui
-      - /3zy-server/y-server-resource-layer3
-      - /3zy-server/y-server-diskless
+      - /y-server/portal-ui
+      - /y-server/cashierd
+      - /y-server/clientmgrd
+      - /y-server/plugind
+      - /y-client/nbclient/c-guardian
+      - /y-client/nbclient/c-patcher
+      - /y-client/cashier
+      - /y-client/cashier/ui
+      - /y-server/resource-layer3d
+      - /y-server/disklessd
       - /tools/idcspider
       - /tools/icongen
       - /tools/winres
@@ -39,7 +39,7 @@ updates:
     open-pull-requests-limit: 5
 
   - package-ecosystem: npm
-    directory: /3zy-IDC/web
+    directory: /y-IDC/web
     schedule:
       interval: weekly
     commit-message:

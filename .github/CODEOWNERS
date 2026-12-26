@@ -8,9 +8,9 @@
 /docs/ @3ziye
 
 # 各端核心代码
-/3zy-IDC/ @3ziye
-/3zy-server/ @3ziye
-/3zy-client/ @3ziye
-/3zy-client/y-client-cashier/ @3ziye
-/3zy-server/y-server-resource-layer3/ @3ziye
-/3zy-server/y-server-diskless/ @3ziye
+/y-IDC/ @3ziye
+/y-server/ @3ziye
+/y-client/ @3ziye
+/y-client/cashier/ @3ziye
+/y-server/resource-layer3d/ @3ziye
+/y-server/disklessd/ @3ziye

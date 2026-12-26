@@ -1,0 +1,9 @@
+{
+  "addr": ":9106",
+  "portal": "http://127.0.0.1:19001",
+  "ad_slots": [
+    { "id": "desktop-wallpaper", "name": "桌面壁纸", "placement": "client_desktop", "content": "", "status": "idle" },
+    { "id": "popup-banner", "name": "弹窗横幅", "placement": "client_login", "content": "", "status": "idle" },
+    { "id": "menu-banner", "name": "游戏菜单横幅", "placement": "game_menu", "content": "", "status": "idle" }
+  ]
+}

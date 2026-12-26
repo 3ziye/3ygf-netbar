@@ -21,7 +21,7 @@ func main() {
 	version := flag.String("file-version", "", "版本号，如 1.0.0")
 	company := flag.String("company-name", "3ziye", "公司名称")
 	internal := flag.String("internal-name", "", "内部名称（默认同 product-name）")
-	orig := flag.String("original-filename", "", "原始文件名，如 3zy-IDC.exe")
+	orig := flag.String("original-filename", "", "原始文件名，如 y-IDC.exe")
 	flag.Parse()
 	if *out == "" || *version == "" || *productName == "" {
 		fmt.Fprintln(os.Stderr, "用法: winres -o <file.syso> -product-name <名称> -file-version <x.y.z> [-arch amd64|386|arm64] [-file-description ...] [-original-filename ...]")

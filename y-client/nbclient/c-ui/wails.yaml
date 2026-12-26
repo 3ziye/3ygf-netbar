@@ -1,0 +1,25 @@
+version: 3
+project:
+  name: c-ui
+  product_name: c-ui
+  identifier: com.netbar.ui
+  version: 0.2.0
+  company: 三叶工坊
+  binary_name: c-ui
+  icon: icons/icon-source.png
+frontend:
+  disabled: true
+build:
+  output: bin
+  tags:
+    - wails
+  trim_path: true
+  strip: true
+packages:
+  nsis:
+    template: packaging/windows/installer.nsi
+  appimage:
+    categories: [Game]
+  deb:
+    maintainer: 3ziye <team@3ziye.com>
+    section: games

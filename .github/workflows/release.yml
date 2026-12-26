@@ -42,7 +42,7 @@ jobs:
       - name: 安装 IDC 前端与 Wails 构建工具
         shell: bash
         run: |
-          (cd 3zy-IDC/web && npm ci)
+          (cd y-IDC/web && npm ci)
           go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
       - name: 安装 NSIS
         if: matrix.target == 'windows'
@@ -68,9 +68,9 @@ jobs:
           INCLUDE_WXAPP: ${{ matrix.target == 'linux' }}
         run: |
           mkdir -p release-assets
-          find dist -maxdepth 1 -type f \( -name '3zy-*' -o -name 'y-client-*' -o -name 'portal-ui-*' \) ! -name '3zy-wxapp-*' -exec cp {} release-assets/ \;
+          find dist -maxdepth 1 -type f \( -name 'y-IDC-*' -o -name 'y-client-*' -o -name 'y-server-*' -o -name 'c-ui-*' -o -name 'cashier-ui-*' -o -name 'portal-ui-*' \) -exec cp {} release-assets/ \;
           if [ "$INCLUDE_WXAPP" = "true" ]; then
-            cp dist/3zy-wxapp-*.zip release-assets/
+            cp dist/y-wxapp-*.zip release-assets/
           fi
           test -n "$(find release-assets -maxdepth 1 -type f -print -quit)"
           ls -la release-assets

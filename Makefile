@@ -1,17 +1,17 @@
-# 网咖单仓库 — 通用构建任务
+# 三叶芽单仓库 — 通用构建任务
 # Go workspace（go.work）统一管理全部 Go 模块；每个模块独立维护 go.mod。
 
 GO ?= go
-IDC_MODULES := 3zy-IDC
+IDC_MODULES := y-IDC
 COMMON_MODULES := common/go
-SERVER_MODULES := 3zy-server/portal 3zy-server/y-server-cashier 3zy-server/y-server-clientmgr 3zy-server/y-server-plugin
-CLIENT_MODULES := 3zy-client/y-client-netbar-user/guardian 3zy-client/y-client-netbar-user/patcher 3zy-client/y-client-netbar-user/ui
-PORTAL_UI_MODULES := 3zy-server/portal-ui
-CASHIER_MODULES := 3zy-client/y-client-cashier 3zy-client/y-client-cashier/ui
-LAYER_MODULES := 3zy-server/y-server-resource-layer3 3zy-server/y-server-diskless
+SERVER_MODULES := y-server/portal-ui y-server/cashierd y-server/clientmgrd y-server/plugind
+LAYER_MODULES := y-server/resource-layer3d y-server/disklessd
+CLIENT_MODULES := y-client/nbclient/c-guardian y-client/nbclient/c-patcher y-client/nbclient/c-ui
+CASHIER_MODULES := y-client/cashier y-client/cashier/ui
 TOOLS_MODULES := tools/idcspider tools/icongen tools/winres
 AUX_MODULES := tools/testdata tools/uisnap
-ALL_MODULES := $(IDC_MODULES) $(COMMON_MODULES) $(SERVER_MODULES) $(PORTAL_UI_MODULES) $(CLIENT_MODULES) $(CASHIER_MODULES) $(LAYER_MODULES) $(TOOLS_MODULES) $(AUX_MODULES)
+ALL_MODULES := $(IDC_MODULES) $(COMMON_MODULES) $(SERVER_MODULES) $(LAYER_MODULES) \
+               $(CLIENT_MODULES) $(CASHIER_MODULES) $(TOOLS_MODULES) $(AUX_MODULES)
 
 .PHONY: help sync build build-idc build-server build-client build-cashier build-layer build-tools test package e2e tidy clean icons icons-preview icons-banner readme-images
 
@@ -19,9 +19,9 @@ help:
 	@echo "可用任务："
 	@echo "  make sync          - 同步 Go workspace"
 	@echo "  make build         - 编译全部 Go 模块（当前系统/架构）"
-	@echo "  make build-idc     - 编译 IDC 模块（3zy-IDC）"
+	@echo "  make build-idc     - 编译 IDC 模块（y-IDC）"
 	@echo "  make build-server  - 仅编译服务端模块"
-	@echo "  make build-client  - 仅编译顾客客户端模块（守护程序、补丁通道、Wails UI）"
+	@echo "  make build-client  - 仅编译顾客客户端模块（守护程序、补丁通道、界面）"
 	@echo "  make build-cashier - 编译收银端模块"
 	@echo "  make build-layer   - 编译游戏更新与无盘模块"
 	@echo "  make build-tools   - 编译 idcspider、icongen、winres"
@@ -83,5 +83,5 @@ tidy:
 	@for m in $(ALL_MODULES); do echo "==> $$m"; (cd $$m && $(GO) mod tidy) || exit 1; done
 
 clean:
-	@find . -type d \( -name bin -o -name cache -o -name dist \) -not -path '*/node_modules/*' -not -path './3zy-IDC/web/dist*' -exec rm -rf {} + 2>/dev/null || true
+	@find . -type d \( -name bin -o -name cache -o -name dist \) -not -path '*/node_modules/*' -not -path './y-IDC/web/dist*' -exec rm -rf {} + 2>/dev/null || true
 	@echo "cleaned"

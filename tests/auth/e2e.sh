@@ -2,11 +2,11 @@
 # E2E for portal identity: end login (all端 kinds) + four-scene QR login relay.
 # Verifies the full "各端互相登录" loop without needing a phone: the test acts
 # as the phone by calling qr/info + qr/approve with a granted user_id.
-# URL override: PORTALD_URL
+# URL override: PORTAL_UI_URL
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="auth/e2e"
-URL="$PORTALD_URL"
+URL="$PORTAL_UI_URL"
 
 rc=0
 nb_require_service "$URL" "auth" || rc=$?
@@ -19,7 +19,7 @@ fi
 jget() { python -c "import sys,json; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 post() { curl -s -m "$HTTP_TIMEOUT" --noproxy '*' -X POST -H 'Content-Type: application/json' -d "$2" "$URL$1" 2>/dev/null; }
 get()  { curl -s -m "$HTTP_TIMEOUT" --noproxy '*' "$URL$1" 2>/dev/null; }
-# user_id is derived from a phone by 3zy-IDC/portal convention: u_ + sha256(phone)[:16]
+# user_id is derived from a phone by y-IDC/portal convention: u_ + sha256(phone)[:16]
 uid_of() { python -c "import hashlib; print('u_'+hashlib.sha256('$1'.encode()).hexdigest()[:16])"; }
 # HMAC key is the SHA256 hex string of the secret (Go signs with []byte(hexString)).
 end_sig() {

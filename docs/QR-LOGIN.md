@@ -1,7 +1,7 @@
 # 扫码登录：QR code 在哪、各端怎么互相登录
 
 > 状态：已实现并实测（2026-12-19）。设计原理见 `PORTAL-AUTH.md`，本文件只讲"在哪、怎么用、怎么测"。
-> 一键自检：`bash tests/auth/e2e.sh`（需先启动 portal :19001，实测 33 项全通过）。
+> 一键自检：`bash tests/auth/e2e.sh`（需先启动 portal-ui :19001，实测 33 项全通过）。
 
 ## 1. 为什么之前"各端看不到 QR"
 
@@ -9,7 +9,7 @@
 
 1. `/api/auth/qr/challenges` 只返回一个 `qr_payload` 字符串，且写死为占位域名 `https://idc.local/m/scan`——手机打不开。
 2. 没有任何端点把 payload 渲染成二维码图片，前端也没有二维码库。
-3. 客户机 UI、收银台、看板、portal 控制台四个界面都没有渲染二维码的入口代码；且 guardian(:19100)/y-client-cashier(:19300) 都不代理 `/api/auth/*`，界面无法直接出码。
+3. 客户机 UI、收银台、看板、portal-ui 控制台四个界面都没有渲染二维码的入口代码；且 c-guardian(:19100)/cashier(:19300) 都不代理 `/api/auth/*`，界面无法直接出码。
 
 本次修复补齐了这三环：payload 改为可扫的真实 URL、新增 PNG 图片端点、新增统一出码页并在四个端加了入口。
 
@@ -17,14 +17,14 @@
 
 | 端 | 入口位置 | 点击后行为 | 场景 |
 | --- | --- | --- | --- |
-| **客户机 UI**（`3zy-client/y-client-netbar-user/ui`） | 标题栏 `▦` 按钮（"关于"左侧） | 应用内弹窗 iframe：`<portal>/qrshow?scene=seat_login&embed=1` | 扫码上机 |
-| **收银台**（`3zy-client/y-client-cashier`，浏览器 `:19300`） | 顶栏 `▦ 扫码登录` 按钮 | 页面内弹窗 iframe：`<portal>/qrshow?scene=staff_login&embed=1`（portal 地址取自 `/health`） | 员工登录 |
-| **服务端看板**（`3zy-server/portal-ui` Wails） | 标题栏 `▦ 扫码登录` 按钮 | 应用内弹窗 iframe：`<portal>/qrshow?scene=staff_login&embed=1`（portal 地址取自 `config().endpoints.portald`） | 员工登录 |
-| **portal 控制台**（`:19001/status`） | 标题栏 `▦ 扫码登录` 按钮 | 页面内弹窗 iframe：`/qrshow?scene=staff_login&embed=1` | 员工登录 |
+| **客户机 UI**（`y-client/nbclient/c-ui`） | 标题栏 `▦` 按钮（"关于"左侧） | 应用内弹窗 iframe：`<portal-ui>/qrshow?scene=seat_login&embed=1` | 扫码上机 |
+| **收银台**（`y-client/cashier`，浏览器 `:19300`） | 顶栏 `▦ 扫码登录` 按钮 | 页面内弹窗 iframe：`<portal-ui>/qrshow?scene=staff_login&embed=1`（portal-ui 地址取自 `/health`） | 员工登录 |
+| **服务端看板**（`y-server/portal-ui` Wails） | 标题栏 `▦ 扫码登录` 按钮 | 应用内弹窗 iframe：`<portal-ui>/qrshow?scene=staff_login&embed=1`（portal-ui 地址取自 `config().endpoints.portald`） | 员工登录 |
+| **portal-ui 控制台**（`:19001/status`） | 标题栏 `▦ 扫码登录` 按钮 | 页面内弹窗 iframe：`/qrshow?scene=staff_login&embed=1` | 员工登录 |
 
-各端都是**在自己的窗口内弹窗显示二维码**，不打开系统浏览器、不跳转页面；弹窗可点右上角 `×` / 遮罩 / `Esc` 关闭，关闭时清空 iframe 以停止轮询。`embed=1` 只去掉出码页外层标题与留白，供 iframe 内嵌；直接访问 `<portal>/qrshow?scene=xxx` 仍可使用完整独立页面。
+各端都是**在自己的窗口内弹窗显示二维码**，不打开系统浏览器、不跳转页面；弹窗可点右上角 `×` / 遮罩 / `Esc` 关闭，关闭时清空 iframe 以停止轮询。`embed=1` 只去掉出码页外层标题与留白，供 iframe 内嵌；直接访问 `<portal-ui>/qrshow?scene=xxx` 仍可使用完整独立页面。
 
-`<portal>` 默认是 `http://127.0.0.1:19001`。出码页 `/qrshow` 有四个场景标签可切换：`staff_login` / `mobile_entry` / `store_enroll` / `seat_login`。
+`<portal-ui>` 默认是 `http://127.0.0.1:19001`。出码页 `/qrshow` 有四个场景标签可切换：`staff_login` / `mobile_entry` / `store_enroll` / `seat_login`。
 
 > `seat_login`（扫码上机）在匿名演示页只显示说明——真实出码由客户机守护进程持 `machine` 端令牌调 `/api/auth/qr/challenges` 完成（见 `tests/auth/e2e.sh` 第 3 节）。
 
@@ -36,7 +36,7 @@
    → <img src="/api/auth/qr/png?ticket=...">      显示二维码（服务端渲染，前端零依赖）
    → 每 2s GET /api/auth/qr/info/{ticket}         轮询状态
 
-[手机] 扫二维码 → 打开 qr_payload（默认 <portal>/qrlogin?scene=&ticket=&store=）
+[手机] 扫二维码 → 打开 qr_payload（默认 <portal-ui>/qrlogin?scene=&ticket=&store=）
    → GET /api/auth/qr/info/{ticket}               显示门店/目标/场景
    → POST /api/auth/qr/approve/{ticket} {confirm:true, user_id}  确认
        （user_id 由 IDC 按手机号派生；生产由微信小程序经 IDC 中继带入，演示页可手填）
@@ -72,7 +72,7 @@
 ## 5. e2e 测试：各端互相登录
 
 ```
-bash tests/auth/e2e.sh                 # 需要先启动 portal
+bash tests/auth/e2e.sh                 # 需要先启动 portal-ui
 ONLY=auth bash tests/run-all.sh        # 通过 run-all 纳管（unit + e2e）
 ```
 
@@ -84,10 +84,10 @@ ONLY=auth bash tests/run-all.sh        # 通过 run-all 纳管（unit + e2e）
 4. **换码失效**：同一 `end_ref` 重新出码使旧票失效。
 5. **页面可达**：`/qrshow`、`/qrlogin` 返回 200。
 
-单测（Go）：`go test ./internal/auth/...`（在 `3zy-server/portal`），含 PNG 渲染、payload 根地址、QR 状态机、令牌吊销、角色校验。
+单测（Go）：`go test ./internal/auth/...`（在 `y-server/portal-ui`），含 PNG 渲染、payload 根地址、QR 状态机、令牌吊销、角色校验。
 
 ## 6. 已知边界
 
-- 演示页 `/qrlogin` 的确认人 `user_id` 是手填的；**生产必须**经 IDC 中继（微信小程序 `getPhoneNumber` → IDC 派生 `user_id` → 签名通道 `qr.approve`），portal 再按本店 `auth_grants` 二次校验。手填仅用于本地演示/测试，部署时应对匿名 approve 收紧。
-- `-qr-base` 留空时，payload 用浏览器/host 请求里的 Host；若 portal 在反向代理后，需显式设置 `-qr-base` 为对外域名，否则手机扫到内网地址。
-- `seat_login` 真实出码依赖 guardian 的 `machine` 端令牌，不在匿名出码页范围内（避免任意设备伪造上机码）。
+- 演示页 `/qrlogin` 的确认人 `user_id` 是手填的；**生产必须**经 IDC 中继（微信小程序 `getPhoneNumber` → IDC 派生 `user_id` → 签名通道 `qr.approve`），portal-ui 再按本店 `auth_grants` 二次校验。手填仅用于本地演示/测试，部署时应对匿名 approve 收紧。
+- `-qr-base` 留空时，payload 用浏览器/host 请求里的 Host；若 portal-ui 在反向代理后，需显式设置 `-qr-base` 为对外域名，否则手机扫到内网地址。
+- `seat_login` 真实出码依赖 c-guardian 的 `machine` 端令牌，不在匿名出码页范围内（避免任意设备伪造上机码）。

@@ -13,35 +13,19 @@
 - 想讨论还不太成熟的想法，请使用 [GitHub Discussions（创意 / 问答）](https://github.com/3ziye/3ygf-netbar/discussions)。
 - 提交 Bug 或功能需求前请先搜索已有 Issues；安全漏洞请勿公开提交，按 [SECURITY.md](SECURITY.md) 私下报告。
 
-## 开发环境
+## 开发环境与常用命令
 
-| 工具 | 版本 | 用途 |
-| --- | --- | --- |
-| Go | 1.26+（见 `go.work`） | 全部 Go 模块（固定 `CGO_ENABLED=0`，SQLite 为纯 Go 驱动） |
-| Node.js | 18+（建议 22） | 构建 IDC 管理后台 |
-| Wails CLI | v3.2.0 | 本机开发与打包 Wails 桌面界面 |
-| Python 3 | 3.x | zip 更新包生成、e2e 辅助脚本 |
-| Git Bash / PowerShell | — | Windows 下脚本（`scripts/start.ps1` 会自动寻找 Git Bash） |
-
-首次使用请安装 IDC 管理后台依赖：
+项目的技术栈、目录与模块划分见 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**；本机运行所需环境、配置与端口见 **[docs/RUNNING.md](docs/RUNNING.md)**；打包与自动化见 **[docs/PACKAGING.md](docs/PACKAGING.md)**。
 
 ```bash
-(cd 3zy-IDC/web && npm ci)
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
-```
-
-## 常用命令
-
-```bash
-make build          # 编译全部 13 个 Go 模块
-make test           # 运行全部 Go 模块单元测试（CI 同款）
-make package        # 打包 dist/（Go 可交叉编译；Wails UI 需本机同系统架构）
-make e2e            # 端到端自检（scripts/e2e.sh，约 2 分钟）
-bash tests/run-all.sh   # 15 个端点的分端测试
+make build             # 编译全部模块
+make test              # 运行全部单元测试（CI 同款）
+bash scripts/e2e.sh    # 全链路端到端自检（约 2 分钟）
+bash tests/run-all.sh  # 分端单元与接口测试（13 个端）
 bash scripts/version.sh # 查看各工程版本
 ```
 
-修改版本号请使用 `bash scripts/version.sh set <工程|all> <x.y.z>`，它会同时同步各 Wails UI 的 `wails.yaml` 版本，不要手改单个文件。
+修改版本号请使用 `bash scripts/version.sh set <工程|all> <x.y.z>`，它会同步各界面元数据与模块版本，不要手改单个文件。
 
 ## 提交规范
 
@@ -64,13 +48,13 @@ bash scripts/version.sh # 查看各工程版本
 
 ## 代码约定
 
-- 所有程序使用 **JSON 配置文件**（程序同目录 `<程序>.json`，或 `-config <路径>`），不要新增命令行参数承载业务配置。
-- 服务端/客户端逻辑用 Go，桌面界面使用 Wails；界面只负责展示，不承载安全逻辑，令牌不进入 renderer。
-- 请求/响应使用 HTTP/JSON，所有接口都应能用 `curl` 测试；新增接口请同步补充 e2e 检查（`scripts/e2e.sh`）或单元测试。
-- 公共能力优先复用 `common/go`（跨端公共 Go 包）（`config`、`httpx`、`httpclient`、`db`、`archive`、`authkit`），不重复造轮子，不引入不需要的依赖。
+- 所有程序使用 **JSON 配置文件**（程序同目录 `<程序名>.json`，或 `-config <路径>`），不要新增命令行参数承载业务配置。输出程序名、目录名与配置文件名保持一致。
+- 界面只负责展示，不承载安全逻辑；计时、锁屏、防逃单等安全机制放在常驻服务中。
+- 接口统一采用 HTTP/JSON，所有接口都应能用 `curl` 测试；新增接口请同步补充端到端检查（`scripts/e2e.sh`）或分端测试（`tests/<端名>/`）。
+- 公共能力优先复用 `common/` 下的基础代码，不重复造轮子，不引入不需要的依赖。
 - 代码注释和开发者文档使用中文；面向顾客的界面文案按需保持中文。
-- Go 代码提交前执行 `gofmt`；新增非平凡逻辑请附带小测试。
-- 修改 `3zy-IDC/web` 源码后，运行 `npm run build` 并把生成的 `3zy-IDC/web/dist` 一并提交（该目录入库并被 `3zy-IDC` 内嵌，CI 会校验一致）。
+- 代码提交前执行格式化与单元测试；新增非平凡逻辑请附带小测试。
+- 修改 `y-IDC/web` 源码后，重新构建并一并提交 `y-IDC/web/dist`（该目录入库并被总部程序内嵌，CI 会校验一致）。
 
 ## 不要提交的内容
 
@@ -78,7 +62,7 @@ bash scripts/version.sh # 查看各工程版本
 
 ## 文档
 
-- 用户与开发者文档位于 `docs/`（索引见 [README.md](README.md#文档索引)）。接口、配置键、打包方式或版本策略变化时，请在同一个 PR 中更新对应文档。
+- 用户与开发者文档位于 `docs/`（索引见 [README.md](README.md#文档)）。接口、配置键、打包方式或版本策略变化时，请在同一个 PR 中更新对应文档。
 - 新文档请使用中文与相对链接，确保在 GitHub 上可直接浏览。
 
 ## 许可

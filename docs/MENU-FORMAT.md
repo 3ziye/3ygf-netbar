@@ -2,14 +2,14 @@
 
 本文件描述客户端游戏菜单的数据格式：参照 `https://www.17yoo.cn/` 的左侧导航，采用「左侧一级菜单 + 下方分类菜单 + 中间内容区依次对应」的结构。一级入口固定为 **首页 / 最近玩过 / 热门游戏 / 游戏大全** 四项。
 
-协议定义在 `3zy-IDC/protocol/model.go` 的 `MenuNode`；默认数据在 `3zy-IDC/internal/store/menu.go` 的 `EnsureDefaultMenu()`；客户端渲染在 `3zy-client/y-client-netbar-user/ui/renderer/app.js`。
+协议定义在 `y-IDC/protocol/model.go` 的 `MenuNode`；默认数据在 `y-IDC/internal/store/menu.go` 的 `EnsureDefaultMenu()`；客户端渲染在 `y-client/nbclient/c-ui/renderer/app.js`。
 
 ## 1. 数据链路
 
 ```
 IDC.idc_kv (menu:node:<id>)  --GetMenuTree()-->  manifest.menu_tree
         |                                             |
-        +--> portal /api/bootstrap --------------------+--> 客户端 state.menuTree
+        +--> portal-ui /api/bootstrap --------------------+--> 客户端 state.menuTree
                        +--> games / menu / categories / layout --> 客户端 state.items / state.layout
 ```
 
@@ -118,7 +118,7 @@ IDC.idc_kv (menu:node:<id>)  --GetMenuTree()-->  manifest.menu_tree
 ## 7. 默认菜单与分类补齐
 
 - `EnsureDefaultMenu()` 只在菜单树为空时播种四个一级入口（`home` / `recent` / `hot` / `all`）。
-- `EnsureMenuCategories()` 每次 3zy-IDC 启动时执行：扫描已导入资源的 `category`，为「游戏大全」（`all`）补齐缺失的分类子节点（已有节点不覆盖，保留后台编辑），因此新抓取/新导入的分类重启后会自动出现在二级菜单中。常见分类使用固定 ID（`all_action` / `all_casual` / `all_role` …），其余使用稳定的 `all_cat_<fnv32>`。
+- `EnsureMenuCategories()` 每次 y-IDC 启动时执行：扫描已导入资源的 `category`，为「游戏大全」（`all`）补齐缺失的分类子节点（已有节点不覆盖，保留后台编辑），因此新抓取/新导入的分类重启后会自动出现在二级菜单中。常见分类使用固定 ID（`all_action` / `all_casual` / `all_role` …），其余使用稳定的 `all_cat_<fnv32>`。
 - 过时或指向不存在分类的节点不会自动删除，可在 IDC 后台删除或用 `DELETE /api/menu/{id}` 清理。
 
 客户端支持 `group` / `list` / `web` 三种菜单节点类型与 `layout.sidebar` 回退。

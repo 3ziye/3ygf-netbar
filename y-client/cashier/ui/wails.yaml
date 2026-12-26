@@ -1,0 +1,25 @@
+version: 3
+project:
+  name: cashier-ui
+  product_name: cashier-ui
+  identifier: com.netbar.cashier
+  version: 0.2.0
+  company: 三叶工坊
+  binary_name: cashier-ui
+  icon: icon.png
+frontend:
+  disabled: true
+build:
+  output: bin
+  tags:
+    - wails
+  trim_path: true
+  strip: true
+packages:
+  nsis:
+    template: packaging/windows/installer.nsi
+  appimage:
+    categories: [Utility]
+  deb:
+    maintainer: 3ziye <team@3ziye.com>
+    section: utils

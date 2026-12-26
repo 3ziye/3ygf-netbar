@@ -4,14 +4,14 @@
 // 用法：
 //
 //	go run ./tools/testdata -target all            # 全部端
-//	go run ./tools/testdata -target y-client-cashier -count 3
+//	go run ./tools/testdata -target cashier -count 3
 //
 // 各端数据（账号/机位/资源编号均带 -test- 前缀，可整批识别）：
-//   - 3zy-IDC           /api/login + /api/resources/bulk-import 网页类演示资源
-//   - y-server-cashier  /api/pricing-rules、/api/members、/api/identity、/api/checkin（计费会话）
-//   - y-server-clientmgr /api/machines/heartbeat 注册在线客户机
-//   - y-client-cashier  /api/verify → /api/cards → /api/recharge → /api/checkin 收银闭环
-//   - y-server-plugin   /api/marketing/ad-slots 广告位
+//   - y-IDC           /api/login + /api/resources/bulk-import 网页类演示资源
+//   - cashierd  /api/pricing-rules、/api/members、/api/identity、/api/checkin（计费会话）
+//   - clientmgrd /api/machines/heartbeat 注册在线客户机
+//   - cashier  /api/verify → /api/cards → /api/recharge → /api/checkin 收银闭环
+//   - plugind   /api/marketing/ad-slots 广告位
 package main
 
 import (
@@ -41,14 +41,14 @@ type options struct {
 
 func main() {
 	o := options{}
-	flag.StringVar(&o.target, "target", "all", "生成目标：all|3zy-IDC|y-server-cashier|y-server-clientmgr|y-server-plugin|y-client-cashier")
+	flag.StringVar(&o.target, "target", "all", "生成目标：all|y-IDC|cashierd|clientmgrd|plugind|cashier")
 	flag.IntVar(&o.count, "count", 5, "每端生成的条目数")
 	flag.StringVar(&o.prefix, "prefix", "test", "数据标识前缀（账号/机位/编号均带此前缀，便于整批清理识别）")
-	flag.StringVar(&o.idcURL, "3zy-IDC-url", "http://127.0.0.1:19000", "IDC 服务（3zy-IDC）地址")
-	flag.StringVar(&o.cashierdURL, "y-server-cashier-url", "http://127.0.0.1:9101", "收银台服务端（y-server-cashier）地址")
-	flag.StringVar(&o.clientmgrURL, "y-server-clientmgr-url", "http://127.0.0.1:9103", "客户机管理（y-server-clientmgr）地址")
-	flag.StringVar(&o.pluginURL, "y-server-plugin-url", "http://127.0.0.1:9106", "营销插件（y-server-plugin）地址")
-	flag.StringVar(&o.yClientCashierURL, "y-client-cashier-url", "http://127.0.0.1:19300", "收银台（y-client-cashier）地址")
+	flag.StringVar(&o.idcURL, "y-IDC-url", "http://127.0.0.1:19000", "IDC 服务（y-IDC）地址")
+	flag.StringVar(&o.cashierdURL, "cashierd-url", "http://127.0.0.1:9101", "收银台服务端（cashierd）地址")
+	flag.StringVar(&o.clientmgrURL, "clientmgrd-url", "http://127.0.0.1:9103", "客户机管理（clientmgrd）地址")
+	flag.StringVar(&o.pluginURL, "plugind-url", "http://127.0.0.1:9106", "营销插件（plugind）地址")
+	flag.StringVar(&o.yClientCashierURL, "cashier-url", "http://127.0.0.1:19300", "收银台（cashier）地址")
 	flag.StringVar(&o.adminUser, "admin-user", "admin", "IDC 管理员账号")
 	flag.StringVar(&o.adminPass, "admin-pass", "admin123", "IDC 管理员密码")
 	flag.Parse()
@@ -74,26 +74,26 @@ func main() {
 
 	want := func(t string) bool { return o.target == "all" || o.target == t }
 	switch o.target {
-	case "all", "3zy-IDC", "y-server-cashier", "y-server-clientmgr", "y-server-plugin", "y-client-cashier":
+	case "all", "y-IDC", "cashierd", "clientmgrd", "plugind", "cashier":
 	default:
-		fatal(fmt.Sprintf("未知 -target %q（可选 all|3zy-IDC|y-server-cashier|y-server-clientmgr|y-server-plugin|y-client-cashier）", o.target))
+		fatal(fmt.Sprintf("未知 -target %q（可选 all|y-IDC|cashierd|clientmgrd|plugind|cashier）", o.target))
 	}
 
 	fmt.Printf("==> 生成测试数据（前缀 %s-，每端 %d 条）\n", o.prefix, o.count)
-	if want("3zy-IDC") {
-		run("3zy-IDC 演示资源", func() error { return seedIDC(&o) })
+	if want("y-IDC") {
+		run("y-IDC 演示资源", func() error { return seedIDC(&o) })
 	}
-	if want("y-server-cashier") {
-		run("y-server-cashier 会员/实名/计费会话", func() error { return seedBilling(&o) })
+	if want("cashierd") {
+		run("cashierd 会员/实名/计费会话", func() error { return seedBilling(&o) })
 	}
-	if want("y-server-clientmgr") {
-		run("y-server-clientmgr 在线客户机", func() error { return seedClientmgr(&o) })
+	if want("clientmgrd") {
+		run("clientmgrd 在线客户机", func() error { return seedClientmgr(&o) })
 	}
-	if want("y-client-cashier") {
-		run("y-client-cashier 开卡/充值/上机闭环", func() error { return seedCashier(&o) })
+	if want("cashier") {
+		run("cashier 开卡/充值/上机闭环", func() error { return seedCashier(&o) })
 	}
-	if want("y-server-plugin") {
-		run("y-server-plugin 广告位", func() error { return seedPlugin(&o) })
+	if want("plugind") {
+		run("plugind 广告位", func() error { return seedPlugin(&o) })
 	}
 
 	if len(failed) > 0 {
@@ -236,7 +236,7 @@ func seedBilling(o *options) error {
 			return err
 		}
 	}
-	fmt.Printf("    y-server-cashier：会员/实名/上机会话各 %d 条（机位 %s-E01…，会话保持进行中）\n", o.count, o.prefix)
+	fmt.Printf("    cashierd：会员/实名/上机会话各 %d 条（机位 %s-E01…，会话保持进行中）\n", o.count, o.prefix)
 	return nil
 }
 
@@ -290,7 +290,7 @@ func seedCashier(o *options) error {
 			return err
 		}
 	}
-	fmt.Printf("    y-client-cashier：开卡/充值/上机闭环 %d 组（账号 %s-u-01…，余额 170，会话进行中）\n", o.count, o.prefix)
+	fmt.Printf("    cashier：开卡/充值/上机闭环 %d 组（账号 %s-u-01…，余额 170，会话进行中）\n", o.count, o.prefix)
 	return nil
 }
 

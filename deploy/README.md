@@ -4,12 +4,12 @@
 
 | 层级 | 目录 | 机器 | 职责 |
 |------|-----------|---------|------|
-| IDC | `3zy-IDC/` | 中心机房 | 多门店中心：资源枢纽、授权、报表、远程运维 |
-| 服务端 | `3zy-server/` | 门店服务器 | 门店枢纽：`portal`（本机集成 y-server-cashier / y-server-clientmgr） |
-| 游戏同步 | `3zy-server/y-server-resource-layer3/` | 游戏同步服务器（独立机器） | `y-server-resource-layer3`：三层游戏更新缓存 + 节点 P2P |
-| 无盘 | `3zy-server/y-server-diskless/` | 无盘服务器（独立机器） | `y-server-diskless`：基础镜像共享、差分回写、秒级还原 |
-| 客户端 | `3zy-client/` | 顾客机 | guardian 守护服务、Wails 界面、patcher |
-| 收银端 | `3zy-client/y-client-cashier/` | 收银机（独立机器） | `y-client-cashier` + Wails 收银界面：开卡、充值、实名核验 |
+| IDC | `y-IDC/` | 中心机房 | 多门店中心：资源枢纽、授权、报表、远程运维 |
+| 服务端 | `y-server/` | 门店服务器 | 门店枢纽：`portal`（本机集成 cashierd / clientmgrd） |
+| 游戏同步 | `y-server/resource-layer3d/` | 游戏同步服务器（独立机器） | `resource-layer3d`：三层游戏更新缓存 + 节点 P2P |
+| 无盘 | `y-server/disklessd/` | 无盘服务器（独立机器） | `disklessd`：基础镜像共享、差分回写、秒级还原 |
+| 客户端 | `y-client/` | 顾客机 | c-guardian 守护服务、Wails 界面、c-patcher |
+| 收银端 | `y-client/cashier/` | 收银机（独立机器） | `cashier` + Wails 收银界面：开卡、充值、实名核验 |
 
 服务端与这些独立机器之间全部走 HTTP/JSON：portal 侧每个端点地址都支持
 `NETBAR_<module>_URL` 环境变量覆盖（如 `NETBAR_DISKLESSD_URL=http://无盘机:9105`、

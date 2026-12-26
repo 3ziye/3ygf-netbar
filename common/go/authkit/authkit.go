@@ -1,6 +1,6 @@
 // Package authkit holds the small, shared primitives of the netbar auth system:
 // opaque tokens (only SHA-256 stored), user_id derivation and HMAC signing.
-// It is dependency-free (stdlib only) and used by both portald and idcd.
+// It is dependency-free (stdlib only) and used by both portal-ui and idcd.
 package authkit
 
 import (

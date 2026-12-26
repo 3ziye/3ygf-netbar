@@ -31,7 +31,6 @@
   <img src="docs/images/banner.png" alt="三叶芽 · 三叶工坊软件套件" width="420" />
 </p>
 
-
 ---
 
 ## 简介
@@ -72,12 +71,12 @@ flowchart LR
 
 | 位置 | 放的是什么 |
 | --- | --- |
-| `3zy-IDC` | 总部大仓：游戏资源、更新与授权的管理后台 |
-| `3zy-server` | 门店服务端：总管家程序与看板界面，以及计费、客户机管理、无盘、游戏同步、营销等业务 |
-| `3zy-client` | 顾客机与收银台：顾客机游戏菜单、守护程序、补丁通道，收银台程序与界面 |
-| `common` | 各端公用的代码（按语言分目录，当前为 `common/go`） |
-| `3zy-wxapp` | 微信小程序（扫码登录手机确认） |
-| `tools` | 辅助工具：资源爬虫、图标生成、README 截图（`uisnap`）、测试数据模拟、Windows 版本资源 |
+| `y-IDC` | 总部大仓：游戏资源、更新与授权的管理后台 |
+| `y-server` | 门店服务端：门户中心与看板，以及计费、客户机管理、无盘、游戏同步、营销等业务 |
+| `y-client` | 顾客机与收银台：顾客机游戏菜单、守护程序、补丁通道，收银台程序与界面 |
+| `common` | 各端公用的基础代码（按语言分目录） |
+| `y-wxapp` | 微信小程序（扫码登录手机确认） |
+| `tools` | 辅助工具：资源爬虫、图标生成、README 截图、测试数据模拟等 |
 
 每个程序与目录的详细对照、模块划分与技术约定见 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**。
 
@@ -90,15 +89,14 @@ flowchart LR
 | ![IDC 总览](docs/images/idc-overview.jpg) | ![IDC 网吧服务端](docs/images/idc-servers.jpg) |
 | **收银台** | **服务端看板 · 客户机列表** |
 | ![收银台](docs/images/cashier.jpg) | ![客户机列表](docs/images/server-clients.jpg) |
-| **IDC · 游戏与菜单** | **portal 连接拓扑** |
-| ![IDC 游戏与菜单](docs/images/idc-games.jpg) | ![portal 连接状态](docs/images/portal-status.jpg) |
+| **IDC · 游戏与菜单** | **门户中心连接拓扑** |
+| ![IDC 游戏与菜单](docs/images/idc-games.jpg) | ![门户中心连接状态](docs/images/portal-status.jpg) |
 
-**服务端连接拓扑**（portal 看板实时视图，动画循环）：
+**服务端连接拓扑**（门户中心实时视图，动画循环）：
 
 ![服务端连接拓扑](docs/images/portal-topology.gif)
 
-（截图由 `tools/uisnap` 从本机实际运行界面采集，连接拓扑 GIF 由 portal-ui 看板主动导出；
-重新生成执行 `make readme-images`，详见 [tools/uisnap/README.md](tools/uisnap/README.md)。）
+（截图由本机实际运行界面采集，连接拓扑动画由服务端看板主动导出；重新生成方式见 [tools/uisnap/README.md](tools/uisnap/README.md)。）
 
 ### 核心机制
 
@@ -113,76 +111,47 @@ flowchart LR
 
 ## 安装
 
-### 前置条件
+推荐从 [GitHub Releases](https://github.com/3ziye/3ygf-netbar/releases) 下载对应平台与系统的发布包，解压即可运行，无需安装额外环境。
 
-| 工具 | 版本 | 用途 |
-| --- | --- | --- |
-| Go | 1.26+（见 `go.work`） | 全部 15 个 Go 模块（固定 `CGO_ENABLED=0`，SQLite 为纯 Go 驱动） |
-| Node.js / npm | 18+（建议 22） | IDC 管理后台构建 |
-| Wails CLI | v3.2.0 | 构建三个 Wails 桌面界面 |
-| Git Bash / PowerShell | — | Windows 下运行 `scripts/*.sh` 或 `scripts/start.ps1` |
+每个发布目录都是绿色版：程序与同名配置文件放在同一目录，按需部署到总部机房、门店服务器、顾客机与收银机。Linux 桌面界面只带程序本身，目标机需自行安装配套桌面运行库（见 [docs/PACKAGING.md](docs/PACKAGING.md)）。
 
-### 获取源码并构建
-
-```bash
-git clone https://github.com/3ziye/3ygf-netbar.git
-cd 3ygf-netbar
-
-# 同步 Go 工作区依赖并构建全部模块
-go work sync
-bash scripts/start.sh        # 首次启动会自动构建缺失的 Go 二进制
-
-# 如需重建 IDC 内嵌管理后台（修改 3zy-IDC/web 后）
-cd 3zy-IDC/web && npm ci && npm run build && cd ../..
-```
-
-也可以从 [GitHub Releases](https://github.com/3ziye/3ygf-netbar/releases) 下载对应平台的绿色版目录或安装包，直接运行，无需本地编译。
+想从源码构建，请见 [CONTRIBUTING.md](CONTRIBUTING.md) 中的开发环境与技术文档索引。
 
 ---
 
 ## 快速开始
 
-```bash
-# 本机启动整套服务（开发模式）
-bash scripts/start.sh          # Linux / macOS / Git Bash；Windows 可用 scripts/start.ps1
+按部署角色分别启动对应目录中的程序：
 
-# 端到端自检（113 项检查）
-bash scripts/e2e.sh
+1. **总部机房**：启动 `y-IDC/y-IDC`，打开管理后台 `http://127.0.0.1:19000/`（默认账号 `admin / admin123`），录入游戏资源、门店授权并发布更新包。
+2. **门店服务器**：启动 `y-server` 下的 `cashierd`、`clientmgrd`、`plugind`、`resource-layer3d`、`disklessd` 与 `portal-ui`；打开门户中心 `http://127.0.0.1:19001/status` 可查看实时连接拓扑。
+3. **顾客机**：启动 `y-client/nbclient` 下的 `c-guardian`、`c-patcher` 与 `c-ui`，开机即可进入游戏菜单。
+4. **收银机**：启动 `y-client/cashier/cashier`（内嵌收银台网页），也可搭配 `y-client/cashier/ui` 的收银台窗口。
 
-# 单元测试与分端测试
-make test                      # 全部 Go 模块单元测试
-bash tests/run-all.sh          # 15 个端点的分端测试
-
-# 停止全部服务
-bash scripts/stop.sh
-```
-
-启动后即可访问：
-
-- IDC 管理后台：`http://127.0.0.1:19000/`，默认账号 `admin / admin123`（配置在 `3zy-IDC.json`）。
-- 门户中心状态页：`http://127.0.0.1:19001/status`（连接拓扑与实时计数）。
-- 顾客机守护服务：`http://127.0.0.1:19100/health`；收银端：`http://127.0.0.1:19300`。
+本机一键启动整套链路与停止方式、端口清单、配置项说明见 **[docs/RUNNING.md](docs/RUNNING.md)**。
 
 ---
 
 ## 如何配置
 
-所有程序只认 JSON 配置文件：默认读取程序同目录对应的 JSON，或使用 `-config <路径>` 指定；**输出程序名与架构目录名一致，配置文件与程序同名（仅后缀 `.json` 不同）**，例如：
+所有程序只认 JSON 配置文件：默认读取程序同目录同名的 `.json`，也可通过 `-config <路径>` 指定。**程序名、所在目录名与配置文件名三者一致**（仅后缀不同）：
 
-| 程序 | 配置文件 | 主要用途 |
+| 程序 / 配置文件 | 部署位置 | 主要用途 |
 | --- | --- | --- |
-| `3zy-IDC` | `3zy-IDC.json` | 监听地址、管理员账号、门店密钥、数据库与演示数据 |
-| `portal` | `portal.json` | 上游 IDC、计费/客户机/无盘/游戏同步地址、授权与上报间隔 |
-| `y-server-cashier` | `y-server-cashier.json` | 计费端口、SQLite/MySQL 连接串 |
-| `y-server-clientmgr` | `y-server-clientmgr.json` | 客户机管理端口与数据库 |
-| `y-server-resource-layer3` | `y-server-resource-layer3.json` | 游戏软件同步、分块大小、节点与 IDC 认证 |
-| `y-server-diskless` | `y-server-diskless.json` | 无盘镜像目录、机位授权与严格鉴权 |
-| `y-server-plugin` | `y-server-plugin.json` | 补丁配置代理、广告位与营销汇总 |
-| `guardian` / `patcher` | `guardian.json` / `patcher.json` | 顾客机守护、看门狗与补丁 P2P |
-| `y-client-cashier` | `y-client-cashier.json` | 收银端端口与服务端收银台地址 |
-| Wails 界面 | `portal-ui.json` / `y-client-netbar-user-ui.json` / `y-client-cashier-ui.json` | 各界面连接的上游地址 |
+| `y-IDC` / `y-IDC.json` | 总部机房 | 监听地址、管理员账号、门店密钥、数据与演示设置 |
+| `portal-ui` / `portal-ui.json` | 门店服务器 | 门户中心与看板：上游总部、各业务模块地址、授权与上报间隔 |
+| `cashierd` / `cashierd.json` | 门店服务器 | 计费收银服务：费率、会话、会员与实名记录 |
+| `clientmgrd` / `clientmgrd.json` | 门店服务器 | 客户机列表、心跳与远程指令 |
+| `plugind` / `plugind.json` | 门店服务器 | 补丁配置代理、广告位与营销汇总 |
+| `resource-layer3d` / `resource-layer3d.json` | 游戏同步服务器 | 游戏软件同步、分块大小与节点认证 |
+| `disklessd` / `disklessd.json` | 无盘服务器 | 无盘镜像目录、机位授权 |
+| `c-guardian` / `c-guardian.json` | 顾客机 | 守护服务、会话与看门狗 |
+| `c-patcher` / `c-patcher.json` | 顾客机 | 补丁下载与节点共享 |
+| `c-ui` / `c-ui.json` | 顾客机 | 游戏菜单界面的连接地址 |
+| `cashier` / `cashier.json` | 收银机 | 收银端端口与上游服务端地址 |
+| `cashier-ui` / `cashier-ui.json` | 收银机 | 收银台窗口的连接地址 |
 
-默认 SQLite、首次启动自动建库；把各配置中的 `dsn` 换成 MySQL 连接串即可切换数据库。版本源为各工程根目录 `VERSION`（当前统一 `0.2.0`），`bash scripts/version.sh` 查看/修改。
+默认开箱即用，无需额外数据库服务；需要集中部署时可在配置中切换数据库。版本源为各工程根目录 `VERSION`（当前统一 `0.2.0`），`bash scripts/version.sh` 查看/修改。
 
 完整配置项、端口清单、鉴权与运行细节见 **[docs/RUNNING.md](docs/RUNNING.md)**；安全相关配置见 [SECURITY.md](SECURITY.md) 与 [docs/PORTAL-AUTH.md](docs/PORTAL-AUTH.md)。
 
@@ -192,9 +161,9 @@ bash scripts/stop.sh
 
 欢迎提交 Issue、参与 Discussions 或直接发起 Pull Request：
 
-1. 阅读 [CONTRIBUTING.md](CONTRIBUTING.md)：开发环境、常用命令、提交规范与代码约定。
+1. 阅读 [CONTRIBUTING.md](CONTRIBUTING.md)：参与方式、提交规范与代码约定。
 2. 从 [TODO.md](TODO.md) 挑选待实现事项，或先在 Discussions 讨论想法。
-3. 提交前至少运行 `bash scripts/e2e.sh`、`bash tests/run-all.sh` 与 `make test`；修改 `3zy-IDC/web` 后请重建 `3zy-IDC/web/dist`（CI 会校验一致性）。
+3. 提交前请完成端到端自检、分端测试与单元测试（具体命令见 [CONTRIBUTING.md](CONTRIBUTING.md)）。
 4. 参与讨论与代码评审时请遵守 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)。
 
 ---
@@ -202,9 +171,9 @@ bash scripts/stop.sh
 ## 安全性
 
 - 安全漏洞请**不要**公开提交，按 [SECURITY.md](SECURITY.md) 通过 GitHub 私有漏洞报告或 `security@3ziye.com` 私下反馈；我们会尽快确认、评估并发布修复公告。
-- 默认管理员口令 `admin / admin123`、门店密钥与收银代理密钥必须在生产环境替换为强随机值；对外暴露 `portal` / `3zy-IDC` 时启用 HTTPS 与 `auth-mode=strict`。
-- 身份核验必须在收银台完成，断网时不允许离线放行；关闭界面不能绕过计费，锁屏逻辑位于常驻 Go 服务 `guardian`；顾客机只连接 `portal`，不直连业务数据库。
-- CI 通过 `security.yml` 运行 `govulncheck`、依赖变更审查与 npm 生产依赖审计。
+- 默认管理员口令 `admin / admin123`、门店密钥与收银代理密钥必须在生产环境替换为强随机值；对外暴露 `portal-ui` / `y-IDC` 时启用 HTTPS 与严格鉴权模式。
+- 身份核验必须在收银台完成，断网时不允许离线放行；关闭界面不能绕过计费，锁屏逻辑位于顾客机常驻守护程序 `c-guardian`；顾客机只连接门店服务端，不直连业务数据库。
+- 自动化安全扫描与依赖审计情况见 [SECURITY.md](SECURITY.md)。
 
 ---
 
@@ -214,64 +183,33 @@ bash scripts/stop.sh
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 技术架构：模块划分、通信链路与技术约定 |
 | [docs/RUNNING.md](docs/RUNNING.md) | 本机运行、配置、端口与各程序说明 |
-| [docs/PACKAGING.md](docs/PACKAGING.md) | 打包、产物结构、Wails 打包与代码签名、跨平台与 CI |
+| [docs/PACKAGING.md](docs/PACKAGING.md) | 打包、产物结构、桌面界面打包与签名、跨平台与 CI（技术） |
+| [docs/RELEASE_PACKAGING.md](docs/RELEASE_PACKAGING.md) | 发布打包规范（技术） |
 | [docs/REPORTING.md](docs/REPORTING.md) | 客户端版本与机器上报体系 |
-| [docs/PORTAL-AUTH.md](docs/PORTAL-AUTH.md) | 登录认证与 portal↔IDC 签名通道设计 |
+| [docs/PORTAL-AUTH.md](docs/PORTAL-AUTH.md) | 登录认证与门户中心↔IDC 签名通道设计（技术） |
 | [docs/QR-LOGIN.md](docs/QR-LOGIN.md) | 扫码登录流程与各端入口 |
-| [docs/PATCH-SERVICE.md](docs/PATCH-SERVICE.md) | 客户端补丁服务 `patcher` 设计 |
-| [docs/SPECIAL-RESOURCES.md](docs/SPECIAL-RESOURCES.md) | 特殊资源、更新包上传与端口自动更新 |
+| [docs/PATCH-SERVICE.md](docs/PATCH-SERVICE.md) | 客户端补丁服务 `c-patcher` 设计（技术） |
+| [docs/SPECIAL-RESOURCES.md](docs/SPECIAL-RESOURCES.md) | 特殊资源、更新包上传与服务端自动更新 |
 | [docs/GAME-RESOURCE-FORMAT.md](docs/GAME-RESOURCE-FORMAT.md) | 游戏资源数据格式 |
 | [docs/CASHIER-CONSOLE.md](docs/CASHIER-CONSOLE.md) | 收银台控制台 |
 | [docs/MENU-FORMAT.md](docs/MENU-FORMAT.md) | 菜单/布局格式 |
 | [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md) / [docs/translations.json](docs/translations.json) | 程序名中英文对照 |
-| [docs/ICONS.md](docs/ICONS.md) | 各端图标与主题色（`make icons` / `make icons-preview`） |
+| [docs/ICONS.md](docs/ICONS.md) | 各端图标与主题色 |
 | [CHANGELOG](CHANGELOG) | 整体版本变更记录 |
 | [HISTORY.md](HISTORY.md) | 项目里程碑 |
 | [TODO.md](TODO.md) | 全项目统一待办 |
 
 ---
 
-## 部署
+## 部署与自动化
 
-### 打包发布（Windows / Linux / macOS · x86 / ARM）
+发布包按 Windows / Linux / macOS 与 x86 / ARM 提供，包含可直接运行的绿色版目录、分端安装包与可供总部下发的中立更新包。
 
-```bash
-bash scripts/package.sh                                   # 按本机系统与架构打包到 dist/
-TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.sh   # 交叉编译 Go 程序
-```
+- `dist/installers/<界面程序名>/`：顾客客户端 `c-ui`、收银台 `cashier-ui`、服务端看板 `portal-ui` 的分端安装包。
+- `dist/packages/`：`y-IDC-<版本>.zip`、`y-client-<版本>.zip`、`y-server-<版本>.zip`，可上传总部后台「特殊资源 → 更新包」，由门户中心自动下发安装。
+- `dist/` 根目录：规范化发布附件与 `SHA256SUMS.txt` 校验清单。
 
-| 目标 | Go 程序（10 个） | Wails 界面（3 个，需在目标系统本机打包；服务端看板打包 `portal-ui`） |
-| --- | --- | --- |
-| Windows amd64（x64） | ✅ | ✅ 便携 exe + NSIS 安装包（自签名） |
-| Windows 386 / arm64（x86 / ARM） | ✅ 交叉编译（含版本资源） | 仅 `SKIP_INSTALLERS=1` 出 Go 部分 |
-| Linux amd64 / arm64（x86_64 / ARM64） | ✅ 交叉编译 | ✅ 原生可执行文件 + deb（不捆绑 GTK/WebKitGTK 运行库） |
-| macOS amd64 / arm64（Intel / Apple Silicon） | ✅ 交叉编译 | ✅ dmg + zip |
-
-每个大目录（`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/`）是可直接运行的绿色版目录：输出程序名与工程目录名一致的程序 + 同目录 JSON 配置 + Wails 界面程序文件（Windows `y-client-netbar-user-ui.exe` 等 / Linux 原生可执行文件 `y-client-netbar-user-ui` 等 / macOS `y-client-netbar-user-ui.zip` 等），只带程序本身的文件，不携带 GTK/WebKitGTK 等系统运行环境（Linux 目标机需自行安装运行库）。另有：
-
-- `dist/installers/<界面程序名>/`：Windows NSIS `<界面程序名>-<版本>-windows-<arch>-setup.exe`（自动代码签名）、Linux `<界面程序名>-<版本>-linux-<arch>.deb`（不捆绑 GTK/WebKitGTK 系统运行库）、macOS `<界面程序名>-<版本>-darwin-<arch>.dmg`；
-- `dist/packages/3zy-{IDC,client,server}-<版本>.zip`：按组件整包的更新包（程序文件与配置），可直接上传 IDC 特殊资源 → 更新包，经 `portal` 自动下发到各端。
-
-`dist/` 不入库。完整参数（`TARGET_OS` / `GOARCH` / `DIST_DIR` / `SKIP_WEB` / `SKIP_INSTALLERS` / `NETBAR_CERT_FILE`）与签名说明见 [docs/PACKAGING.md](docs/PACKAGING.md)。
-
-### CI 与自动化（`.github/`）
-
-| 工作流 | 触发 | 内容 |
-| --- | --- | --- |
-| [`ci.yml`](.github/workflows/ci.yml) | push `main`、PR、手动 | 持续集成总入口：调用 `test.yml` 与 `build.yml` |
-| [`test.yml`](.github/workflows/test.yml) | 被 `ci.yml` 调用 / 手动 | shell 脚本语法检查、`make test` 全部 Go 模块单元测试、重建 `3zy-IDC/web/dist` 并校验与仓库内嵌前端一致 |
-| [`build.yml`](.github/workflows/build.yml) | 被 `ci.yml` 调用 / 手动 | 仅运行 `cross` 矩阵 7 组（`windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}`），交叉编译 Go 产物并上传 `netbar-<os>-<arch>-go`；main push、PR、手动 CI 均不执行 Windows、Linux、macOS 原生打包 |
-| [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签 / 手动 | 三平台原生打包并创建 GitHub Release，上传安装包、便携产物与按平台加后缀的更新包（`3zy-{IDC,client,server}-<version>-<os>-<arch>.<ext>` 与 `<界面程序名>-...`） |
-| [`deploy.yml`](.github/workflows/deploy.yml) | Release 发布 / 手动 | 下载发布产物中对应平台的更新包，上传到 IDC「特殊资源 → 更新包」并触发 `/api/sync`（需 Secrets：`IDC_URL`、`IDC_ADMIN_USER`、`IDC_ADMIN_PASS`，环境 `production`） |
-| [`security.yml`](.github/workflows/security.yml) | push `main`、PR、每周一、手动 | `govulncheck` 扫描全部 Go 模块、PR 依赖变更审查（dependency-review）、npm 生产依赖审计 |
-
-其他平台配置：`.github/actions/setup-env`（Go 版本取自 `go.work` + Node 22 的复合 Action）、`.github/dependabot.yml`（gomod / IDC npm / github-actions 每周更新）、`.github/CODEOWNERS`、`.github/ISSUE_TEMPLATE/`（Bug / 功能需求 / 文档问题模板）、`.github/DISCUSSION_TEMPLATE/`（创意 / 问答模板）、`.github/PULL_REQUEST_TEMPLATE.md`。
-
-### 风险与约束
-
-- 仅使用 MySQL 会限制多节点横向扩展；先从单店单节点起步。
-- Windows、Linux、macOS 的 Wails 安装包只在 `release.yml` 发布流程中由对应系统 runner 打包；main push、PR、手动 CI 均只交叉编译。Windows 正式代码签名证书与 macOS 公证尚未配置。
-- 公安身份核验具体监管接口为后续任务。
+打包参数、跨平台矩阵、CI 工作流与代码签名等技术细节见 **[docs/PACKAGING.md](docs/PACKAGING.md)** 与 **[docs/RELEASE_PACKAGING.md](docs/RELEASE_PACKAGING.md)**。
 
 ---
 

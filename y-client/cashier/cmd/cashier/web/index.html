@@ -405,6 +405,12 @@ function loadTheme() {
   try { saved = localStorage.getItem(THEME_KEY) || ''; } catch (_) { saved = ''; }
   return themeInfo(saved).id;
 }
+function syncNativeTheme(id) {
+  try {
+    if (location.hostname !== 'wails.localhost') return;
+    fetch('/__cashier-ui/theme?theme=' + encodeURIComponent(id), { cache: 'no-store' }).catch(() => {});
+  } catch (_) {}
+}
 function applyTheme(id, persist) {
   const theme = themeInfo(id);
   document.documentElement.dataset.theme = theme.id;
@@ -416,6 +422,7 @@ function applyTheme(id, persist) {
   }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = theme.color;
+  syncNativeTheme(theme.id);
   document.querySelectorAll('.theme-option').forEach(el => {
     const active = el.dataset.theme === theme.id;
     el.classList.toggle('active', active);

@@ -30,7 +30,7 @@ check_http GET "$URL/" 200
 
 # Console page serves the redesigned workbench (machine map + grouped nav + theme switch + status bar).
 PAGE="$(curl -s -m "$HTTP_TIMEOUT" --noproxy '*' "$URL/" 2>/dev/null)"
-for kw in 'data-page="desk"' '营业台' '订单流水' '交接班' 'id="themeBtn"' 'id="statusbar"' 'netbar.cashier.theme'; do
+for kw in 'data-page="desk"' '营业台' '订单流水' '交接班' 'id="themeBtn"' 'id="statusbar"' 'netbar.cashier.theme' '/__cashier-ui/theme'; do
   if printf '%s' "$PAGE" | grep -qF "$kw"; then
     nb_pass "console page contains $kw"
   else

@@ -24,6 +24,18 @@ var appIcon []byte
 
 const cashierAppURL = "http://wails.localhost/"
 
+// nativeThemePath 供收银台页面把当前皮肤同步给原生窗口（标题栏配色）。
+const nativeThemePath = "/__cashier-ui/theme"
+
+func normalizeCashierTheme(theme string) string {
+	switch theme {
+	case "eye", "dark":
+		return theme
+	default:
+		return "light"
+	}
+}
+
 const serviceWaitPage = `<!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8">
@@ -36,6 +48,7 @@ main{text-align:center}p{color:#94a3b8} .spinner{width:28px;height:28px;margin:a
 </style>
 <main><div class="spinner"></div><h2>正在连接收银服务</h2><p>服务启动后会自动打开收银台…</p></main>
 <script>
+try{var t=localStorage.getItem('netbar.cashier.theme');if(t==='light'||t==='eye'||t==='dark')fetch('/__cashier-ui/theme?theme='+t,{cache:'no-store'}).catch(function(){})}catch(_){}
 async function check(){try{const response=await fetch("/health",{cache:"no-store"});if(response.ok)location.replace("/")}catch{}}
 check();setInterval(check,2000)
 </script>
@@ -67,12 +80,19 @@ func main() {
 		http.Error(w, fmt.Sprintf("收银服务暂不可用：%v", err), http.StatusBadGateway)
 	}
 
+	var cashierWindow *application.WebviewWindow
 	app := application.New(application.Options{
 		Name:        "cashier-ui",
 		Description: "三叶芽 · 收银台",
 		Icon:        appIcon,
 		Assets: application.AssetOptions{
 			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == nativeThemePath {
+					theme := normalizeCashierTheme(r.URL.Query().Get("theme"))
+					application.InvokeAsync(func() { applyNativeWindowTheme(cashierWindow, theme) })
+					w.WriteHeader(http.StatusNoContent)
+					return
+				}
 				if r.URL.Path == "/" {
 					ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 					defer cancel()
@@ -109,7 +129,11 @@ func main() {
 		BackgroundColour:           application.NewRGB(11, 17, 32),
 		URL:                        "/",
 		DefaultContextMenuDisabled: true,
+		Windows: application.WindowsWindow{
+			Theme: application.Light,
+		},
 	})
+	cashierWindow = window
 	window.HideMenuBar()
 
 	var quitting atomic.Bool

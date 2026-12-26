@@ -28,13 +28,20 @@ check_http GET "$URL/api/operations" 200
 check_http GET "$URL/api/calls" 200
 check_http GET "$URL/" 200
 
-# Console page serves the redesigned workbench (machine map + grouped nav + collapsed debug).
+# Console page serves the redesigned workbench (machine map + grouped nav + theme switch + status bar).
 PAGE="$(curl -s -m "$HTTP_TIMEOUT" --noproxy '*' "$URL/" 2>/dev/null)"
-for kw in 'data-page="desk"' '营业台' '订单流水' '交接班' '调试 / 原始响应'; do
+for kw in 'data-page="desk"' '营业台' '订单流水' '交接班' 'id="themeBtn"' 'id="statusbar"' 'netbar.cashier.theme'; do
   if printf '%s' "$PAGE" | grep -qF "$kw"; then
     nb_pass "console page contains $kw"
   else
     nb_fail "console page missing $kw"
+  fi
+done
+for kw in '调试 / 原始响应' 'showDebug'; do
+  if printf '%s' "$PAGE" | grep -qF "$kw"; then
+    nb_fail "console page still contains $kw"
+  else
+    nb_pass "console page removed $kw"
   fi
 done
 

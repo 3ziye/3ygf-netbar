@@ -112,7 +112,7 @@ sleep 3
 ADMIN_TOKEN_EARLY=$(curlx -X POST -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"admin123"}' http://127.0.0.1:19000/api/login | json_get "d.get('token','')")
 curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN_EARLY" -H 'Content-Type: application/json' \
-  -d '{"server_id":"server-01","store_name":"e2e 演示店","seats":200,"valid_until":"2099-12-31"}' \
+  -d '{"server_id":"server-01","store_name":"e2e \u6f14\u793a\u5e97","seats":200,"valid_until":"2099-12-31"}' \
   http://127.0.0.1:19000/api/licenses > /dev/null
 
 echo "==> 启动服务端业务模块（计费/客户机/补丁与营销）+ 游戏同步 (:19220)"
@@ -153,7 +153,7 @@ PLUGIN="http://127.0.0.1:9106"
 MKT=$(curlx "$PLUGIN/api/marketing/overview")
 check "plugind 营销汇总可见默认广告位" "$(echo "$MKT" | json_get "1 if d.get('total_slots',0)>=3 else 0")"
 curlx -X POST -H 'Content-Type: application/json' \
-  -d '{"id":"desktop-wallpaper","name":"桌面壁纸","placement":"client_desktop","content":"e2e-banner.png","status":"active"}' \
+  -d '{"id":"desktop-wallpaper","name":"\u684c\u9762\u58c1\u7eb8","placement":"client_desktop","content":"e2e-banner.png","status":"active"}' \
   "$PLUGIN/api/marketing/ad-slots" > /dev/null
 MKT2=$(curlx "$PLUGIN/api/marketing/overview")
 check "plugind 广告位更新生效（active +1）" "$(echo "$MKT2" | json_get "1 if d.get('active_slots',0)>=1 and any(s.get('id')=='desktop-wallpaper' and s.get('status')=='active' for s in d.get('ad_slots',[])) else 0")"
@@ -166,7 +166,7 @@ echo "==> [2] 计费费率规则 + 收银闭环"
 curlx -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E01"}' http://127.0.0.1:9101/api/checkout > /dev/null
 curlx -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E02"}' http://127.0.0.1:9101/api/checkout > /dev/null
 curlx -X POST -H 'Content-Type: application/json' \
-  -d '{"id":"e2e-vip","name":"VIP 测试价","scope":"member","match":"vip","hourly_price":2,"daily_cap":100,"priority":9}' \
+  -d '{"id":"e2e-vip","name":"VIP \u6d4b\u8bd5\u4ef7","scope":"member","match":"vip","hourly_price":2,"daily_cap":100,"priority":9}' \
   http://127.0.0.1:9101/api/pricing-rules > /dev/null
 
 TOKEN_FILE="$APPDATA/netbar/c-guardian.token"
@@ -174,13 +174,13 @@ TOKEN_FILE="$APPDATA/netbar/c-guardian.token"
 GTOKEN=$(cat "$TOKEN_FILE" 2>/dev/null || true)
 
 VERIFY=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d '{"machine_id":"E01","account":"e2e-user","real_name":"测试用户","id_number":"110101199001011234"}' \
+  -d '{"machine_id":"E01","account":"e2e-user","real_name":"\u6d4b\u8bd5\u7528\u6237","id_number":"110101199001011234"}' \
   http://127.0.0.1:19300/api/verify)
 VTOKEN=$(echo "$VERIFY" | json_get "d.get('verification_token','')")
 check "实名核验返回一次性凭证" "$([ -n "$VTOKEN" ] && echo 1 || echo 0)"
 
 CARD=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d "{\"account\":\"e2e-user\",\"name\":\"测试用户\",\"level\":\"vip\",\"initial_balance\":50,\"verification_token\":\"$VTOKEN\"}" \
+  -d "{\"account\":\"e2e-user\",\"name\":\"\u6d4b\u8bd5\u7528\u6237\",\"level\":\"vip\",\"initial_balance\":50,\"verification_token\":\"$VTOKEN\"}" \
   http://127.0.0.1:19300/api/cards)
 check "开卡成功" "$(echo "$CARD" | json_get "1 if d.get('ok') else 0")"
 
@@ -312,12 +312,12 @@ check "收银台页面可访问" "$([ "$PAGE_CODE" = "200" ] && echo 1 || echo 0
 echo
 echo "==> [6] 各端联通（会员计费 / 呼叫闭环 / 补丁上报）"
 # 会员钱包在 cashierd：开卡 → 查询 → 充值（会话续费幂等）闭环。
-curlx -X POST -H 'Content-Type: application/json' -d '{"account":"e2e-vip","name":"e2e会员","level":"vip"}' \
+curlx -X POST -H 'Content-Type: application/json' -d '{"account":"e2e-vip","name":"e2e\u4f1a\u5458","level":"vip"}' \
   http://127.0.0.1:9101/api/members > /dev/null
 MEM=$(curlx "http://127.0.0.1:9101/api/members?account=e2e-vip")
 check "会员钱包建卡可查（cashierd）" "$(echo "$MEM" | json_get "1 if d.get('member',{}).get('level')=='vip' else 0")"
 IDENT=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d '{"machine_id":"E01","account":"e2e-vip","real_name":"测试","id_number":"110101199001010011","verified":true}' \
+  -d '{"machine_id":"E01","account":"e2e-vip","real_name":"\u6d4b\u8bd5","id_number":"110101199001010011","verified":true}' \
   http://127.0.0.1:9101/api/identity)
 check "实名记录入 cashierd" "$([[ "$IDENT" == *id_masked* ]] && echo 1 || echo 0)"
 
@@ -384,7 +384,7 @@ OLD_SHIFT=$(echo "$CUR" | json_get "(d.get('shift') or {}).get('id','')")
 if [ -n "$OLD_SHIFT" ]; then
   OLD_EXPECTED=$(echo "$CUR" | json_get "(d.get('shift',{}).get('summary') or {}).get('cash_expected',0)")
   curlx -X POST -H 'Content-Type: application/json' \
-    -d "{\"closing_cash\":$OLD_EXPECTED,\"note\":\"e2e 清理遗留班次\",\"operator\":\"e2e\"}" \
+    -d "{\"closing_cash\":$OLD_EXPECTED,\"note\":\"e2e \u6e05\u7406\u9057\u7559\u73ed\u6b21\",\"operator\":\"e2e\"}" \
     "$CASHIER/api/shifts/$OLD_SHIFT/close" > /dev/null
 fi
 
@@ -399,19 +399,19 @@ check "重复开班被拒绝（409）" "$([ "$DUP_CODE" = "409" ] && echo 1 || e
 
 # 实名核验 → 一次性凭证开卡 → 充值（含赠送、现金）→ 会员流水
 curlx -X POST -H 'Content-Type: application/json' \
-  -d '{"id":"e2e-p1-fast","name":"P1 测试价","scope":"member","match":"p1fast","hourly_price":3600,"priority":9}' \
+  -d '{"id":"e2e-p1-fast","name":"P1 \u6d4b\u8bd5\u4ef7","scope":"member","match":"p1fast","hourly_price":3600,"priority":9}' \
   http://127.0.0.1:9101/api/pricing-rules > /dev/null
 VERIFY=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d "{\"machine_id\":\"$P1_M1\",\"account\":\"$P1_ACC\",\"real_name\":\"E2E 顾客\",\"id_number\":\"110101199001011234\"}" \
+  -d "{\"machine_id\":\"$P1_M1\",\"account\":\"$P1_ACC\",\"real_name\":\"E2E \u987e\u5ba2\",\"id_number\":\"110101199001011234\"}" \
   "$CASHIER/api/verify")
 VTOKEN_P1=$(echo "$VERIFY" | json_get "d.get('verification_token','')")
 CARD=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d "{\"account\":\"$P1_ACC\",\"name\":\"E2E 顾客\",\"level\":\"p1fast\",\"initial_balance\":0,\"verification_token\":\"$VTOKEN_P1\"}" \
+  -d "{\"account\":\"$P1_ACC\",\"name\":\"E2E \u987e\u5ba2\",\"level\":\"p1fast\",\"initial_balance\":0,\"verification_token\":\"$VTOKEN_P1\"}" \
   "$CASHIER/api/cards")
 check "收银台实名核验后开卡（p1fast 计价等级）" "$(echo "$CARD" | json_get "1 if d.get('ok') and d.get('member',{}).get('level')=='p1fast' else 0")"
 
 RECHARGE=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d "{\"account\":\"$P1_ACC\",\"amount\":100,\"bonus\":20,\"payment_method\":\"cash\",\"memo\":\"e2e 充值\",\"operator\":\"e2e\"}" \
+  -d "{\"account\":\"$P1_ACC\",\"amount\":100,\"bonus\":20,\"payment_method\":\"cash\",\"memo\":\"e2e \u5145\u503c\",\"operator\":\"e2e\"}" \
   "$CASHIER/api/recharge")
 RECHARGE_ID=$(echo "$RECHARGE" | json_get "(d.get('member') or {}).get('order_id','')")
 check "会员充值 100 赠送 20（现金）到账 120" "$(echo "$RECHARGE" | json_get "(lambda m: 1 if m.get('balance')==120 and m.get('order_id') else 0)(d.get('member') or {})")"
@@ -427,7 +427,7 @@ check "计费会话按测试价锁定 3600 元/小时" "$(echo "$P1_SESS" | json
 sleep 2
 
 P1_CO=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d "{\"machine_id\":\"$P1_M1\",\"payment_method\":\"cash\",\"discount\":0.5,\"credit\":1,\"memo\":\"e2e 结账\",\"operator\":\"e2e\"}" \
+  -d "{\"machine_id\":\"$P1_M1\",\"payment_method\":\"cash\",\"discount\":0.5,\"credit\":1,\"memo\":\"e2e \u7ed3\u8d26\",\"operator\":\"e2e\"}" \
   "$CASHIER/api/checkout")
 P1_OID=$(echo "$P1_CO" | json_get "(d.get('order') or {}).get('id','')")
 check "结账订单：现金支付 + 减免 0.5 + 挂账 1（部分收款）" "$(echo "$P1_CO" | json_get "(lambda o: 1 if o.get('kind')=='checkout' and o.get('payment_method')=='cash' and o.get('status')=='partial' and o.get('amount',0)>=2 and abs(o.get('discount',0)-0.5)<1e-6 and abs(o.get('credit',0)-1)<1e-6 and abs(o.get('payable',0)-(o.get('amount',0)-0.5))<1e-4 and abs(o.get('paid',0)-(o.get('payable',0)-1))<1e-4 else 0)(d.get('order') or {})")"
@@ -440,17 +440,17 @@ SETTLE=$(curlx -X POST -H 'Content-Type: application/json' \
 check "挂账收款 1 元（微信）后订单结清" "$(echo "$SETTLE" | json_get "(lambda o: 1 if o.get('status')=='paid' and o.get('credit')==0 and (d.get('settlement') or {}).get('payment_method')=='wechat' else 0)(d.get('order') or {})")"
 
 REF1=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d '{"amount":0.5,"reason":"e2e 部分退款","payment_method":"cash","operator":"e2e"}' \
+  -d '{"amount":0.5,"reason":"e2e \u90e8\u5206\u9000\u6b3e","payment_method":"cash","operator":"e2e"}' \
   "$CASHIER/api/orders/$P1_OID/refund")
 check "订单部分退款 0.5 元并生成退款单" "$(echo "$REF1" | json_get "(lambda o: 1 if o.get('status')=='partially_refunded' and abs(o.get('refunded_amount',0)-0.5)<1e-6 and (d.get('refund') or {}).get('kind')=='refund' and (d.get('refund') or {}).get('refund_of')=='$P1_OID' else 0)(d.get('order') or {})")"
 
 REF2=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d '{"reason":"e2e 尾款退款","payment_method":"cash","operator":"e2e"}' \
+  -d '{"reason":"e2e \u5c3e\u6b3e\u9000\u6b3e","payment_method":"cash","operator":"e2e"}' \
   "$CASHIER/api/orders/$P1_OID/refund")
 check "订单剩余款项退清后状态 refunded" "$(echo "$REF2" | json_get "(lambda o: 1 if o.get('status')=='refunded' else 0)(d.get('order') or {})")"
 
 RREF=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d '{"amount":20,"reason":"e2e 充值退款","operator":"e2e"}' \
+  -d '{"amount":20,"reason":"e2e \u5145\u503c\u9000\u6b3e","operator":"e2e"}' \
   "$CASHIER/api/orders/$RECHARGE_ID/refund")
 check "充值订单退款 20 元" "$(echo "$RREF" | json_get "(lambda o: 1 if o.get('kind')=='recharge' and o.get('status')=='partially_refunded' and abs(o.get('refunded_amount',0)-20)<1e-6 else 0)(d.get('order') or {})")"
 MBAL=$(curlx "$CASHIER/api/member?account=$P1_ACC")
@@ -458,7 +458,7 @@ check "充值退款扣回余额后为 100" "$(echo "$MBAL" | json_get "1 if d.ge
 
 # 上机附带押金 → 下机自动退还
 P1_IN2=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d "{\"machine_id\":\"$P1_M2\",\"account\":\"guest\",\"balance\":30,\"deposit\":30,\"payment_method\":\"cash\",\"operator\":\"e2e\",\"memo\":\"e2e 上机押金\"}" \
+  -d "{\"machine_id\":\"$P1_M2\",\"account\":\"guest\",\"balance\":30,\"deposit\":30,\"payment_method\":\"cash\",\"operator\":\"e2e\",\"memo\":\"e2e \u4e0a\u673a\u62bc\u91d1\"}" \
   "$CASHIER/api/checkin")
 P1_DEP1=$(echo "$P1_IN2" | json_get "(d.get('deposit') or {}).get('id','')")
 check "上机同时收取押金 30（现金）" "$(echo "$P1_IN2" | json_get "(lambda x: 1 if (x.get('session') or {}).get('machine_id')=='$P1_M2' and (x.get('deposit') or {}).get('amount')==30 and (x.get('deposit') or {}).get('status')=='open' and not x.get('deposit_error') else 0)(d)")"
@@ -479,17 +479,17 @@ P1_DEP2=$(echo "$DEP_NEW" | json_get "(d.get('deposit') or {}).get('id','')")
 check "新增押金 30 成功" "$([ -n "$P1_DEP2" ] && echo 1 || echo 0)"
 
 DR1=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d '{"amount":10,"memo":"e2e 部分退押","operator":"e2e"}' "$CASHIER/api/deposits/$P1_DEP2/refund")
+  -d '{"amount":10,"memo":"e2e \u90e8\u5206\u9000\u62bc","operator":"e2e"}' "$CASHIER/api/deposits/$P1_DEP2/refund")
 check "押金部分退还 10 后剩 20 且仍未结清" "$(echo "$DR1" | json_get "(lambda x: 1 if (x.get('deposit') or {}).get('status')=='open' and (x.get('deposit') or {}).get('remaining')==20 else 0)(d)")"
 
 DR2=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d '{"memo":"e2e 退清押金","operator":"e2e"}' "$CASHIER/api/deposits/$P1_DEP2/refund")
+  -d '{"memo":"e2e \u9000\u6e05\u62bc\u91d1","operator":"e2e"}' "$CASHIER/api/deposits/$P1_DEP2/refund")
 check "押金尾款退清后关闭" "$(echo "$DR2" | json_get "(lambda x: 1 if (x.get('deposit') or {}).get('status')=='closed' and (x.get('deposit') or {}).get('remaining')==0 else 0)(d)")"
 
 # 交班：按应有现金点钞 → 差额 0；汇总核对押金收退、挂账收款与优惠
 EXPECTED=$(curlx "$CASHIER/api/shifts/current" | json_get "(d.get('shift',{}).get('summary') or {}).get('cash_expected',0)")
 CLOSE=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d "{\"closing_cash\":$EXPECTED,\"note\":\"e2e 交班\",\"operator\":\"e2e\"}" \
+  -d "{\"closing_cash\":$EXPECTED,\"note\":\"e2e \u4ea4\u73ed\",\"operator\":\"e2e\"}" \
   "$CASHIER/api/shifts/$SHIFT_ID/close")
 check "交班：实点现金等于应有现金、差额为 0" "$(echo "$CLOSE" | json_get "(lambda s: 1 if s.get('status')=='closed' and (s.get('summary') or {}).get('cash_actual')==(s.get('summary') or {}).get('cash_expected') and (s.get('summary') or {}).get('cash_diff')==0 else 0)(d.get('shift') or {})")"
 check "班次汇总：押金收退各 60、挂账收款 1、含减免 0.5 与退款" "$(echo "$CLOSE" | json_get "(lambda m: 1 if abs(m.get('deposit_collected',0)-60)<1e-6 and abs(m.get('deposit_refunded',0)-60)<1e-6 and abs(m.get('credit_settled',0)-1)<1e-6 and abs(m.get('discount_total',0)-0.5)<1e-6 and m.get('refunds_total',0)>=21 else 0)((d.get('shift') or {}).get('summary') or {})")"

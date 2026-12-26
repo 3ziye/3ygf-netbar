@@ -204,6 +204,12 @@ ui_name() { # $1 程序名
 UI_CLIENT="$(ui_name c-ui)"
 UI_DASH="$(ui_name portal-ui)"
 UI_CASH="$(ui_name cashier-ui)"
+# portal-ui 产物名：macOS 桌面界面为 .app 压缩包 portal-ui.zip；其余系统/跳过界面打包时为可执行文件。
+if [ "${SKIP_INSTALLERS:-0}" != "1" ] && [ "$TARGET_OS" = "darwin" ]; then
+  PORTAL_UI_ARTIFACT="portal-ui.zip"
+else
+  PORTAL_UI_ARTIFACT="portal-ui$BIN_EXT"
+fi
 
 sync_wails_rc() { # $1 UI 目录：Wails 打包读取 wails.yaml，这里用该工程 rc/info.json 同步元数据
   "$PYTHON" - "$ROOT/$1/wails.yaml" "$ROOT/$1/rc/info.json" <<'PY'
@@ -576,7 +582,7 @@ for f in "y-IDC/y-IDC$BIN_EXT" y-IDC/y-IDC.json \
          "y-server/cashierd/cashierd$BIN_EXT" y-server/cashierd/cashierd.json \
          "y-server/clientmgrd/clientmgrd$BIN_EXT" y-server/clientmgrd/clientmgrd.json \
          "y-server/plugind/plugind$BIN_EXT" y-server/plugind/plugind.json \
-         "y-server/portal-ui/portal-ui$BIN_EXT" y-server/portal-ui/portal-ui.json \
+         "y-server/portal-ui/$PORTAL_UI_ARTIFACT" y-server/portal-ui/portal-ui.json \
          "y-server/resource-layer3d/resource-layer3d$BIN_EXT" y-server/resource-layer3d/resource-layer3d.json \
          "y-server/disklessd/disklessd$BIN_EXT" y-server/disklessd/disklessd.json \
          "y-client/nbclient/c-guardian/c-guardian$BIN_EXT" y-client/nbclient/c-guardian/c-guardian.json \
@@ -623,7 +629,7 @@ PY
 for spec in \
   "y-IDC|$IDC_VERSION|y-IDC$BIN_EXT" \
   "y-client|$CLIENT_VERSION|nbclient/c-guardian/c-guardian$BIN_EXT" \
-  "y-server|$SERVER_VERSION|portal-ui/portal-ui$BIN_EXT"; do
+  "y-server|$SERVER_VERSION|portal-ui/$PORTAL_UI_ARTIFACT"; do
   srcdir="${spec%%|*}"
   rest="${spec#*|}"
   version="${rest%%|*}"

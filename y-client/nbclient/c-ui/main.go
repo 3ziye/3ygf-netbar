@@ -278,7 +278,7 @@ func (ui *clientUI) request(base, method, requestPath string, body any, token st
 		return map[string]any{"ok": false, "status": 0, "error": err.Error()}
 	}
 	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
 	if err != nil {
 		return map[string]any{"ok": false, "status": resp.StatusCode, "error": err.Error()}
 	}

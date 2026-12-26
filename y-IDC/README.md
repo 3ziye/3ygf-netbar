@@ -71,7 +71,7 @@ Go + MySQL（SQLite 过渡 / 文件模式兜底）+ Node.js 前端；授权结�
 ./scripts/spider.sh import -idc http://127.0.0.1:19000
 ```
 
-- 抓取只写 `tools/spider/<source>/games.json` + `assets/`，不会调用 y-IDC。导入（`-import`）读取 `games.json`，把素材拷到 `IDC/output/spider-assets/<source>/` 并 POST 到 `/api/resources`（按 `code` upsert）。
+- 抓取只写 `tools/spider/<source>/games.json` + `assets/`，不会调用 y-IDC。导入（`-import`）读取 `games.json`，把素材硬链接/复制到 `y-IDC/output/spider-assets/<source>/` 并 POST 到 `/api/resources`（按 `code` upsert）。
 - 抓取礼节：页面与素材共用一个 HTTP 客户端/超时，请求间统一 `-sleep` 间隔，失败重试一次；列表页通过 `golang.org/x/text` 做 GBK 解码。
 
 ### 菜单树存储设计（三种一级菜单）

@@ -1822,7 +1822,7 @@ func runImport(root, dataRoot string, s *spider) error {
 	if err != nil {
 		return fmt.Errorf("读取 %s 失败: %w（先运行抓取生成 games.json）", spiderRoot, err)
 	}
-	idcAssets := filepath.Join(root, "IDC", "output", "spider-assets")
+	idcAssets := filepath.Join(root, "y-IDC", "output", "spider-assets")
 	total, uploaded := 0, 0
 	for _, e := range entries {
 		if !e.IsDir() {
@@ -1953,7 +1953,7 @@ func runImportCSV(root, csvPath string, s *spider) error {
 	if err != nil {
 		return err
 	}
-	idcOutput := filepath.Join(root, "IDC", "output")
+	idcOutput := filepath.Join(root, "y-IDC", "output")
 	uploaded, failed, missing := 0, 0, 0
 	missingSample := []string{}
 	for i := range games {

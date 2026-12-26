@@ -426,7 +426,7 @@ func TestRunImportOffline(t *testing.T) {
 	if err := runImport(root, dataRoot, s); err != nil {
 		t.Fatalf("runImport: %v", err)
 	}
-	copied := filepath.Join(root, "IDC", "output", "spider-assets", "17yoo", "assets", "休闲", "3681.jpg")
+	copied := filepath.Join(root, "y-IDC", "output", "spider-assets", "17yoo", "assets", "休闲", "3681.jpg")
 	if _, err := os.Stat(copied); err != nil {
 		t.Fatalf("素材未复制: %v", err)
 	}
@@ -636,14 +636,14 @@ func TestImportAssetTwiceKeepsContent(t *testing.T) {
 	if err := os.WriteFile(src, want, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	idcAssets := filepath.Join(root, "IDC", "output", "spider-assets")
+	idcAssets := filepath.Join(root, "y-IDC", "output", "spider-assets")
 	ref := "assets/休闲/1.jpg"
 	p1 := importAsset(ref, spiderRoot, "17yoo", idcAssets)
 	p2 := importAsset(ref, spiderRoot, "17yoo", idcAssets)
 	if p1 != p2 || p1 != "spider-assets/17yoo/assets/休闲/1.jpg" {
 		t.Fatalf("返回路径不符: %q %q", p1, p2)
 	}
-	dst := filepath.Join(root, "IDC", "output", filepath.FromSlash(p1))
+	dst := filepath.Join(root, "y-IDC", "output", filepath.FromSlash(p1))
 	for _, f := range []string{src, dst} {
 		b, err := os.ReadFile(f)
 		if err != nil {

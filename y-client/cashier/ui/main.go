@@ -42,8 +42,8 @@ const serviceWaitPage = `<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>三叶芽 · 收银台</title>
 <style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1120;color:#e2e8f0;font:16px "Segoe UI",sans-serif}
-main{text-align:center}p{color:#94a3b8} .spinner{width:28px;height:28px;margin:auto;border:3px solid #334155;border-top-color:#d18b24;border-radius:50%;animation:spin .8s linear infinite}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f7fb;color:#0f172a;font:16px "Segoe UI",sans-serif}
+main{text-align:center}p{color:#5b6b82} .spinner{width:28px;height:28px;margin:auto;border:3px solid #d8e1ec;border-top-color:#0284c7;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 <main><div class="spinner"></div><h2>正在连接收银服务</h2><p>服务启动后会自动打开收银台…</p></main>
@@ -126,7 +126,7 @@ func main() {
 		Height:                     900,
 		MinWidth:                   1024,
 		MinHeight:                  680,
-		BackgroundColour:           application.NewRGB(11, 17, 32),
+		BackgroundColour:           application.NewRGB(244, 247, 251),
 		URL:                        "/",
 		DefaultContextMenuDisabled: true,
 		Windows: application.WindowsWindow{

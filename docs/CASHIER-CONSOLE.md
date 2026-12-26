@@ -93,7 +93,7 @@ cd tools/icongen && go run . -sync-apps   # amber 会自动同步到 web/icons/ 
 
 - **服务状态**：从 `/health` 读取并显示 portal-ui 地址，不可用时提示「服务不可用」。
 - **扫码登录**：弹出 portal-ui 的 `qrshow`（staff_login 场景），员工扫码后登录各端（iframe 内嵌，不跳浏览器）。
-- **皮肤切换**：浅色 / 护眼 / 深色三套皮肤（`data-theme` + CSS 变量，参照 portal-ui 皮肤设置），选择持久化在 `localStorage` 的 `netbar.cashier.theme`，页面加载前恢复上次皮肤，默认琥珀浅色；同步更新 `theme-color`。桌面端（`cashier-ui`）的非客户区原生标题栏同步跟随皮肤主色（浅色 `#9a5a08` / 护眼 `#96600a` / 深色 `#78350f`，Windows 11 及以上使用 DWM 标题栏配色，旧版 Windows 回退深/浅色标题栏）。
+- **皮肤切换**：浅色 / 护眼 / 深色三套皮肤（`data-theme` + CSS 变量，配色与 portal-ui 保持一致，顶栏与内容区使用同一套皮肤配色），选择持久化在 `localStorage` 的 `netbar.cashier.theme`，页面加载前恢复上次皮肤，默认浅色；同步更新 `theme-color`。桌面端（`cashier-ui`）的非客户区原生标题栏同步跟随皮肤顶栏配色（浅色 `#ffffff` / 护眼 `#fffdf7` / 深色 `#12203a`，Windows 11 及以上使用 DWM 标题栏配色，旧版 Windows 回退深/浅色标题栏）。
 - **关于 / 产品说明**：产品、版本、公司信息与功能说明弹窗。
 
 ## 状态栏

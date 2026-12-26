@@ -45,14 +45,14 @@ type guardianConfig struct {
 }
 
 func main() {
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 y-client-netbar-user-guardian.json）")
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 guardian.json）")
 	svcMode := flag.String("service", "", "Windows 服务控制：install / uninstall / start / stop / run（run 由系统服务管理器调用，勿手动执行）")
 	flag.Parse()
 	cfg := guardianConfig{
 		Addr: "127.0.0.1:19100", Portal: "http://127.0.0.1:19001", Watchdog: true,
 		WatchInterval: config.Duration(5 * time.Second), WatchMaxRestarts: 5, WatchWindow: config.Duration(10 * time.Minute),
 	}
-	if err := config.Load(*configPath, "y-client-netbar-user-guardian.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "guardian.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 	if cfg.TokenFile == "" {

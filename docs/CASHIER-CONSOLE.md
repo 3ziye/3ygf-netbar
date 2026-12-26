@@ -4,7 +4,7 @@
 
 | 部分 | 位置 | 职责 |
 |---|---|---|
-| `y-client-cashier` 服务 | `3zy-client/y-client-cashier/cmd/y-client-cashier`（Go，`:19300`） | 收银端页面与代理接口；本机不存放任何数据库，业务数据全部在 cashierd（y-server-cashier） |
+| `y-client-cashier` 服务 | `3zy-client/y-client-cashier/cmd/y-client-cashier`（Go，`:19300`） | 收银端页面与代理接口；本机不存放任何数据库，业务数据全部在 y-server-cashier |
 | Wails 收银台窗口 | `3zy-client/y-client-cashier/ui` | 通过 Wails 资源处理器代理本机收银台页面，不持有密钥 |
 
 ## 图标体系

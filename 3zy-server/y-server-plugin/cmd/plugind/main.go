@@ -128,9 +128,9 @@ func (s *server) routes() http.Handler {
 
 func main() {
 	cfg := pluginConfig{Addr: ":9106", Portald: "http://127.0.0.1:19001"}
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 plugin.json）")
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 y-server-plugin.json）")
 	flag.Parse()
-	if err := config.Load(*configPath, "plugin.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "y-server-plugin.json", &cfg); err != nil {
 		panic(fmt.Sprintf("加载配置失败: %v", err))
 	}
 	srv := newServer(cfg)

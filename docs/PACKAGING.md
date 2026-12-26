@@ -2,7 +2,7 @@
 
 IDC、顾客侧（客户端 + 收银端）、门店侧（服务端 + 看板 + 游戏同步 + 无盘）与移动端扩展的发布产物由一条命令打包到仓库根目录 `dist/`（`dist/` 已被 `.gitignore` 忽略，不入库）。当前各工程版本统一为 **0.2.0**。
 
-顶层只保留 4 个大目录（与源码工程一一对应，目录命名参考 `tests/` 的工程目录名）：`3zy-IDC/`、`3zy-client/`（内含 `y-client-netbar-user/`、`y-client-cashier/`）、`3zy-server/`（内含 `portal/`、`portal-ui/`、`y-server-resource-layer3/`、`y-server-diskless/`）、`3zy-wxapp/`。每个端子目录都是可直接拷贝部署的程序 + 同目录 JSON 配置，不包含 GTK/WebKitGTK 等 Linux 系统运行环境文件（运行时由目标系统提供）。Windows 下 Go exe 与界面 exe 都带版本资源，右键 → 属性 → 详细信息可见版本号；另有 `dist/installers/` 下的分端安装包（Windows NSIS / Linux deb / macOS dmg，按 ui / cashier / dashboard 端命名）与 `dist/packages/` 下按组件大目录整包的更新包 zip（target = idc / client / server）。
+顶层只保留 4 个大目录（与源码工程一一对应，目录命名参考 `tests/` 的工程目录名）：`3zy-IDC/`、`3zy-client/`（内含 `y-client-netbar-user/`、`y-client-cashier/`）、`3zy-server/`（内含 `portal/`、`portal-ui/`、`y-server-resource-layer3/`、`y-server-diskless/`）、`3zy-wxapp/`。每个端子目录都是可直接拷贝部署的程序 + 同目录 JSON 配置，不包含 GTK/WebKitGTK 等 Linux 系统运行环境文件（运行时由目标系统提供）。Windows 下 Go exe 与界面 exe 都带版本资源，右键 → 属性 → 详细信息可见版本号；另有 `dist/installers/` 下的分端安装包（Windows NSIS / Linux deb / macOS dmg，按界面程序名 `y-client-netbar-user-ui` / `y-client-cashier-ui` / `portal-ui` 命名）与 `dist/packages/` 下按组件大目录整包的更新包 zip（更新目标 `target` = idc / client / server）。
 
 GitHub Release 最终附件的命名、格式、内容清单、校验和与 IDC 部署约定见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。
 
@@ -45,39 +45,39 @@ bash scripts/package.sh
 dist/
 ├── README.md                              # 自动生成：结构表 + 快速启动命令 + 更新包说明
 ├── SHA256SUMS.txt                         # 根目录规范化发布文件的 SHA-256 清单
-├── netbar-<组件>-<版本>-windows-amd64...  # 规范化 Release 附件；命名和完整矩阵见 RELEASE_PACKAGING.md
+├── 3zy-{IDC,client,server}-<版本>-windows-amd64... / <界面程序名>-...  # 规范化 Release 附件；命名和完整矩阵见 RELEASE_PACKAGING.md
 ├── 3zy-IDC/                               # IDC（中心机房）  版本 0.2.0
 │   ├── 3zy-IDC.exe                           # 内嵌管理后台前端（web/dist）
-│   └── idcd.json                          # IDC 配置（端口、数据目录、dsn、管理员、server-secrets、微信等）
+│   └── 3zy-IDC.json                          # IDC 配置（端口、数据目录、dsn、管理员、server-secrets、微信等）
 ├── 3zy-client/                            # 顾客侧（client 组件）
 │   ├── y-client-netbar-user/              # 顾客客户端
-│   │   ├── y-client-netbar-user-y-client-netbar-user-guardian.exe  y-client-netbar-user-guardian.json      # 0.2.0
-│   │   ├── y-client-netbar-user-y-client-netbar-user-patcher.exe  y-client-netbar-user-patcher.json          # 0.2.0
+│   │   │   ├── guardian.exe  guardian.json                            # 0.2.0
+│   │   ├── patcher.exe  patcher.json                                # 0.2.0
 │   │   └── y-client-netbar-user-ui.exe  y-client-netbar-user-ui.json       # 顾客客户端界面便携版（0.2.0）
 │   └── y-client-cashier/                  # 收银端
 │       ├── y-client-cashier.exe  y-client-cashier.json  # 内嵌收银台网页，0.2.0
 │       └── y-client-cashier-ui.exe  y-client-cashier-ui.json     # 收银台界面便携版（0.2.0）
 ├── 3zy-server/                            # 门店侧（server 组件）
 │   ├── portal/                            # 门店服务端
-│   │   ├── portald.exe  portald.json         # 门户中心（同步/聚合/汇总/自动更新）
-│   │   ├── cashierd.exe  cashierd.json             # 收银台服务端
-│   │   ├── y-server-clientmgr.exe  clientmgrd.json   # 客户机管理
-│   │   └── y-server-plugin.exe  plugin.json          # 补丁与营销
+│   │   ├── portal.exe  portal.json                   # 门户中心（同步/聚合/汇总/自动更新）
+│   │   ├── y-server-cashier.exe  y-server-cashier.json  # 收银台服务端
+│   │   ├── y-server-clientmgr.exe  y-server-clientmgr.json   # 客户机管理
+│   │   └── y-server-plugin.exe  y-server-plugin.json          # 补丁与营销
 │   ├── portal-ui/
 │   │   └── portal-ui.exe  portal-ui.json      # 服务端看板便携版
 │   ├── y-server-resource-layer3/
-│   │   └── y-server-resource-layer3.exe  layer3d.json   # 游戏同步服务器 0.2.0
+│   │   └── y-server-resource-layer3.exe  y-server-resource-layer3.json   # 游戏同步服务器 0.2.0
 │   └── y-server-diskless/
-│       └── y-server-diskless.exe  disklessd.json     # 无盘服务器 0.2.0
+│       └── y-server-diskless.exe  y-server-diskless.json     # 无盘服务器 0.2.0
 ├── 3zy-wxapp/                             # 移动端扩展：微信小程序源码（导入微信开发者工具）
 ├── installers/                            # 分端桌面安装包
-│   ├── ui/netbar-client-ui-setup-<版本>.exe          # Windows NSIS（已代码签名）
-│   ├── cashier/netbar-client-cashier-setup-<版本>.exe
-│   └── dashboard/netbar-server-dashboard-setup-<版本>.exe
+│   ├── y-client-netbar-user-ui/y-client-netbar-user-ui-<版本>-windows-amd64-setup.exe  # Windows NSIS（已代码签名）
+│   ├── y-client-cashier-ui/y-client-cashier-ui-<版本>-windows-amd64-setup.exe
+│   └── portal-ui/portal-ui-<版本>-windows-amd64-setup.exe
 └── packages/                              # 更新包 zip（按组件大目录整包，可直接上传到 IDC 特殊资源 → 更新包）
-    ├── netbar-idc-<3zy-IDC 版本>.zip
-    ├── netbar-client-<guardian 版本>.zip
-    └── netbar-server-<portal 版本>.zip
+    ├── 3zy-IDC-<3zy-IDC 版本>.zip
+    ├── 3zy-client-<guardian 版本>.zip
+    └── 3zy-server-<portal 版本>.zip
 ```
 
 各目标系统的差异：
@@ -86,7 +86,7 @@ dist/
 |---|---|---|---|
 | Go 程序 | `3zy-IDC.exe` 等（带版本资源） | `3zy-IDC` 等（ELF，无后缀） | `3zy-IDC` 等（Mach-O，无后缀） |
 | 界面程序（放 `dist/<端子目录>/`） | 单个便携 exe：`y-client-netbar-user-ui.exe` / `portal-ui.exe` / `y-client-cashier-ui.exe` | 原生 ELF 可执行文件：`y-client-netbar-user-ui` 等，不捆绑系统运行库 | `y-client-netbar-user-ui.zip` / `portal-ui.zip` / `y-client-cashier-ui.zip`（解压得 `.app`） |
-| 界面安装包（`dist/installers/<端>/`） | `netbar-<组件>-<端>-setup-<版本>.exe`（NSIS，签名） | `netbar-<组件>-<端>-<版本>-<arch>.deb`（不捆绑 GTK/WebKitGTK 系统运行库） | `netbar-<组件>-<端>-<版本>-<arch>.dmg` 与 `.zip` |
+| 界面安装包（`dist/installers/<界面程序名>/`） | `<界面程序名>-<版本>-windows-<arch>-setup.exe`（NSIS，签名） | `<界面程序名>-<版本>-linux-<arch>.deb`（不捆绑 GTK/WebKitGTK 系统运行库） | `<界面程序名>-<版本>-darwin-<arch>.dmg` |
 | 界面配置位置 | 便携 exe 同目录 / NSIS 安装目录 | 原生可执行文件同目录；deb 使用内置默认值，也可用 `--config` 指定 | 便携 zip 的 `<产品>.app/Contents/`；dmg 使用内置默认值，也可用 `--config` 指定 |
 
 约定：
@@ -98,15 +98,15 @@ dist/
 
     ```bash
     bash scripts/version.sh                       # 列出全部工程版本
-    bash scripts/version.sh set guardian 0.2.0    # 修改单个工程（idc portal cashierd clientmgr layer3 diskless guardian patcher cashier）
+    bash scripts/version.sh set guardian 0.2.0    # 修改单个工程（见 scripts/version.sh 的工程列表）
     bash scripts/version.sh set all 0.2.0         # 修改全部工程
     ```
 
-    当前版本：全部工程统一 **0.2.0**（idc / portal / cashierd / clientmgr / layer3 / diskless / guardian / patcher / cashier）。package.sh 会校验三个 Wails UI 的 `wails.yaml` 版本和对应 `VERSION` 一致。
+    当前版本：全部工程统一 **0.2.0**（`bash scripts/version.sh` 查看各工程）。package.sh 会校验三个 Wails UI 的 `wails.yaml` 版本和对应 `VERSION` 一致。
 - **配置**：所有接口地址、端口、密钥都在 JSON 配置里。Go 服务读取顺序：`-config <文件>` → 程序同目录 `<程序>.json` → 当前目录 `<程序>.json`（都是覆盖默认值，未知键报错）。桌面端配置名为 `y-client-netbar-user-ui.json` / `y-client-cashier-ui.json` / `portal-ui.json`；Wails UI 在 Windows 便携版与 NSIS 安装目录、Linux 原生程序同目录、macOS 便携 `.app/Contents/` 查找配置；Linux deb 与 macOS dmg 使用内置默认值，也可用 `--config` 指定文件。开发时从当前目录或模块目录查找。收银端配置优先级为 `--base` → `NETBAR_CASHIER_URL` → JSON `base` → `http://127.0.0.1:19300`；`--config` 指定 JSON 文件路径。具体示例见 `docs/RUNNING.md`。
   - 唯一保留的命令行参数：`-config <路径>`（所有 Go 程序）和 `guardian -service install|start|stop|uninstall`（Windows 服务）。
 - **界面形态**：顾客机、看板与收银端均由 Wails 提供 Windows 单 exe + NSIS、Linux 原生可执行文件 + deb、macOS `.app` + dmg；使用系统 WebView（Windows 为 WebView2），不再捆绑 Chromium。Linux 发布物不包含 GTK/WebKitGTK 运行库，目标机需自行安装。
-- **客户端目录约定**：`y-client-netbar-user-guardian`、`y-client-netbar-user-patcher` 与界面便携产物同在 `3zy-client/y-client-netbar-user/`；看门狗默认守护同目录的界面与补丁通道。若界面改用安装包装到别处，把 `y-client-netbar-user-guardian.json` 的 `watch-ui` / `watch-ui-dir` 指向安装目录的界面程序及其目录。
+- **客户端目录约定**：`guardian`、`patcher` 与界面程序同在 `3zy-client/y-client-netbar-user/`，程序名与配置文件名一一对应；看门狗默认守护同目录的界面与补丁通道。若界面改用安装包装到别处，把 `guardian.json` 的 `watch-ui` / `watch-ui-dir` 指向安装目录的界面程序及其目录。
 - **运行数据**：`data/`、`cache/`、`*.db`、`updates/`、日志在运行时所在目录生成，不在 dist 内。
 
 ## 3. 从 dist 启动
@@ -114,11 +114,11 @@ dist/
 各程序在各自大目录下运行即自动读取同目录 JSON 配置（默认 SQLite，首次启动自动建库）。完整说明见 `dist/README.md`，Windows 摘要（Linux 可执行文件无后缀，macOS 解压 `y-client-netbar-user-ui.zip` 得 `.app`）：
 
 ```bash
-# IDC：管理后台 http://127.0.0.1:19000/ 由 3zy-IDC 内嵌提供，默认账号 admin / admin123（改 idcd.json）
+# IDC：管理后台 http://127.0.0.1:19000/ 由 3zy-IDC 内嵌提供，默认账号 admin / admin123（改 3zy-IDC.json）
 cd dist/3zy-IDC && ./3zy-IDC.exe
 
 # 门店服务端：y-server-cashier :9101、y-server-clientmgr :9103、portal :19001
-cd dist/3zy-server/portal && ./y-server-cashier.exe & ./y-server-clientmgr.exe & ./portald.exe &
+cd dist/3zy-server/portal && ./y-server-cashier.exe & ./y-server-clientmgr.exe & ./portal.exe &
 ../portal-ui/portal-ui.exe                           # 服务端看板（便携版，配置 portal-ui.json）
 
 # 游戏同步服务器 / 无盘服务器（改各自 json 里的 idc / portal 地址）
@@ -126,7 +126,7 @@ cd dist/3zy-server/y-server-resource-layer3 && ./y-server-resource-layer3.exe
 cd dist/3zy-server/y-server-diskless        && ./y-server-diskless.exe
 
 # 顾客机：guardian :19100、patcher :19210
-cd dist/3zy-client/y-client-netbar-user && ./y-client-netbar-user-guardian.exe & ./y-client-netbar-user-patcher.exe &
+cd dist/3zy-client/y-client-netbar-user && ./guardian.exe & ./patcher.exe &
 ./y-client-netbar-user-ui.exe                                             # 顾客客户端界面（便携版，配置 y-client-netbar-user-ui.json）
 
 # 收银机：y-client-cashier :19300（内嵌收银台网页）
@@ -134,15 +134,15 @@ cd dist/3zy-client/y-client-cashier && ./y-client-cashier.exe &
 ./y-client-cashier-ui.exe                                        # 收银台界面（便携版，配置 y-client-cashier-ui.json）
 ```
 
-常用配置键（详见各 JSON 文件）：`idcd.json` 的 `addr`/`db`/`dsn`/`admin-user`/`admin-pass`/`server-secrets`；`portald.json` 的 `addr`/`idc`/`server-id`/`server-secret`/`cashier-secret`/`updates-dir`/`cashier`/`clientmgr`；`layer3d.json` 的 `addr`/`idc`/`server-id`/`secret`/`peers`；`disklessd.json` 的 `addr`/`portal`/`strict-auth`；`y-client-netbar-user-guardian.json` 的 `addr`/`portal`/`machine-id`/`games-root`/`apps-root`/`watch-*`；`y-client-netbar-user-patcher.json` 的 `peer-addr`/`portal`/`peers`/`poll`；`y-client-cashier.json` 的 `addr`/`portal`/`secret`。
+常用配置键（详见各 JSON 文件）：`3zy-IDC.json` 的 `addr`/`db`/`dsn`/`admin-user`/`admin-pass`/`server-secrets`；`portal.json` 的 `addr`/`idc`/`server-id`/`server-secret`/`cashier-secret`/`updates-dir`/`cashier`/`clientmgr`；`y-server-resource-layer3.json` 的 `addr`/`idc`/`server-id`/`secret`/`peers`；`y-server-diskless.json` 的 `addr`/`portal`/`strict-auth`；`guardian.json` 的 `addr`/`portal`/`machine-id`/`games-root`/`apps-root`/`watch-*`；`patcher.json` 的 `peer-addr`/`portal`/`peers`/`poll`；`y-client-cashier.json` 的 `addr`/`cashierd`。
 
 ## 4. 更新包 zip（dist/packages/）与自动更新目标
 
 | 文件 | 目标端（`target`） | 内容（对应 dist 组件大目录整包） | 版本来源 |
 |---|---|---|---|
-| `netbar-idc-<v>.zip` | `idc` | `3zy-IDC(.exe)`、`idcd.json` | `3zy-IDC/VERSION` |
-| `netbar-client-<v>.zip` | `client` | `y-client-netbar-user/`（guardian、patcher、各自 json、界面便携产物、`y-client-netbar-user-ui.json`）+ `y-client-cashier/`（y-client-cashier、`y-client-cashier.json`、界面便携产物、`y-client-cashier-ui.json`） | `3zy-client/y-client-netbar-user/guardian/VERSION` |
-| `netbar-server-<v>.zip` | `server` | `portal/`（portald、y-server-cashier、y-server-clientmgr、y-server-plugin、各自 json）+ `portal-ui/`（看板便携产物、`portal-ui.json`）+ `y-server-resource-layer3/` + `y-server-diskless/` | `3zy-server/portal/VERSION` |
+| `3zy-IDC-<v>.zip` | `idc` | `3zy-IDC(.exe)`、`3zy-IDC.json` | `3zy-IDC/VERSION` |
+| `3zy-client-<v>.zip` | `client` | `y-client-netbar-user/`（guardian、patcher、各自 json、界面便携产物、`y-client-netbar-user-ui.json`）+ `y-client-cashier/`（y-client-cashier、`y-client-cashier.json`、界面便携产物、`y-client-cashier-ui.json`） | `3zy-client/y-client-netbar-user/guardian/VERSION` |
+| `3zy-server-<v>.zip` | `server` | `portal/`（portal、y-server-cashier、y-server-clientmgr、y-server-plugin、各自 json）+ `portal-ui/`（看板便携产物、`portal-ui.json`）+ `y-server-resource-layer3/` + `y-server-diskless/` | `3zy-server/portal/VERSION` |
 
 - zip 内路径与 dist 组件目录一致，整目录打包（含程序文件与配置，不含系统运行库及桌面构建工具依赖）；更新包随打包目标系统而定（Windows zip 内含 `.exe`，Linux 内含原生 ELF 可执行文件）。
 - 更新目标只有 `idc` / `server` / `client` 三个组件（`3zy-IDC` 的 `packageTargets` 校验）；`wxapp` 走微信平台发布，不作为 IDC 更新目标。
@@ -154,21 +154,21 @@ TOKEN=$(curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' \
   | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
 curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
   -F id=client -F "name=顾客客户端 0.2.0" -F target=client -F version=0.2.0 -F enabled=1 \
-  -F "file=@dist/packages/netbar-client-0.2.0.zip" http://127.0.0.1:19000/api/packages
+  -F "file=@dist/packages/3zy-client-0.2.0.zip" http://127.0.0.1:19000/api/packages
 ```
 
-- 同步与安装：IDC 点「同步到服务端」或 `POST /api/sync` → portal 下载并解压到 `<updatesDir>/<target>/<version>/`（默认 `<cache 同级>/updates`，可用 `portald.json` 的 `updates-dir` 覆盖），只升不降，升级后清理旧版本目录，并回报全部组件目标的已安装版本（IDC「服务端已安装版本」表 / `GET /api/server-updates`）。
+- 同步与安装：IDC 点「同步到服务端」或 `POST /api/sync` → portal 下载并解压到 `<updatesDir>/<target>/<version>/`（默认 `<cache 同级>/updates`，可用 `portal.json` 的 `updates-dir` 覆盖），只升不降，升级后清理旧版本目录，并回报全部组件目标的已安装版本（IDC「服务端已安装版本」表 / `GET /api/server-updates`）。
 - portal 只负责落盘到各端目录，不自动重启或替换正在运行的程序：运维/启动脚本从 `updates/<target>/<version>/` 取新文件。细节见 `docs/SPECIAL-RESOURCES.md`。
 
 ## 5. 桌面便携产物、安装包与代码签名
 
 三个桌面界面均由 **Wails CLI v3.2.0** 构建，配置分别位于顾客机、收银端和服务端看板目录的 `wails.yaml`：
 
-| 界面目录 | productName | appId | 便携产物（放 dist 端目录） | 安装包（`dist/installers/<端>/`） | 配置文件与关键项 |
+| 界面目录 | productName | appId | 便携产物（放 dist 端目录） | 安装包（`dist/installers/<界面程序名>/`） | 配置文件与关键项 |
 |---|---|---|---|---|---|
-| `3zy-client/y-client-netbar-user/ui` | `y-client-netbar-user-ui` | `com.netbar.ui` | `3zy-client/y-client-netbar-user/y-client-netbar-user-ui.<系统后缀>` | Windows `ui/netbar-client-ui-setup-<v>.exe`；Linux `ui/netbar-client-ui-<v>-<arch>.deb`；macOS `ui/netbar-client-ui-<v>-<arch>.{dmg,zip}` | `y-client-netbar-user-ui.json` |
-| `3zy-server/portal-ui` | `portal-ui` | `com.netbar.dashboard` | `3zy-server/portal-ui/portal-ui.<系统后缀>` | 同上，`dashboard/netbar-server-dashboard-...` | `portal-ui.json` |
-| `3zy-client/y-client-cashier/ui` | `y-client-cashier-ui` | `com.netbar.cashier` | `3zy-client/y-client-cashier/y-client-cashier-ui.<系统后缀>` | `cashier/netbar-client-cashier-...` | `y-client-cashier-ui.json`，键 `base` 指向收银业务服务 URL |
+| `3zy-client/y-client-netbar-user/ui` | `y-client-netbar-user-ui` | `com.netbar.ui` | `3zy-client/y-client-netbar-user/y-client-netbar-user-ui.<系统后缀>` | Windows `y-client-netbar-user-ui/y-client-netbar-user-ui-<v>-windows-<arch>-setup.exe`；Linux `y-client-netbar-user-ui-<v>-linux-<arch>.deb`；macOS `y-client-netbar-user-ui-<v>-darwin-<arch>.dmg` | `y-client-netbar-user-ui.json` |
+| `3zy-server/portal-ui` | `portal-ui` | `com.netbar.dashboard` | `3zy-server/portal-ui/portal-ui.<系统后缀>` | 同上，`portal-ui/portal-ui-...` | `portal-ui.json` |
+| `3zy-client/y-client-cashier/ui` | `y-client-cashier-ui` | `com.netbar.cashier` | `3zy-client/y-client-cashier/y-client-cashier-ui.<系统后缀>` | `y-client-cashier-ui/y-client-cashier-ui-...` | `y-client-cashier-ui.json`，键 `base` 指向收银业务服务 URL |
 
 其中 Windows 程序后缀为 `.exe`、Linux 为无后缀 ELF 可执行文件、macOS 便携产物为 `.zip`。
 

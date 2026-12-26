@@ -17,11 +17,11 @@ Go + MySQL（SQLite 过渡 / 文件模式兜底）+ Node.js 前端；授权结�
 
 ## 目录与约定
 
-代码全部在本目录：`go.mod`（模块 `netbar-idc`）、`cmd/idcd/`（入口）、`internal/store/`（存储层：`store.go` 资源、`entities.go` 业务记录、`business.go` 授权/报表/运维）、`protocol/`（与门店服务端共享的协议模型）、`schema.sql`（建表脚本）、`web/`（React 管理后台）、`output/`（统一部署产物：`3zy-IDC.exe` + `idcd.json` 配置文件；整目录拷贝即可运行）。门店服务端通过 `go.mod` 的 `replace netbar-idc => ../../3zy-IDC` 引用 `protocol/` 包。
+代码全部在本目录：`go.mod`（模块 `netbar-idc`）、`cmd/idcd/`（入口）、`internal/store/`（存储层：`store.go` 资源、`entities.go` 业务记录、`business.go` 授权/报表/运维）、`protocol/`（与门店服务端共享的协议模型）、`schema.sql`（建表脚本）、`web/`（React 管理后台）、`output/`（统一部署产物：`3zy-IDC.exe` + `3zy-IDC.json` 配置文件；整目录拷贝即可运行）。门店服务端通过 `go.mod` 的 `replace netbar-idc => ../../3zy-IDC` 引用 `protocol/` 包。
 
-- 配置文件：exe 同目录的 `idcd.json`（或 `-config <路径>`），全部设置都在 JSON 里（没有其他 CLI 参数）。`3zy-IDC.exe` 内嵌构建好的管理后台（`3zy-IDC/web/dist`，`//go:embed`），运行时磁盘上不需要 web 文件。
+- 配置文件：exe 同目录的 `3zy-IDC.json`（或 `-config <路径>`），全部设置都在 JSON 里（没有其他 CLI 参数）。`3zy-IDC.exe` 内嵌构建好的管理后台（`3zy-IDC/web/dist`，`//go:embed`），运行时磁盘上不需要 web 文件。
 
-- 存储：`idcd.json` 的 `dsn`（或 `NETBAR_MYSQL_DSN`）选择生产 MySQL；为空时用 SQLite（`db`，默认 `data/idcd.db`）；`db: ""` 选择文件模式兜底（`meta.json` + `files/` + `kv.json`）。版本来自 `3zy-IDC/VERSION`（`GET /health` → `version`）。
+- 存储：`3zy-IDC.json` 的 `dsn`（或 `NETBAR_MYSQL_DSN`）选择生产 MySQL；为空时用 SQLite（`db`，默认 `data/idcd.db`）；`db: ""` 选择文件模式兜底（`meta.json` + `files/` + `kv.json`）。版本来自 `3zy-IDC/VERSION`（`GET /health` → `version`）。
 - 认证：管理员 `POST /api/login` + `X-Admin-Token`；门店服务端 `POST /api/server/login`（预共享密钥）+ `X-Server-Token`。
 - 管理后台一级菜单（9 个）：总览 / 游戏与菜单（含资源中心）/ 特殊资源（idc/server/layer3/diskless/client/cashier 更新包、客户机补丁、营销配置占位——见 `docs/SPECIAL-RESOURCES.md`）/ 网吧服务端 / 游戏分发 / **授权管理** / **经营报表** / **远程运维** / 系统与工具。（原 UI 主题 / OEM 配置 / 网吧营销 / 游戏资源 / 菜单列表 / 补丁管理菜单已合并或移除。）
 
@@ -57,7 +57,7 @@ Go + MySQL（SQLite 过渡 / 文件模式兜底）+ Node.js 前端；授权结�
 ## 端到端验证（2026-12-07）
 
 - 授权：签发 → 服务端登录 → 校验通过；过期 + 7 天宽限 → 放行并提示；过期无宽限 → 拒绝；未授权门店 → 拒绝。
-- 运维：真实 portal 心跳到达 IDC，组件健康 cashierd/clientmgrd/layer3d=up；停掉一个模块会触发 `component_down` 告警。
+- 运维：真实 portal 心跳到达 IDC，组件健康 y-server-cashier/y-server-clientmgr/y-server-resource-layer3=up；停掉一个模块会触发 `component_down` 告警。
 - 报表：日报 → 汇总（35 单 / 860.5 元 / 96.5 小时 / 4.02% 上座率）→ CSV 导出（带 BOM，中文正常）。
 
 ## 游戏资源爬虫（idcspider）
@@ -71,7 +71,7 @@ Go + MySQL（SQLite 过渡 / 文件模式兜底）+ Node.js 前端；授权结�
 ./scripts/spider.sh import -idc http://127.0.0.1:19000
 ```
 
-- 抓取只写 `tools/spider/<source>/games.json` + `assets/`，不会调用 idcd。导入（`-import`）读取 `games.json`，把素材拷到 `IDC/output/spider-assets/<source>/` 并 POST 到 `/api/resources`（按 `code` upsert）。
+- 抓取只写 `tools/spider/<source>/games.json` + `assets/`，不会调用 3zy-IDC。导入（`-import`）读取 `games.json`，把素材拷到 `IDC/output/spider-assets/<source>/` 并 POST 到 `/api/resources`（按 `code` upsert）。
 - 抓取礼节：页面与素材共用一个 HTTP 客户端/超时，请求间统一 `-sleep` 间隔，失败重试一次；列表页通过 `golang.org/x/text` 做 GBK 解码。
 
 ### 菜单树存储设计（三种一级菜单）

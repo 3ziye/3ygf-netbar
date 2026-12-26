@@ -117,9 +117,9 @@ func main() {
 		Diskless: "http://127.0.0.1:9105", Layer3: "http://127.0.0.1:19220",
 		ServerSecret: "netbar", ReportInterval: config.Duration(30 * time.Second), AuthMode: "compat",
 	}
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 portald.json）")
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 portal.json）")
 	flag.Parse()
-	if err := config.Load(*configPath, "portald.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "portal.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 

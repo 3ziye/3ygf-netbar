@@ -132,15 +132,15 @@ build() { # $1 模块目录（相对仓库根）  $2 cmd 名  $3 输出（相对
 
 echo "==> 构建 Go 程序（${IDC_VERSION} / ${SERVER_VERSION} / ${CASHIERD_VERSION} / ${CLIENTMGR_VERSION} / ${PLUGIN_VERSION} / ${LAYER3_VERSION} / ${DISKLESS_VERSION} / ${CLIENT_VERSION} / ${PATCH_VERSION} / ${CASHIER_VERSION}）"
 build 3zy-IDC              idcd        "3zy-IDC/3zy-IDC$BIN_EXT"                                  "NetBarIDC"            "IDC 资源管理服务（内嵌管理后台）"       "$IDC_VERSION"
-build 3zy-server/portal    portald     "3zy-server/portal/portald$BIN_EXT"                        "NetBarPortal"         "门店服务端 portal（同步/聚合/自动更新）" "$SERVER_VERSION"
-build 3zy-server/y-server-cashier   cashierd    "3zy-server/portal/cashierd$BIN_EXT"                       "y-client-cashier-uiServer"  "门店收银台服务端"                       "$CASHIERD_VERSION"
+build 3zy-server/portal    portald     "3zy-server/portal/portal$BIN_EXT"                        "NetBarPortal"         "门店服务端 portal（同步/聚合/自动更新）" "$SERVER_VERSION"
+build 3zy-server/y-server-cashier   cashierd    "3zy-server/portal/y-server-cashier$BIN_EXT"                       "y-server-cashier"  "门店收银台服务端"                       "$CASHIERD_VERSION"
 build 3zy-server/y-server-clientmgr clientmgrd  "3zy-server/portal/y-server-clientmgr$BIN_EXT"             "NetBarClientMgr"      "门店客户机管理服务"                     "$CLIENTMGR_VERSION"
 build 3zy-server/y-server-plugin   plugind     "3zy-server/portal/y-server-plugin$BIN_EXT"                "NetBarPlugin"         "补丁与营销服务"                         "$PLUGIN_VERSION"
 build 3zy-server/y-server-resource-layer3           layer3d     "3zy-server/y-server-resource-layer3/y-server-resource-layer3$BIN_EXT"  "NetBarLayer3"    "游戏同步服务器"                         "$LAYER3_VERSION"
 build 3zy-server/y-server-diskless         disklessd   "3zy-server/y-server-diskless/y-server-diskless$BIN_EXT"   "NetBarDiskless"       "无盘服务器"                             "$DISKLESS_VERSION"
 build 3zy-client/y-client-netbar-user/guardian  y-client-netbar-user-guardian "3zy-client/y-client-netbar-user/guardian$BIN_EXT"                              "NetBarGuardian"       "顾客机守护服务"                         "$CLIENT_VERSION"
 build 3zy-client/y-client-netbar-user/patcher   y-client-netbar-user-patcher      "3zy-client/y-client-netbar-user/patcher$BIN_EXT"          "NetBarPatcher"        "顾客机更新服务"                         "$PATCH_VERSION"
-build 3zy-client/y-client-cashier          y-client-cashier "3zy-client/y-client-cashier/y-client-cashier$BIN_EXT"     "y-client-cashier-uiService" "收银服务（内嵌收银台网页）"             "$CASHIER_VERSION"
+build 3zy-client/y-client-cashier          y-client-cashier "3zy-client/y-client-cashier/y-client-cashier$BIN_EXT"     "y-client-cashier" "收银服务（内嵌收银台网页）"             "$CASHIER_VERSION"
 
 cp_file() { # $1 源（相对仓库根）  $2 目标（相对 dist/）
   mkdir -p "$DIST/$(dirname "$2")"
@@ -148,16 +148,16 @@ cp_file() { # $1 源（相对仓库根）  $2 目标（相对 dist/）
 }
 
 echo "==> JSON 配置（与程序同目录，程序启动时自动读取）"
-cp_file 3zy-IDC/idcd.json                                            3zy-IDC/idcd.json
-cp_file 3zy-server/portal/portald.json                               3zy-server/portal/portald.json
-cp_file 3zy-server/y-server-cashier/cashierd.json                    3zy-server/portal/cashierd.json
-cp_file 3zy-server/y-server-clientmgr/clientmgrd.json                3zy-server/portal/clientmgrd.json
-cp_file 3zy-server/y-server-plugin/plugin.json                       3zy-server/portal/plugin.json
+cp_file 3zy-IDC/3zy-IDC.json                                            3zy-IDC/3zy-IDC.json
+cp_file 3zy-server/portal/portal.json                               3zy-server/portal/portal.json
+cp_file 3zy-server/y-server-cashier/y-server-cashier.json                    3zy-server/portal/y-server-cashier.json
+cp_file 3zy-server/y-server-clientmgr/y-server-clientmgr.json                3zy-server/portal/y-server-clientmgr.json
+cp_file 3zy-server/y-server-plugin/y-server-plugin.json                       3zy-server/portal/y-server-plugin.json
 cp_file 3zy-server/portal-ui/portal-ui.json                         3zy-server/portal-ui/portal-ui.json
-cp_file 3zy-server/y-server-resource-layer3/layer3d.json             3zy-server/y-server-resource-layer3/layer3d.json
-cp_file 3zy-server/y-server-diskless/disklessd.json                  3zy-server/y-server-diskless/disklessd.json
-cp_file 3zy-client/y-client-netbar-user/guardian/y-client-netbar-user-guardian.json      3zy-client/y-client-netbar-user/y-client-netbar-user-guardian.json
-cp_file 3zy-client/y-client-netbar-user/patcher/y-client-netbar-user-patcher.json          3zy-client/y-client-netbar-user/y-client-netbar-user-patcher.json
+cp_file 3zy-server/y-server-resource-layer3/y-server-resource-layer3.json             3zy-server/y-server-resource-layer3/y-server-resource-layer3.json
+cp_file 3zy-server/y-server-diskless/y-server-diskless.json                  3zy-server/y-server-diskless/y-server-diskless.json
+cp_file 3zy-client/y-client-netbar-user/guardian/guardian.json      3zy-client/y-client-netbar-user/guardian.json
+cp_file 3zy-client/y-client-netbar-user/patcher/patcher.json          3zy-client/y-client-netbar-user/patcher.json
 cp_file 3zy-client/y-client-netbar-user/ui/y-client-netbar-user-ui.json             3zy-client/y-client-netbar-user/y-client-netbar-user-ui.json
 cp_file 3zy-client/y-client-cashier/y-client-cashier.json            3zy-client/y-client-cashier/y-client-cashier.json
 cp_file 3zy-client/y-client-cashier/ui/y-client-cashier-ui.json                3zy-client/y-client-cashier/y-client-cashier-ui.json
@@ -167,7 +167,7 @@ cp -r "$ROOT/3zy-wxapp" "$DIST/3zy-wxapp"
 
 # ---------- 桌面界面：程序文件（进各端子目录）+ 分端安装包（dist/installers/） ----------
 # 桌面程序按系统：Windows 便携 exe / Linux 原生可执行文件 / macOS zip（解压得 .app）；
-# 安装包按端命名：netbar-client-ui（顾客客户端）、netbar-client-cashier（收银台）、netbar-server-dashboard（服务端看板）。
+# 安装包按界面程序名命名：y-client-netbar-user-ui（顾客客户端）、y-client-cashier-ui（收银台）、portal-ui（服务端看板）。
 ui_name() { # $1 productName → 放在各端的程序文件名
   case "$TARGET_OS" in
     windows) echo "$1.exe" ;;
@@ -254,10 +254,10 @@ build_wails_ui() { # $1 UI 目录  $2 installers 子目录  $3 产品名  $4 安
       sign_wails_binary "$portable"
       sign_wails_binary "$installer"
       cp -f "$portable" "$DIST/$bigdir/$product.exe"
-      mv -f "$installer" "$out/netbar-$base-setup-$ver.exe"
+      mv -f "$installer" "$out/$base-$ver-$TARGET_OS-$ARCH-setup.exe"
       local app_sig installer_sig
       app_sig="$(verify_signed "$DIST/$bigdir/$product.exe")"
-      installer_sig="$(verify_signed "$out/netbar-$base-setup-$ver.exe")"
+      installer_sig="$(verify_signed "$out/$base-$ver-$TARGET_OS-$ARCH-setup.exe")"
       [ "$app_sig" = "OK" ] || { echo "Wails 便携版签名校验失败 ($app_sig)" >&2; exit 1; }
       [ "$installer_sig" = "OK" ] || { echo "Wails 安装包签名校验失败 ($installer_sig)" >&2; exit 1; }
       ;;
@@ -271,7 +271,7 @@ build_wails_ui() { # $1 UI 目录  $2 installers 子目录  $3 产品名  $4 安
       [ ${#debs[@]} -gt 0 ] || { echo "缺少 Wails deb 安装包: $ui/bin/*.deb" >&2; exit 1; }
       deb="${debs[0]}"
       cp -f "$executable" "$DIST/$bigdir/$product"
-      mv -f "$deb" "$out/netbar-$base-$ver-$ARCH.deb"
+      mv -f "$deb" "$out/$base-$ver-$TARGET_OS-$ARCH.deb"
       ;;
     darwin)
       local app="$ui/bin/$product.app"
@@ -280,7 +280,7 @@ build_wails_ui() { # $1 UI 目录  $2 installers 子目录  $3 产品名  $4 安
       [ -s "$dmg" ] || { echo "缺少 Wails dmg 安装包: $dmg" >&2; exit 1; }
       cp -f "$config" "$app/Contents/$(basename "$config")"
       ditto -c -k --sequesterRsrc --keepParent "$app" "$DIST/$bigdir/$product.zip"
-      mv -f "$dmg" "$out/netbar-$base-$ver-$ARCH.dmg"
+      mv -f "$dmg" "$out/$base-$ver-$TARGET_OS-$ARCH.dmg"
       ;;
   esac
   rm -f "$log"
@@ -305,9 +305,9 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   else
     echo "==> 桌面界面 dmg + zip"
   fi
-  build_wails_ui 3zy-client/y-client-netbar-user/ui ui y-client-netbar-user-ui client-ui "$CLIENT_VERSION" 3zy-client/y-client-netbar-user 3zy-client/y-client-netbar-user/ui/y-client-netbar-user-ui.json
-  build_wails_ui 3zy-client/y-client-cashier/ui cashier y-client-cashier-ui client-cashier "$CASHIER_VERSION" 3zy-client/y-client-cashier 3zy-client/y-client-cashier/ui/y-client-cashier-ui.json
-  build_wails_ui 3zy-server/portal-ui dashboard portal-ui server-dashboard "$SERVER_VERSION" 3zy-server/portal-ui 3zy-server/portal-ui/portal-ui.json
+  build_wails_ui 3zy-client/y-client-netbar-user/ui y-client-netbar-user-ui y-client-netbar-user-ui y-client-netbar-user-ui "$CLIENT_VERSION" 3zy-client/y-client-netbar-user 3zy-client/y-client-netbar-user/ui/y-client-netbar-user-ui.json
+  build_wails_ui 3zy-client/y-client-cashier/ui y-client-cashier-ui y-client-cashier-ui y-client-cashier-ui "$CASHIER_VERSION" 3zy-client/y-client-cashier 3zy-client/y-client-cashier/ui/y-client-cashier-ui.json
+  build_wails_ui 3zy-server/portal-ui portal-ui portal-ui portal-ui "$SERVER_VERSION" 3zy-server/portal-ui 3zy-server/portal-ui/portal-ui.json
 else
   echo "==> 跳过桌面界面打包（SKIP_INSTALLERS=1：不生成便携产物与安装包）"
 fi
@@ -327,9 +327,9 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
 PY
 }
 # 按组件大目录各打一个 zip（整目录：程序 + 配置 + 便携界面产物），target 与组件名一致。
-zip_dir "$DIST/3zy-IDC"    "$DIST/packages/netbar-idc-$IDC_VERSION.zip"
-zip_dir "$DIST/3zy-client" "$DIST/packages/netbar-client-$CLIENT_VERSION.zip"
-zip_dir "$DIST/3zy-server" "$DIST/packages/netbar-server-$SERVER_VERSION.zip"
+zip_dir "$DIST/3zy-IDC"    "$DIST/packages/3zy-IDC-$IDC_VERSION.zip"
+zip_dir "$DIST/3zy-client" "$DIST/packages/3zy-client-$CLIENT_VERSION.zip"
+zip_dir "$DIST/3zy-server" "$DIST/packages/3zy-server-$SERVER_VERSION.zip"
 
 echo "==> 生成规范化发布文件（dist/ 根目录；4 个组件包 + 分端安装包）"
 tar_gz_dir() { # $1 源目录  $2 输出 tar.gz
@@ -365,47 +365,36 @@ PY
 
 # 组件归档：3zy-IDC / 3zy-client / 3zy-server（Linux 用 tar.gz，其余用 zip）。
 for spec in \
-  "3zy-IDC|idc|$IDC_VERSION" \
-  "3zy-client|client|$CLIENT_VERSION" \
-  "3zy-server|server|$SERVER_VERSION"; do
+  "3zy-IDC|$IDC_VERSION" \
+  "3zy-client|$CLIENT_VERSION" \
+  "3zy-server|$SERVER_VERSION"; do
   srcdir="${spec%%|*}"
   rest="${spec#*|}"
-  component="${rest%%|*}"
   version="${rest#*|}"
   if [ "$TARGET_OS" = "linux" ]; then
-    tar_gz_dir "$DIST/$srcdir" "$DIST/netbar-$component-$version-$TARGET_OS-$ARCH.tar.gz"
+    tar_gz_dir "$DIST/$srcdir" "$DIST/$srcdir-$version-$TARGET_OS-$ARCH.tar.gz"
   else
-    cp -f "$DIST/packages/netbar-$component-$version.zip" \
-      "$DIST/netbar-$component-$version-$TARGET_OS-$ARCH.zip"
+    cp -f "$DIST/packages/$srcdir-$version.zip" \
+      "$DIST/$srcdir-$version-$TARGET_OS-$ARCH.zip"
   fi
 done
 # 移动端扩展（3zy-wxapp 小程序源码）：平台无关，仅 zip。
-zip_dir "$DIST/3zy-wxapp" "$DIST/netbar-wxapp-$WXAPP_VERSION.zip"
+zip_dir "$DIST/3zy-wxapp" "$DIST/3zy-wxapp-$WXAPP_VERSION.zip"
 
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   for spec in \
-    "ui|client-ui|$CLIENT_VERSION" \
-    "cashier|client-cashier|$CASHIER_VERSION" \
-    "dashboard|server-dashboard|$SERVER_VERSION"; do
-    sub="${spec%%|*}"
-    rest="${spec#*|}"
-    base="${rest%%|*}"
-    version="${rest#*|}"
-    installer_dir="$DIST/installers/$sub"
+    "y-client-netbar-user-ui|$CLIENT_VERSION" \
+    "y-client-cashier-ui|$CASHIER_VERSION" \
+    "portal-ui|$SERVER_VERSION"; do
+    base="${spec%%|*}"
+    version="${spec#*|}"
+    installer_dir="$DIST/installers/$base"
     case "$TARGET_OS" in
-      windows)
-        cp -f "$installer_dir/netbar-$base-setup-$version.exe" \
-          "$DIST/netbar-$base-$version-$TARGET_OS-$ARCH-setup.exe"
-        ;;
-      linux)
-        cp -f "$installer_dir/netbar-$base-$version-$ARCH.deb" \
-          "$DIST/netbar-$base-$version-$TARGET_OS-$ARCH.deb"
-        ;;
-      darwin)
-        cp -f "$installer_dir/netbar-$base-$version-$ARCH.dmg" \
-          "$DIST/netbar-$base-$version-$TARGET_OS-$ARCH.dmg"
-        ;;
+      windows) name="$base-$version-$TARGET_OS-$ARCH-setup.exe" ;;
+      linux)   name="$base-$version-$TARGET_OS-$ARCH.deb" ;;
+      darwin)  name="$base-$version-$TARGET_OS-$ARCH.dmg" ;;
     esac
+    cp -f "$installer_dir/$name" "$DIST/$name"
   done
 fi
 
@@ -414,7 +403,7 @@ import hashlib, os, sys
 root = sys.argv[1]
 names = sorted(
     name for name in os.listdir(root)
-    if name.startswith("netbar-") and os.path.isfile(os.path.join(root, name))
+    if name.startswith(("3zy-", "y-client-", "portal-ui-")) and os.path.isfile(os.path.join(root, name))
 )
 if not names:
     raise SystemExit("没有生成规范化发布文件")
@@ -430,21 +419,21 @@ PY
 echo "==> 写入 dist/README.md"
 case "$TARGET_OS" in
   windows)
-    INSTALLER_DESC='`installers/` 下的分端 NSIS 安装包（已代码签名）：ui（顾客客户端）/ cashier（收银台）/ dashboard（服务端看板）'
+    INSTALLER_DESC='`installers/` 下的分端 NSIS 安装包（已代码签名）：`y-client-netbar-user-ui`（顾客客户端）/ `y-client-cashier-ui`（收银台）/ `portal-ui`（服务端看板）'
     UI_NOTE='便携版是单个 exe；分端 NSIS 安装包装到别处后读安装目录的 JSON。'
     RUN_UI_CLIENT='./y-client-netbar-user-ui.exe  # 顾客客户端界面（便携版，配置 y-client-netbar-user-ui.json）'
     RUN_UI_DASH='./portal-ui.exe      # 服务端看板（便携版，配置 portal-ui.json）'
     RUN_UI_CASH='./y-client-cashier-ui.exe  # 收银台界面（便携版，配置 y-client-cashier-ui.json）'
     ;;
   linux)
-    INSTALLER_DESC='`installers/` 下的分端 deb 安装包：ui（顾客客户端）/ cashier（收银台）/ dashboard（服务端看板）'
+    INSTALLER_DESC='`installers/` 下的分端 deb 安装包：`y-client-netbar-user-ui`（顾客客户端）/ `y-client-cashier-ui`（收银台）/ `portal-ui`（服务端看板）'
     UI_NOTE='Linux 界面只附带原生可执行文件和 JSON 配置，不捆绑 GTK/WebKitGTK 运行环境。目标机需安装兼容的 GTK4/WebKitGTK 系统运行库（Ubuntu/Debian 包名：`libgtk-4-1`、`libwebkitgtk-6.0-4`、`libjavascriptcoregtk-6.0-1`、`libsoup-3.0-0`）；deb 可用 `sudo apt install ./<安装包>.deb` 安装。'
     RUN_UI_CLIENT='./y-client-netbar-user-ui  # 顾客客户端界面（读取同目录 y-client-netbar-user-ui.json）'
     RUN_UI_DASH='./portal-ui  # 服务端看板（读取同目录 portal-ui.json）'
     RUN_UI_CASH='./y-client-cashier-ui  # 收银台界面（读取同目录 y-client-cashier-ui.json）'
     ;;
   darwin)
-    INSTALLER_DESC='`installers/` 下的分端 dmg 与 zip：ui（顾客客户端）/ cashier（收银台）/ dashboard（服务端看板）；zip 与各端目录里的便携产物相同'
+    INSTALLER_DESC='`installers/` 下的分端 dmg：`y-client-netbar-user-ui`（顾客客户端）/ `y-client-cashier-ui`（收银台）/ `portal-ui`（服务端看板）'
     UI_NOTE='便携产物是 zip（解压得 .app，双击运行）；配置文件随包放在 y-client-netbar-user-ui.app/Contents/ 等同目录。'
     RUN_UI_CLIENT='unzip -o y-client-netbar-user-ui.zip  # 解压出 y-client-netbar-user-ui.app，双击运行（配置在 .app/Contents/y-client-netbar-user-ui.json）'
     RUN_UI_DASH='unzip -o portal-ui.zip  # 解压出 portal-ui.app（配置在 .app/Contents/portal-ui.json）'
@@ -461,22 +450,22 @@ Go 程序编译时内嵌 \`VERSION\`（\`/health\` 的 \`version\` 与界面「�
 
 | 目录 | 端 | 内容 | 版本 |
 |---|---|---|---|
-| \`3zy-IDC/\` | IDC 中心机房 | \`3zy-IDC$BIN_EXT\`（内嵌管理后台前端）、\`idcd.json\` | $IDC_VERSION |
-| \`3zy-client/y-client-netbar-user/\` | 顾客客户端 | \`guardian$BIN_EXT\` + \`y-client-netbar-user-guardian.json\`、\`patcher$BIN_EXT\` + \`y-client-netbar-user-patcher.json\`、\`${UI_CLIENT}\`（界面程序）+ \`y-client-netbar-user-ui.json\` | guardian $CLIENT_VERSION / patcher $PATCH_VERSION |
+| \`3zy-IDC/\` | IDC 中心机房 | \`3zy-IDC$BIN_EXT\`（内嵌管理后台前端）、\`3zy-IDC.json\` | $IDC_VERSION |
+| \`3zy-client/y-client-netbar-user/\` | 顾客客户端 | \`guardian$BIN_EXT\` + \`guardian.json\`、\`patcher$BIN_EXT\` + \`patcher.json\`、\`${UI_CLIENT}\`（界面程序）+ \`y-client-netbar-user-ui.json\` | guardian $CLIENT_VERSION / patcher $PATCH_VERSION |
 | \`3zy-client/y-client-cashier/\` | 收银端 | \`y-client-cashier$BIN_EXT\`（内嵌收银台网页）+ \`y-client-cashier.json\`、\`${UI_CASH}\`（收银台程序）+ \`y-client-cashier-ui.json\` | $CASHIER_VERSION |
-| \`3zy-server/portal/\` | 门店服务端 | \`portald$BIN_EXT\` + \`portald.json\`、\`cashierd$BIN_EXT\` + \`cashierd.json\`、\`y-server-clientmgr$BIN_EXT\` + \`clientmgrd.json\`、\`y-server-plugin$BIN_EXT\` + \`plugin.json\` | portal $SERVER_VERSION / cashierd $CASHIERD_VERSION / y-server-clientmgr $CLIENTMGR_VERSION / y-server-plugin $PLUGIN_VERSION |
+| \`3zy-server/portal/\` | 门店服务端 | \`portal$BIN_EXT\` + \`portal.json\`、\`y-server-cashier$BIN_EXT\` + \`y-server-cashier.json\`、\`y-server-clientmgr$BIN_EXT\` + \`y-server-clientmgr.json\`、\`y-server-plugin$BIN_EXT\` + \`y-server-plugin.json\` | portal $SERVER_VERSION / y-server-cashier $CASHIERD_VERSION / y-server-clientmgr $CLIENTMGR_VERSION / y-server-plugin $PLUGIN_VERSION |
 | \`3zy-server/portal-ui/\` | 服务端看板 | \`${UI_DASH}\`（看板程序）+ \`portal-ui.json\` | $SERVER_VERSION |
-| \`3zy-server/y-server-resource-layer3/\` | 游戏同步服务器 | \`y-server-resource-layer3$BIN_EXT\`、\`layer3d.json\` | $LAYER3_VERSION |
-| \`3zy-server/y-server-diskless/\` | 无盘服务器 | \`y-server-diskless$BIN_EXT\`、\`disklessd.json\` | $DISKLESS_VERSION |
+| \`3zy-server/y-server-resource-layer3/\` | 游戏同步服务器 | \`y-server-resource-layer3$BIN_EXT\`、\`y-server-resource-layer3.json\` | $LAYER3_VERSION |
+| \`3zy-server/y-server-diskless/\` | 无盘服务器 | \`y-server-diskless$BIN_EXT\`、\`y-server-diskless.json\` | $DISKLESS_VERSION |
 | \`3zy-wxapp/\` | 移动端扩展 | 微信小程序源码（导入微信开发者工具） | $WXAPP_VERSION |
 | \`installers/\` | 分端安装包 | $INSTALLER_DESC | $CLIENT_VERSION / $SERVER_VERSION / $CASHIER_VERSION |
-| \`packages/\` | 更新包 zip | \`netbar-{idc,client,server}-<版本>.zip\`（按组件打包程序文件与配置，不含 GTK/WebKitGTK 等系统运行环境） | 各组件版本 |
-| 根目录发布文件 | 规范化 Release 附件 | 组件包 \`netbar-{idc,client,server}-<版本>-$TARGET_OS-$ARCH.<扩展名>\`、\`netbar-wxapp-<版本>.zip\`、分端安装包 \`netbar-{client-ui,client-cashier,server-dashboard}-...\` | 各端版本 |
+| \`packages/\` | 更新包 zip | \`3zy-{IDC,client,server}-<版本>.zip\`（按组件打包程序文件与配置，不含 GTK/WebKitGTK 等系统运行环境） | 各组件版本 |
+| 根目录发布文件 | 规范化 Release 附件 | 组件包 \`3zy-{IDC,client,server}-<版本>-$TARGET_OS-$ARCH.<扩展名>\`、\`3zy-wxapp-<版本>.zip\`、分端安装包 \`{y-client-netbar-user-ui,y-client-cashier-ui,portal-ui}-<版本>-$TARGET_OS-$ARCH.*\` | 各端版本 |
 | \`SHA256SUMS.txt\` | 校验和清单 | 根目录规范化发布文件的 SHA-256（不含本清单） | — |
 
 ## 快速启动
 
-所有程序只认 JSON 配置文件：输出程序名与工程目录名一致，默认读取程序同目录对应的 \`.json\`（如 \`3zy-IDC\` 读 \`idcd.json\`、\`portald\` 读 \`portald.json\`、\`y-client-netbar-user-ui\` 读 \`y-client-netbar-user-ui.json\`），也可用 \`-config <文件>\` / \`--config=<文件>\` 指定。
+所有程序只认 JSON 配置文件：输出程序名与工程目录名一致，默认读取程序同目录对应的 \`.json\`（程序名与配置文件同名，仅后缀不同；如 \`3zy-IDC\` 读 \`3zy-IDC.json\`、\`portal\` 读 \`portal.json\`、\`y-client-netbar-user-ui\` 读 \`y-client-netbar-user-ui.json\`），也可用 \`-config <文件>\` / \`--config=<文件>\` 指定。
 默认 SQLite、首次启动自动建库；数据、缓存、日志在各自运行目录下生成。按需分别在不同机器上运行：
 
 \`\`\`bash
@@ -484,7 +473,7 @@ Go 程序编译时内嵌 \`VERSION\`（\`/health\` 的 \`version\` 与界面「�
 cd 3zy-IDC && ./3zy-IDC$BIN_EXT
 
 # 门店服务端（y-server-cashier :9101、y-server-clientmgr :9103、portal :19001）
-cd 3zy-server/portal && ./cashierd$BIN_EXT & ./y-server-clientmgr$BIN_EXT & ./portald$BIN_EXT &
+cd 3zy-server/portal && ./y-server-cashier$BIN_EXT & ./y-server-clientmgr$BIN_EXT & ./portal$BIN_EXT &
 $RUN_UI_DASH
 
 # 游戏同步服务器 / 无盘服务器
@@ -501,8 +490,8 @@ $RUN_UI_CASH
 \`\`\`
 
 $UI_NOTE
-接口地址、端口、密钥等都在各自的 \`.json\` 配置里改，例如 \`3zy-server/portal/portald.json\` 的 \`idc\`、\`server-id\`、\`server-secret\`，\`3zy-server/y-server-resource-layer3/layer3d.json\` 的 \`idc\`、\`server-id\`、\`secret\`。
-界面程序读自身同目录的 JSON（macOS 便携版读 \`.app/Contents/\`）；Linux 目标机需自行提供 GTK4/WebKitGTK 系统运行库；\`guardian\` 的看门狗默认守护同目录的界面与 \`patcher\`（界面单独装到别处时，把 \`y-client-netbar-user-guardian.json\` 的 \`watch-ui\` / \`watch-ui-dir\` 指到界面程序及其目录）。
+接口地址、端口、密钥等都在各自的 \`.json\` 配置里改，例如 \`3zy-server/portal/portal.json\` 的 \`idc\`、\`server-id\`、\`server-secret\`，\`3zy-server/y-server-resource-layer3/y-server-resource-layer3.json\` 的 \`idc\`、\`server-id\`、\`secret\`。
+界面程序读自身同目录的 JSON（macOS 便携版读 \`.app/Contents/\`）；Linux 目标机需自行提供 GTK4/WebKitGTK 系统运行库；\`guardian\` 的看门狗默认守护同目录的界面与 \`patcher\`（界面单独装到别处时，把 \`guardian.json\` 的 \`watch-ui\` / \`watch-ui-dir\` 指到界面程序及其目录）。
 各程序 \`/health\` 的 \`version\` 字段与界面「关于」展示内嵌的 \`VERSION\`。
 
 ## 更新包（packages/）
@@ -537,28 +526,31 @@ else:
 sys.exit(0 if expected in names else 1)
 PY
 }
-for f in "3zy-IDC/3zy-IDC$BIN_EXT" 3zy-IDC/idcd.json \
-         "3zy-server/portal/portald$BIN_EXT" 3zy-server/portal/portald.json \
-         "3zy-server/portal/cashierd$BIN_EXT" 3zy-server/portal/cashierd.json \
-         "3zy-server/portal/y-server-clientmgr$BIN_EXT" 3zy-server/portal/clientmgrd.json \
-         "3zy-server/portal/y-server-plugin$BIN_EXT" 3zy-server/portal/plugin.json \
+for f in "3zy-IDC/3zy-IDC$BIN_EXT" 3zy-IDC/3zy-IDC.json \
+         "3zy-server/portal/portal$BIN_EXT" 3zy-server/portal/portal.json \
+         "3zy-server/portal/y-server-cashier$BIN_EXT" 3zy-server/portal/y-server-cashier.json \
+         "3zy-server/portal/y-server-clientmgr$BIN_EXT" 3zy-server/portal/y-server-clientmgr.json \
+         "3zy-server/portal/y-server-plugin$BIN_EXT" 3zy-server/portal/y-server-plugin.json \
          3zy-server/portal-ui/portal-ui.json \
-         "3zy-server/y-server-resource-layer3/y-server-resource-layer3$BIN_EXT" 3zy-server/y-server-resource-layer3/layer3d.json \
-         "3zy-server/y-server-diskless/y-server-diskless$BIN_EXT" 3zy-server/y-server-diskless/disklessd.json \
-         "3zy-client/y-client-netbar-user/guardian$BIN_EXT" 3zy-client/y-client-netbar-user/y-client-netbar-user-guardian.json \
-         "3zy-client/y-client-netbar-user/patcher$BIN_EXT" 3zy-client/y-client-netbar-user/y-client-netbar-user-patcher.json \
+         "3zy-server/y-server-resource-layer3/y-server-resource-layer3$BIN_EXT" 3zy-server/y-server-resource-layer3/y-server-resource-layer3.json \
+         "3zy-server/y-server-diskless/y-server-diskless$BIN_EXT" 3zy-server/y-server-diskless/y-server-diskless.json \
+         "3zy-client/y-client-netbar-user/guardian$BIN_EXT" 3zy-client/y-client-netbar-user/guardian.json \
+         "3zy-client/y-client-netbar-user/patcher$BIN_EXT" 3zy-client/y-client-netbar-user/patcher.json \
          3zy-client/y-client-netbar-user/y-client-netbar-user-ui.json \
          "3zy-client/y-client-cashier/y-client-cashier$BIN_EXT" 3zy-client/y-client-cashier/y-client-cashier.json \
          3zy-client/y-client-cashier/y-client-cashier-ui.json \
          3zy-wxapp/app.json 3zy-wxapp/project.config.json \
-         "packages/netbar-idc-$IDC_VERSION.zip" "packages/netbar-client-$CLIENT_VERSION.zip" \
-         "packages/netbar-server-$SERVER_VERSION.zip" README.md; do
+         "packages/3zy-IDC-$IDC_VERSION.zip" "packages/3zy-client-$CLIENT_VERSION.zip" \
+         "packages/3zy-server-$SERVER_VERSION.zip" README.md; do
   [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
 done
-release_files=("$DIST"/netbar-*)
-[ -e "${release_files[0]}" ] || { echo "缺少规范化发布文件: dist/netbar-*" >&2; exit 1; }
+release_files=()
+for pat in "3zy-*" "y-client-*" "portal-ui-*"; do
+  for f in "$DIST"/$pat; do [ -f "$f" ] && release_files+=("$f"); done
+done
+[ ${#release_files[@]} -gt 0 ] || { echo "缺少规范化发布文件: dist/{3zy-*,y-client-*,portal-ui-*}" >&2; exit 1; }
 expected_release_count=4   # idc / client / server 组件包 + wxapp 源码包
-if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then expected_release_count=7; fi   # 另加 ui / cashier / dashboard 分端安装包
+if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then expected_release_count=7; fi   # 另加 3 个界面程序分端安装包
 [ ${#release_files[@]} -eq "$expected_release_count" ] || {
   echo "规范化发布文件数量错误: ${#release_files[@]}（期望 $expected_release_count）" >&2
   exit 1
@@ -584,64 +576,62 @@ for expected, name in entries:
         raise SystemExit("校验和不匹配: " + name)
 PY
 for spec in \
-  "3zy-IDC|idc|$IDC_VERSION|3zy-IDC$BIN_EXT" \
-  "3zy-client|client|$CLIENT_VERSION|y-client-netbar-user/guardian$BIN_EXT" \
-  "3zy-server|server|$SERVER_VERSION|portal/portald$BIN_EXT"; do
+  "3zy-IDC|$IDC_VERSION|3zy-IDC$BIN_EXT" \
+  "3zy-client|$CLIENT_VERSION|y-client-netbar-user/guardian$BIN_EXT" \
+  "3zy-server|$SERVER_VERSION|portal/portal$BIN_EXT"; do
   srcdir="${spec%%|*}"
   rest="${spec#*|}"
-  component="${rest%%|*}"
-  rest2="${rest#*|}"
-  version="${rest2%%|*}"
-  binary="${rest2#*|}"
+  version="${rest%%|*}"
+  binary="${rest#*|}"
   if [ "$TARGET_OS" = "linux" ]; then
-    archive="$DIST/netbar-$component-$version-$TARGET_OS-$ARCH.tar.gz"
+    archive="$DIST/$srcdir-$version-$TARGET_OS-$ARCH.tar.gz"
   else
-    archive="$DIST/netbar-$component-$version-$TARGET_OS-$ARCH.zip"
+    archive="$DIST/$srcdir-$version-$TARGET_OS-$ARCH.zip"
   fi
   [ -s "$archive" ] || { echo "缺少规范化组件包: $archive" >&2; exit 1; }
   check_release_archive_has "$archive" "$binary"
 done
-[ -s "$DIST/netbar-wxapp-$WXAPP_VERSION.zip" ] || { echo "缺少 wxapp 源码包: dist/netbar-wxapp-$WXAPP_VERSION.zip"; exit 1; }
-check_zip_has "$DIST/netbar-wxapp-$WXAPP_VERSION.zip" app.json
+[ -s "$DIST/3zy-wxapp-$WXAPP_VERSION.zip" ] || { echo "缺少 wxapp 源码包: dist/3zy-wxapp-$WXAPP_VERSION.zip"; exit 1; }
+check_zip_has "$DIST/3zy-wxapp-$WXAPP_VERSION.zip" app.json
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   case "$TARGET_OS" in
     windows)
       for f in 3zy-client/y-client-netbar-user/y-client-netbar-user-ui.exe 3zy-server/portal-ui/portal-ui.exe 3zy-client/y-client-cashier/y-client-cashier-ui.exe \
-               "installers/ui/netbar-client-ui-setup-$CLIENT_VERSION.exe" \
-               "installers/cashier/netbar-client-cashier-setup-$CASHIER_VERSION.exe" \
-               "installers/dashboard/netbar-server-dashboard-setup-$SERVER_VERSION.exe" \
-               "netbar-client-ui-$CLIENT_VERSION-windows-$ARCH-setup.exe" \
-               "netbar-client-cashier-$CASHIER_VERSION-windows-$ARCH-setup.exe" \
-               "netbar-server-dashboard-$SERVER_VERSION-windows-$ARCH-setup.exe"; do
+               "installers/y-client-netbar-user-ui/y-client-netbar-user-ui-$CLIENT_VERSION-windows-$ARCH-setup.exe" \
+               "installers/y-client-cashier-ui/y-client-cashier-ui-$CASHIER_VERSION-windows-$ARCH-setup.exe" \
+               "installers/portal-ui/portal-ui-$SERVER_VERSION-windows-$ARCH-setup.exe" \
+               "y-client-netbar-user-ui-$CLIENT_VERSION-windows-$ARCH-setup.exe" \
+               "y-client-cashier-ui-$CASHIER_VERSION-windows-$ARCH-setup.exe" \
+               "portal-ui-$SERVER_VERSION-windows-$ARCH-setup.exe"; do
         [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
       done
-      check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" y-client-netbar-user/y-client-netbar-user-ui.exe
-      check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" y-client-cashier/y-client-cashier-ui.exe
-      check_zip_has "$DIST/packages/netbar-server-$SERVER_VERSION.zip" portal-ui/portal-ui.exe
+      check_zip_has "$DIST/packages/3zy-client-$CLIENT_VERSION.zip" y-client-netbar-user/y-client-netbar-user-ui.exe
+      check_zip_has "$DIST/packages/3zy-client-$CLIENT_VERSION.zip" y-client-cashier/y-client-cashier-ui.exe
+      check_zip_has "$DIST/packages/3zy-server-$SERVER_VERSION.zip" portal-ui/portal-ui.exe
       ;;
     linux)
       for f in 3zy-client/y-client-netbar-user/y-client-netbar-user-ui 3zy-server/portal-ui/portal-ui 3zy-client/y-client-cashier/y-client-cashier-ui; do
         [ -s "$DIST/$f" ] && [ -x "$DIST/$f" ] || { echo "缺少可执行的 Linux 界面程序: dist/$f" >&2; exit 1; }
       done
       shopt -s nullglob
-      for sub in ui cashier dashboard; do
+      for sub in y-client-netbar-user-ui y-client-cashier-ui portal-ui; do
         debs=("$DIST/installers/$sub"/*.deb)
         [ ${#debs[@]} -gt 0 ] || { echo "缺少 deb 安装包: dist/installers/$sub/*.deb" >&2; exit 1; }
       done
       shopt -u nullglob
-      for base_ver in "client-ui $CLIENT_VERSION" "client-cashier $CASHIER_VERSION" "server-dashboard $SERVER_VERSION"; do
+      for base_ver in "y-client-netbar-user-ui $CLIENT_VERSION" "y-client-cashier-ui $CASHIER_VERSION" "portal-ui $SERVER_VERSION"; do
         base="${base_ver%% *}"; ver="${base_ver#* }"
-        [ -s "$DIST/netbar-$base-$ver-linux-$ARCH.deb" ] || {
-          echo "缺少规范化 deb 安装包: dist/netbar-$base-$ver-linux-$ARCH.deb" >&2
+        [ -s "$DIST/$base-$ver-linux-$ARCH.deb" ] || {
+          echo "缺少规范化 deb 安装包: dist/$base-$ver-linux-$ARCH.deb" >&2
           exit 1
         }
       done
-      check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" y-client-netbar-user/y-client-netbar-user-ui
-      check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" y-client-cashier/y-client-cashier-ui
-      check_zip_has "$DIST/packages/netbar-server-$SERVER_VERSION.zip" portal-ui/portal-ui
-      check_release_archive_has "$DIST/netbar-client-$CLIENT_VERSION-linux-$ARCH.tar.gz" y-client-netbar-user/y-client-netbar-user-ui
-      check_release_archive_has "$DIST/netbar-client-$CLIENT_VERSION-linux-$ARCH.tar.gz" y-client-cashier/y-client-cashier-ui
-      check_release_archive_has "$DIST/netbar-server-$SERVER_VERSION-linux-$ARCH.tar.gz" portal-ui/portal-ui
+      check_zip_has "$DIST/packages/3zy-client-$CLIENT_VERSION.zip" y-client-netbar-user/y-client-netbar-user-ui
+      check_zip_has "$DIST/packages/3zy-client-$CLIENT_VERSION.zip" y-client-cashier/y-client-cashier-ui
+      check_zip_has "$DIST/packages/3zy-server-$SERVER_VERSION.zip" portal-ui/portal-ui
+      check_release_archive_has "$DIST/3zy-client-$CLIENT_VERSION-linux-$ARCH.tar.gz" y-client-netbar-user/y-client-netbar-user-ui
+      check_release_archive_has "$DIST/3zy-client-$CLIENT_VERSION-linux-$ARCH.tar.gz" y-client-cashier/y-client-cashier-ui
+      check_release_archive_has "$DIST/3zy-server-$SERVER_VERSION-linux-$ARCH.tar.gz" portal-ui/portal-ui
       ;;
     darwin)
       for f in 3zy-client/y-client-netbar-user/y-client-netbar-user-ui.zip 3zy-server/portal-ui/portal-ui.zip 3zy-client/y-client-cashier/y-client-cashier-ui.zip; do
@@ -651,28 +641,28 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
       check_zip_has "$DIST/3zy-server/portal-ui/portal-ui.zip" "portal-ui.app/Contents/Info.plist"
       check_zip_has "$DIST/3zy-client/y-client-cashier/y-client-cashier-ui.zip" "y-client-cashier-ui.app/Contents/Info.plist"
       shopt -s nullglob
-      for sub in ui cashier dashboard; do
+      for sub in y-client-netbar-user-ui y-client-cashier-ui portal-ui; do
         dmgs=("$DIST/installers/$sub"/*.dmg)
         [ ${#dmgs[@]} -gt 0 ] || { echo "缺少 dmg 安装包: dist/installers/$sub/*.dmg" >&2; exit 1; }
       done
       shopt -u nullglob
-      for base_ver in "client-ui $CLIENT_VERSION" "client-cashier $CASHIER_VERSION" "server-dashboard $SERVER_VERSION"; do
+      for base_ver in "y-client-netbar-user-ui $CLIENT_VERSION" "y-client-cashier-ui $CASHIER_VERSION" "portal-ui $SERVER_VERSION"; do
         base="${base_ver%% *}"; ver="${base_ver#* }"
-        [ -s "$DIST/netbar-$base-$ver-darwin-$ARCH.dmg" ] || {
-          echo "缺少规范化 dmg 安装包: dist/netbar-$base-$ver-darwin-$ARCH.dmg" >&2
+        [ -s "$DIST/$base-$ver-darwin-$ARCH.dmg" ] || {
+          echo "缺少规范化 dmg 安装包: dist/$base-$ver-darwin-$ARCH.dmg" >&2
           exit 1
         }
       done
-      check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" y-client-netbar-user/y-client-netbar-user-ui.zip
-      check_zip_has "$DIST/packages/netbar-server-$SERVER_VERSION.zip" portal-ui/portal-ui.zip
+      check_zip_has "$DIST/packages/3zy-client-$CLIENT_VERSION.zip" y-client-netbar-user/y-client-netbar-user-ui.zip
+      check_zip_has "$DIST/packages/3zy-server-$SERVER_VERSION.zip" portal-ui/portal-ui.zip
       ;;
   esac
 fi
 if [ "$TARGET_OS" = "windows" ] && [ "$HOST_OS" = "windows" ]; then
   echo "    校验 exe 版本资源（右键属性 → 详细信息）"
   check_file_version "3zy-IDC/3zy-IDC$BIN_EXT"                                        "$IDC_VERSION"
-  check_file_version "3zy-server/portal/portald$BIN_EXT"                              "$SERVER_VERSION"
-  check_file_version "3zy-server/portal/cashierd$BIN_EXT"                         "$CASHIERD_VERSION"
+  check_file_version "3zy-server/portal/portal$BIN_EXT"                              "$SERVER_VERSION"
+  check_file_version "3zy-server/portal/y-server-cashier$BIN_EXT"                         "$CASHIERD_VERSION"
   check_file_version "3zy-server/portal/y-server-clientmgr$BIN_EXT"                   "$CLIENTMGR_VERSION"
   check_file_version "3zy-server/portal/y-server-plugin$BIN_EXT"                      "$PLUGIN_VERSION"
   check_file_version "3zy-server/y-server-resource-layer3/y-server-resource-layer3$BIN_EXT"  "$LAYER3_VERSION"

@@ -1,7 +1,7 @@
 name: Deploy
 
 # 将 Release 中的更新包上传到 IDC「特殊资源 → 更新包」；Linux tar.gz 在上传前转换为 IDC 所需的 ZIP。
-# 由 portald 同步到各门店并按端自动升级（详见 docs/RELEASE_PACKAGING.md、docs/SPECIAL-RESOURCES.md）。
+# 由 portal 同步到各门店并按端自动升级（详见 docs/RELEASE_PACKAGING.md、docs/SPECIAL-RESOURCES.md）。
 # 需要在仓库 Secrets 中配置：IDC_URL（如 https://idc.example.com）、IDC_ADMIN_USER、IDC_ADMIN_PASS。
 
 on:
@@ -61,7 +61,7 @@ jobs:
             extension=tar.gz
           fi
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" \
-            --pattern "netbar-*-${PLATFORM}.${extension}" --dir assets --clobber
+            --pattern "3zy-*-${PLATFORM}.${extension}" --dir assets --clobber
           ls -la assets
       - name: 上传到 IDC（解析 target 与 version）
         run: |
@@ -71,7 +71,7 @@ jobs:
             extension=tar.gz
           fi
           shopt -s nullglob
-          files=(assets/netbar-*-"$PLATFORM".$extension)
+          files=(assets/3zy-*-"$PLATFORM".$extension)
           [ ${#files[@]} -gt 0 ] || { echo "::error::未找到 $PLATFORM 的更新包"; exit 1; }
           upload_tmp=$(mktemp -d)
           trap 'rm -rf "$upload_tmp"' EXIT
@@ -87,14 +87,14 @@ jobs:
             else
               base=${filename%.zip}
             fi
-            core=${base#netbar-}; core=${core%-$PLATFORM}
-            target=${core%%-*}
-            version=${core#*-}
-            case "$target" in
-              idc|server|client) ;;
-              wxapp) echo "跳过移动端扩展 $base（走微信平台发布）"; continue ;;
+            case "$base" in
+              3zy-IDC-*)    target=idc;    version=${base#3zy-IDC-} ;;
+              3zy-client-*) target=client; version=${base#3zy-client-} ;;
+              3zy-server-*) target=server; version=${base#3zy-server-} ;;
+              3zy-wxapp-*)  echo "跳过移动端扩展 $base（走微信平台发布）"; continue ;;
               *) echo "::warning::跳过未知目标 $base"; continue ;;
             esac
+            version=${version%-$PLATFORM}
             if [ "$DRY_RUN" = "true" ]; then
               echo "dry-run: 将上传 $f（target=$target version=$version platform=$PLATFORM）到 $IDC_URL/api/packages"
               count=$((count+1))

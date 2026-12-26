@@ -25,14 +25,14 @@ guardian（顾客机）
 | guardian → portal | `POST /api/agent/machine` | `{"machine_id":"A01","version":"0.1.0"}` | 见 `3zy-client/y-client-netbar-user/guardian/internal/agent/agent.go` `ReportMachine()`；启动后立即发一次，之后每 6 个 5 秒 tick（30 秒）发一次；即发即忘、不入事件队列，`machine_id` 为空返回 400 |
 | portal → y-server-clientmgr | `POST /api/machines/heartbeat` | `{"machine_id":"A01","ip":"10.0.0.5","version":"0.1.0"}` | `3zy-server/portal/cmd/portald/main.go`：`ip` 由 `net.SplitHostPort(r.RemoteAddr)` 得到（取不到端口时原样使用）；经 `forwarder.reportMachine` 异步转发；同一函数 `markHeartbeat` 仍用于 checkin / heartbeat 事件（此时 `ip`/`version` 传空串，不覆盖已有值） |
 | y-server-clientmgr | `GET /api/machines` | — | 返回 `[{id, ip, version, status, last_heartbeat}]`；`status` 为 `online`（最后心跳 60 秒内）或 `offline` |
-| portal → IDC | `POST /api/server/machines` | `{"server_id":"server-01","version":"0.1.0","machines":[{machine_id, ip, version, status, last_seen}],"reported_at":"..."}` | `3zy-server/portal/internal/idcreport/reporter.go`：`Run(report-interval)` 登录成功后**立刻同步一次**，之后每 `report-interval`（`portald.json`，默认 30s）同步一次；401 自动重新登录并重试一次 |
+| portal → IDC | `POST /api/server/machines` | `{"server_id":"server-01","version":"0.1.0","machines":[{machine_id, ip, version, status, last_seen}],"reported_at":"..."}` | `3zy-server/portal/internal/idcreport/reporter.go`：`Run(report-interval)` 登录成功后**立刻同步一次**，之后每 `report-interval`（`portal.json`，默认 30s）同步一次；401 自动重新登录并重试一次 |
 | IDC | `GET /api/servers`、`GET /api/servers/{id}` | — | `3zy-IDC/cmd/idcd/main.go`：`handleServerReport` 校验 `X-Server-Token` → `ReplaceMachines` 整体覆盖该服务端的客户机列表并更新服务端记录；`ServerDetail.machines` 原样返回（含 `version`） |
 
 ## 字段
 
 | 字段 | 来源 | 说明 |
 | --- | --- | --- |
-| `machine_id` / `id` | `y-client-netbar-user-guardian.json` 的 `machine-id` | 客户机唯一标识（机器名） |
+| `machine_id` / `id` | `guardian.json` 的 `machine-id` | 客户机唯一标识（机器名） |
 | `ip` | portal 观察到的 TCP 来源地址 | 客户机到 portal 的源 IP；心跳里为空时 y-server-clientmgr 保留原值 |
 | `version` | `guardian` 编译内嵌的 `3zy-client/y-client-netbar-user/guardian/VERSION`（`/health` 的 `version`） | 客户端版本；为空时 y-server-clientmgr 保留原值 |
 | `status` | y-server-clientmgr 由 `last_heartbeat` 计算 | `online` / `offline`（60 秒阈值）；IDC 里原样保存上报值 |

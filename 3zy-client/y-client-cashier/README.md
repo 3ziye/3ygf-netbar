@@ -4,9 +4,9 @@
 
 ## 设计边界
 
-- **只连接服务端收银台 cashierd（y-server-cashier :9101），不直连 portal / 其他服务**；呼叫事件与远程指令也由 cashierd 代理 portal 转发（架构：客户端收银台 → 服务端收银台 → portal）。**不直连任何业务数据库，本机不存放任何数据库**。
-- **本机不落任何数据**：不保存身份证号、会员交易明细或支付信息；订单、押金、班次、会员流水等业务数据全部存在 cashierd（y-server-cashier）。
-- 实名核验必须由收银端发起：身份证号经 y-client-cashier → cashierd 上报，y-server-cashier 只存脱敏号码（公安身份体系对接也在 y-server-cashier，见 TODO）；核验通过后发放一次性凭证（10 分钟有效、单次使用），开卡必须携带该凭证。核验失败或网络不通时不允许开卡/上机。
+- **只连接服务端收银台 y-server-cashier（:9101），不直连 portal / 其他服务**；呼叫事件与远程指令也由 y-server-cashier 代理 portal 转发（架构：客户端收银台 → 服务端收银台 → portal）。**不直连任何业务数据库，本机不存放任何数据库**。
+- **本机不落任何数据**：不保存身份证号、会员交易明细或支付信息；订单、押金、班次、会员流水等业务数据全部存在 y-server-cashier。
+- 实名核验必须由收银端发起：身份证号经 y-client-cashier → y-server-cashier 上报，y-server-cashier 只存脱敏号码（公安身份体系对接也在 y-server-cashier，见 TODO）；核验通过后发放一次性凭证（10 分钟有效、单次使用），开卡必须携带该凭证。核验失败或网络不通时不允许开卡/上机。
 
 ## 构建与运行
 
@@ -42,8 +42,8 @@ Wails 窗口通过内置资源处理器代理本机 `y-client-cashier` 页面；
 | POST | `/api/checkout` | 结算下机 |
 | POST | `/api/switch` | 换机（`session_id` + `new_machine_id` 在 JSON body 中） |
 | GET | `/api/state?machine_id=&account=` | 汇总机位、会话、会员与实名记录 |
-| GET | `/api/calls` | 顾客呼叫网管列表（cashierd 代理 portal 的 type=call 事件，最新 50 条） |
-| POST | `/api/remote-command` | 远程锁定/解锁机位（`machine_id` + `action=lock/unlock` + 可选 `reason`，cashierd 代理 portal 指令队列，由客户机守护服务执行） |
+| GET | `/api/calls` | 顾客呼叫网管列表（y-server-cashier 代理 portal 的 type=call 事件，最新 50 条） |
+| POST | `/api/remote-command` | 远程锁定/解锁机位（`machine_id` + `action=lock/unlock` + 可选 `reason`，y-server-cashier 代理 portal 指令队列，由客户机守护服务执行） |
 | GET | `/api/billing?machine_id=` | 机位实时计费查询（余额/剩余时长/账号，对应客户机的计费弹窗） |
 | GET | `/api/orders?kind=&status=&date=&account=&machine_id=&shift_id=` | 订单流水（y-server-cashier） |
 | POST | `/api/orders/{id}/refund` | 订单退款/冲正（部分或全额） |
@@ -57,7 +57,7 @@ Wails 窗口通过内置资源处理器代理本机 `y-client-cashier` 页面；
 | GET | `/api/shifts` | 历史班次与汇总 |
 | GET | `/api/reports/daily?date=YYYY-MM-DD` | 日结报表 |
 
-全部请求发往 `y-client-cashier.json` 的 `cashierd`（y-server-cashier）；portal 相关能力（呼叫事件、远程指令、客户机列表）由 cashierd 统一代理。
+全部请求发往 `y-client-cashier.json` 的 `cashierd` 地址（指向 y-server-cashier）；portal 相关能力（呼叫事件、远程指令、客户机列表）由 y-server-cashier 统一代理。
 
 ## 测试
 

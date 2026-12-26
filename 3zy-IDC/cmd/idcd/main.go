@@ -70,14 +70,14 @@ func main() {
 		WechatAppID:   os.Getenv("NETBAR_WECHAT_APPID"), WechatSecret: os.Getenv("NETBAR_WECHAT_SECRET"),
 		MobileDemo: true,
 	}
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 idcd.json）")
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 3zy-IDC.json）")
 	flag.Parse()
-	if err := config.Load(*configPath, "idcd.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "3zy-IDC.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 	adminUser, adminPass, demoMode = cfg.AdminUser, cfg.AdminPass, cfg.Demo
 	if adminPass == "admin123" {
-		log.Printf("[警告] 管理后台仍在使用默认口令 admin123，生产环境请修改 idcd.json 的 admin-pass（或 NETBAR_ADMIN_PASS）")
+		log.Printf("[警告] 管理后台仍在使用默认口令 admin123，生产环境请修改 3zy-IDC.json 的 admin-pass（或 NETBAR_ADMIN_PASS）")
 	}
 
 	serverSecrets = map[string]string{}

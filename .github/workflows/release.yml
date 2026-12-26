@@ -68,9 +68,9 @@ jobs:
           INCLUDE_WXAPP: ${{ matrix.target == 'linux' }}
         run: |
           mkdir -p release-assets
-          find dist -maxdepth 1 -type f -name 'netbar-*' ! -name 'netbar-wxapp-*' -exec cp {} release-assets/ \;
+          find dist -maxdepth 1 -type f \( -name '3zy-*' -o -name 'y-client-*' -o -name 'portal-ui-*' \) ! -name '3zy-wxapp-*' -exec cp {} release-assets/ \;
           if [ "$INCLUDE_WXAPP" = "true" ]; then
-            cp dist/netbar-wxapp-*.zip release-assets/
+            cp dist/3zy-wxapp-*.zip release-assets/
           fi
           test -n "$(find release-assets -maxdepth 1 -type f -print -quit)"
           ls -la release-assets
@@ -98,13 +98,13 @@ jobs:
         run: |
           set -euo pipefail
           cd assets
-          artifact_count=$(find . -maxdepth 1 -type f -name 'netbar-*' | wc -l)
+          artifact_count=$(find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' | wc -l)
           expected_artifact_count=19
           [ "$artifact_count" -eq "$expected_artifact_count" ] || {
             echo "::error::Release 附件数量异常：$artifact_count（期望 $expected_artifact_count）"
             exit 1
           }
-          LC_ALL=C sha256sum netbar-* | LC_ALL=C sort -k2 > SHA256SUMS.txt
+          find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\n' | LC_ALL=C sort | xargs sha256sum | LC_ALL=C sort -k2 > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
           duplicate_hashes=$(awk '{print $1}' SHA256SUMS.txt | sort | uniq -d)
           [ -z "$duplicate_hashes" ] || {

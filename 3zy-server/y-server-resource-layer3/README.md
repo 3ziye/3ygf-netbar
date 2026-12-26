@@ -12,10 +12,10 @@
 cd 3zy-server/y-server-resource-layer3
 go build -o bin/y-server-resource-layer3.exe ./cmd/layer3d
 
-./bin/y-server-resource-layer3.exe   # 读取同目录 layer3d.json（或 -config <文件>）：addr/idc/server-id/secret/name/peers/data/chunk/poll/report/db/dsn
+./bin/y-server-resource-layer3.exe   # 读取同目录 y-server-resource-layer3.json（或 -config <文件>）：addr/idc/server-id/secret/name/peers/data/chunk/poll/report/db/dsn
 ```
 
-- `peers`（`layer3d.json` 内；逗号分隔字符串）：其他 `y-server-resource-layer3` 节点地址。节点用 `GET /api/ping` 互相发现整包归属，优先从对端取分块，失败回落 IDC。
+- `peers`（`y-server-resource-layer3.json` 内；逗号分隔字符串）：其他 `y-server-resource-layer3` 节点地址。节点用 `GET /api/ping` 互相发现整包归属，优先从对端取分块，失败回落 IDC。
 - `chunk`：建议本地分块大小（MB）。IDC manifest 提供 `chunk_size` 时以 IDC 为准。
 - `dsn`：MySQL DSN（非空优先）；默认 SQLite `data/layer3d.db`（`db`）。
 - `poll` / `report`：拉取游戏 manifest 与上报进度的间隔（秒）。

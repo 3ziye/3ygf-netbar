@@ -19,7 +19,7 @@
 
 ## 配置
 
-`plugin.json`（默认取程序同目录或当前目录，`-config` 可覆盖）：
+`y-server-plugin.json`（默认取程序同目录或当前目录，`-config` 可覆盖）：
 
 ```json
 {

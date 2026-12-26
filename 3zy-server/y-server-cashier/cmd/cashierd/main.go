@@ -60,9 +60,9 @@ func proxyPortal(path string) http.HandlerFunc {
 
 func main() {
 	cfg := billingConfig{Addr: ":9101", DB: "data/cashierd.db", Portal: "http://127.0.0.1:19001"}
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 cashierd.json）")
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 y-server-cashier.json）")
 	flag.Parse()
-	if err := config.Load(*configPath, "cashierd.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "y-server-cashier.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 	portalURL = strings.TrimRight(cfg.Portal, "/")

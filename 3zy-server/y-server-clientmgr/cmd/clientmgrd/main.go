@@ -24,9 +24,9 @@ type clientmgrConfig struct {
 
 func main() {
 	cfg := clientmgrConfig{Addr: ":9103", DB: "data/clientmgrd.db"}
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 clientmgrd.json）")
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 y-server-clientmgr.json）")
 	flag.Parse()
-	if err := config.Load(*configPath, "clientmgrd.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "y-server-clientmgr.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 

@@ -47,39 +47,39 @@ json_get() {
 
 # ---- e2e 专用配置：写到各模块 data/ 下（已 gitignore），不改动仓库内的正式配置 ----
 write_cfg() { mkdir -p "$(dirname "$1")"; cat > "$1"; }
-write_cfg "$ROOT/3zy-IDC/data/e2e-idcd.json" <<'JSON'
+write_cfg "$ROOT/3zy-IDC/data/e2e-3zy-IDC.json" <<'JSON'
 {"addr":":19000","data":"data","db":"data/idcd.db","dsn":"","admin-user":"admin","admin-pass":"admin123","server-secrets":"server-01:netbar-secret,layer3-01:netbar-secret","demo":false,"wechat-appid":"","wechat-secret":"","mobile-demo":true}
 JSON
-write_cfg "$ROOT/3zy-server/y-server-cashier/data/e2e-cashierd.json" <<'JSON'
+write_cfg "$ROOT/3zy-server/y-server-cashier/data/e2e-y-server-cashier.json" <<'JSON'
 {"addr":":9101","db":"data/cashierd.db","dsn":"","portal":"http://127.0.0.1:19001"}
 JSON
-write_cfg "$ROOT/3zy-server/y-server-clientmgr/data/e2e-clientmgrd.json" <<'JSON'
+write_cfg "$ROOT/3zy-server/y-server-clientmgr/data/e2e-y-server-clientmgr.json" <<'JSON'
 {"addr":":9103","db":"data/clientmgrd.db","dsn":""}
 JSON
-write_cfg "$ROOT/3zy-server/y-server-resource-layer3/data/e2e-layer3d.json" <<'JSON'
+write_cfg "$ROOT/3zy-server/y-server-resource-layer3/data/e2e-y-server-resource-layer3.json" <<'JSON'
 {"addr":":19220","idc":"http://127.0.0.1:19000","server-id":"layer3-01","secret":"netbar-secret","name":"","peers":"","data":"data","db":"data/layer3d.db","dsn":"","chunk":4,"poll":10,"report":30}
 JSON
-write_cfg "$ROOT/3zy-server/y-server-diskless/data/e2e-disklessd.json" <<'JSON'
+write_cfg "$ROOT/3zy-server/y-server-diskless/data/e2e-y-server-diskless.json" <<'JSON'
 {"addr":":9105","portal":"http://127.0.0.1:19001","data":"data","chunk":4,"strict-auth":false}
 JSON
-write_cfg "$ROOT/3zy-server/y-server-plugin/data/e2e-plugind.json" <<'JSON'
+write_cfg "$ROOT/3zy-server/y-server-plugin/data/e2e-y-server-plugin.json" <<'JSON'
 {"addr":":9106","portald":"http://127.0.0.1:19001","ad_slots":[{"id":"desktop-wallpaper","name":"桌面壁纸","placement":"client_desktop","content":"","status":"idle"},{"id":"popup-banner","name":"弹窗横幅","placement":"client_login","content":"","status":"idle"},{"id":"menu-banner","name":"游戏菜单横幅","placement":"game_menu","content":"","status":"idle"}]}
 JSON
-write_cfg "$ROOT/3zy-client/y-client-netbar-user/guardian/data/e2e-y-client-netbar-user-guardian.json" <<'JSON'
+write_cfg "$ROOT/3zy-client/y-client-netbar-user/guardian/data/e2e-guardian.json" <<'JSON'
 {"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-ui":"","watch-ui-dir":"","watch-patcher":""}
 JSON
 write_cfg "$ROOT/3zy-client/y-client-cashier/data/e2e-y-client-cashier.json" <<JSON
 {"addr":":19300","cashierd":"http://127.0.0.1:9101"}
 JSON
-write_cfg "$ROOT/3zy-client/y-client-netbar-user/patcher/data/e2e-y-client-netbar-user-patcher.json" <<'JSON'
+write_cfg "$ROOT/3zy-client/y-client-netbar-user/patcher/data/e2e-patcher.json" <<'JSON'
 {"peer-addr":":19210","portal":"http://127.0.0.1:19001","peers":"","poll":"2s","data":"data","db":"data/y-client-netbar-user-patcher.db","dsn":"","node-id":""}
 JSON
-write_cfg "$ROOT/3zy-server/portal/data/e2e-portald.json" <<JSON
+write_cfg "$ROOT/3zy-server/portal/data/e2e-portal.json" <<JSON
 {"addr":":19001","idc":"http://127.0.0.1:19000","cache":"cache","updates-dir":"data/e2e-updates","lang":"zh-CN","db":"data/portald.db","dsn":"","cashier":"http://127.0.0.1:9101","clientmgr":"http://127.0.0.1:9103","cashier-secret":"$SECRET","server-id":"server-01","server-name":"","server-secret":"netbar-secret","report-interval":"30s","auth-mode":"compat","qr-base":""}
 JSON
 
 echo "==> 启动 IDC (:19000)"
-(cd "$ROOT/3zy-IDC" && ./bin/3zy-IDC.exe -config data/e2e-idcd.json > "$LOG/3zy-IDC.log" 2>&1 &)
+(cd "$ROOT/3zy-IDC" && ./bin/3zy-IDC.exe -config data/e2e-3zy-IDC.json > "$LOG/3zy-IDC.log" 2>&1 &)
 sleep 3
 # portald 的授权门禁在 IDC 登录成功后会严格执行，先给门店发长期授权，否则实名核验等收费接口 403。
 ADMIN_TOKEN_EARLY=$(curlx -X POST -H 'Content-Type: application/json' \
@@ -89,38 +89,38 @@ curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN_EARLY" -H 'Content-Type: applicati
   http://127.0.0.1:19000/api/licenses > /dev/null
 
 echo "==> 启动服务端业务模块（计费/客户机/补丁与营销）+ 游戏同步 (:19220)"
-for spec in "y-server-cashier|cashierd|cashierd" "y-server-clientmgr|clientmgrd|y-server-clientmgr" "y-server-plugin|plugind|y-server-plugin"; do
+for spec in "y-server-cashier|cashierd|y-server-cashier" "y-server-clientmgr|clientmgrd|y-server-clientmgr" "y-server-plugin|plugind|y-server-plugin"; do
   dir="${spec%%|*}"; rest="${spec#*|}"; cmd="${rest%%|*}"; bin="${rest##*|}"
   if [ ! -x "$ROOT/3zy-server/$dir/bin/$bin.exe" ]; then
     (cd "$ROOT/3zy-server/$dir" && go build -o "bin/$bin.exe" "./cmd/$cmd") || echo "    $dir 构建失败"
   fi
 done
-for spec in "y-server-cashier|cashierd|cashierd" "y-server-clientmgr|clientmgrd|y-server-clientmgr" "y-server-plugin|plugind|y-server-plugin"; do
+for spec in "y-server-cashier|cashierd|y-server-cashier" "y-server-clientmgr|clientmgrd|y-server-clientmgr" "y-server-plugin|plugind|y-server-plugin"; do
   dir="${spec%%|*}"; rest="${spec#*|}"; cmd="${rest%%|*}"; bin="${rest##*|}"
-  (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe -config "data/e2e-$cmd.json" > "$LOG/$dir.log" 2>&1 &)
+  (cd "$ROOT/3zy-server/$dir" && ./bin/$bin.exe -config "data/e2e-$bin.json" > "$LOG/$dir.log" 2>&1 &)
 done
-(cd "$ROOT/3zy-server/y-server-resource-layer3" && ./bin/y-server-resource-layer3.exe -config data/e2e-layer3d.json > "$LOG/y-server-resource-layer3.log" 2>&1 &)
+(cd "$ROOT/3zy-server/y-server-resource-layer3" && ./bin/y-server-resource-layer3.exe -config data/e2e-y-server-resource-layer3.json > "$LOG/y-server-resource-layer3.log" 2>&1 &)
 if [ ! -x "$ROOT/3zy-server/y-server-diskless/bin/y-server-diskless.exe" ]; then
   (cd "$ROOT/3zy-server/y-server-diskless" && go build -o bin/y-server-diskless.exe ./cmd/disklessd) || echo "    disklessd 构建失败"
 fi
 [ -x "$ROOT/3zy-server/y-server-diskless/bin/y-server-diskless.exe" ] && \
-(cd "$ROOT/3zy-server/y-server-diskless" && ./bin/y-server-diskless.exe -config data/e2e-disklessd.json > "$LOG/y-server-diskless.log" 2>&1 &)
+(cd "$ROOT/3zy-server/y-server-diskless" && ./bin/y-server-diskless.exe -config data/e2e-y-server-diskless.json > "$LOG/y-server-diskless.log" 2>&1 &)
 sleep 4
 
 echo "==> 启动 portald (:19001) + y-client-netbar-user-guardian (:19100) + y-client-cashier (:19300)"
-(cd "$ROOT/3zy-server/portal" && ./bin/portal.exe -config data/e2e-portald.json > "$LOG/portal.log" 2>&1 &)
+(cd "$ROOT/3zy-server/portal" && ./bin/portal.exe -config data/e2e-portal.json > "$LOG/portal.log" 2>&1 &)
 sleep 4
-(cd "$ROOT/3zy-client/y-client-netbar-user/guardian" && ./bin/y-client-netbar-user-guardian.exe -config data/e2e-y-client-netbar-user-guardian.json > "$LOG/guardian.log" 2>&1 &)
+(cd "$ROOT/3zy-client/y-client-netbar-user/guardian" && ./bin/guardian.exe -config data/e2e-guardian.json > "$LOG/guardian.log" 2>&1 &)
 mkdir -p "$ROOT/3zy-client/y-client-cashier/bin/data"
 (cd "$ROOT/3zy-client/y-client-cashier" && ./bin/y-client-cashier.exe -config data/e2e-y-client-cashier.json > "$LOG/y-client-cashier.log" 2>&1 &)
-if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/y-client-netbar-user-patcher.exe" ]; then
+if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" ]; then
   mkdir -p "$ROOT/3zy-client/y-client-netbar-user/patcher/data"
-  (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && ./bin/patcher.exe -config data/e2e-y-client-netbar-user-patcher.json > "$LOG/patcher.log" 2>&1 &)
+  (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && ./bin/patcher.exe -config data/e2e-patcher.json > "$LOG/patcher.log" 2>&1 &)
   sleep 2
   # 受限环境会拒绝执行新构建的 patcher.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
   if ! curlx -m 2 -o /dev/null http://127.0.0.1:19210/health; then
-    cp "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/y-client-netbar-user-patcher.exe" "$LOG/pnode.exe"
-    (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && "$LOG/pnode.exe" -config data/e2e-y-client-netbar-user-patcher.json > "$LOG/patcher.log" 2>&1 &)
+    cp "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" "$LOG/pnode.exe"
+    (cd "$ROOT/3zy-client/y-client-netbar-user/patcher" && "$LOG/pnode.exe" -config data/e2e-patcher.json > "$LOG/patcher.log" 2>&1 &)
   fi
 fi
 sleep 4
@@ -585,7 +585,7 @@ check "各端版本：y-server-plugin /health version=$PLUGIN_VER" "$(curlx http
 check "各端版本：guardian /health version=$GUARD_VER" "$(curlx http://127.0.0.1:19100/health | json_get "1 if d.get('version')=='$GUARD_VER' else 0")"
 check "各端版本：y-client-cashier /health version=$CASH_VER" "$(curlx "$CASHIER/health" | json_get "1 if d.get('version')=='$CASH_VER' else 0")"
 check "各端版本：portal /health version=$SERVER_VER" "$(curlx "$PORTAL/health" | json_get "1 if d.get('version')=='$SERVER_VER' else 0")"
-if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/y-client-netbar-user-patcher.exe" ]; then
+if [ -x "$ROOT/3zy-client/y-client-netbar-user/patcher/bin/patcher.exe" ]; then
   check "各端版本：patcher /health version=$PATCH_VER_NUM" "$(curlx http://127.0.0.1:19210/health | json_get "1 if d.get('version')=='$PATCH_VER_NUM' else 0")"
 fi
 

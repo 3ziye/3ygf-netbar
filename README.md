@@ -159,7 +159,7 @@ bash scripts/stop.sh
 
 启动后即可访问：
 
-- IDC 管理后台：`http://127.0.0.1:19000/`，默认账号 `admin / admin123`（配置在 `idcd.json`）。
+- IDC 管理后台：`http://127.0.0.1:19000/`，默认账号 `admin / admin123`（配置在 `3zy-IDC.json`）。
 - 门户中心状态页：`http://127.0.0.1:19001/status`（连接拓扑与实时计数）。
 - 顾客机守护服务：`http://127.0.0.1:19100/health`；收银端：`http://127.0.0.1:19300`。
 
@@ -167,19 +167,19 @@ bash scripts/stop.sh
 
 ## 如何配置
 
-所有程序只认 JSON 配置文件：默认读取程序同目录对应的 JSON，或使用 `-config <路径>` 指定；输出程序名与工程目录名一致，但配置文件名保持沿用，例如：
+所有程序只认 JSON 配置文件：默认读取程序同目录对应的 JSON，或使用 `-config <路径>` 指定；**输出程序名与架构目录名一致，配置文件与程序同名（仅后缀 `.json` 不同）**，例如：
 
 | 程序 | 配置文件 | 主要用途 |
 | --- | --- | --- |
-| `3zy-IDC` | `idcd.json` | 监听地址、管理员账号、门店密钥、数据库与演示数据 |
-| `portal` | `portald.json` | 上游 IDC、计费/客户机/无盘/游戏同步地址、授权与上报间隔 |
-| `y-server-cashier` | `cashierd.json` | 计费端口、SQLite/MySQL 连接串 |
-| `y-server-clientmgr` | `clientmgrd.json` | 客户机管理端口与数据库 |
-| `y-server-resource-layer3` | `layer3d.json` | 游戏软件同步、分块大小、节点与 IDC 认证 |
-| `y-server-diskless` | `disklessd.json` | 无盘镜像目录、机位授权与严格鉴权 |
-| `y-server-plugin` | `plugin.json` | 补丁配置代理、广告位与营销汇总 |
-| `y-client-netbar-user-guardian` / `y-client-netbar-user-patcher` | `y-client-netbar-user-guardian.json` / `y-client-netbar-user-patcher.json` | 顾客机守护、看门狗与补丁 P2P |
-| `y-client-cashier` | `y-client-cashier.json` | 收银端端口、门户地址与代理密钥 |
+| `3zy-IDC` | `3zy-IDC.json` | 监听地址、管理员账号、门店密钥、数据库与演示数据 |
+| `portal` | `portal.json` | 上游 IDC、计费/客户机/无盘/游戏同步地址、授权与上报间隔 |
+| `y-server-cashier` | `y-server-cashier.json` | 计费端口、SQLite/MySQL 连接串 |
+| `y-server-clientmgr` | `y-server-clientmgr.json` | 客户机管理端口与数据库 |
+| `y-server-resource-layer3` | `y-server-resource-layer3.json` | 游戏软件同步、分块大小、节点与 IDC 认证 |
+| `y-server-diskless` | `y-server-diskless.json` | 无盘镜像目录、机位授权与严格鉴权 |
+| `y-server-plugin` | `y-server-plugin.json` | 补丁配置代理、广告位与营销汇总 |
+| `guardian` / `patcher` | `guardian.json` / `patcher.json` | 顾客机守护、看门狗与补丁 P2P |
+| `y-client-cashier` | `y-client-cashier.json` | 收银端端口与服务端收银台地址 |
 | Wails 界面 | `portal-ui.json` / `y-client-netbar-user-ui.json` / `y-client-cashier-ui.json` | 各界面连接的上游地址 |
 
 默认 SQLite、首次启动自动建库；把各配置中的 `dsn` 换成 MySQL 连接串即可切换数据库。版本源为各工程根目录 `VERSION`（当前统一 `0.2.0`），`bash scripts/version.sh` 查看/修改。
@@ -249,8 +249,8 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 
 每个大目录（`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/`）是可直接运行的绿色版目录：输出程序名与工程目录名一致的程序 + 同目录 JSON 配置 + Wails 界面程序文件（Windows `y-client-netbar-user-ui.exe` 等 / Linux 原生可执行文件 `y-client-netbar-user-ui` 等 / macOS `y-client-netbar-user-ui.zip` 等），只带程序本身的文件，不携带 GTK/WebKitGTK 等系统运行环境（Linux 目标机需自行安装运行库）。另有：
 
-- `dist/installers/<端>/`：Windows NSIS `netbar-<端>-setup-<版本>.exe`（自动代码签名）、Linux `netbar-<端>-<版本>-<arch>.deb`（不捆绑 GTK/WebKitGTK 系统运行库）、macOS `.dmg` 与 `.zip`；
-- `dist/packages/netbar-{idc,client,server}-<版本>.zip`：按组件整包的更新包（程序文件与配置），可直接上传 IDC 特殊资源 → 更新包，经 `portal` 自动下发到各端。
+- `dist/installers/<界面程序名>/`：Windows NSIS `<界面程序名>-<版本>-windows-<arch>-setup.exe`（自动代码签名）、Linux `<界面程序名>-<版本>-linux-<arch>.deb`（不捆绑 GTK/WebKitGTK 系统运行库）、macOS `<界面程序名>-<版本>-darwin-<arch>.dmg`；
+- `dist/packages/3zy-{IDC,client,server}-<版本>.zip`：按组件整包的更新包（程序文件与配置），可直接上传 IDC 特殊资源 → 更新包，经 `portal` 自动下发到各端。
 
 `dist/` 不入库。完整参数（`TARGET_OS` / `GOARCH` / `DIST_DIR` / `SKIP_WEB` / `SKIP_INSTALLERS` / `NETBAR_CERT_FILE`）与签名说明见 [docs/PACKAGING.md](docs/PACKAGING.md)。
 
@@ -261,7 +261,7 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 | [`ci.yml`](.github/workflows/ci.yml) | push `main`、PR、手动 | 持续集成总入口：调用 `test.yml` 与 `build.yml` |
 | [`test.yml`](.github/workflows/test.yml) | 被 `ci.yml` 调用 / 手动 | shell 脚本语法检查、`make test` 全部 Go 模块单元测试、重建 `3zy-IDC/web/dist` 并校验与仓库内嵌前端一致 |
 | [`build.yml`](.github/workflows/build.yml) | 被 `ci.yml` 调用 / 手动 | 仅运行 `cross` 矩阵 7 组（`windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}`），交叉编译 Go 产物并上传 `netbar-<os>-<arch>-go`；main push、PR、手动 CI 均不执行 Windows、Linux、macOS 原生打包 |
-| [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签 / 手动 | 三平台原生打包并创建 GitHub Release，上传安装包、便携产物与按平台加后缀的更新包（`netbar-<target>-<version>-<os>-<arch>.zip`） |
+| [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签 / 手动 | 三平台原生打包并创建 GitHub Release，上传安装包、便携产物与按平台加后缀的更新包（`3zy-{IDC,client,server}-<version>-<os>-<arch>.<ext>` 与 `<界面程序名>-...`） |
 | [`deploy.yml`](.github/workflows/deploy.yml) | Release 发布 / 手动 | 下载发布产物中对应平台的更新包，上传到 IDC「特殊资源 → 更新包」并触发 `/api/sync`（需 Secrets：`IDC_URL`、`IDC_ADMIN_USER`、`IDC_ADMIN_PASS`，环境 `production`） |
 | [`security.yml`](.github/workflows/security.yml) | push `main`、PR、每周一、手动 | `govulncheck` 扫描全部 Go 模块、PR 依赖变更审查（dependency-review）、npm 生产依赖审计 |
 

@@ -1,7 +1,7 @@
 // layer3d is the server-side layer3 program:
 // it downloads game resource packages from IDC (full zip + launch config) via HTTP Range chunked downloads with resume,
 // transfers chunks between servers over P2P, and periodically reports update status to IDC.
-// Configuration comes from layer3d.json next to the exe or in the working directory (-config overrides the path).
+// Configuration comes from y-server-resource-layer3.json next to the exe or in the working directory (-config overrides the path).
 package main
 
 import (
@@ -38,9 +38,9 @@ func main() {
 		Data: "data", DB: "data/layer3d.db", DSN: os.Getenv("NETBAR_MYSQL_DSN"),
 		Chunk: 4, Poll: 10, Report: 30,
 	}
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 layer3d.json）")
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 y-server-resource-layer3.json）")
 	flag.Parse()
-	if err := config.Load(*configPath, "layer3d.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "y-server-resource-layer3.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 

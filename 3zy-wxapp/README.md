@@ -47,7 +47,7 @@ $env:NETBAR_MOBILE_DEMO='false'
 ### 常见问题
 
 - 模拟器请求超时/`url not in domain list`：检查私有配置 `urlCheck` 是否为 `false`，或工具「本地设置」勾选不校验域名。
-- 扫码后提示「portal 响应超时」(504)：portal 未登录 IDC（检查 `portald.log` 的 `[channel]`，确认启动参数有 `-server-id portal-01`、IDC 的 `-server-secrets` 含 `portal-01:netbar-secret`）。
+- 扫码后提示「portal 响应超时」(504)：portal 未登录 IDC（检查 `portal.log` 的 `[channel]`，确认启动参数有 `-server-id portal-01`、IDC 的 `-server-secrets` 含 `portal-01:netbar-secret`）。
 - 确认时提示「游客不能扫码上机」/「未开通员工权限」：先用上面 curl 给对应手机号建 `auth_grants`（store 默认取当前 portal 的 `portal-01`）。
 
 

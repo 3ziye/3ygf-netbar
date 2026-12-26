@@ -24,7 +24,7 @@ Go + MySQL。上机用 `SELECT ... FOR UPDATE` 保证机位分配原子性；计
 
 ## 已实现
 
-`go.mod`（模块 `netbar-cashier`）+ `cmd/cashierd/main.go` + `internal/store/`。默认监听 `:9101`；配置 `cashierd.json`（`addr`、SQLite 用 `db`、生产切 MySQL 用 `dsn`）；版本来自 `3zy-server/y-server-cashier/VERSION`（`GET /health` → `version`）。表：`billing_rules`、`sessions`、`transactions`、`billing_details`（按分钟计费明细）、`alerts`（余额/时长提醒；方言兼容建表，两库共用一份 DDL）。
+`go.mod`（模块 `netbar-cashier`）+ `cmd/cashierd/main.go` + `internal/store/`。默认监听 `:9101`；配置 `y-server-cashier.json`（`addr`、SQLite 用 `db`、生产切 MySQL 用 `dsn`）；版本来自 `3zy-server/y-server-cashier/VERSION`（`GET /health` → `version`）。表：`billing_rules`、`sessions`、`transactions`、`billing_details`（按分钟计费明细）、`alerts`（余额/时长提醒；方言兼容建表，两库共用一份 DDL）。
 
 会员与实名记录：`POST /api/members`（开卡/更新）、`GET /api/members?account=`、`POST /api/members/{account}/recharge`（返回 `reference`，供 `/api/session/renew` 幂等续费）、`POST /api/members/{account}/consume`（余额不足返回 402）、`POST /api/identity`（归档核验结果，仅存脱敏号码）、`GET /api/identity/logs?machine_id=`。
 
@@ -36,7 +36,7 @@ Go + MySQL。上机用 `SELECT ... FOR UPDATE` 保证机位分配原子性；计
 
 ### portal 连接（收银端代理）
 
-cashierd 直连 portal（`cashierd.json` 的 `portal`，默认 `http://127.0.0.1:19001`），为只连 cashierd 的客户端收银台（y-client-cashier）代取 portal 侧数据。客户端收银台不再连 portal，portal 的 `/api/cashier/*` 代理仅为遗留保留。代理端点：`GET /api/agent/events`（转发 portal 顾客呼叫事件，供 `GET /api/calls`）、`POST /api/commands`（转发远程锁/解锁指令入队）、`GET /api/machines`（转发 portal 客户机列表）。转发超时 5 秒，portal 侧对这三条路径免鉴权。
+y-server-cashier 直连 portal（`y-server-cashier.json` 的 `portal`，默认 `http://127.0.0.1:19001`），为只连 y-server-cashier 的客户端收银台（y-client-cashier）代取 portal 侧数据。客户端收银台不再连 portal，portal 的 `/api/cashier/*` 代理仅为遗留保留。代理端点：`GET /api/agent/events`（转发 portal 顾客呼叫事件，供 `GET /api/calls`）、`POST /api/commands`（转发远程锁/解锁指令入队）、`GET /api/machines`（转发 portal 客户机列表）。转发超时 5 秒，portal 侧对这三条路径免鉴权。
 
 ### 收银后台（P1）
 

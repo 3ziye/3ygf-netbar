@@ -281,7 +281,7 @@ POST /api/auth/qr/approve/{ticket}   { confirm: true }                   校验�
 
 - **方式 A：portal 控制台扫码（推荐）**：未绑定时控制台显示 `store_enroll` 二维码（载荷含 `rid`、portal 局域网地址、店名、IDC 地址）。IDC `super` 手机扫码确认 → IDC 生成 `server_id + 一次性注册码` 并绑定 `rid` → portal 每 2s 轮询 `GET /api/server/enroll/poll?rid=…`（带 `X-NB-Proof: sha256(rid_secret)`）领取 → 继续下面第 2~4 步。
 - **方式 B：命令行**：IDC 后台建店生成 8 位分组注册码（哈希存、24h、单次）→ 门店执行 `portal enroll -idc https://idc -code XXXX-XXXX`。
-- 绑定步骤：portal 本地生成 32B `server_secret` → `POST /api/server/enroll {code, server_id?, name, version, secret_proof}` → IDC 校验后存 `SHA256(server_secret)`、激活门店，返回 `server_id` → portal 写 `portald.json`（0600），注册码作废。
+- 绑定步骤：portal 本地生成 32B `server_secret` → `POST /api/server/enroll {code, server_id?, name, version, secret_proof}` → IDC 校验后存 `SHA256(server_secret)`、激活门店，返回 `server_id` → portal 写 `portal.json`（0600），注册码作废。
 - 兼容：保留手工配 `-server-id/-server-secret` 作为迁移路径；`strict` 下拒绝 `netbar` 或不足 32B 的密钥。
 
 **登录（HMAC，不明文传 secret）**

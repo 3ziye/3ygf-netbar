@@ -3,7 +3,7 @@
 // 职责：母盘只读共享 + 每顾客机独立差分回写 + 秒级还原 + 机位授权。
 // 挂载会话前反向调用 portald /api/diskless/auth?machine_id= 校验授权；
 // 顾客机侧驱动与守护程序由 3zy-client 提供，本机只承担服务端部分。
-// 配置来自同目录或当前目录的 disklessd.json（-config 可指定其他路径）。
+// 配置来自同目录或当前目录的 y-server-diskless.json（-config 可指定其他路径）。
 package main
 
 import (
@@ -27,9 +27,9 @@ type disklessConfig struct {
 
 func main() {
 	cfg := disklessConfig{Addr: ":9105", Portal: "http://127.0.0.1:19001", Data: "data", Chunk: 4, StrictAuth: true}
-	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 disklessd.json）")
+	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 y-server-diskless.json）")
 	flag.Parse()
-	if err := config.Load(*configPath, "disklessd.json", &cfg); err != nil {
+	if err := config.Load(*configPath, "y-server-diskless.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 

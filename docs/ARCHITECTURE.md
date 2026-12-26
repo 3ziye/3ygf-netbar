@@ -4,7 +4,7 @@
 
 ## 总览
 
-- 后端：Go 多模块单仓库，根目录 `go.work` 串联全部 **15 个模块**，每个工程自带 `go.mod`；输出程序名与工程目录名一致，便于在进程列表与发布目录中识别。
+- 后端：Go 多模块单仓库，根目录 `go.work` 串联全部 **15 个模块**，每个工程自带 `go.mod`；输出程序名与所在架构目录名一致，配置文件与程序同名（仅后缀 `.json` 不同），发布产物按架构目录名/界面程序名命名，便于在进程列表、配置与发布目录中识别。
 - 前端：顾客机、服务端看板与收银台均使用 Wails；IDC 管理后台为内嵌 Vite/React 应用，构建产物 `3zy-IDC/web/dist` 编译进 Go 二进制。
 - 存储：默认 SQLite（纯 Go 驱动，`CGO_ENABLED=0`），各程序配置 `dsn` 即可切换 MySQL；无 Redis/MongoDB。
 - 通信：端到端 HTTP/JSON；`portal` 的 `/status` 页面实时展示连接拓扑与连接计数。
@@ -14,12 +14,11 @@
 IDC(3zy-IDC)（资源中心/客户机/收银/无盘/营销）
      ▲
      └── portal 门户中心（汇总四块核心业务 /api/overview）──► portal-ui 服务端看板
-          ├── y-server-cashier          计费收银服务端
+          ├── y-server-cashier          计费收银服务端 ◄── y-client-cashier 收银端客户端（不经 portal）
           ├── y-server-clientmgr        客户机管理
           ├── y-server-diskless         无盘系统
           ├── y-server-resource-layer3  游戏软件同步（三层更新分发）
           ├── y-server-plugin           补丁与营销（独立，不参与四块汇总）
-          ├── y-client-cashier          ◄── 收银端客户端
           └── y-client-netbar-user      guardian / patcher / 顾客机游戏菜单
 ```
 

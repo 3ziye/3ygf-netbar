@@ -27,6 +27,15 @@
    改为原生可执行文件 + deb（不捆绑系统运行库，组件更新包与归档同样只含程序文件与配置），
    体积大幅减小；目标机需自行安装 GTK4/WebKitGTK 系统运行库（`libgtk-4-1`、`libwebkitgtk-6.0-4` 等），
    README / PACKAGING / RELEASE_PACKAGING 与 dist README 说明同步更新。
+7. **输出程序名、配置文件名与发布产物名统一按架构目录命名**：程序名 = 所在架构工程目录名
+   （`portald` → `portal`、`cashierd` → `y-server-cashier`、`y-client-netbar-user-guardian` → `guardian`、
+   `y-client-netbar-user-patcher` → `patcher`），配置文件 = `<程序名>.json`（同名不同后缀，
+   如 `idcd.json` → `3zy-IDC.json`、`portald.json` → `portal.json`、`layer3d.json` → `y-server-resource-layer3.json`）；
+   Release 附件去掉 `netbar-` 前缀与 `idc/client/server/ui/cashier/dashboard` 别名，组件归档改为
+   `3zy-{IDC,client,server}-<版本>-<os>-<arch>.<ext>`、分端安装包改为
+   `{y-client-netbar-user-ui,y-client-cashier-ui,portal-ui}-<版本>-<os>-<arch>.*`，
+   `dist/installers/` 子目录同步以界面程序名命名；`tools/testdata` 的 `-target` 与 URL 参数也改用程序名。
+   IDC 更新包 `target` 仍为 `idc`/`server`/`client`，源码 `cmd/` 目录与内部端点标识保持不变。
 
 ### 新增
 

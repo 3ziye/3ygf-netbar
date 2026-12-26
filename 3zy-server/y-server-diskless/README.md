@@ -19,10 +19,10 @@
 cd 3zy-server/y-server-diskless
 go build -o bin/y-server-diskless.exe ./cmd/disklessd
 
-./bin/y-server-diskless.exe   # 读取同目录 disklessd.json（addr/portal/data/chunk/strict-auth），或 -config <文件>
+./bin/y-server-diskless.exe   # 读取同目录 y-server-diskless.json（addr/portal/data/chunk/strict-auth），或 -config <文件>
 ```
 
-- `portal`（`disklessd.json`）：portal 地址；挂载会话前调用 `POST /api/diskless/auth?machine_id=` 校验机位授权，返回里带顾客机分组指定的 `disk_image`。
+- `portal`（`y-server-diskless.json`）：portal 地址；挂载会话前调用 `POST /api/diskless/auth?machine_id=` 校验机位授权，返回里带顾客机分组指定的 `disk_image`。
 - `strict-auth`：portal 不可达时是否拒绝挂载（默认拒绝；本机单测可关）。
 - 无数据库：母盘与会话状态全部落在 `data` 目录的文件里。版本见 `VERSION`（`/health` 的 `version`）。
 

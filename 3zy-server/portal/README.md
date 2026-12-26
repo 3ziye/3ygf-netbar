@@ -17,7 +17,7 @@
 
 ## 配置
 
-`portald.json`（默认程序同目录或当前目录，`-config` 可覆盖）：
+`portal.json`（默认程序同目录或当前目录，`-config` 可覆盖）：
 
 ```json
 {

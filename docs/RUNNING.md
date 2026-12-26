@@ -21,13 +21,13 @@ bash scripts/package.sh          # 打包各端产物到 dist/（绿色目录 + 
 ```bash
 go work sync
 (cd 3zy-IDC && go build -o bin/3zy-IDC.exe ./cmd/idcd)
-for spec in "portal|portal" "y-server-cashier|y-server-cashier" "y-server-clientmgr|y-server-clientmgr" "y-server-plugin|y-server-plugin"; do
+for spec in "portal|portald" "y-server-cashier|cashierd" "y-server-clientmgr|clientmgrd" "y-server-plugin|plugind"; do
   dir="${spec%%|*}"; cmd="${spec##*|}"
   (cd "3zy-server/$dir" && go build -o "bin/$dir.exe" "./cmd/$cmd")
 done
 (cd 3zy-server/y-server-resource-layer3 && go build -o bin/y-server-resource-layer3.exe ./cmd/layer3d)
 (cd 3zy-server/y-server-diskless && go build -o bin/y-server-diskless.exe ./cmd/disklessd)
-for spec in "guardian|guardian" "patcher|patcher"; do
+for spec in "guardian|y-client-netbar-user-guardian" "patcher|y-client-netbar-user-patcher"; do
   dir="${spec%%|*}"; cmd="${spec##*|}"
   (cd "3zy-client/y-client-netbar-user/$dir" && go build -o "bin/$dir.exe" "./cmd/$cmd")
 done
@@ -35,7 +35,7 @@ done
 (cd 3zy-client/y-client-cashier && go build -o bin/y-client-cashier.exe ./cmd/y-client-cashier)
 ```
 
-发布目录由 `bash scripts/package.sh` 生成到 `dist/`（见 `docs/PACKAGING.md`）：`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/` 每个大目录都是可直接拷贝运行的绿色版，包含程序、同目录 JSON 配置与桌面便携版（`y-client-netbar-user-ui.exe`、`portal-ui.exe`、`y-client-cashier-ui.exe`）。服务端看板源自 `3zy-server/portal-ui`；`3zy-IDC.exe` 内嵌 `3zy-IDC/web/dist`，`y-client-cashier.exe` 内嵌收银台网页。版本号来源为各模块根目录 `VERSION` 与 Wails `wails.yaml`；Go 程序编译内嵌 `VERSION` 并由 `tools/winres` 写入 Windows 版本资源（右键 → 属性 → 详细信息）。
+发布目录由 `bash scripts/package.sh` 生成到 `dist/`（见 `docs/PACKAGING.md`）：顶层为与架构目录同名的 `3zy-IDC/`、`3zy-client/`、`3zy-server/`、`3zy-wxapp/`，每个子目录都是可直接拷贝运行的绿色版，包含程序、与程序同名的 JSON 配置（同名不同后缀）与桌面界面程序（`y-client-netbar-user-ui.exe`、`portal-ui.exe`、`y-client-cashier-ui.exe`）。服务端看板源自 `3zy-server/portal-ui`；`3zy-IDC.exe` 内嵌 `3zy-IDC/web/dist`，`y-client-cashier.exe` 内嵌收银台网页。版本号来源为各模块根目录 `VERSION` 与 Wails `wails.yaml`；Go 程序编译内嵌 `VERSION` 并由 `tools/winres` 写入 Windows 版本资源（右键 → 属性 → 详细信息）。
 
 **所有监听地址 / 端口 / 密钥都写在 JSON 配置中，不使用命令行参数。** 启动时依次读取 `-config <路径>` → 程序同目录 `<程序>.json` → 当前目录 `./<程序>.json`；未知键会报错，相对路径按工作目录解析。仅保留 `-config`（Go 服务）与 `guardian -service install|start|stop|uninstall`。版本由 `bash scripts/version.sh [list | set <工程|all> <x.y.z>]` 统一查看/修改并同步 Wails `wails.yaml`；`GET /health` 返回 `version`。
 
@@ -51,13 +51,13 @@ npm run build          # 输出到 web/dist/，编译 3zy-IDC 时通过 //go:emb
 
 ## 3. 启动 IDC（端口 19000）
 
-部署时拷贝 `dist/idc/`（或含 `3zy-IDC.exe` + `idcd.json` 的模块目录）到 IDC 机器，修改 `idcd.json` 后双击或脚本启动。
+部署时拷贝 `dist/idc/`（或含 `3zy-IDC.exe` + `3zy-IDC.json` 的模块目录）到 IDC 机器，修改 `3zy-IDC.json` 后双击或脚本启动。
 
-配置为 `3zy-IDC/idcd.json`（内置默认值）：`addr`（:19000）、`data`（data）、`db`（data/idcd.db）、`dsn`（"" = SQLite；MySQL 示例 `root:pass@tcp(127.0.0.1:3306)/netbar?charset=utf8mb4&parseTime=true`）、`admin-user`/`admin-pass`（admin / admin123，环境变量 `NETBAR_ADMIN_USER`/`NETBAR_ADMIN_PASS` 可覆盖）、`server-secrets`（`portal-01:netbar-secret,layer3-01:netbar-secret`）、`demo`、`wechat-appid`/`wechat-secret`、`mobile-demo`。启动：
+配置为 `3zy-IDC/3zy-IDC.json`（内置默认值）：`addr`（:19000）、`data`（data）、`db`（data/idcd.db）、`dsn`（"" = SQLite；MySQL 示例 `root:pass@tcp(127.0.0.1:3306)/netbar?charset=utf8mb4&parseTime=true`）、`admin-user`/`admin-pass`（admin / admin123，环境变量 `NETBAR_ADMIN_USER`/`NETBAR_ADMIN_PASS` 可覆盖）、`server-secrets`（`portal-01:netbar-secret,layer3-01:netbar-secret`）、`demo`、`wechat-appid`/`wechat-secret`、`mobile-demo`。启动：
 
 ```bash
-cd 3zy-IDC && ./bin/3zy-IDC.exe                 # 读取 ./idcd.json
-./bin/3zy-IDC.exe -config /path/to/idcd.json    # 或显式指定文件
+cd 3zy-IDC && ./bin/3zy-IDC.exe                 # 读取 ./3zy-IDC.json
+./bin/3zy-IDC.exe -config /path/to/3zy-IDC.json    # 或显式指定文件
 ```
 
 建表脚本为 `schema.sql`，`3zy-IDC` 启动时也会自动建表。编译 3zy-IDC 前先构建管理后台，运行时直接由内嵌的 `web/dist` 提供服务。打开 `http://127.0.0.1:19000/` 进入 IDC 管理后台。v0.2.0 按运营动线组织为**五大一级菜单**，明细模块保留在分组中，不重复建设：
@@ -163,20 +163,20 @@ curl -X PATCH -H "Content-Type: application/json" \
 部署时可将发布包 `dist/server/`、`dist/layer3/`、`dist/diskless/` 拷贝到对应服务器，修改各自 `*.json`（端口、IDC 地址、server-id/secret 等），按以下顺序启动。使用源码目录的等价命令：
 
 ```bash
-cd 3zy-server/y-server-cashier          && ./bin/cashierd.exe             # 9101，读 cashierd.json (addr, db, dsn, portal)
-cd ../y-server-clientmgr                && ./bin/y-server-clientmgr.exe   # 9103，读 clientmgrd.json
-cd ../y-server-plugin                   && ./bin/y-server-plugin.exe      # 9106，读 plugin.json (addr, portal, ad_slots)
-cd ../y-server-resource-layer3          && ./bin/y-server-resource-layer3.exe      # 19220，读 layer3d.json (idc, server-id, secret, peers, chunk, poll, data, db)
-cd ../y-server-diskless                 && ./bin/y-server-diskless.exe    # 9105，读 disklessd.json (portal, data, chunk, strict-auth)
-cd ../portal                            && ./bin/portal.exe      # 19001，读 portald.json (idc, server-id, server-secret, cashier-secret, updates-dir, cashier, clientmgr, diskless, layer3, ...)
+cd 3zy-server/y-server-cashier          && ./bin/y-server-cashier.exe     # 9101，读 y-server-cashier.json (addr, db, dsn, portal)
+cd ../y-server-clientmgr                && ./bin/y-server-clientmgr.exe   # 9103，读 y-server-clientmgr.json
+cd ../y-server-plugin                   && ./bin/y-server-plugin.exe      # 9106，读 y-server-plugin.json (addr, portal, ad_slots)
+cd ../y-server-resource-layer3          && ./bin/y-server-resource-layer3.exe      # 19220，读 y-server-resource-layer3.json (idc, server-id, secret, peers, chunk, poll, data, db)
+cd ../y-server-diskless                 && ./bin/y-server-diskless.exe    # 9105，读 y-server-diskless.json (portal, data, chunk, strict-auth)
+cd ../portal                            && ./bin/portal.exe      # 19001，读 portal.json (idc, server-id, server-secret, cashier-secret, updates-dir, cashier, clientmgr, diskless, layer3, ...)
 cd ../portal-ui                         && go run -tags wails .    # Wails 服务端看板：读 portal-ui.json
 ```
 
-随仓库提供的 `portald.json` 使用 `server-id` `portal-01`（与 `idcd.json` 的 `server-secrets` 匹配）；e2e 测试会自行写入 `data/e2e-*.json` 并通过 `-config` 指定。多门店/多节点时，用各自的 JSON 启动额外的 `y-server-resource-layer3`（`server-id`、`addr`、`data`、`db`、`peers: ["http://其它节点:19220"]`）；节点优先从 P2P 对等节点拉取分块，失败时回退 IDC。
+随仓库提供的 `portal.json` 使用 `server-id` `portal-01`（与 `3zy-IDC.json` 的 `server-secrets` 匹配）；e2e 测试会自行写入 `data/e2e-*.json` 并通过 `-config` 指定。多门店/多节点时，用各自的 JSON 启动额外的 `y-server-resource-layer3`（`server-id`、`addr`、`data`、`db`、`peers: ["http://其它节点:19220"]`）；节点优先从 P2P 对等节点拉取分块，失败时回退 IDC。
 
-**门户中心四块业务汇总**：`portal` 提供 `GET /api/overview`，并发汇总 `y-server-cashier`（收银日报与在线会话）、`y-server-clientmgr`（客户机在线/离线数）、`y-server-diskless`（镜像与无盘会话数）、`y-server-resource-layer3`（分发进度与节点）四块核心数据；补丁服务 `y-server-plugin` 独立，不参与该汇总，由 IDC「营销」模块按补丁与广告位消费。`portald.json` 中的 `diskless`、`layer3` 分别默认指向 `http://127.0.0.1:9105` 与 `http://127.0.0.1:19220`。
+**门户中心四块业务汇总**：`portal` 提供 `GET /api/overview`，并发汇总 `y-server-cashier`（收银日报与在线会话）、`y-server-clientmgr`（客户机在线/离线数）、`y-server-diskless`（镜像与无盘会话数）、`y-server-resource-layer3`（分发进度与节点）四块核心数据；补丁服务 `y-server-plugin` 独立，不参与该汇总，由 IDC「营销」模块按补丁与广告位消费。`portal.json` 中的 `diskless`、`layer3` 分别默认指向 `http://127.0.0.1:9105` 与 `http://127.0.0.1:19220`。
 
-**特殊资源自动更新**：`portal` 按 IDC manifest 将更新包安装到 `updates/<target>/<version>/`（目标：`idc` / `server` / `layer3` / `diskless` / `client` / `cashier`；默认在 `cache` 同级的 `updates` 目录，可用 `portald.json` 的 `updates-dir` 覆盖），仅允许版本递增，上报已安装版本并在 `/health` 中展示 `version` + `updates`。详见 `docs/SPECIAL-RESOURCES.md`。
+**特殊资源自动更新**：`portal` 按 IDC manifest 将更新包安装到 `updates/<target>/<version>/`（目标：`idc` / `server` / `layer3` / `diskless` / `client` / `cashier`；默认在 `cache` 同级的 `updates` 目录，可用 `portal.json` 的 `updates-dir` 覆盖），仅允许版本递增，上报已安装版本并在 `/health` 中展示 `version` + `updates`。详见 `docs/SPECIAL-RESOURCES.md`。
 
 **服务端看板 `portal-ui`（可选）**：在 `3zy-server/portal-ui/` 执行 `npm install` 后 `npm start`。它以门户中心为枢纽展示连接拓扑（IDC、无盘、收银台、游戏更新、客户端全部连向门户中心；节点独立配色与状态灯、渐变链路与流动光点；客户端 ≤3 台全部显示，>3 台显示前两台 + `…` + 最后一台，屏幕中间为机器名且过长省略）、客户机列表、游戏分发进度、服务状态、客户机分组与「业务汇总」四块核心指标。拓扑节点无抖动，门户中心保留扫描刷新。数据源为 `portal /api/connections` 与 `/api/overview`，每 2 秒刷新；右上角可切换浅色（默认）/护眼/深色主题并本地持久化；`--snapshot x.png` 截图校验、`--debug` 打开 DevTools；托盘可查看整体状态。最终打包对象即 `portal-ui`。
 
@@ -196,7 +196,7 @@ cd ../portal-ui                         && go run -tags wails .    # Wails 服�
 ```bash
 cd 3zy-client/y-client-cashier
 ./bin/y-client-cashier.exe    # 读 y-client-cashier.json (addr, cashierd)
-# cashierd 默认 http://127.0.0.1:9101，须先启动 y-server-cashier（其 cashierd.json 的 portal 指向门户中心，默认 http://127.0.0.1:19001）
+# cashierd 默认 http://127.0.0.1:9101，须先启动 y-server-cashier（其 y-server-cashier.json 的 portal 指向门户中心，默认 http://127.0.0.1:19001）
 ```
 
 打开 `http://127.0.0.1:19300/` 进入收银台（身份核验 → 发卡 → 充值 → 上机/下机 → 换机 → 呼叫网管收件箱 → 单机计费查询 → 远程锁/解锁 → 状态）。它**只连接服务端收银台 `cashierd`（y-server-cashier），不直连 portal 也不直连业务数据库**；呼叫事件与远程指令经 cashierd 转发 portal 取得，本机 SQLite 仅保存收银操作日志，身份证号留在服务端（`y-server-cashier` 存储前脱敏）。
@@ -284,24 +284,24 @@ curl http://127.0.0.1:19000/api/servers/server-01 # IDC 服务端详情（含客
 
 ## 6. 启动顾客机客户端
 
-打包后的顾客机端在 `dist/client/` 中为平铺结构：`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`y-client-netbar-user-ui.exe`（Wails 单文件便携版）与三份 JSON 配置（`y-client-netbar-user-guardian.json`、`y-client-netbar-user-patcher.json`、`y-client-netbar-user-ui.json`）；`dist/installers/client/` 另附签名 NSIS 安装包（见 `docs/PACKAGING.md`）。源码位于 `3zy-client/y-client-netbar-user/`。
+打包后的顾客机端在 `dist/3zy-client/y-client-netbar-user/` 中：`guardian.exe`、`patcher.exe`、`y-client-netbar-user-ui.exe`（Wails 单文件便携版）与各自同名 JSON 配置（`guardian.json`、`patcher.json`、`y-client-netbar-user-ui.json`）；`dist/installers/y-client-netbar-user-ui/` 另附签名 NSIS 安装包（见 `docs/PACKAGING.md`）。源码位于 `3zy-client/y-client-netbar-user/`。
 
 **配置仅用 JSON：优先级 `-config <路径>` > 程序同目录 `<程序>.json` > `./<程序>.json` > 程序默认值**（未知键报错）。无配置文件时使用全部默认值。整个目录可拷贝到顾客机双击运行。
 
 ```bash
-cd 3zy-client/y-client-netbar-user/guardian && ./bin/y-client-netbar-user-guardian.exe    # 守护服务，按 y-client-netbar-user-guardian.json 启动
+cd 3zy-client/y-client-netbar-user/guardian && ./bin/guardian.exe    # 守护服务，按 guardian.json 启动
 cd ../ui && go run -tags wails .                         # Wails 开发界面（见该目录 README）
-cd ../patcher && ./bin/y-client-netbar-user-patcher.exe    # 补丁通道（可选），按 y-client-netbar-user-patcher.json 启动
+cd ../patcher && ./bin/patcher.exe    # 补丁通道（可选），按 patcher.json 启动
 ```
 
 **防篡改部署（生产推荐）**：guardian 内置 Windows 服务模式与看门狗。在每台顾客机以管理员命令提示符执行一次：
 
 ```bat
-y-client-netbar-user-guardian.exe -service install   :: 注册自动启动系统服务 "NetBar Guardian"，失败自动重启（5s/5s/30s）
-y-client-netbar-user-guardian.exe -service start     :: 启动服务（同目录 UI / 补丁通道由看门狗自动拉起；默认 UI 目标为 y-client-netbar-user-guardian.exe 同目录的 y-client-netbar-user-ui.exe，工作目录为 exe 所在目录；若界面在其他位置，请修改 y-client-netbar-user-guardian.json 的 watch-ui / watch-ui-dir）
+guardian.exe -service install   :: 注册自动启动系统服务 "NetBar Guardian"，失败自动重启（5s/5s/30s）
+guardian.exe -service start     :: 启动服务（同目录 UI / 补丁通道由看门狗自动拉起；默认 UI 目标为 guardian.exe 同目录的 y-client-netbar-user-ui.exe，工作目录为 exe 所在目录；若界面在其他位置，请修改 guardian.json 的 watch-ui / watch-ui-dir）
 ```
 
-以服务运行后：守护服务以 SYSTEM 权限运行（普通用户无法结束）；看护界面（被结束后在当前登录用户桌面重新拉起，登录后自动出现）与 `y-client-netbar-user-patcher.exe`（被结束后自动重启，日志 `logs/patcher.log`）；守护服务自身异常退出由系统重启；10 分钟内重启任一目标超过 5 次触发立即锁机。服务模式日志：`logs/y-client-netbar-user-guardian-service.log`；看门狗状态：`GET :19100/api/watchdog`（需令牌）。卸载：`-service stop && -service uninstall`。前台运行（调试用）同样启用看门狗。
+以服务运行后：守护服务以 SYSTEM 权限运行（普通用户无法结束）；看护界面（被结束后在当前登录用户桌面重新拉起，登录后自动出现）与 `patcher.exe`（被结束后自动重启，日志 `logs/patcher.log`）；守护服务自身异常退出由系统重启；10 分钟内重启任一目标超过 5 次触发立即锁机。服务模式日志：`logs/guardian-service.log`；看门狗状态：`GET :19100/api/watchdog`（需令牌）。卸载：`-service stop && -service uninstall`。前台运行（调试用）同样启用看门狗。
 
 修改机器编号、游戏根目录等只需编辑对应 JSON，例如：
 
@@ -309,9 +309,9 @@ y-client-netbar-user-guardian.exe -service start     :: 启动服务（同目录
 { "machine-id": "B07", "games-root": "D:\\Games", "portal": "http://10.0.0.10:19001" }
 ```
 
-- `y-client-netbar-user-guardian.json`：`addr`/`portal`/`machine-id`/`token-file`/`data`（状态持久化）/`games-root`（游戏安装根目录）/`apps-root`/`watchdog`（看门狗开关，默认开启）/`watch-interval`/`watch-max-restarts`/`watch-window`/`watch-ui`/`watch-ui-dir`/`watch-patcher`。
+- `guardian.json`：`addr`/`portal`/`machine-id`/`token-file`/`data`（状态持久化）/`games-root`（游戏安装根目录）/`apps-root`/`watchdog`（看门狗开关，默认开启）/`watch-interval`/`watch-max-restarts`/`watch-window`/`watch-ui`/`watch-ui-dir`/`watch-patcher`。
 - `y-client-netbar-user-ui.json`：`base`（守护服务地址）/`token-file`（须与 guardian 一致）/`log-file`，对应 Wails 顾客机界面 `3zy-client/y-client-netbar-user/ui/`。
-- `y-client-netbar-user-patcher.json`：`peer-addr`/`portal`/`peers`（同子网 P2P 节点）/`poll`/`data`/`db`/`dsn`/`node-id`。
+- `patcher.json`：`peer-addr`/`portal`/`peers`（同子网 P2P 节点）/`poll`/`data`/`db`/`dsn`/`node-id`。
 
 Wails 界面只连接本机守护服务，Go 壳读取同一令牌文件并发送 `X-NetBar-Token` 请求头，处理登录、bootstrap 拉取、心跳、菜单启动（游戏 / 常用软件 / 网页）、更新进度、呼叫网管 / 下单与远程指令轮询；断线后每 5 秒自动重连。余额与剩余时长不再在界面主区域显示，而是由系统托盘基于同一会话数据更新。本机协议见 `3zy-client/y-client-netbar-user/guardian/protocol.md`。
 
@@ -324,8 +324,8 @@ Wails 界面只连接本机守护服务，Go 壳读取同一令牌文件并发�
 ### 顾客机打包
 
 ```bash
-cd 3zy-client/y-client-netbar-user/guardian && go build -o bin/y-client-netbar-user-guardian.exe ./cmd/y-client-netbar-user-guardian
-cd ../patcher && go build -o bin/y-client-netbar-user-patcher.exe ./cmd/y-client-netbar-user-patcher
+cd 3zy-client/y-client-netbar-user/guardian && go build -o bin/guardian.exe ./cmd/y-client-netbar-user-guardian
+cd ../patcher && go build -o bin/patcher.exe ./cmd/y-client-netbar-user-patcher
 bash scripts/package.sh     # 生成完整 dist/（绿色目录 + 便携界面 + zip + 签名 NSIS 安装包）
 ```
 
@@ -350,7 +350,7 @@ go run -tags wails .
 
 相关文件：`3zy-client/y-client-cashier/ui/y-client-cashier-ui.json` 是开发配置示例；发布目录 `dist/3zy-client/y-client-cashier/y-client-cashier-ui.json` 与便携桌面程序并列。当前安装包流程未验证是否自动安装配置文件，部署安装版时请确认并将 JSON 放在桌面程序 exe 同目录（macOS 放在 `.app/Contents/`）。
 
-发布包中顾客机端平铺为 `dist/client/`（`y-client-netbar-user-guardian.exe`、`y-client-netbar-user-patcher.exe`、`y-client-netbar-user-ui.exe` 与各自 JSON）。`y-client-netbar-user-ui.exe` 由 `3zy-client/y-client-netbar-user/ui/` 打包为单文件便携版；签名 NSIS 安装包位于 `dist/installers/client/netbar-client-setup-<版本>.exe`。
+发布包中顾客机端位于 `dist/3zy-client/y-client-netbar-user/`（`guardian`、`patcher`、`y-client-netbar-user-ui` 与各自同名 JSON，Windows 下带 `.exe`）。`y-client-netbar-user-ui` 由 `3zy-client/y-client-netbar-user/ui/` 打包为单文件程序；签名 NSIS 安装包位于 `dist/installers/y-client-netbar-user-ui/y-client-netbar-user-ui-<版本>-windows-<arch>-setup.exe`。
 
 > 字体说明：界面使用系统字体（优先 `simhei.ttf` / 黑体）。黑体不含半角 `¥`（U+00A5）与 `⚠`（U+26A0），因此界面统一使用全角 `￥`，警告与网页图标采用**自绘矢量图形**，避免显示为方块。跨平台分发需内置开源中文字体，见 TODO。
 
@@ -370,7 +370,7 @@ curl -H "X-NetBar-Token: $TOKEN" http://127.0.0.1:19100/api/queue
 - 无盘反向授权调用返回 `authorized: true`。
 - 顾客机守护服务：无令牌请求返回 401；bootstrap 透传 OEM / 游戏菜单；登录创建会话，心跳与呼叫/下单请求入队；白名单游戏**实际启动并回报 PID**，运行期间禁止重复实例，非白名单游戏返回 404；`game_launch`/`game_exit`（含退出码）事件到达 portal；指令下发与应答正常。
 - IDC → 客户端菜单/资源同步：`POST /api/sync`（「同步到客户端」按钮）约 1 秒内经签名通道到达 `portal`；客户端界面每 5 秒经 guardian 轮询 `/api/bootstrap`（bootstrap 缓存 30 秒），当 `idc_revision` 变化时重建当前菜单状态（`3zy-client/y-client-netbar-user/ui/renderer/app.js` 的 `refreshActiveNode`），新增/改名/删除的二级菜单与资源无需重新点击侧边栏即可生效；e2e `[3b]` 覆盖菜单/资源增删改 + 同步 + portal bootstrap。
-- 守护服务持久化与恢复：`data`（y-client-netbar-user-guardian.json 中）将会话与队列落盘；重启后恢复 `active` 会话并上报 `session_restored`；`portal` 停止期间积压事件落盘，恢复后自动重报并清空队列。
+- 守护服务持久化与恢复：`data`（guardian.json 中）将会话与队列落盘；重启后恢复 `active` 会话并上报 `session_restored`；`portal` 停止期间积压事件落盘，恢复后自动重报并清空队列。
 - 离线降级：`portal` 停止时事件在本地队列积压，恢复后自动重报，队列清空且 `portal_connected` 恢复 `true`。
 - 早期验证：7 类资源上传 → 首次同步 7 条 → bootstrap 中英文切换 → 文件下载 → 增量更新（无变更时 0 下载；新增 1 条仅下载 1 条）。
 
@@ -399,7 +399,7 @@ curl -H "X-NetBar-Token: $TOKEN" http://127.0.0.1:19100/api/queue
 ### layer3 与 patcher
 
 - IDC 上传 9.3MB 游戏 zip → `GET /api/game-packages/config` 下发哈希/大小/启动参数 → `y-server-resource-layer3` 节点 A 按 IDC 建议的 4MB 分块，发起 3 次 Range 请求，`chunk_done=3/3`，整包 SHA-256 校验通过，解压并生成 `launch.json`（自动定位 `Game.exe` 并带入 `launch_args`）。
-- `y-server-resource-layer3` 节点 B 通过 `layer3d.json` 的 `peers` 指向节点 A；三个游戏包均以 `source=peer` 完成，`downloads_from.peer=5`；IDC 分发页面 / `GET /api/server/game-progress` 展示 server-01 与 server-02 的完整进度（版本、百分比、来源、分块、安装目录）。
+- `y-server-resource-layer3` 节点 B 通过 `y-server-resource-layer3.json` 的 `peers` 指向节点 A；三个游戏包均以 `source=peer` 完成，`downloads_from.peer=5`；IDC 分发页面 / `GET /api/server/game-progress` 展示 server-01 与 server-02 的完整进度（版本、百分比、来源、分块、安装目录）。
 - IDC 上传 zip 补丁并设定生效时间 → `patcher` 节点 A 启动时拉取配置、校验哈希、解压应用并写入 SQLite；节点 B 通过 P2P 获取同一 zip 并成功应用（`downloads_from.peer=1`），`/health` 显示已应用补丁与来源统计。
 - 两个程序均支持 JSON 配置中的 `dsn` 切换 MySQL；当前端到端验证使用 SQLite。
 

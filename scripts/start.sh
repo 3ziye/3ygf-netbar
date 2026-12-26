@@ -19,8 +19,8 @@
 #
 # 注意：
 #   1) 所有进程必须与本脚本同一条命令启动，否则 shell 退出时会被回收；
-#   2) 各程序配置在同目录 <程序>.json（idcd.json、portald.json、layer3d.json、disklessd.json、cashierd.json、
-#      y-client-netbar-user-guardian.json、y-client-netbar-user-patcher.json 等），改配置请直接改这些文件；
+#   2) 各程序配置在同目录 <程序>.json（3zy-IDC.json、portal.json、y-server-resource-layer3.json、y-server-diskless.json、y-server-cashier.json、
+#      guardian.json、patcher.json 等），改配置请直接改这些文件；
 #   3) 本机没有 MySQL，默认用各自的 SQLite，在配置文件里填 dsn 可切 MySQL；
 #   4) curl 访问本机需 --noproxy '*'，否则会被环境里的 HTTP_PROXY 拦截。
 set -u
@@ -60,7 +60,7 @@ fi
 sleep 3
 
 echo "==> 启动服务端业务模块"
-for spec in "y-server-cashier|cashierd|cashierd" "y-server-clientmgr|clientmgrd|y-server-clientmgr"; do
+for spec in "y-server-cashier|cashierd|y-server-cashier" "y-server-clientmgr|clientmgrd|y-server-clientmgr"; do
   dir="${spec%%|*}"; rest="${spec#*|}"; cmd="${rest%%|*}"; bin="${rest##*|}"
   if [ ! -x "$ROOT/3zy-server/$dir/bin/$bin.exe" ]; then
     echo "==> 构建 $dir"
@@ -87,7 +87,7 @@ else
 fi
 sleep 2
 
-# 无盘服务独立部署在无盘服务器；本机演示也按 disklessd.json 的配置启动。
+# 无盘服务独立部署在无盘服务器；本机演示也按 y-server-diskless.json 的配置启动。
 DISKLESS_DIR="y-server-diskless"
 if [ ! -x "$ROOT/3zy-server/$DISKLESS_DIR/bin/$DISKLESS_DIR.exe" ]; then
   echo "==> 构建 $DISKLESS_DIR"
@@ -136,10 +136,11 @@ else
 fi
 
 GUARDIAN_DIR="3zy-client/y-client-netbar-user/guardian"
-GUARDIAN_BIN="y-client-netbar-user-guardian"
+GUARDIAN_CMD="y-client-netbar-user-guardian"
+GUARDIAN_BIN="guardian"
 if [ ! -x "$ROOT/$GUARDIAN_DIR/bin/$GUARDIAN_BIN.exe" ]; then
   echo "==> 构建 $GUARDIAN_BIN"
-  (cd "$ROOT/$GUARDIAN_DIR" && go build -o "bin/$GUARDIAN_BIN.exe" "./cmd/$GUARDIAN_BIN") \
+  (cd "$ROOT/$GUARDIAN_DIR" && go build -o "bin/$GUARDIAN_BIN.exe" "./cmd/$GUARDIAN_CMD") \
     || echo "    $GUARDIAN_BIN 构建失败，跳过"
 fi
 echo "==> 启动顾客机守护服务 $GUARDIAN_BIN (:19100)"
@@ -151,10 +152,11 @@ fi
 sleep 4
 
 PATCHER_DIR="3zy-client/y-client-netbar-user/patcher"
-PATCHER_BIN="y-client-netbar-user-patcher"
+PATCHER_CMD="y-client-netbar-user-patcher"
+PATCHER_BIN="patcher"
 if [ ! -x "$ROOT/$PATCHER_DIR/bin/$PATCHER_BIN.exe" ]; then
   echo "==> 构建 $PATCHER_BIN"
-  (cd "$ROOT/$PATCHER_DIR" && go build -o "bin/$PATCHER_BIN.exe" "./cmd/$PATCHER_BIN") \
+  (cd "$ROOT/$PATCHER_DIR" && go build -o "bin/$PATCHER_BIN.exe" "./cmd/$PATCHER_CMD") \
     || echo "    $PATCHER_BIN 构建失败，跳过"
 fi
 if [ -x "$ROOT/$PATCHER_DIR/bin/$PATCHER_BIN.exe" ]; then

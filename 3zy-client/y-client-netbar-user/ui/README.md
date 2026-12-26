@@ -49,7 +49,7 @@ go run -tags wails .
 bash scripts/snapshot.sh [输出路径]
 ```
 
-脚本使用 WebView 调试端口截取渲染画面；需要 Node.js 22+、`tools/uisnap` 所需运行时，以及已启动的 guardian。构建/打包使用 Wails CLI；Windows 目标为便携 exe 与 NSIS，Linux 为 AppImage/deb，macOS 为 `.app`/dmg。
+脚本使用 WebView 调试端口截取渲染画面；需要 Node.js 22+、`tools/uisnap` 所需运行时，以及已启动的 guardian。构建/打包使用 Wails CLI；Windows 目标为便携 exe 与 NSIS，Linux 发布原生可执行文件与 deb（不捆绑 GTK/WebKitGTK 运行库，目标机需自行安装），macOS 为 `.app`/dmg。
 
 ## 约定
 

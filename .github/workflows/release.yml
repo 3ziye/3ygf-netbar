@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env
-      - name: 安装 Linux AppImage 运行库
+      - name: 安装 Linux Wails 构建依赖
         if: matrix.target == 'linux'
         shell: bash
         run: |

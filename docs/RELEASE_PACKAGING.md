@@ -80,7 +80,7 @@ netbar-server-dashboard-0.3.0-windows-amd64-setup.exe
   - `client` 归档包含顾客侧全部端：`y-client-netbar-user/`（guardian + patcher + 顾客客户端界面）与 `y-client-cashier/`（收银端服务 + 收银台界面）。
   - `server` 归档包含门店侧全部端：`portal/`（门户中心 + 计费 + 客户机管理 + 营销）、`portal-ui/`（服务端看板）、`y-server-resource-layer3/`（游戏同步）、`y-server-diskless/`（无盘）。
 - Linux 归档包为 `.tar.gz`；Windows 和 macOS 归档包为 `.zip`。归档内部使用相对于组件目录的路径，不额外套一层带版本号的目录。
-- Linux AppImage、Windows 便携 exe 和 macOS `.app` 便携 zip 不作为额外、重复的 Release 附件上传；它们只作为组件归档内的便携产物。
+- Linux 组件归档只包含应用 ELF 可执行文件与配置，不包含 GTK/WebKitGTK 系统运行库；运行目标机需自行安装兼容的系统依赖。Windows 便携 exe 和 macOS `.app` 便携 zip 同样只作为组件归档内的程序产物，不额外重复上传。
 
 ### 分端安装包
 

@@ -2,7 +2,7 @@
 
 IDC、顾客侧（客户端 + 收银端）、门店侧（服务端 + 看板 + 游戏同步 + 无盘）与移动端扩展的发布产物由一条命令打包到仓库根目录 `dist/`（`dist/` 已被 `.gitignore` 忽略，不入库）。当前各工程版本统一为 **0.2.0**。
 
-顶层只保留 4 个大目录（与源码工程一一对应，目录命名参考 `tests/` 的工程目录名）：`3zy-IDC/`、`3zy-client/`（内含 `y-client-netbar-user/`、`y-client-cashier/`）、`3zy-server/`（内含 `portal/`、`portal-ui/`、`y-server-resource-layer3/`、`y-server-diskless/`）、`3zy-wxapp/`。每个端子目录都是可直接拷贝运行的**绿色版目录**：程序 + 同目录 JSON 配置，桌面界面打包成便携产物放在同目录（不需要 `ui/` 或 `node_modules/`）。Windows 下 Go exe 与界面 exe 都带版本资源，右键 → 属性 → 详细信息可见版本号；另有 `dist/installers/` 下的分端安装包（Windows NSIS / Linux deb / macOS dmg，按 ui / cashier / dashboard 端命名）与 `dist/packages/` 下按组件大目录整包的更新包 zip（target = idc / client / server）。
+顶层只保留 4 个大目录（与源码工程一一对应，目录命名参考 `tests/` 的工程目录名）：`3zy-IDC/`、`3zy-client/`（内含 `y-client-netbar-user/`、`y-client-cashier/`）、`3zy-server/`（内含 `portal/`、`portal-ui/`、`y-server-resource-layer3/`、`y-server-diskless/`）、`3zy-wxapp/`。每个端子目录都是可直接拷贝部署的程序 + 同目录 JSON 配置，不包含 GTK/WebKitGTK 等 Linux 系统运行环境文件（运行时由目标系统提供）。Windows 下 Go exe 与界面 exe 都带版本资源，右键 → 属性 → 详细信息可见版本号；另有 `dist/installers/` 下的分端安装包（Windows NSIS / Linux deb / macOS dmg，按 ui / cashier / dashboard 端命名）与 `dist/packages/` 下按组件大目录整包的更新包 zip（target = idc / client / server）。
 
 GitHub Release 最终附件的命名、格式、内容清单、校验和与 IDC 部署约定见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。
 
@@ -31,11 +31,11 @@ bash scripts/package.sh
 - **Node.js 18+** 与 `3zy-IDC/web/node_modules`（先构建 IDC 管理后台 `web/dist`，3zy-IDC 编译时**内嵌**它，不再从磁盘读取）。
 - **Wails CLI v3.2.0**（`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`），用于构建和打包三个桌面界面。
 - **NSIS 3**（仅 Windows；脚本会自动检查常见安装目录，或从 `PATH` 查找 `makensis.exe`）。
-- **Linux AppImage** 构建需在构建机安装 GTK4/WebKitGTK 运行库（`libgtk-4-1`、`libwebkitgtk-6.0-4`、`libjavascriptcoregtk-6.0-1`、`libsoup-3.0-0`）；GitHub Release workflow 会自动安装。
+- **Linux Wails 界面**以原生 ELF 可执行文件和 `.deb` 发布，不打包 GTK/WebKitGTK 运行库。构建机与运行目标机都需安装兼容的 GTK4/WebKitGTK 系统运行库（Ubuntu/Debian 包名：`libgtk-4-1`、`libwebkitgtk-6.0-4`、`libjavascriptcoregtk-6.0-1`、`libsoup-3.0-0`）；GitHub Release workflow 会安装构建依赖。
 - **Python 3**（生成 zip 更新包与自检）。
 - **PowerShell**（仅 Windows：生成开发用签名证书、调用 Windows SDK SignTool 签名并校验产物、自检 exe 版本资源）。
 
-脚本流程：清空并重建输出目录 → 构建 IDC 管理后台 `web/dist` → 编译 10 个 Go 程序（Windows 下 `tools/winres` 注入 VERSIONINFO 版本资源；`-trimpath -ldflags "-s -w"`；`3zy-IDC` 内嵌 `web/dist`，`y-client-cashier` 内嵌收银台网页）→ 拷贝各程序 JSON 配置到程序同目录 → 拷贝 `3zy-wxapp` 小程序源码 → 使用 Wails CLI 在目标系统本机构建三个桌面界面及其便携产物、分端安装包 → 按组件大目录生成 3 个内部更新包 zip（idc / client / server）→ 在 `dist/` 根目录生成规范化组件归档（idc / client / server / wxapp）、分端安装包和 `SHA256SUMS.txt` → 写 `dist/README.md` → 自检产物、归档内容、校验和及 Windows 下 Go 程序的版本资源。Release workflow 仅上传根目录的规范化文件，具体命名见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。任一编译/打包/拷贝失败即中止（`set -euo pipefail`）。
+脚本流程：清空并重建输出目录 → 构建 IDC 管理后台 `web/dist` → 编译 10 个 Go 程序（Windows 下 `tools/winres` 注入 VERSIONINFO 版本资源；`-trimpath -ldflags "-s -w"`；`3zy-IDC` 内嵌 `web/dist`，`y-client-cashier` 内嵌收银台网页）→ 拷贝各程序 JSON 配置到程序同目录 → 拷贝 `3zy-wxapp` 小程序源码 → 使用 Wails CLI 在目标系统本机构建三个桌面界面原生程序及分端安装包（Linux 只打包程序文件和 deb，不包含系统运行库）→ 按组件大目录生成 3 个内部更新包 zip（idc / client / server）→ 在 `dist/` 根目录生成规范化组件归档（idc / client / server / wxapp）、分端安装包和 `SHA256SUMS.txt` → 写 `dist/README.md` → 自检产物、归档内容、校验和及 Windows 下 Go 程序的版本资源。Release workflow 仅上传根目录的规范化文件，具体命名见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。任一编译/打包/拷贝失败即中止（`set -euo pipefail`）。
 
 ## 2. 产物结构
 
@@ -85,9 +85,9 @@ dist/
 | | Windows | Linux | macOS |
 |---|---|---|---|
 | Go 程序 | `3zy-IDC.exe` 等（带版本资源） | `3zy-IDC` 等（ELF，无后缀） | `3zy-IDC` 等（Mach-O，无后缀） |
-| 界面便携产物（放 `dist/<端子目录>/`） | 单个便携 exe：`y-client-netbar-user-ui.exe` / `portal-ui.exe` / `y-client-cashier-ui.exe` | 单个 AppImage：`y-client-netbar-user-ui.AppImage` 等 | `y-client-netbar-user-ui.zip` / `portal-ui.zip` / `y-client-cashier-ui.zip`（解压得 `.app`） |
-| 界面安装包（`dist/installers/<端>/`） | `netbar-<组件>-<端>-setup-<版本>.exe`（NSIS，签名） | `netbar-<组件>-<端>-<版本>-<arch>.deb`（AppImage 同时留在该目录一份再移入端目录） | `netbar-<组件>-<端>-<版本>-<arch>.dmg` 与 `.zip` |
-| 界面配置位置 | 便携 exe 同目录 / NSIS 安装目录 | AppImage 同目录；deb 使用内置默认值，也可用 `--config` 指定 | 便携 zip 的 `<产品>.app/Contents/`；dmg 使用内置默认值，也可用 `--config` 指定 |
+| 界面程序（放 `dist/<端子目录>/`） | 单个便携 exe：`y-client-netbar-user-ui.exe` / `portal-ui.exe` / `y-client-cashier-ui.exe` | 原生 ELF 可执行文件：`y-client-netbar-user-ui` 等，不捆绑系统运行库 | `y-client-netbar-user-ui.zip` / `portal-ui.zip` / `y-client-cashier-ui.zip`（解压得 `.app`） |
+| 界面安装包（`dist/installers/<端>/`） | `netbar-<组件>-<端>-setup-<版本>.exe`（NSIS，签名） | `netbar-<组件>-<端>-<版本>-<arch>.deb`（不捆绑 GTK/WebKitGTK 系统运行库） | `netbar-<组件>-<端>-<版本>-<arch>.dmg` 与 `.zip` |
+| 界面配置位置 | 便携 exe 同目录 / NSIS 安装目录 | 原生可执行文件同目录；deb 使用内置默认值，也可用 `--config` 指定 | 便携 zip 的 `<产品>.app/Contents/`；dmg 使用内置默认值，也可用 `--config` 指定 |
 
 约定：
 
@@ -103,15 +103,15 @@ dist/
     ```
 
     当前版本：全部工程统一 **0.2.0**（idc / portal / cashierd / clientmgr / layer3 / diskless / guardian / patcher / cashier）。package.sh 会校验三个 Wails UI 的 `wails.yaml` 版本和对应 `VERSION` 一致。
-- **配置**：所有接口地址、端口、密钥都在 JSON 配置里。Go 服务读取顺序：`-config <文件>` → 程序同目录 `<程序>.json` → 当前目录 `<程序>.json`（都是覆盖默认值，未知键报错）。桌面端配置名为 `y-client-netbar-user-ui.json` / `y-client-cashier-ui.json` / `portal-ui.json`；Wails UI 在 Windows 便携版与 NSIS 安装目录、Linux AppImage 所在目录、macOS 便携 `.app/Contents/` 查找配置；Linux deb 与 macOS dmg 使用内置默认值，也可用 `--config` 指定文件。开发时从当前目录或模块目录查找。收银端配置优先级为 `--base` → `NETBAR_CASHIER_URL` → JSON `base` → `http://127.0.0.1:19300`；`--config` 指定 JSON 文件路径。具体示例见 `docs/RUNNING.md`。
+- **配置**：所有接口地址、端口、密钥都在 JSON 配置里。Go 服务读取顺序：`-config <文件>` → 程序同目录 `<程序>.json` → 当前目录 `<程序>.json`（都是覆盖默认值，未知键报错）。桌面端配置名为 `y-client-netbar-user-ui.json` / `y-client-cashier-ui.json` / `portal-ui.json`；Wails UI 在 Windows 便携版与 NSIS 安装目录、Linux 原生程序同目录、macOS 便携 `.app/Contents/` 查找配置；Linux deb 与 macOS dmg 使用内置默认值，也可用 `--config` 指定文件。开发时从当前目录或模块目录查找。收银端配置优先级为 `--base` → `NETBAR_CASHIER_URL` → JSON `base` → `http://127.0.0.1:19300`；`--config` 指定 JSON 文件路径。具体示例见 `docs/RUNNING.md`。
   - 唯一保留的命令行参数：`-config <路径>`（所有 Go 程序）和 `guardian -service install|start|stop|uninstall`（Windows 服务）。
-- **界面形态**：顾客机、看板与收银端均由 Wails 提供 Windows 单 exe + NSIS、Linux AppImage + deb、macOS `.app` + dmg；使用系统 WebView（Windows 为 WebView2），不再捆绑 Chromium。
+- **界面形态**：顾客机、看板与收银端均由 Wails 提供 Windows 单 exe + NSIS、Linux 原生可执行文件 + deb、macOS `.app` + dmg；使用系统 WebView（Windows 为 WebView2），不再捆绑 Chromium。Linux 发布物不包含 GTK/WebKitGTK 运行库，目标机需自行安装。
 - **客户端目录约定**：`y-client-netbar-user-guardian`、`y-client-netbar-user-patcher` 与界面便携产物同在 `3zy-client/y-client-netbar-user/`；看门狗默认守护同目录的界面与补丁通道。若界面改用安装包装到别处，把 `y-client-netbar-user-guardian.json` 的 `watch-ui` / `watch-ui-dir` 指向安装目录的界面程序及其目录。
 - **运行数据**：`data/`、`cache/`、`*.db`、`updates/`、日志在运行时所在目录生成，不在 dist 内。
 
 ## 3. 从 dist 启动
 
-各程序在各自大目录下运行即自动读取同目录 JSON 配置（默认 SQLite，首次启动自动建库）。完整说明见 `dist/README.md`，Windows 摘要（Linux/macOS 去掉 `.exe` 后缀，界面换成 `./y-client-netbar-user-ui.AppImage` 或解压 `y-client-netbar-user-ui.zip` 得 `.app`）：
+各程序在各自大目录下运行即自动读取同目录 JSON 配置（默认 SQLite，首次启动自动建库）。完整说明见 `dist/README.md`，Windows 摘要（Linux 可执行文件无后缀，macOS 解压 `y-client-netbar-user-ui.zip` 得 `.app`）：
 
 ```bash
 # IDC：管理后台 http://127.0.0.1:19000/ 由 3zy-IDC 内嵌提供，默认账号 admin / admin123（改 idcd.json）
@@ -144,7 +144,7 @@ cd dist/3zy-client/y-client-cashier && ./y-client-cashier.exe &
 | `netbar-client-<v>.zip` | `client` | `y-client-netbar-user/`（guardian、patcher、各自 json、界面便携产物、`y-client-netbar-user-ui.json`）+ `y-client-cashier/`（y-client-cashier、`y-client-cashier.json`、界面便携产物、`y-client-cashier-ui.json`） | `3zy-client/y-client-netbar-user/guardian/VERSION` |
 | `netbar-server-<v>.zip` | `server` | `portal/`（portald、y-server-cashier、y-server-clientmgr、y-server-plugin、各自 json）+ `portal-ui/`（看板便携产物、`portal-ui.json`）+ `y-server-resource-layer3/` + `y-server-diskless/` | `3zy-server/portal/VERSION` |
 
-- zip 内路径与 dist 组件目录一致，整目录打包（含便携界面产物与配置，不含桌面构建工具依赖）；更新包随打包目标系统而定（Windows zip 内含 `.exe`，Linux 内含 AppImage 等）。
+- zip 内路径与 dist 组件目录一致，整目录打包（含程序文件与配置，不含系统运行库及桌面构建工具依赖）；更新包随打包目标系统而定（Windows zip 内含 `.exe`，Linux 内含原生 ELF 可执行文件）。
 - 更新目标只有 `idc` / `server` / `client` 三个组件（`3zy-IDC` 的 `packageTargets` 校验）；`wxapp` 走微信平台发布，不作为 IDC 更新目标。
 - 上传：IDC 后台「特殊资源 → 更新包」填资源 ID（如 `client`）、名称、目标端（`idc` / `server` / `client`）、版本号（与文件名一致）并选对应 zip；同一资源 ID 再传更高版本即为升级（资源编号沿用）。curl 示例：
 
@@ -166,14 +166,14 @@ curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
 
 | 界面目录 | productName | appId | 便携产物（放 dist 端目录） | 安装包（`dist/installers/<端>/`） | 配置文件与关键项 |
 |---|---|---|---|---|---|
-| `3zy-client/y-client-netbar-user/ui` | `y-client-netbar-user-ui` | `com.netbar.ui` | `3zy-client/y-client-netbar-user/y-client-netbar-user-ui.<系统后缀>` | Windows `ui/netbar-client-ui-setup-<v>.exe`；Linux `ui/netbar-client-ui-<v>-<arch>.{AppImage,deb}`；macOS `ui/netbar-client-ui-<v>-<arch>.{dmg,zip}` | `y-client-netbar-user-ui.json` |
+| `3zy-client/y-client-netbar-user/ui` | `y-client-netbar-user-ui` | `com.netbar.ui` | `3zy-client/y-client-netbar-user/y-client-netbar-user-ui.<系统后缀>` | Windows `ui/netbar-client-ui-setup-<v>.exe`；Linux `ui/netbar-client-ui-<v>-<arch>.deb`；macOS `ui/netbar-client-ui-<v>-<arch>.{dmg,zip}` | `y-client-netbar-user-ui.json` |
 | `3zy-server/portal-ui` | `portal-ui` | `com.netbar.dashboard` | `3zy-server/portal-ui/portal-ui.<系统后缀>` | 同上，`dashboard/netbar-server-dashboard-...` | `portal-ui.json` |
 | `3zy-client/y-client-cashier/ui` | `y-client-cashier-ui` | `com.netbar.cashier` | `3zy-client/y-client-cashier/y-client-cashier-ui.<系统后缀>` | `cashier/netbar-client-cashier-...` | `y-client-cashier-ui.json`，键 `base` 指向收银业务服务 URL |
 
-其中 Windows 便携产物后缀为 `.exe`、Linux 为 `.AppImage`、macOS 为 `.zip`。
+其中 Windows 程序后缀为 `.exe`、Linux 为无后缀 ELF 可执行文件、macOS 便携产物为 `.zip`。
 
 - **Windows**：Wails 生成单 exe 便携版与可选择安装目录的 NSIS 安装包；WebView2 Runtime 可由安装包引导安装。`package.sh` 使用 Windows SDK SignTool 对便携 exe 与安装包签名，并以 `Get-AuthenticodeSignature` 校验，不请求外部时间戳服务器。本机时钟不是可信时间戳；没有可信时间戳时，Windows 会按验证时的本机时间检查签名证书有效期，证书过期后签名不再具有时间戳提供的过期后验证能力。开发自签名证书由 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sign-cert.ps1 [-Force]` 创建，证书密码取 `NETBAR_CERT_PASSWORD`（默认 `netbar-dev`）；生产环境设置 `NETBAR_CERT_FILE` 与 `NETBAR_CERT_PASSWORD`。证书与密码不入库；自签名证书未导入「受信任的根证书颁发机构」前会提示未知发布者。
-- **Linux**：三个 UI 均生成 AppImage + deb；AppImage 为单文件便携产物，deb 通过 `sudo dpkg -i` 安装。Wails 桌面运行依赖系统 WebKitGTK。
+- **Linux**：三个 UI 均生成原生可执行文件 + deb。组件归档内只带可执行文件和 JSON 配置，不携带 GTK/WebKitGTK 等运行库；目标机必须安装兼容的 GTK4/WebKitGTK 系统包。deb 可用 `sudo apt install ./<安装包>.deb` 安装。
 - **macOS**：三个 UI 均生成 `.app` + dmg，`.app` 另压成便携 zip。macOS 打包需在目标架构的 Mac 本机完成。
 
 ## 6. 跨平台 / 跨架构与 CI
@@ -183,7 +183,7 @@ curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
 | Windows x64（`windows/amd64`） | ✅ | 便携 exe + NSIS（签名） | Release 工作流在 Windows runner 打包 |
 | Windows x86（`windows/386`） | ✅（带版本资源） | 仅 `SKIP_INSTALLERS=1` | 本机实测 Go 交叉编译通过 |
 | Windows ARM64（`windows/arm64`） | ✅（带版本资源） | 仅 `SKIP_INSTALLERS=1` | Go 交叉编译（CI 验证） |
-| Linux x64（`linux/amd64`） | ✅ | AppImage + deb（在 Linux 本机） | Go 交叉编译实测通过；Release 工作流由 ubuntu-latest 原生打包 |
+| Linux x64（`linux/amd64`） | ✅ | 原生可执行文件 + deb（在 Linux 本机） | Go 交叉编译实测通过；Release 工作流由 ubuntu-latest 原生打包 |
 | Linux ARM64（`linux/arm64`） | ✅ | 需在 ARM64 Linux 本机打包 | Go 交叉编译实测通过 |
 | macOS x64（`darwin/amd64`） | ✅ | dmg + 便携 zip（在 Intel Mac 本机） | Go 交叉编译实测通过；需在 Intel Mac 验证桌面打包 |
 | macOS ARM64（`darwin/arm64`） | ✅ | dmg + 便携 zip（在 Apple Silicon 本机） | Go 交叉编译实测通过；Release 工作流由 macos-15 原生打包 |

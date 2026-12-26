@@ -244,13 +244,13 @@ TARGET_OS=linux GOARCH=amd64 SKIP_WEB=1 SKIP_INSTALLERS=1 bash scripts/package.s
 | --- | --- | --- |
 | Windows amd64（x64） | ✅ | ✅ 便携 exe + NSIS 安装包（自签名） |
 | Windows 386 / arm64（x86 / ARM） | ✅ 交叉编译（含版本资源） | 仅 `SKIP_INSTALLERS=1` 出 Go 部分 |
-| Linux amd64 / arm64（x86_64 / ARM64） | ✅ 交叉编译 | ✅ AppImage + deb |
+| Linux amd64 / arm64（x86_64 / ARM64） | ✅ 交叉编译 | ✅ 原生可执行文件 + deb（不捆绑 GTK/WebKitGTK 运行库） |
 | macOS amd64 / arm64（Intel / Apple Silicon） | ✅ 交叉编译 | ✅ dmg + zip |
 
-每个大目录（`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/`）是可直接运行的绿色版目录：输出程序名与工程目录名一致的程序 + 同目录 JSON 配置 + Wails 界面便携产物（Windows `y-client-netbar-user-ui.exe` 等 / Linux `y-client-netbar-user-ui.AppImage` 等 / macOS `y-client-netbar-user-ui.zip` 等）。另有：
+每个大目录（`idc/`、`server/`、`layer3/`、`diskless/`、`client/`、`cashier/`）是可直接运行的绿色版目录：输出程序名与工程目录名一致的程序 + 同目录 JSON 配置 + Wails 界面程序文件（Windows `y-client-netbar-user-ui.exe` 等 / Linux 原生可执行文件 `y-client-netbar-user-ui` 等 / macOS `y-client-netbar-user-ui.zip` 等），只带程序本身的文件，不携带 GTK/WebKitGTK 等系统运行环境（Linux 目标机需自行安装运行库）。另有：
 
-- `dist/installers/<端>/`：Windows NSIS `netbar-<端>-setup-<版本>.exe`（自动代码签名）、Linux `netbar-<端>-<版本>-<arch>.deb`、macOS `.dmg` 与 `.zip`；
-- `dist/packages/netbar-{idc,server,layer3,diskless,client,cashier}-<版本>.zip`：按端整包的更新包，可直接上传 IDC 特殊资源 → 更新包，经 `portal` 自动下发到各端。
+- `dist/installers/<端>/`：Windows NSIS `netbar-<端>-setup-<版本>.exe`（自动代码签名）、Linux `netbar-<端>-<版本>-<arch>.deb`（不捆绑 GTK/WebKitGTK 系统运行库）、macOS `.dmg` 与 `.zip`；
+- `dist/packages/netbar-{idc,client,server}-<版本>.zip`：按组件整包的更新包（程序文件与配置），可直接上传 IDC 特殊资源 → 更新包，经 `portal` 自动下发到各端。
 
 `dist/` 不入库。完整参数（`TARGET_OS` / `GOARCH` / `DIST_DIR` / `SKIP_WEB` / `SKIP_INSTALLERS` / `NETBAR_CERT_FILE`）与签名说明见 [docs/PACKAGING.md](docs/PACKAGING.md)。
 

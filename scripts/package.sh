@@ -16,9 +16,11 @@
 #   dist/3zy-server/               门店侧：portal（门户中心 + 计费 + 客户机管理 + 营销）、portal-ui（服务端看板）、
 #                                  y-server-resource-layer3（游戏同步）、y-server-diskless（无盘）
 #   dist/3zy-wxapp/                移动端扩展：微信小程序源码（导入微信开发者工具）
-#   每个子目录都是可直接运行的绿色版：程序 + 同目录 JSON 配置 + 桌面界面便携产物（放同目录）。
+#   每个子目录都是可直接运行的绿色版：程序 + 同目录 JSON 配置 + 桌面界面程序文件（放同目录）。
+#   只带程序本身的文件，不携带系统运行环境：Linux 界面为原生可执行文件 + deb（不捆绑 GTK/WebKitGTK
+#   运行库，目标机需自行安装系统运行库），组件更新包 zip 同样只含程序文件与配置。
 #   Go 程序可用 GOOS/GOARCH 交叉编译到任意 TARGET_OS/GOARCH；桌面界面需在目标系统本机打包
-#   （Windows: 便携 exe + NSIS；Linux: AppImage + deb；macOS: dmg + zip），要求 TARGET_OS/GOARCH 与本机一致。
+#   （Windows: 便携 exe + NSIS；Linux: 原生可执行文件 + deb；macOS: dmg + zip），要求 TARGET_OS/GOARCH 与本机一致。
 #   Windows 下 Go exe 由 tools/winres 注入 VERSIONINFO 版本资源（右键属性 → 详细信息可见版本号），
 #   版本号取自各工程源码里的 VERSION（编译内嵌，/health 的 version）。
 #   dist/ 根目录另生成符合 docs/RELEASE_PACKAGING.md 的规范化附件（4 个组件包 + 分端安装包）及 SHA256SUMS.txt。
@@ -163,13 +165,13 @@ cp_file 3zy-client/y-client-cashier/ui/y-client-cashier-ui.json                3
 echo "==> 移动端扩展：微信小程序源码（3zy-wxapp/）"
 cp -r "$ROOT/3zy-wxapp" "$DIST/3zy-wxapp"
 
-# ---------- 桌面界面：便携产物（进各端子目录）+ 分端安装包（dist/installers/） ----------
-# 便携产物按系统：Windows 便携 exe / Linux AppImage / macOS zip（解压得 .app）；
+# ---------- 桌面界面：程序文件（进各端子目录）+ 分端安装包（dist/installers/） ----------
+# 桌面程序按系统：Windows 便携 exe / Linux 原生可执行文件 / macOS zip（解压得 .app）；
 # 安装包按端命名：netbar-client-ui（顾客客户端）、netbar-client-cashier（收银台）、netbar-server-dashboard（服务端看板）。
-ui_name() { # $1 productName → 放在各端的便携产物文件名
+ui_name() { # $1 productName → 放在各端的程序文件名
   case "$TARGET_OS" in
     windows) echo "$1.exe" ;;
-    linux)   echo "$1.AppImage" ;;
+    linux)   echo "$1" ;;
     darwin)  echo "$1.zip" ;;
   esac
 }
@@ -222,7 +224,7 @@ build_wails_ui() { # $1 UI 目录  $2 installers 子目录  $3 产品名  $4 安
   mkdir -p "$out" "$DIST/$bigdir"
   case "$TARGET_OS" in
     windows) formats="nsis" ;;
-    linux)   formats="appimage,deb" ;;
+    linux)   formats="deb" ;;
     darwin)  formats="dmg" ;;
   esac
   command -v wails3 >/dev/null 2>&1 || {
@@ -231,7 +233,7 @@ build_wails_ui() { # $1 UI 目录  $2 installers 子目录  $3 产品名  $4 安
   }
   echo "  打包 ${sub}（Wails ${TARGET_OS}/${ARCH}，格式 ${formats}）"
   if ! (cd "$ui" && WAILS_EXP_USE_WAKE=1 wails3 build --targets "$TARGET_OS/$ARCH" > "$log" 2>&1); then
-    echo "  Wails 便携版构建失败，日志末尾：" >&2
+    echo "  Wails 程序构建失败，日志末尾：" >&2
     tail -25 "$log" >&2
     exit 1
   fi
@@ -260,25 +262,15 @@ build_wails_ui() { # $1 UI 目录  $2 installers 子目录  $3 产品名  $4 安
       [ "$installer_sig" = "OK" ] || { echo "Wails 安装包签名校验失败 ($installer_sig)" >&2; exit 1; }
       ;;
     linux)
-      local appimage deb
-      appimage="$ui/bin/$product-$ver-$ARCH.AppImage"
-      if [ ! -s "$appimage" ]; then
-        appimage="$ui/bin/$product.AppImage"
-      fi
-      if [ ! -s "$appimage" ]; then
-        echo "缺少 Wails AppImage: $appimage" >&2
-        echo "Wails bin 目录内容：" >&2
-        find "$ui/bin" -maxdepth 1 -type f -printf '  %f\n' >&2
-        echo "Wails 打包日志末尾：" >&2
-        tail -40 "$log" >&2
-        exit 1
-      fi
+      local executable deb
+      executable="$ui/bin/$product"
+      [ -s "$executable" ] || { echo "缺少 Wails Linux 可执行文件: $executable" >&2; exit 1; }
       shopt -s nullglob
       local debs=("$ui/bin"/*.deb)
       shopt -u nullglob
       [ ${#debs[@]} -gt 0 ] || { echo "缺少 Wails deb 安装包: $ui/bin/*.deb" >&2; exit 1; }
       deb="${debs[0]}"
-      cp -f "$appimage" "$DIST/$bigdir/$product.AppImage"
+      cp -f "$executable" "$DIST/$bigdir/$product"
       mv -f "$deb" "$out/netbar-$base-$ver-$ARCH.deb"
       ;;
     darwin)
@@ -309,7 +301,7 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
     fi
     echo "==> Windows Wails 界面打包（代码签名，证书 $(basename "$CERT_FILE")）"
   elif [ "$TARGET_OS" = "linux" ]; then
-    echo "==> 桌面界面 AppImage + deb（不签名）"
+    echo "==> 桌面界面原生可执行文件 + deb（不捆绑 GTK/WebKitGTK 环境）"
   else
     echo "==> 桌面界面 dmg + zip"
   fi
@@ -445,11 +437,11 @@ case "$TARGET_OS" in
     RUN_UI_CASH='./y-client-cashier-ui.exe  # 收银台界面（便携版，配置 y-client-cashier-ui.json）'
     ;;
   linux)
-    INSTALLER_DESC='`installers/` 下的分端 deb 安装包：ui（顾客客户端）/ cashier（收银台）/ dashboard（服务端看板）；同目录另留一份 AppImage'
-    UI_NOTE='便携版是单个 AppImage（chmod +x 后直接运行）；deb 用 `sudo dpkg -i` 安装。'
-    RUN_UI_CLIENT='./y-client-netbar-user-ui.AppImage  # 顾客客户端界面（便携版，配置 y-client-netbar-user-ui.json）'
-    RUN_UI_DASH='./portal-ui.AppImage # 服务端看板（便携版，配置 portal-ui.json）'
-    RUN_UI_CASH='./y-client-cashier-ui.AppImage  # 收银台界面（便携版，配置 y-client-cashier-ui.json）'
+    INSTALLER_DESC='`installers/` 下的分端 deb 安装包：ui（顾客客户端）/ cashier（收银台）/ dashboard（服务端看板）'
+    UI_NOTE='Linux 界面只附带原生可执行文件和 JSON 配置，不捆绑 GTK/WebKitGTK 运行环境。目标机需安装兼容的 GTK4/WebKitGTK 系统运行库（Ubuntu/Debian 包名：`libgtk-4-1`、`libwebkitgtk-6.0-4`、`libjavascriptcoregtk-6.0-1`、`libsoup-3.0-0`）；deb 可用 `sudo apt install ./<安装包>.deb` 安装。'
+    RUN_UI_CLIENT='./y-client-netbar-user-ui  # 顾客客户端界面（读取同目录 y-client-netbar-user-ui.json）'
+    RUN_UI_DASH='./portal-ui  # 服务端看板（读取同目录 portal-ui.json）'
+    RUN_UI_CASH='./y-client-cashier-ui  # 收银台界面（读取同目录 y-client-cashier-ui.json）'
     ;;
   darwin)
     INSTALLER_DESC='`installers/` 下的分端 dmg 与 zip：ui（顾客客户端）/ cashier（收银台）/ dashboard（服务端看板）；zip 与各端目录里的便携产物相同'
@@ -463,22 +455,22 @@ cat > "$DIST/README.md" <<EOF
 # netbar dist（发布产物）
 
 由 \`bash scripts/package.sh\` 生成（不入库；本次目标 ${TARGET_OS}/${ARCH}）。打包说明见 \`docs/PACKAGING.md\`，Release 附件契约见 \`docs/RELEASE_PACKAGING.md\`，运行与端口说明见 \`docs/RUNNING.md\`。
-顶层只保留 4 个大目录（与源码工程一一对应），每个端子目录都是可直接拷贝运行的绿色版：程序 + 同目录 JSON 配置（另含桌面界面的便携产物 ${UI_CLIENT} / ${UI_DASH} / ${UI_CASH}）。
+顶层只保留 4 个大目录（与源码工程一一对应），每个端子目录只包含程序文件与同目录 JSON 配置；Linux Wails 界面不捆绑 GTK/WebKitGTK 等系统运行环境。
 Go 程序编译时内嵌 \`VERSION\`（\`/health\` 的 \`version\` 与界面「关于」）；Windows 下 exe 右键 → 属性 → 详细信息可见版本号。
 版本号来源是各工程源码里的 \`VERSION\` 与 Wails 界面的 \`wails.yaml\`（\`bash scripts/version.sh\` 查看/修改）。
 
 | 目录 | 端 | 内容 | 版本 |
 |---|---|---|---|
 | \`3zy-IDC/\` | IDC 中心机房 | \`3zy-IDC$BIN_EXT\`（内嵌管理后台前端）、\`idcd.json\` | $IDC_VERSION |
-| \`3zy-client/y-client-netbar-user/\` | 顾客客户端 | \`guardian$BIN_EXT\` + \`y-client-netbar-user-guardian.json\`、\`patcher$BIN_EXT\` + \`y-client-netbar-user-patcher.json\`、\`${UI_CLIENT}\`（便携版界面）+ \`y-client-netbar-user-ui.json\` | guardian $CLIENT_VERSION / patcher $PATCH_VERSION |
-| \`3zy-client/y-client-cashier/\` | 收银端 | \`y-client-cashier$BIN_EXT\`（内嵌收银台网页）+ \`y-client-cashier.json\`、\`${UI_CASH}\`（便携版收银台）+ \`y-client-cashier-ui.json\` | $CASHIER_VERSION |
+| \`3zy-client/y-client-netbar-user/\` | 顾客客户端 | \`guardian$BIN_EXT\` + \`y-client-netbar-user-guardian.json\`、\`patcher$BIN_EXT\` + \`y-client-netbar-user-patcher.json\`、\`${UI_CLIENT}\`（界面程序）+ \`y-client-netbar-user-ui.json\` | guardian $CLIENT_VERSION / patcher $PATCH_VERSION |
+| \`3zy-client/y-client-cashier/\` | 收银端 | \`y-client-cashier$BIN_EXT\`（内嵌收银台网页）+ \`y-client-cashier.json\`、\`${UI_CASH}\`（收银台程序）+ \`y-client-cashier-ui.json\` | $CASHIER_VERSION |
 | \`3zy-server/portal/\` | 门店服务端 | \`portald$BIN_EXT\` + \`portald.json\`、\`cashierd$BIN_EXT\` + \`cashierd.json\`、\`y-server-clientmgr$BIN_EXT\` + \`clientmgrd.json\`、\`y-server-plugin$BIN_EXT\` + \`plugin.json\` | portal $SERVER_VERSION / cashierd $CASHIERD_VERSION / y-server-clientmgr $CLIENTMGR_VERSION / y-server-plugin $PLUGIN_VERSION |
-| \`3zy-server/portal-ui/\` | 服务端看板 | \`${UI_DASH}\`（便携版看板）+ \`portal-ui.json\` | $SERVER_VERSION |
+| \`3zy-server/portal-ui/\` | 服务端看板 | \`${UI_DASH}\`（看板程序）+ \`portal-ui.json\` | $SERVER_VERSION |
 | \`3zy-server/y-server-resource-layer3/\` | 游戏同步服务器 | \`y-server-resource-layer3$BIN_EXT\`、\`layer3d.json\` | $LAYER3_VERSION |
 | \`3zy-server/y-server-diskless/\` | 无盘服务器 | \`y-server-diskless$BIN_EXT\`、\`disklessd.json\` | $DISKLESS_VERSION |
 | \`3zy-wxapp/\` | 移动端扩展 | 微信小程序源码（导入微信开发者工具） | $WXAPP_VERSION |
 | \`installers/\` | 分端安装包 | $INSTALLER_DESC | $CLIENT_VERSION / $SERVER_VERSION / $CASHIER_VERSION |
-| \`packages/\` | 更新包 zip | \`netbar-{idc,client,server}-<版本>.zip\`（按组件大目录整包，含便携版界面产物） | 各组件版本 |
+| \`packages/\` | 更新包 zip | \`netbar-{idc,client,server}-<版本>.zip\`（按组件打包程序文件与配置，不含 GTK/WebKitGTK 等系统运行环境） | 各组件版本 |
 | 根目录发布文件 | 规范化 Release 附件 | 组件包 \`netbar-{idc,client,server}-<版本>-$TARGET_OS-$ARCH.<扩展名>\`、\`netbar-wxapp-<版本>.zip\`、分端安装包 \`netbar-{client-ui,client-cashier,server-dashboard}-...\` | 各端版本 |
 | \`SHA256SUMS.txt\` | 校验和清单 | 根目录规范化发布文件的 SHA-256（不含本清单） | — |
 
@@ -492,7 +484,7 @@ Go 程序编译时内嵌 \`VERSION\`（\`/health\` 的 \`version\` 与界面「�
 cd 3zy-IDC && ./3zy-IDC$BIN_EXT
 
 # 门店服务端（y-server-cashier :9101、y-server-clientmgr :9103、portal :19001）
-cd 3zy-server/portal && ./y-server-cashier$BIN_EXT & ./y-server-clientmgr$BIN_EXT & ./portald$BIN_EXT &
+cd 3zy-server/portal && ./cashierd$BIN_EXT & ./y-server-clientmgr$BIN_EXT & ./portald$BIN_EXT &
 $RUN_UI_DASH
 
 # 游戏同步服务器 / 无盘服务器
@@ -510,7 +502,7 @@ $RUN_UI_CASH
 
 $UI_NOTE
 接口地址、端口、密钥等都在各自的 \`.json\` 配置里改，例如 \`3zy-server/portal/portald.json\` 的 \`idc\`、\`server-id\`、\`server-secret\`，\`3zy-server/y-server-resource-layer3/layer3d.json\` 的 \`idc\`、\`server-id\`、\`secret\`。
-便携版界面读自身同目录的 JSON（Linux AppImage 读 AppImage 同目录，macOS 读 \`.app/Contents/\`）；\`guardian\` 的看门狗默认守护同目录的界面与 \`patcher\`（界面单独装到别处时，把 \`y-client-netbar-user-guardian.json\` 的 \`watch-ui\` / \`watch-ui-dir\` 指到界面程序及其目录）。
+界面程序读自身同目录的 JSON（macOS 便携版读 \`.app/Contents/\`）；Linux 目标机需自行提供 GTK4/WebKitGTK 系统运行库；\`guardian\` 的看门狗默认守护同目录的界面与 \`patcher\`（界面单独装到别处时，把 \`y-client-netbar-user-guardian.json\` 的 \`watch-ui\` / \`watch-ui-dir\` 指到界面程序及其目录）。
 各程序 \`/health\` 的 \`version\` 字段与界面「关于」展示内嵌的 \`VERSION\`。
 
 ## 更新包（packages/）
@@ -628,8 +620,8 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
       check_zip_has "$DIST/packages/netbar-server-$SERVER_VERSION.zip" portal-ui/portal-ui.exe
       ;;
     linux)
-      for f in 3zy-client/y-client-netbar-user/y-client-netbar-user-ui.AppImage 3zy-server/portal-ui/portal-ui.AppImage 3zy-client/y-client-cashier/y-client-cashier-ui.AppImage; do
-        [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
+      for f in 3zy-client/y-client-netbar-user/y-client-netbar-user-ui 3zy-server/portal-ui/portal-ui 3zy-client/y-client-cashier/y-client-cashier-ui; do
+        [ -s "$DIST/$f" ] && [ -x "$DIST/$f" ] || { echo "缺少可执行的 Linux 界面程序: dist/$f" >&2; exit 1; }
       done
       shopt -s nullglob
       for sub in ui cashier dashboard; do
@@ -644,8 +636,12 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
           exit 1
         }
       done
-      check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" y-client-netbar-user/y-client-netbar-user-ui.AppImage
-      check_zip_has "$DIST/packages/netbar-server-$SERVER_VERSION.zip" portal-ui/portal-ui.AppImage
+      check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" y-client-netbar-user/y-client-netbar-user-ui
+      check_zip_has "$DIST/packages/netbar-client-$CLIENT_VERSION.zip" y-client-cashier/y-client-cashier-ui
+      check_zip_has "$DIST/packages/netbar-server-$SERVER_VERSION.zip" portal-ui/portal-ui
+      check_release_archive_has "$DIST/netbar-client-$CLIENT_VERSION-linux-$ARCH.tar.gz" y-client-netbar-user/y-client-netbar-user-ui
+      check_release_archive_has "$DIST/netbar-client-$CLIENT_VERSION-linux-$ARCH.tar.gz" y-client-cashier/y-client-cashier-ui
+      check_release_archive_has "$DIST/netbar-server-$SERVER_VERSION-linux-$ARCH.tar.gz" portal-ui/portal-ui
       ;;
     darwin)
       for f in 3zy-client/y-client-netbar-user/y-client-netbar-user-ui.zip 3zy-server/portal-ui/portal-ui.zip 3zy-client/y-client-cashier/y-client-cashier-ui.zip; do

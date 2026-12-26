@@ -23,6 +23,10 @@
    `scripts/version.sh` 注册 wxapp，打包产出平台无关 `netbar-wxapp-<version>.zip`。
 5. **IDC 更新包 target 收敛**：`packageTargets` 由 6 个收敛为 `idc / server / client` 三种
    （与四大发布目录对应），`SpecialResources.jsx` 目标端选项与 `deploy.yml` target 解析同步更新。
+6. **Linux 界面产物只带程序本身的文件**：Wails 界面放弃自带 GTK/WebKitGTK 运行环境的 AppImage，
+   改为原生可执行文件 + deb（不捆绑系统运行库，组件更新包与归档同样只含程序文件与配置），
+   体积大幅减小；目标机需自行安装 GTK4/WebKitGTK 系统运行库（`libgtk-4-1`、`libwebkitgtk-6.0-4` 等），
+   README / PACKAGING / RELEASE_PACKAGING 与 dist README 说明同步更新。
 
 ### 新增
 

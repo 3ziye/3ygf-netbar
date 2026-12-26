@@ -2,7 +2,7 @@
 
 ## 定位
 
-`portal-ui` 是 v0.2.0 从 `3zy-server/portal`（Go 门户中心）拆分出的独立 Wails 看板工程，也是**最终打包对象**。Go 壳与界面静态资源同模块维护；Wails 在目标系统本机生成 `portal-ui.exe` / AppImage / dmg 等（见 `docs/PACKAGING.md`）。
+`portal-ui` 是 v0.2.0 从 `3zy-server/portal`（Go 门户中心）拆分出的独立 Wails 看板工程，也是**最终打包对象**。Go 壳与界面静态资源同模块维护；Wails 在目标系统本机生成 `portal-ui.exe` / Linux 原生可执行文件与 deb / dmg 等（见 `docs/PACKAGING.md`）。Linux 发布物不捆绑 GTK/WebKitGTK 运行库，目标机需自行安装兼容依赖。
 
 ## 数据源与刷新
 

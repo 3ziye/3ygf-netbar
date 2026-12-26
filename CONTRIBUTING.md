@@ -22,10 +22,11 @@ make build             # 编译全部模块
 make test              # 运行全部单元测试（CI 同款）
 bash scripts/e2e.sh    # 全链路端到端自检（约 2 分钟）
 bash tests/run-all.sh  # 分端单元与接口测试（13 个端）
-bash scripts/version.sh # 查看各工程版本
+bash scripts/version.sh     # 查看各工程版本
+bash scripts/set-version.sh 0.2.0 # 批量设置除 tools/ 外全部程序版本（不带参数查看用法）
 ```
 
-修改版本号请使用 `bash scripts/version.sh set <工程|all> <x.y.z>`，它会同步各界面元数据与模块版本，不要手改单个文件。
+修改版本号请使用 `bash scripts/set-version.sh <x.y.z>`（批量）或 `bash scripts/version.sh set <工程|all> <x.y.z>`，它会同步各模块 `VERSION`、各工程 `rc/info.json` 版本与各界面元数据，不要手改单个文件。各 Go 程序的版权、公司、说明等 Windows 资源信息在各自工程的 `rc/info.json` 中独立维护。
 
 ## 提交规范
 

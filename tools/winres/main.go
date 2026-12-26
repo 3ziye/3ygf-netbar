@@ -1,54 +1,100 @@
-// Command winres 生成带 VERSIONINFO 资源的 Windows COFF 目标文件（.syso），
-// 供 scripts/package.sh 放进 cmd/<程序>/ 后由 go build 链接，使 exe 右键属性 → 详细信息可见版本号。
+// Command winres 读取各 Go 程序自己 rc/ 资源目录里的 info.json（版本、版权、产品说明等），
+// 生成带 VERSIONINFO 资源的 Windows COFF 目标文件（.syso），供 scripts/package.sh 放进 cmd/<程序>/
+// 后由 go build 链接，使 exe 右键属性 → 详细信息可见版本号与版权信息。
+// 每个工程的 rc 目录各自独立维护，本工具不内置任何统一的产品名、公司或版权默认值。
 // 仅依赖标准库，不需要 Windows SDK / windres。
 package main
 
 import (
 	"encoding/binary"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"unicode/utf16"
 )
 
+// rcInfo 对应各工程 rc/info.json 的字段（与 Windows VERSIONINFO 字符串项对应）。
+type rcInfo struct {
+	Version          string `json:"version"`
+	ProductName      string `json:"product-name"`
+	FileDescription  string `json:"file-description"`
+	CompanyName      string `json:"company-name"`
+	LegalCopyright   string `json:"legal-copyright"`
+	InternalName     string `json:"internal-name"`
+	OriginalFilename string `json:"original-filename"`
+}
+
+// loadRC 读取 rc 资源目录（默认读取其中的 info.json）或直接的 info.json 文件路径。
+func loadRC(path string) (rcInfo, error) {
+	var info rcInfo
+	fi, err := os.Stat(path)
+	if err != nil {
+		return info, fmt.Errorf("读取 rc 资源失败: %w", err)
+	}
+	file := path
+	if fi.IsDir() {
+		file = filepath.Join(path, "info.json")
+	}
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return info, fmt.Errorf("读取 rc 资源失败: %w", err)
+	}
+	if err := json.Unmarshal(data, &info); err != nil {
+		return info, fmt.Errorf("解析 %s 失败: %w", file, err)
+	}
+	info.Version = strings.TrimSpace(info.Version)
+	info.ProductName = strings.TrimSpace(info.ProductName)
+	info.FileDescription = strings.TrimSpace(info.FileDescription)
+	info.CompanyName = strings.TrimSpace(info.CompanyName)
+	info.LegalCopyright = strings.TrimSpace(info.LegalCopyright)
+	info.InternalName = strings.TrimSpace(info.InternalName)
+	info.OriginalFilename = strings.TrimSpace(info.OriginalFilename)
+	if info.Version == "" || info.ProductName == "" {
+		return info, fmt.Errorf("%s 缺少 version 或 product-name", file)
+	}
+	if info.InternalName == "" {
+		info.InternalName = info.ProductName
+	}
+	return info, nil
+}
+
 func main() {
 	out := flag.String("o", "", "输出 .syso 路径")
 	arch := flag.String("arch", "amd64", "目标架构：amd64 / 386 / arm64")
-	productName := flag.String("product-name", "", "产品名称（ProductName）")
-	desc := flag.String("file-description", "", "文件说明（FileDescription）")
-	version := flag.String("file-version", "", "版本号，如 1.0.0")
-	company := flag.String("company-name", "3ziye", "公司名称")
-	internal := flag.String("internal-name", "", "内部名称（默认同 product-name）")
-	orig := flag.String("original-filename", "", "原始文件名，如 y-IDC.exe")
+	rc := flag.String("rc", "", "rc 资源目录（内含 info.json）或 info.json 路径")
 	flag.Parse()
-	if *out == "" || *version == "" || *productName == "" {
-		fmt.Fprintln(os.Stderr, "用法: winres -o <file.syso> -product-name <名称> -file-version <x.y.z> [-arch amd64|386|arm64] [-file-description ...] [-original-filename ...]")
+	if *out == "" || *rc == "" {
+		fmt.Fprintln(os.Stderr, "用法: winres -o <file.syso> -rc <rc 资源目录|info.json> [-arch amd64|386|arm64]")
 		os.Exit(2)
 	}
-	if *internal == "" {
-		*internal = *productName
+	info, err := loadRC(*rc)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
 	}
 	machine, relocType, err := archInfo(*arch)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
-	fixed, err := fixedVersion(*version)
+	fixed, err := fixedVersion(info.Version)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 	vi := buildVersionInfo(fixed, [][2]string{
-		{"CompanyName", *company},
-		{"FileDescription", *desc},
-		{"FileVersion", strings.TrimSpace(*version)},
-		{"InternalName", *internal},
-		{"LegalCopyright", "Copyright © 三叶芽 · 3ziye（开源）"},
-		{"OriginalFilename", *orig},
-		{"ProductName", *productName},
-		{"ProductVersion", strings.TrimSpace(*version)},
+		{"CompanyName", info.CompanyName},
+		{"FileDescription", info.FileDescription},
+		{"FileVersion", info.Version},
+		{"InternalName", info.InternalName},
+		{"LegalCopyright", info.LegalCopyright},
+		{"OriginalFilename", info.OriginalFilename},
+		{"ProductName", info.ProductName},
+		{"ProductVersion", info.Version},
 	})
 	rsrc, relocOff := buildRsrc(vi)
 	if err := os.WriteFile(*out, buildCOFF(machine, relocType, rsrc, relocOff), 0o644); err != nil {

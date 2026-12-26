@@ -32,9 +32,9 @@ done
 # 三个桌面界面（c-ui / cashier-ui / portal-ui）使用 Wails，发布见 docs/PACKAGING.md
 ```
 
-发布目录由 `bash scripts/package.sh` 生成到 `dist/`（见 `docs/PACKAGING.md`）：顶层为与架构目录同名的 `y-IDC/`、`y-client/`、`y-server/`、`y-wxapp/`，每个服务目录都是可直接拷贝运行的绿色版，包含与目录同名的程序与 JSON 配置（同名不同后缀），桌面界面程序位于各自目录（`y-client/nbclient/c-ui/c-ui.exe`、`y-client/cashier/ui/cashier-ui.exe`、`y-server/portal-ui/portal-ui.exe`）。`y-IDC.exe` 内嵌 `y-IDC/web/dist`，`cashier.exe` 内嵌收银台网页。版本号来源为各模块根目录 `VERSION` 与 Wails `wails.yaml`；Go 程序编译内嵌 `VERSION` 并由 `tools/winres` 写入 Windows 版本资源（右键 → 属性 → 详细信息）。
+发布目录由 `bash scripts/package.sh` 生成到 `dist/`（见 `docs/PACKAGING.md`）：顶层为与架构目录同名的 `y-IDC/`、`y-client/`、`y-server/`、`y-wxapp/`，每个服务目录都是可直接拷贝运行的绿色版，包含与目录同名的程序与 JSON 配置（同名不同后缀），桌面界面程序位于各自目录（`y-client/nbclient/c-ui/c-ui.exe`、`y-client/cashier/ui/cashier-ui.exe`、`y-server/portal-ui/portal-ui.exe`）。`y-IDC.exe` 内嵌 `y-IDC/web/dist`，`cashier.exe` 内嵌收银台网页。版本号来源为各模块根目录 `VERSION`、各工程本地 `rc/info.json` 与 Wails `wails.yaml`；Go 程序编译内嵌 `VERSION`，打包时 `tools/winres` 读取各工程 `rc/info.json` 写入 Windows 版本资源（右键 → 属性 → 详细信息）。
 
-**所有监听地址 / 端口 / 密钥都写在 JSON 配置中，不使用命令行参数。** 启动时依次读取 `-config <路径>` → 程序同目录 `<程序>.json` → 当前目录 `./<程序>.json`；未知键会报错，相对路径按工作目录解析。仅保留 `-config`（Go 服务）与 `c-guardian -service install|start|stop|uninstall`。版本由 `bash scripts/version.sh [list | set <工程|all> <x.y.z>]` 统一查看/修改并同步 Wails `wails.yaml`；`GET /health` 返回 `version`。
+**所有监听地址 / 端口 / 密钥都写在 JSON 配置中，不使用命令行参数。** 启动时依次读取 `-config <路径>` → 程序同目录 `<程序>.json` → 当前目录 `./<程序>.json`；未知键会报错，相对路径按工作目录解析。仅保留 `-config`（Go 服务）与 `c-guardian -service install|start|stop|uninstall`。版本由 `bash scripts/set-version.sh <x.y.z>` 批量设置（或 `bash scripts/version.sh [list | set <工程|all> <x.y.z>]` 精细查看/修改），同步各工程 `VERSION`、`rc/info.json` 与界面元数据；`GET /health` 返回 `version`。
 
 ## 2. 编译 IDC 管理后台（Node.js + Vite + React）
 

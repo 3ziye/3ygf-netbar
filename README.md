@@ -151,7 +151,7 @@ flowchart LR
 | `cashier` / `cashier.json` | 收银机 | 收银端端口与上游服务端地址 |
 | `cashier-ui` / `cashier-ui.json` | 收银机 | 收银台窗口的连接地址 |
 
-默认开箱即用，无需额外数据库服务；需要集中部署时可在配置中切换数据库。版本源为各工程根目录 `VERSION`（当前统一 `0.2.0`），`bash scripts/version.sh` 查看/修改。
+默认开箱即用，无需额外数据库服务；需要集中部署时可在配置中切换数据库。版本源为各工程根目录 `VERSION`（当前统一 `0.2.0`），`bash scripts/version.sh` 查看/修改；各 Go 程序的版本资源与版权信息在各自工程 `rc/info.json` 中维护，`bash scripts/set-version.sh <x.y.z>` 可批量设置除工具外全部程序版本。
 
 完整配置项、端口清单、鉴权与运行细节见 **[docs/RUNNING.md](docs/RUNNING.md)**；安全相关配置见 [SECURITY.md](SECURITY.md) 与 [docs/PORTAL-AUTH.md](docs/PORTAL-AUTH.md)。
 

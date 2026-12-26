@@ -26,8 +26,9 @@
 #   dist/y-wxapp/                      微信小程序源码（导入微信开发者工具）
 #   只带程序本身的文件，不携带系统运行环境：Linux 界面为原生可执行文件 + deb（不捆绑 GTK/WebKitGTK
 #   运行库，目标机需自行安装系统运行库），组件更新包 zip 同样只含程序文件与配置。
-#   Windows 下 Go exe 由 tools/winres 注入 VERSIONINFO 版本资源（右键属性 → 详细信息可见版本号），
-#   版本号取自各工程源码里的 VERSION（编译内嵌，/health 的 version）。
+#   Windows 下 Go exe 由 tools/winres 按各工程自己的 rc/ 资源目录（rc/info.json：版本、版权、
+#   产品名、说明等）注入 VERSIONINFO 版本资源（右键属性 → 详细信息可见）；版本号与各模块 VERSION 一致。
+#   三个 Wails 界面同样维护各自的 rc/info.json，打包前同步到 wails.yaml 供 Wails 生成版本资源。
 #   dist/ 根目录另生成符合 docs/RELEASE_PACKAGING.md 的规范化附件（4 个组件包 + 分端安装包）及 SHA256SUMS.txt。
 set -euo pipefail
 
@@ -118,35 +119,49 @@ if [ "${SKIP_WEB:-0}" != "1" ]; then
 fi
 [ -f "$ROOT/y-IDC/web/dist/index.html" ] || { echo "缺少 y-IDC/web/dist：请先在 y-IDC/web 执行 npm install && npm run build"; exit 1; }
 
-# build <模块目录> <输出相对 dist/> <产品名> <文件说明> <版本>
-# 输出文件名与模块目录同名（仅后缀不同），可执行文件在 <模块目录>/cmd/<程序名>。
+# build <模块目录> <输出相对 dist/> <版本>
+# Windows 版本资源完全取自该模块自己的 rc/ 目录（rc/info.json：版本、版权、产品名、说明等），
+# tools/winres 不内置统一的产品/版权信息；rc/info.json 的版本需与模块 VERSION 一致。
+rc_version() { # $1 rc/info.json
+  "$PYTHON" - "$1" <<'PY'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    print(str(json.load(f).get("version", "")).strip())
+PY
+}
 build() {
-  local mod="$1" out="$2" product="$3" desc="$4" ver="$5"
+  local mod="$1" out="$2" ver="$3"
   local name="${out%/*}"
   local cmd="${name##*/}"
+  local rc="$ROOT/$mod/rc"
+  [ -f "$rc/info.json" ] || { echo "错误：缺少 rc 资源 $mod/rc/info.json" >&2; exit 1; }
+  local rcver
+  rcver="$(rc_version "$rc/info.json")"
+  [ "$rcver" = "$ver" ] || {
+    echo "错误：$mod/rc/info.json 版本（${rcver}）与 $mod/VERSION（${ver}）不一致；先执行 bash scripts/version.sh set <工程> $ver" >&2
+    exit 1
+  }
   echo "  构建 ${out}（版本 ${ver}）"
   mkdir -p "$DIST/$(dirname "$out")"
   local syso="$ROOT/$mod/cmd/$cmd/resource_windows_$ARCH.syso"
   if [ "$TARGET_OS" = "windows" ]; then
     rm -f "$syso"
-    GOOS= GOARCH= CGO_ENABLED=0 $GO run ./tools/winres -o "$syso" -arch "$ARCH" \
-      -product-name "$product" -file-description "$desc" -file-version "$ver" \
-      -internal-name "$cmd" -original-filename "$cmd$BIN_EXT"
+    GOOS= GOARCH= CGO_ENABLED=0 $GO run ./tools/winres -o "$syso" -arch "$ARCH" -rc "$rc"
   fi
   (cd "$ROOT/$mod" && $GO build -trimpath -ldflags "-s -w" -o "$DIST/$out" "./cmd/$cmd")
   if [ "$TARGET_OS" = "windows" ]; then rm -f "$syso"; fi
 }
 
 echo "==> 构建 Go 程序（${IDC_VERSION} / ${SERVER_VERSION} / ${CASHIERD_VERSION} / ${CLIENTMGR_VERSION} / ${PLUGIN_VERSION} / ${LAYER3_VERSION} / ${DISKLESS_VERSION} / ${CLIENT_VERSION} / ${PATCH_VERSION} / ${CASHIER_VERSION}）"
-build y-IDC                          "y-IDC/y-IDC$BIN_EXT"                                          "y-IDC"             "IDC 资源管理服务（内嵌管理后台）" "$IDC_VERSION"
-build y-server/cashierd              "y-server/cashierd/cashierd$BIN_EXT"                           "cashierd"          "门店收银台服务端"                 "$CASHIERD_VERSION"
-build y-server/clientmgrd            "y-server/clientmgrd/clientmgrd$BIN_EXT"                       "clientmgrd"        "门店客户机管理服务"               "$CLIENTMGR_VERSION"
-build y-server/plugind               "y-server/plugind/plugind$BIN_EXT"                             "plugind"           "补丁与营销服务"                   "$PLUGIN_VERSION"
-build y-server/resource-layer3d      "y-server/resource-layer3d/resource-layer3d$BIN_EXT"           "resource-layer3d"  "游戏同步服务器"                   "$LAYER3_VERSION"
-build y-server/disklessd             "y-server/disklessd/disklessd$BIN_EXT"                         "disklessd"         "无盘服务器"                       "$DISKLESS_VERSION"
-build y-client/nbclient/c-guardian   "y-client/nbclient/c-guardian/c-guardian$BIN_EXT"              "c-guardian"        "顾客机守护服务"                   "$CLIENT_VERSION"
-build y-client/nbclient/c-patcher    "y-client/nbclient/c-patcher/c-patcher$BIN_EXT"                "c-patcher"         "顾客机更新服务"                   "$PATCH_VERSION"
-build y-client/cashier               "y-client/cashier/cashier$BIN_EXT"                             "cashier"           "收银服务（内嵌收银台网页）"       "$CASHIER_VERSION"
+build y-IDC                          "y-IDC/y-IDC$BIN_EXT"                                          "$IDC_VERSION"
+build y-server/cashierd              "y-server/cashierd/cashierd$BIN_EXT"                           "$CASHIERD_VERSION"
+build y-server/clientmgrd            "y-server/clientmgrd/clientmgrd$BIN_EXT"                       "$CLIENTMGR_VERSION"
+build y-server/plugind               "y-server/plugind/plugind$BIN_EXT"                             "$PLUGIN_VERSION"
+build y-server/resource-layer3d      "y-server/resource-layer3d/resource-layer3d$BIN_EXT"           "$LAYER3_VERSION"
+build y-server/disklessd             "y-server/disklessd/disklessd$BIN_EXT"                         "$DISKLESS_VERSION"
+build y-client/nbclient/c-guardian   "y-client/nbclient/c-guardian/c-guardian$BIN_EXT"              "$CLIENT_VERSION"
+build y-client/nbclient/c-patcher    "y-client/nbclient/c-patcher/c-patcher$BIN_EXT"                "$PATCH_VERSION"
+build y-client/cashier               "y-client/cashier/cashier$BIN_EXT"                             "$CASHIER_VERSION"
 if [ "${SKIP_INSTALLERS:-0}" = "1" ]; then
   # 交叉编译/跳过界面时，portal-ui 输出仅含门户中心后端（!wails 构建入口）。
   echo "  构建 y-server/portal-ui/portal-ui$BIN_EXT（门户中心后端，跳过界面）"
@@ -190,7 +205,52 @@ UI_CLIENT="$(ui_name c-ui)"
 UI_DASH="$(ui_name portal-ui)"
 UI_CASH="$(ui_name cashier-ui)"
 
+sync_wails_rc() { # $1 UI 目录：Wails 打包读取 wails.yaml，这里用该工程 rc/info.json 同步元数据
+  "$PYTHON" - "$ROOT/$1/wails.yaml" "$ROOT/$1/rc/info.json" <<'PY'
+import json, re, sys
+yaml_path, rc_path = sys.argv[1], sys.argv[2]
+with open(rc_path, encoding="utf-8") as f:
+    info = json.load(f)
+mapping = [
+    ("product_name", str(info.get("product-name", "")).strip()),
+    ("version", str(info.get("version", "")).strip()),
+    ("company", str(info.get("company-name", "")).strip()),
+    ("description", str(info.get("file-description", "")).strip()),
+    ("copyright", str(info.get("legal-copyright", "")).strip()),
+]
+with open(yaml_path, encoding="utf-8", newline="") as f:
+    text = f.read()
+nl = "\r\n" if "\r\n" in text else "\n"
+orig = text
+def scalar(value):
+    # 含 YAML 特殊字符时按 JSON 双引号字符串写入，避免说明/版权里的冒号等破坏 yaml
+    if any(ch in value for ch in ":#{}[],&*!|>'\"%@`") or value[:1] in "-?":
+        return json.dumps(value, ensure_ascii=False)
+    return value
+for key, value in mapping:
+    if not value:
+        continue
+    value = scalar(value)
+    pat = re.compile(r"(?m)^(  " + re.escape(key) + r":[ \t]*)[^\r\n]*")
+    if pat.search(text):
+        text = pat.sub(lambda m: m.group(1) + value, text, count=1)
+    else:
+        text = re.sub(r"(?m)^(project:[ \t]*(?:\r?\n))",
+                      lambda m: m.group(1) + "  " + key + ": " + value + nl, text, count=1)
+if text != orig:
+    with open(yaml_path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
+PY
+}
 check_wails_ui_version() { # $1 UI 目录  $2 期望版本（来自 VERSION）
+  [ -f "$ROOT/$1/rc/info.json" ] || { echo "错误：缺少 rc 资源 $1/rc/info.json" >&2; exit 1; }
+  local rcver
+  rcver="$(rc_version "$ROOT/$1/rc/info.json")"
+  if [ "$rcver" != "$2" ]; then
+    echo "错误：$1/rc/info.json 版本（${rcver}）与 VERSION（$2）不一致；先执行 bash scripts/version.sh set <工程> $2" >&2
+    exit 1
+  fi
+  sync_wails_rc "$1"
   local v
   v="$(sed -n 's/^  version:[[:space:]]*//p' "$ROOT/$1/wails.yaml" | head -1 | tr -d "'\"[:space:]")"
   if [ "$v" != "$2" ]; then

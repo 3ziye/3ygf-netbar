@@ -5,6 +5,8 @@ project:
   identifier: com.netbar.dashboard
   version: 0.2.0
   company: 三叶工坊
+  description: 门户中心 + 服务端看板
+  copyright: Copyright © 三叶芽 · 3ziye（开源）
   binary_name: portal-ui
   icon: icons/android-chrome-512x512.png
 frontend:

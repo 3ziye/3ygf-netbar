@@ -177,3 +177,40 @@ func TestSysoIsValidCOFF(t *testing.T) {
 		f.Close()
 	}
 }
+
+func TestLoadRCFromDirAndFile(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "rc")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw := `{
+  "version": "1.2.3",
+  "product-name": "测试程序",
+  "file-description": "用于测试的说明",
+  "company-name": "测试公司",
+  "legal-copyright": "Copyright © 测试",
+  "original-filename": "demo.exe"
+}`
+	file := filepath.Join(dir, "info.json")
+	if err := os.WriteFile(file, []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{dir, file} {
+		info, err := loadRC(path)
+		if err != nil {
+			t.Fatalf("loadRC(%q): %v", path, err)
+		}
+		if info.Version != "1.2.3" || info.ProductName != "测试程序" || info.FileDescription != "用于测试的说明" ||
+			info.CompanyName != "测试公司" || info.LegalCopyright != "Copyright © 测试" ||
+			info.InternalName != "测试程序" || info.OriginalFilename != "demo.exe" {
+			t.Fatalf("loadRC(%q) 字段异常: %+v", path, info)
+		}
+	}
+	bad := filepath.Join(dir, "bad.json")
+	if err := os.WriteFile(bad, []byte(`{"product-name":"x"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadRC(bad); err == nil {
+		t.Fatal("缺少 version 应报错")
+	}
+}

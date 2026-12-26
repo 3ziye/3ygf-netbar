@@ -5,6 +5,8 @@ project:
   identifier: com.netbar.cashier
   version: 0.2.0
   company: 三叶工坊
+  description: 收银台界面
+  copyright: Copyright © 三叶芽 · 3ziye（开源）
   binary_name: cashier-ui
   icon: icon.png
 frontend:

@@ -41,7 +41,7 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 | 顾客机 | `y-client/nbclient/c-patcher` | `c-patcher` / `c-patcher.json` | 定时下载补丁、zip 校验解压、P2P 共享 |
 | 收银台 | `y-client/cashier` | `cashier` / `cashier.json`；`cashier-ui` / `cashier-ui.json` | `cashier`（内嵌收银台网页）与 `y-client/cashier/ui` Wails 界面 |
 | 小程序 | `y-wxapp` | — | 微信小程序（扫码登录手机确认端） |
-| 工具 | `tools/` | — | `idcspider` 爬虫、`icongen` 图标、`testdata` 测试数据模拟、`winres` 版本资源 |
+| 工具 | `tools/` | — | `idcspider` 爬虫、`icongen` 图标、`testdata` 测试数据模拟、`winres` 读取各工程 `rc/` 资源生成版本资源 |
 
 ## 核心机制（技术细节）
 

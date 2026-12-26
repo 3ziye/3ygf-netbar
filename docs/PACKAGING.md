@@ -27,7 +27,7 @@ bash scripts/package.sh
 
 前置条件：
 
-- **Go 1.26+**（版本见 `go.work`）。在 `go.work` 工作区内构建，固定 `CGO_ENABLED=0`（SQLite 为纯 Go 驱动，无需 CGO）。Windows 版本资源由仓库内 `tools/winres`（纯标准库，按 `GOARCH` 生成 `.syso`）在打包时注入，不需要 Windows SDK / windres；非 Windows 目标不注入版本资源。
+- **Go 1.26+**（版本见 `go.work`）。在 `go.work` 工作区内构建，固定 `CGO_ENABLED=0`（SQLite 为纯 Go 驱动，无需 CGO）。每个 Go 程序工程自带 `rc/` 资源目录（`rc/info.json` 记录版本、版权、公司、产品名与文件说明等，各工程独立维护）；Windows 打包时由仓库内 `tools/winres`（纯标准库）读取该目录生成 `.syso`，不需要 Windows SDK / windres；非 Windows 目标不注入版本资源。
 - **Node.js 18+** 与 `y-IDC/web/node_modules`（先构建 IDC 管理后台 `web/dist`，y-IDC 编译时**内嵌**它，不再从磁盘读取）。
 - **Wails CLI v3.2.0**（`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0`），用于构建和打包三个桌面界面。
 - **NSIS 3**（仅 Windows；脚本会自动检查常见安装目录，或从 `PATH` 查找 `makensis.exe`）。
@@ -35,7 +35,7 @@ bash scripts/package.sh
 - **Python 3**（生成 zip 更新包与自检）。
 - **PowerShell**（仅 Windows：生成开发用签名证书、调用 Windows SDK SignTool 签名并校验产物、自检 exe 版本资源）。
 
-脚本流程：清空并重建输出目录 → 构建 IDC 管理后台 `web/dist` → 编译 10 个 Go 程序（Windows 下 `tools/winres` 注入 VERSIONINFO 版本资源；`-trimpath -ldflags "-s -w"`；`y-IDC` 内嵌 `web/dist`，`cashier` 内嵌收银台网页）→ 拷贝各程序 JSON 配置到程序同目录 → 拷贝 `y-wxapp` 小程序源码 → 使用 Wails CLI 在目标系统本机构建三个桌面界面原生程序及分端安装包（Linux 只打包程序文件和 deb，不包含系统运行库）→ 按组件大目录生成 3 个内部更新包 zip（idc / client / server）→ 在 `dist/` 根目录生成规范化组件归档（idc / client / server / wxapp）、分端安装包和 `SHA256SUMS.txt` → 写 `dist/README.md` → 自检产物、归档内容、校验和及 Windows 下 Go 程序的版本资源。Release workflow 仅上传根目录的规范化文件，具体命名见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。任一编译/打包/拷贝失败即中止（`set -euo pipefail`）。
+脚本流程：清空并重建输出目录 → 构建 IDC 管理后台 `web/dist` → 编译 10 个 Go 程序（Windows 下 `tools/winres` 读取各工程 `rc/info.json` 注入 VERSIONINFO 版本资源；`-trimpath -ldflags "-s -w"`；`y-IDC` 内嵌 `web/dist`，`cashier` 内嵌收银台网页）→ 拷贝各程序 JSON 配置到程序同目录 → 拷贝 `y-wxapp` 小程序源码 → 使用 Wails CLI 在目标系统本机构建三个桌面界面原生程序及分端安装包（打包前把各界面 `rc/info.json` 的版本/版权/说明同步到 `wails.yaml`；Linux 只打包程序文件和 deb，不包含系统运行库）→ 按组件大目录生成 3 个内部更新包 zip（idc / client / server）→ 在 `dist/` 根目录生成规范化组件归档（idc / client / server / wxapp）、分端安装包和 `SHA256SUMS.txt` → 写 `dist/README.md` → 自检产物、归档内容、校验和及 Windows 下 Go 程序的版本资源。Release workflow 仅上传根目录的规范化文件，具体命名见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。任一编译/打包/拷贝失败即中止（`set -euo pipefail`）。
 
 ## 2. 产物结构
 
@@ -96,18 +96,22 @@ dist/
 
 约定：
 
-- **版本**：版本源在各工程源码里（`dist` 不放单独的 `VERSION` 文本文件）：
-  - Go 工程：模块根目录 `VERSION` + `version.go`（`//go:embed VERSION`）；`GET /health` 的 `version` 返回它，Windows 打包时 `tools/winres` 把它写成 exe 的 Windows 版本资源（右键属性 → 详细信息：文件版本、产品版本、产品名称、文件说明、公司等；`FileVersion` 与 `VERSION` 文本一致，固定版本字段为 `x.y.z.0`）。
-  - 三个 Wails 界面的版本来自各自 `wails.yaml` 的 `project.version`；IDC 后台版本仍来自 `y-IDC/web/package.json`。`scripts/version.sh` 会将其与模块 `VERSION` 同步。
-  - 修改版本用脚本（同步界面元数据与模块 `VERSION`，安装包/便携产物文件名随之变化）：
+- **版本与 rc 资源**：版本源在各工程源码里（`dist` 不放单独的 `VERSION` 文本文件）：
+  - Go 工程：模块根目录 `VERSION` + `version.go`（`//go:embed VERSION`）；`GET /health` 的 `version` 返回它。
+  - 每个 Go 程序工程（含三个 Wails 界面）都有自己的 `rc/` 资源目录，其中 `rc/info.json` 保存该程序的版本、产品名、文件说明、公司、版权、内部名称与原始文件名；可直接编辑对应工程的 `rc/info.json` 修改版权/说明等（`version` 需与模块 `VERSION` 一致）。
+  - Windows 打包时 `tools/winres -rc <模块>/rc` 读取该工程的 `rc/info.json` 生成 exe 的 VERSIONINFO 版本资源（右键属性 → 详细信息：文件版本、产品版本、产品名称、文件说明、公司、版权等；`FileVersion` 与 `VERSION` 文本一致，固定版本字段为 `x.y.z.0`）；Wails 界面的 `rc/info.json` 会在打包前同步到 `wails.yaml`（`project.version` / `product_name` / `company` / `description` / `copyright`）。
+  - IDC 后台版本来自 `y-IDC/web/package.json`；三个 Wails 界面版本来自各自 `wails.yaml` 的 `project.version`（`c-ui` 跟随 `c-guardian`，`cashier-ui` 跟随 `cashier`）。
+  - 修改版本用脚本（同步模块 `VERSION`、`rc/info.json` 版本与界面元数据，安装包/便携产物文件名随之变化）：
 
     ```bash
-    bash scripts/version.sh                       # 列出全部工程版本
-    bash scripts/version.sh set c-guardian 0.2.0    # 修改单个工程（见 scripts/version.sh 的工程列表）
-    bash scripts/version.sh set all 0.2.0         # 修改全部工程
+    bash scripts/version.sh                            # 列出全部工程版本
+    bash scripts/version.sh set c-guardian 0.2.0       # 修改单个工程（见 scripts/version.sh 的工程列表）
+    bash scripts/version.sh set all 0.2.0              # 修改全部工程
+    bash scripts/set-version.sh 0.2.0                  # 批量设置除 tools/ 外全部程序版本
+    bash scripts/set-version.sh cashier=0.3.0 portal-ui=0.3.1   # 批量按工程分别设置
     ```
 
-    当前版本：全部工程统一 **0.2.0**（`bash scripts/version.sh` 查看各工程）。package.sh 会校验三个 Wails UI 的 `wails.yaml` 版本和对应 `VERSION` 一致。
+    当前版本：全部工程统一 **0.2.0**（`bash scripts/version.sh` 查看各工程）。package.sh 会校验三个 Wails UI 的 `wails.yaml`/`rc/info.json` 版本和对应 `VERSION` 一致，以及各 Go 程序 `rc/info.json` 版本与 `VERSION` 一致。
 - **配置**：所有接口地址、端口、密钥都在 JSON 配置里。Go 服务读取顺序：`-config <文件>` → 程序同目录 `<程序>.json` → 当前目录 `<程序>.json`（都是覆盖默认值，未知键报错）。桌面端配置名为 `c-ui.json` / `cashier-ui.json` / `portal-ui.json`；Wails UI 在 Windows 便携版与 NSIS 安装目录、Linux 原生程序同目录、macOS 便携 `.app/Contents/` 查找配置；Linux deb 与 macOS dmg 使用内置默认值，也可用 `--config` 指定文件。开发时从当前目录或模块目录查找。收银端配置优先级为 `--base` → `NETBAR_CASHIER_URL` → JSON `base` → `http://127.0.0.1:19300`；`--config` 指定 JSON 文件路径。具体示例见 `docs/RUNNING.md`。
   - 唯一保留的命令行参数：`-config <路径>`（所有 Go 程序）和 `c-guardian -service install|start|stop|uninstall`（Windows 服务）。
 - **界面形态**：顾客机、看板与收银端均由 Wails 提供 Windows 单 exe + NSIS、Linux 原生可执行文件 + deb、macOS `.app` + dmg；使用系统 WebView（Windows 为 WebView2），不再捆绑 Chromium。Linux 发布物不包含 GTK/WebKitGTK 运行库，目标机需自行安装。
@@ -209,7 +213,7 @@ curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
 
 ## 7. 不包含 / 后续
 
-- `tools/`（`idcspider` 爬虫、`icongen` 图标生成器、`winres` 版本资源生成器、`testdata` 测试数据工具等开发工具）。
+- `tools/`（`idcspider` 爬虫、`icongen` 图标生成器、`winres` 读取各工程 `rc/info.json` 生成版本资源、`testdata` 测试数据工具等开发工具）。
 - `common/`（跨端公共 Go 包 `common/go/`，作为库被各模块引用，不单独发布）。
 - IDC 爬虫素材（`y-IDC/output/spider-assets/`）与各程序数据库等运行数据。
 - 桌面安装包未做自动更新与增量升级；更新包安装后仍需运维替换文件/重装。
@@ -218,7 +222,7 @@ curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
 
 ## 8. 验证记录（2026-12-26）
 
-- 版本：全部工程 `VERSION` 与 Wails `wails.yaml` 统一为 **0.2.0**（`bash scripts/version.sh set all 0.2.0`，`bash scripts/version.sh` 列表一致）。
+- 版本：全部工程 `VERSION`、各工程 `rc/info.json` 与 Wails `wails.yaml` 统一为 **0.2.0**（`bash scripts/set-version.sh 0.2.0`，`bash scripts/version.sh` 列表一致）；`SKIP_WEB=1 SKIP_INSTALLERS=1 TARGET_OS=windows` 实测 `tools/winres` 从 `rc/info.json` 写入 exe 版本资源成功（文件/产品版本、说明、公司、版权、原始文件名）。
 - Go 交叉编译（本机 Windows，`SKIP_WEB=1 SKIP_INSTALLERS=1 DIST_DIR=.run/dist-test-<os>-<arch>`）：`linux/amd64`、`linux/arm64`、`darwin/amd64`、`darwin/arm64`、`windows/386` 全部退出码 0，`file` 确认产物格式（ELF x86-64 / ELF aarch64 / Mach-O x86_64 / Mach-O arm64 / PE32 i386），6 类更新包 zip 与 `dist/README.md` 生成、自检通过；`TARGET_OS` 跨平台时必须设 `SKIP_INSTALLERS=1`（Wails UI 需在目标系统本机构建）。
 - Windows amd64 Wails 构建：在三个 UI 模块分别运行 `wails3 build --targets windows/amd64` 均成功；三个模块的 `go test ./...` 与 `go test -tags wails ./...` 均通过。两类 UI 单元脚本、renderer JavaScript 语法检查也通过。
 - `bash scripts/e2e.sh` 退出码 0：107 项 PASS / 0 FAIL（含各端 `/health` 版本与 `VERSION` 一致为 0.2.0、上报体系 clientmgrd 与 IDC 中 `A01` 带客户端版本 0.2.0）。

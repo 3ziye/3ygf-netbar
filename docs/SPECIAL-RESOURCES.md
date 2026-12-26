@@ -56,7 +56,7 @@ IDC 后台左侧的 **特殊资源** 模块（`#special`）是 IDC 集中管理�
 
 ## 4. 各端版本
 
-每个工程根目录有 `VERSION` 文件作为唯一版本源；Go 程序编译时内嵌（`version.go` 的 `//go:embed VERSION`），`GET /health` 的 `version` 字段返回；界面「关于」弹窗读取 `/health` 展示；Wails 界面的 `wails.yaml` 版本由 `scripts/version.sh` 同步（用于安装包元数据与文件名）；打包时 `tools/winres` 把 `VERSION` 写入 Go exe 的 Windows 版本资源（右键属性 → 详细信息可见）。
+每个工程根目录有 `VERSION` 文件作为版本源；各 Go 程序工程自带 `rc/` 资源目录（`rc/info.json` 记录本程序的版本、版权、公司、产品名与文件说明，独立维护便于修改）；Go 程序编译时内嵌 `VERSION`（`version.go` 的 `//go:embed VERSION`），`GET /health` 的 `version` 字段返回；界面「关于」弹窗读取 `/health` 展示；Wails 界面的 `wails.yaml` 版本/说明/版权由 `scripts/version.sh` 与打包流程从各自 `rc/info.json` 同步；打包时 `tools/winres` 读取各工程 `rc/info.json` 写入 Go exe 的 Windows 版本资源（右键属性 → 详细信息可见）。
 
 | 端 | 程序 | 版本文件 | 当前版本 | 展示位置 |
 |---|---|---|---|---|
@@ -67,7 +67,7 @@ IDC 后台左侧的 **特殊资源** 模块（`#special`）是 IDC 集中管理�
 | 客户端守护 / 补丁 | `c-guardian` / `c-patcher` | `y-client/{c-guardian,c-patcher}/VERSION` | 0.1.0 / 0.1.0 | `GET /health` → `version`；客户端界面「关于」 |
 | 收银端 | `cashier` | `y-client/cashier/VERSION` | 0.1.0 | `GET /health` → `version`；收银台界面「关于」 |
 
-改版本：`bash scripts/version.sh set <工程> <x.y.z>`（或 `set all <x.y.z>`），重新编译后生效；更新包的 `version` 与该端程序版本对应（如 `dist/packages/y-client-0.1.0.zip` 来自 `c-guardian VERSION=0.1.0`），服务端只按更新包自身的版本号比较升级。
+改版本：`bash scripts/set-version.sh <x.y.z>`（批量设置除 `tools/` 外全部程序，或 `bash scripts/version.sh set <工程|all> <x.y.z>` 精细设置；会同步各模块 `VERSION`、`rc/info.json` 与界面元数据），重新编译后生效；更新包的 `version` 与该端程序版本对应（如 `dist/packages/y-client-0.1.0.zip` 来自 `c-guardian VERSION=0.1.0`），服务端只按更新包自身的版本号比较升级。
 
 ## 5. 后台页面
 

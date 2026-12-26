@@ -146,6 +146,15 @@ try { var t = localStorage.getItem('netbar.cashier.theme'); if (t === 'light' ||
   th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
   th { color:var(--muted); font-weight:600; font-size:12px; background:var(--th-bg); white-space:nowrap; }
   .table-wrap { overflow:auto; border:1px solid var(--line); border-radius:9px; }
+  .pager { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; padding-top:10px; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .pager[hidden] { display:none; }
+  .pager-info { color:var(--muted); font-size:12px; white-space:nowrap; }
+  .pager-actions { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .pager-btn { min-width:30px; height:26px; padding:0 9px; border:1px solid var(--line); border-radius:13px; background:var(--card); color:var(--muted); font-size:12px; cursor:pointer; font-family:inherit; }
+  .pager-btn:hover:not(:disabled):not(.active) { color:var(--accent-ink); border-color:var(--accent-ink); }
+  .pager-btn.active { color:#fff; background:var(--primary); border-color:var(--primary); font-weight:700; }
+  .pager-btn:disabled { opacity:.45; cursor:default; }
+  .pager-ellipsis { color:var(--muted); padding:0 2px; font-size:12px; }
   .table-wrap table th:first-child, .table-wrap table td:first-child { padding-left:12px; }
   .tag { display:inline-block; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:600; background:var(--gray-bg); color:var(--gray); }
   .tag.paid, .tag.idle, .tag.handled { background:var(--green-bg); color:var(--green); }
@@ -291,6 +300,7 @@ try { var t = localStorage.getItem('netbar.cashier.theme'); if (t === 'light' ||
           <button class="submit small" id="orders-query">查询</button>
         </div>
         <div class="table-wrap" id="orders-view"></div>
+        <div class="pager" id="orders-pager" hidden></div>
       </div>
     </section>
 
@@ -325,6 +335,7 @@ try { var t = localStorage.getItem('netbar.cashier.theme'); if (t === 'light' ||
       <div class="card">
         <div class="card-head"><h2>历史班次</h2></div>
         <div class="table-wrap" id="shifts-view"></div>
+        <div class="pager" id="shifts-pager" hidden></div>
       </div>
     </section>
 
@@ -914,9 +925,51 @@ $('btn-member').onclick = async () => {
   } catch (err) { ledger.innerHTML = '<div class="empty">流水查询失败：' + esc(err.message) + '</div>'; }
 };
 
+/* ---------------- pagination ---------------- */
+function pagerNumbers(page, pages) {
+  if (pages <= 7) {
+    const all = [];
+    for (let i = 1; i <= pages; i++) all.push(i);
+    return all;
+  }
+  const items = [1];
+  const start = Math.max(2, page - 1), end = Math.min(pages - 1, page + 1);
+  if (start > 2) items.push('…');
+  for (let i = start; i <= end; i++) items.push(i);
+  if (end < pages - 1) items.push('…');
+  items.push(pages);
+  return items;
+}
+function renderPager(el, page, total, pageSize, onChange) {
+  if (!el) return 1;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const current = Math.min(Math.max(1, page), pages);
+  if (total <= pageSize) { el.hidden = true; el.innerHTML = ''; return current; }
+  const nums = pagerNumbers(current, pages).map(n => n === '…'
+    ? '<span class="pager-ellipsis">…</span>'
+    : '<button type="button" class="pager-btn' + (n === current ? ' active' : '') + '" data-pager-page="' + n + '">' + n + '</button>').join('');
+  el.hidden = false;
+  el.innerHTML = '<span class="pager-info">共 ' + total + ' 条 · 第 ' + current + ' / ' + pages + ' 页</span>' +
+    '<div class="pager-actions">' +
+    '<button type="button" class="pager-btn" data-pager-page="' + (current - 1) + '"' + (current <= 1 ? ' disabled' : '') + '>上一页</button>' +
+    nums +
+    '<button type="button" class="pager-btn" data-pager-page="' + (current + 1) + '"' + (current >= pages ? ' disabled' : '') + '>下一页</button>' +
+    '</div>';
+  el.querySelectorAll('button[data-pager-page]').forEach(btn => {
+    btn.onclick = () => {
+      const next = Number(btn.dataset.pagerPage);
+      if (!next || next === current) return;
+      onChange(next);
+    };
+  });
+  return current;
+}
+
 /* ---------------- orders ---------------- */
+const ORDERS_PAGE_SIZE = 20;
 let ordersCache = [];
-async function loadOrders() {
+let ordersPage = 1;
+async function loadOrders(resetPage) {
   const q = new URLSearchParams();
   const add = (k, v) => { if (v) q.set(k, v); };
   add('kind', $('o-kind').value); add('status', $('o-status').value); add('date', $('o-date').value);
@@ -924,14 +977,23 @@ async function loadOrders() {
   try {
     const data = await api('GET', '/api/orders' + (q.toString() ? '?' + q.toString() : ''));
     ordersCache = data.orders || [];
+    if (resetPage) ordersPage = 1;
     renderOrders();
   } catch (err) {
+    $('orders-pager').hidden = true;
     $('orders-view').innerHTML = '<div class="empty">加载失败：' + esc(err.message) + '</div>';
   }
 }
 function renderOrders() {
-  if (!ordersCache.length) { $('orders-view').innerHTML = '<div class="empty">暂无订单记录。</div>'; return; }
-  const rows = ordersCache.map(o => {
+  if (!ordersCache.length) {
+    $('orders-pager').hidden = true;
+    $('orders-pager').innerHTML = '';
+    $('orders-view').innerHTML = '<div class="empty">暂无订单记录。</div>';
+    return;
+  }
+  ordersPage = renderPager($('orders-pager'), ordersPage, ordersCache.length, ORDERS_PAGE_SIZE, p => { ordersPage = p; renderOrders(); });
+  const start = (ordersPage - 1) * ORDERS_PAGE_SIZE;
+  const rows = ordersCache.slice(start, start + ORDERS_PAGE_SIZE).map(o => {
     const st = o.status || 'paid';
     let acts = '';
     if (Number(o.credit || 0) > 0.0001) acts += '<button class="link-btn" onclick="openSettleOrderModal(\'' + esc(o.id) + '\')">收款</button>';
@@ -955,9 +1017,9 @@ function renderOrders() {
   }).join('');
   $('orders-view').innerHTML = '<table><thead><tr><th>时间</th><th>单号</th><th>类型</th><th>账号 / 机位</th><th>金额</th><th>优惠</th><th>应付</th><th>实收</th><th>挂账</th><th>支付</th><th>状态</th><th>操作员</th><th>备注</th><th>操作</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
-$('orders-query').onclick = loadOrders;
-$('orders-refresh').onclick = loadOrders;
-$('o-date').onchange = loadOrders;
+$('orders-query').onclick = () => loadOrders(true);
+$('orders-refresh').onclick = () => loadOrders(false);
+$('o-date').onchange = () => loadOrders(true);
 
 function openSettleOrderModal(orderId) {
   const o = ordersCache.find(x => x.id === orderId); if (!o) return;
@@ -969,7 +1031,7 @@ function openSettleOrderModal(orderId) {
     if (amount <= 0) throw new Error('收款金额必须大于 0');
     await api('POST', '/api/orders/' + encodeURIComponent(orderId) + '/settle', { amount, payment_method: $('so-method').value, operator: operator() });
     toast('挂账收款成功 ' + money(amount), 'ok');
-    closeModal(); await loadOrders(); await refreshShiftBadge();
+    closeModal(); await loadOrders(false); await refreshShiftBadge();
   });
 }
 function openRefundModal(orderId) {
@@ -986,7 +1048,7 @@ function openRefundModal(orderId) {
     if (amount <= 0) throw new Error('退款金额必须大于 0');
     await api('POST', '/api/orders/' + encodeURIComponent(orderId) + '/refund', { amount, reason: $('rf-reason').value.trim(), payment_method: $('rf-method').value, operator: operator() });
     toast('退款成功 ' + money(amount), 'ok');
-    closeModal(); await loadOrders(); await refreshShiftBadge();
+    closeModal(); await loadOrders(false); await refreshShiftBadge();
   });
 }
 
@@ -1030,6 +1092,9 @@ $('deposits-refresh').onclick = loadDeposits;
 $('calls-refresh').onclick = () => refreshCalls(false);
 
 /* ---------------- shift page ---------------- */
+const SHIFTS_PAGE_SIZE = 10;
+let shiftsCache = [];
+let shiftsPage = 1;
 function renderSummaryCards(s) {
   if (!s) return '<div class="empty">暂无汇总数据。</div>';
   const pay = s.payments || {};
@@ -1097,13 +1162,28 @@ async function loadShiftPage() {
   }
   try {
     const h = await api('GET', '/api/shifts', undefined, { quiet: true });
-    const list = h.shifts || [];
-    $('shifts-view').innerHTML = list.length ? '<table><thead><tr><th>班次</th><th>收银员</th><th>开班</th><th>交班</th><th>备用金</th><th>应有现金</th><th>实收现金</th><th>差额</th><th>状态</th><th>备注</th></tr></thead><tbody>' +
-      list.map(x => {
-        const sm = x.summary || {};
-        return '<tr><td title="' + esc(x.id) + '">' + esc(x.id.slice(-12)) + '</td><td>' + esc(x.operator) + '</td><td>' + esc(fmtTime(x.opened_at)) + '</td><td>' + (x.closed_at ? esc(fmtTime(x.closed_at)) : '—') + '</td><td>' + money(x.opening_cash) + '</td><td>' + money(sm.cash_expected) + '</td><td>' + (x.status === 'closed' ? money(x.closing_cash) : '—') + '</td><td>' + (x.status === 'closed' ? money(sm.cash_diff) : '—') + '</td><td><span class="tag ' + (x.status === 'open' ? 'pending' : 'paid') + '">' + (x.status === 'open' ? '进行中' : '已交班') + '</span></td><td>' + esc(x.note || '—') + '</td></tr>';
-      }).join('') + '</tbody></table>' : '<div class="empty">暂无历史班次。</div>';
-  } catch (err) { $('shifts-view').innerHTML = '<div class="empty">读取历史班次失败：' + esc(err.message) + '</div>'; }
+    shiftsCache = h.shifts || [];
+    renderShifts();
+  } catch (err) {
+    $('shifts-pager').hidden = true;
+    $('shifts-pager').innerHTML = '';
+    $('shifts-view').innerHTML = '<div class="empty">读取历史班次失败：' + esc(err.message) + '</div>';
+  }
+}
+function renderShifts() {
+  if (!shiftsCache.length) {
+    $('shifts-pager').hidden = true;
+    $('shifts-pager').innerHTML = '';
+    $('shifts-view').innerHTML = '<div class="empty">暂无历史班次。</div>';
+    return;
+  }
+  shiftsPage = renderPager($('shifts-pager'), shiftsPage, shiftsCache.length, SHIFTS_PAGE_SIZE, p => { shiftsPage = p; renderShifts(); });
+  const start = (shiftsPage - 1) * SHIFTS_PAGE_SIZE;
+  const rows = shiftsCache.slice(start, start + SHIFTS_PAGE_SIZE).map(x => {
+    const sm = x.summary || {};
+    return '<tr><td title="' + esc(x.id) + '">' + esc(x.id.slice(-12)) + '</td><td>' + esc(x.operator) + '</td><td>' + esc(fmtTime(x.opened_at)) + '</td><td>' + (x.closed_at ? esc(fmtTime(x.closed_at)) : '—') + '</td><td>' + money(x.opening_cash) + '</td><td>' + money(sm.cash_expected) + '</td><td>' + (x.status === 'closed' ? money(x.closing_cash) : '—') + '</td><td>' + (x.status === 'closed' ? money(sm.cash_diff) : '—') + '</td><td><span class="tag ' + (x.status === 'open' ? 'pending' : 'paid') + '">' + (x.status === 'open' ? '进行中' : '已交班') + '</span></td><td>' + esc(x.note || '—') + '</td></tr>';
+  }).join('');
+  $('shifts-view').innerHTML = '<table><thead><tr><th>班次</th><th>收银员</th><th>开班</th><th>交班</th><th>备用金</th><th>应有现金</th><th>实收现金</th><th>差额</th><th>状态</th><th>备注</th></tr></thead><tbody>' + rows + '</tbody></table>';
 }
 $('shift-refresh').onclick = loadShiftPage;
 $('daily-btn').onclick = async () => {

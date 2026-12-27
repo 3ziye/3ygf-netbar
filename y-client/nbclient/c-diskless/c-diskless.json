@@ -1,0 +1,13 @@
+{
+  "addr": "127.0.0.1:19110",
+  "diskless": "http://127.0.0.1:9105",
+  "machine-id": "",
+  "image": "",
+  "cache-mb": 64,
+  "flush-interval": "1s",
+  "retry-count": 3,
+  "retry-interval": "1s",
+  "request-timeout": "15s",
+  "auto-mount": true,
+  "unmount-on-exit": true
+}

@@ -10,7 +10,7 @@
 - 通信：端到端 HTTP/JSON；`portal-ui` 的 `/status` 页面实时展示连接拓扑与连接计数。
 - `Makefile` 提供 `make build` / `make test` / `make package` / `make e2e`。
 
-**命名约定**：顶层目录统一以 `y-` 开头（`y-IDC`、`y-server`、`y-client`、`y-wxapp`）；`y-server/` 下的常驻服务目录统一以 `d` 结尾（`portal-ui`、`cashierd`、`clientmgrd`、`plugind`、`resource-layer3d`、`disklessd`）；`y-client/` 下为 `nbclient/`（`c-guardian`、`c-patcher`、`c-ui`）与 `cashier/`（含 `ui/cashier-ui`）。**每个目录的输出程序名与 JSON 配置文件名均与该目录同名（仅后缀不同）**。
+**命名约定**：顶层目录统一以 `y-` 开头（`y-IDC`、`y-server`、`y-client`、`y-wxapp`）；`y-server/` 下的常驻服务目录统一以 `d` 结尾（`portal-ui`、`cashierd`、`clientmgrd`、`plugind`、`resource-layer3d`、`disklessd`）；`y-client/` 下为 `nbclient/`（`c-guardian`、`c-patcher`、`c-diskless`、`c-ui`）与 `cashier/`（含 `ui/cashier-ui`）。**每个目录的输出程序名与 JSON 配置文件名均与该目录同名（仅后缀不同）**。
 
 ```text
 IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
@@ -21,7 +21,7 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
           ├── disklessd          无盘系统
           ├── resource-layer3d   游戏软件同步（三层更新分发）
           ├── plugind            补丁与营销（独立，不参与四块汇总）
-          └── nbclient           c-guardian / c-patcher / c-ui 顾客机游戏菜单
+          └── nbclient           c-guardian / c-patcher / c-diskless / c-ui 顾客机游戏菜单
 ```
 
 ## 目录与模块
@@ -39,6 +39,7 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 | 顾客机 | `y-client/nbclient/c-ui` | `c-ui` / `c-ui.json` | Wails 游戏菜单（锁屏、游戏列表、皮肤、多语言、扫码登录） |
 | 顾客机 | `y-client/nbclient/c-guardian` | `c-guardian` / `c-guardian.json` | 本地 API、心跳、防逃单、远程指令、上报 |
 | 顾客机 | `y-client/nbclient/c-patcher` | `c-patcher` / `c-patcher.json` | 定时下载补丁、zip 校验解压、P2P 共享 |
+| 顾客机 | `y-client/nbclient/c-diskless` | `c-diskless` / `c-diskless.json` | 无盘引导协议代理：HTTP 块协议挂载/读写、读缓存、写合并回写、自动重挂，本机块接口供后续驱动 |
 | 收银台 | `y-client/cashier` | `cashier` / `cashier.json`；`cashier-ui` / `cashier-ui.json` | `cashier`（内嵌收银台网页）与 `y-client/cashier/ui` Wails 界面 |
 | 小程序 | `y-wxapp` | — | 微信小程序（扫码登录手机确认端） |
 | 工具 | `tools/` | — | `idcspider` 爬虫、`icongen` 图标、`testdata` 测试数据模拟、`winres` 读取各工程 `rc/` 资源生成版本资源 |
@@ -62,7 +63,7 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 - 服务端与客户端逻辑为 **Go**（默认 SQLite 兜底，可切换 MySQL；无 Redis/MongoDB）；桌面界面使用 **Wails**（仅负责展示，不承载安全逻辑；本机令牌不暴露给界面）。
 - 端到端 HTTP/JSON 通信；门户中心的 `/status` 页面实时展示连接拓扑与连接计数。
 - 资源编码 `<前缀>-<8 位可读字符>`（`GAME / APP / MOV / WEB / SKIN / I18N / OEM / THEME / LAYOUT / PATCH / CFG`）跨模块透传。
-- 无盘 PXE/iSCSI 与差分回写保留给独立驱动层（C++ / WDK）。
+- 无盘存储与 HTTP 块协议代理由 `disklessd` + `c-diskless` 实现；PXE/iPXE 引导与 iSCSI/虚拟磁盘驱动保留给独立驱动层（C++ / WDK，另立项）。
 - 认证与签名通道设计见 [docs/PORTAL-AUTH.md](PORTAL-AUTH.md)；补丁服务设计见 [docs/PATCH-SERVICE.md](PATCH-SERVICE.md)。
 
 ## 相关文档
@@ -73,5 +74,7 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 | [docs/REPORTING.md](REPORTING.md) | 客户端版本与机器上报体系 |
 | [docs/PORTAL-AUTH.md](PORTAL-AUTH.md) | 登录认证与门户中心↔IDC 签名通道设计 |
 | [docs/PATCH-SERVICE.md](PATCH-SERVICE.md) | 客户端补丁服务 `c-patcher` 设计 |
+| [docs/DISKLESS.md](DISKLESS.md) | 无盘系统现状盘点与分阶段规划 |
+| [docs/DISKLESS-CONFIG.md](DISKLESS-CONFIG.md) | 无盘配置实践（服务端/引导代理/平台支持） |
 | [docs/PACKAGING.md](PACKAGING.md) | 打包、产物结构、跨平台与 CI |
 | [docs/RELEASE_PACKAGING.md](RELEASE_PACKAGING.md) | 发布打包规范（四大发布目录与分端安装包） |

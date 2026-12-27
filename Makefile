@@ -6,7 +6,7 @@ IDC_MODULES := y-IDC
 COMMON_MODULES := common/go
 SERVER_MODULES := y-server/portal-ui y-server/cashierd y-server/clientmgrd y-server/plugind
 LAYER_MODULES := y-server/resource-layer3d y-server/disklessd
-CLIENT_MODULES := y-client/nbclient/c-guardian y-client/nbclient/c-patcher y-client/nbclient/c-ui
+CLIENT_MODULES := y-client/nbclient/c-guardian y-client/nbclient/c-patcher y-client/nbclient/c-diskless y-client/nbclient/c-ui
 CASHIER_MODULES := y-client/cashier y-client/cashier/ui
 TOOLS_MODULES := tools/idcspider tools/icongen tools/winres
 AUX_MODULES := tools/testdata tools/uisnap
@@ -21,7 +21,7 @@ help:
 	@echo "  make build         - 编译全部 Go 模块（当前系统/架构）"
 	@echo "  make build-idc     - 编译 IDC 模块（y-IDC）"
 	@echo "  make build-server  - 仅编译服务端模块"
-	@echo "  make build-client  - 仅编译顾客客户端模块（守护程序、补丁通道、界面）"
+	@echo "  make build-client  - 仅编译顾客客户端模块（守护程序、补丁通道、无盘代理、界面）"
 	@echo "  make build-cashier - 编译收银端模块"
 	@echo "  make build-layer   - 编译游戏更新与无盘模块"
 	@echo "  make build-tools   - 编译 idcspider、icongen、winres"

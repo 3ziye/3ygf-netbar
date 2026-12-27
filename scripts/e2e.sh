@@ -19,7 +19,7 @@ cleanup() {
     name="${name//\"/}"
     case "$name" in
       y-IDC.exe|portal-ui.exe|cashierd.exe|clientmgrd.exe|plugind.exe|resource-layer3d.exe|\
-      disklessd.exe|c-guardian.exe|c-patcher.exe|cashier.exe|cashier-ui.exe|c-ui.exe|pnode.exe)
+      disklessd.exe|c-diskless.exe|c-guardian.exe|c-patcher.exe|cashier.exe|cashier-ui.exe|c-ui.exe|pnode.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
     esac
@@ -76,6 +76,9 @@ JSON
 write_cfg "$ROOT/y-client/nbclient/c-guardian/data/e2e-c-guardian.json" <<'JSON'
 {"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data/e2e-guardian","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-ui":"","watch-ui-dir":"","watch-patcher":""}
 JSON
+write_cfg "$ROOT/y-client/nbclient/c-diskless/data/e2e-c-diskless.json" <<'JSON'
+{"addr":"127.0.0.1:19110","diskless":"http://127.0.0.1:9105","machine-id":"E2E-AGENT-01","image":"e2e-img","cache-mb":16,"flush-interval":"200ms","retry-count":2,"retry-interval":"200ms","request-timeout":"5s","auto-mount":false,"unmount-on-exit":true}
+JSON
 write_cfg "$ROOT/y-client/cashier/data/e2e-cashier.json" <<JSON
 {"addr":":19300","cashierd":"http://127.0.0.1:9101"}
 JSON
@@ -100,7 +103,7 @@ for spec in "cashierd" "clientmgrd" "plugind" "resource-layer3d" "disklessd"; do
   build_bin "y-server/$spec" "$spec" "$spec" || exit 1
 done
 build_bin y-server/portal-ui . portal-ui || exit 1
-for spec in "c-guardian" "c-patcher"; do
+for spec in "c-diskless" "c-guardian" "c-patcher"; do
   build_bin "y-client/nbclient/$spec" "$spec" "$spec" || exit 1
 done
 build_bin y-client/cashier cashier cashier || exit 1
@@ -124,6 +127,8 @@ sleep 4
 echo "==> 启动 portal-ui (:19001) + c-guardian (:19100) + cashier (:19300)"
 (cd "$ROOT/y-server/portal-ui" && ./bin/portal-ui.exe -config data/e2e-portal-ui.json > "$LOG/portal-ui.log" 2>&1 &)
 sleep 4
+mkdir -p "$ROOT/y-client/nbclient/c-diskless/data"
+(cd "$ROOT/y-client/nbclient/c-diskless" && ./bin/c-diskless.exe -config data/e2e-c-diskless.json > "$LOG/c-diskless.log" 2>&1 &)
 (cd "$ROOT/y-client/nbclient/c-guardian" && ./bin/c-guardian.exe -config data/e2e-c-guardian.json > "$LOG/c-guardian.log" 2>&1 &)
 mkdir -p "$ROOT/y-client/cashier/bin/data"
 (cd "$ROOT/y-client/cashier" && ./bin/cashier.exe -config data/e2e-cashier.json > "$LOG/cashier.log" 2>&1 &)
@@ -140,7 +145,7 @@ sleep 4
 echo
 echo "==> [1] 各端健康状态"
 for spec in "y-IDC:19000" "cashierd:9101" "clientmgrd:9103" "plugind:9106" \
-            "resource-layer3d:19220" "disklessd:9105" "portal-ui:19001" "c-guardian:19100" "c-patcher:19210" "cashier:19300"; do
+            "resource-layer3d:19220" "disklessd:9105" "portal-ui:19001" "c-diskless:19110" "c-guardian:19100" "c-patcher:19210" "cashier:19300"; do
   name="${spec%%:*}"; port="${spec##*:}"
   code=$(curlx -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health")
   check "$name :$port" "$([ "$code" = "200" ] && echo 1 || echo 0)"
@@ -302,6 +307,18 @@ check "机位挂载会话" "$(echo "$DSESSION" | json_get "1 if d.get('ok') else
 DSID=$(echo "$DSESSION" | json_get "d['session']['id']")
 check "差分块写入" "$(curlx -X POST --data-binary '0123456789abcdef' http://127.0.0.1:9105/api/session/$DSID/chunk/1 | json_get "1 if d.get('ok') else 0")"
 check "秒级还原" "$(curlx -X POST http://127.0.0.1:9105/api/session/$DSID/reset | json_get "1 if d.get('ok') else 0")"
+
+AGENT=http://127.0.0.1:19110
+AMOUNT=$(curlx -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E2E-AGENT-01","image":"e2e-img"}' "$AGENT/api/mount")
+check "引导代理挂载无盘会话" "$(echo "$AMOUNT" | json_get "1 if d.get('ok') and len(d.get('session',{}).get('id',''))>=8 else 0")"
+check "引导代理写入差分（待写队列）" "$(curlx -X POST --data-binary 'agent-diff-payload' "$AGENT/api/block/3" | json_get "1 if d.get('ok') else 0")"
+check "引导代理立即回写" "$(curlx -X POST "$AGENT/api/flush" | json_get "1 if d.get('ok') and d.get('pending')==0 else 0")"
+AGENT_READ=$(curlx "$AGENT/api/block/3")
+check "引导代理读回差分数据" "$([ "$AGENT_READ" = "agent-diff-payload" ] && echo 1 || echo 0)"
+check "引导代理还原" "$(curlx -X POST "$AGENT/api/reset" | json_get "1 if d.get('ok') else 0")"
+AGENT_AFTER=$(curlx "$AGENT/api/block/3" | wc -c | tr -d ' ')
+check "引导代理还原后回落母盘块（长度 $AGENT_AFTER）" "$([ "$AGENT_AFTER" = "4194304" ] && echo 1 || echo 0)"
+check "引导代理解除挂载" "$(curlx -X POST "$AGENT/api/unmount" | json_get "1 if d.get('ok') else 0")"
 
 echo
 echo "==> [5] 守护服务与收银台页面"
@@ -595,6 +612,7 @@ check "低版本更新包不会降级（服务端保持 v$VER2）" \
 # 各端版本：来自各工程 VERSION 文件（编译时内嵌），/health 的 version 字段展示
 ver_of() { tr -d ' \r\n' < "$ROOT/$1/VERSION"; }
 GUARD_VER=$(ver_of y-client/nbclient/c-guardian); PATCH_VER_NUM=$(ver_of y-client/nbclient/c-patcher)
+C_DISKLESS_VER=$(ver_of y-client/nbclient/c-diskless)
 CASH_VER=$(ver_of y-client/cashier); SERVER_VER=$(ver_of y-server/portal-ui)
 IDC_VER=$(ver_of y-IDC); LAYER3_VER=$(ver_of y-server/resource-layer3d); DISKLESS_VER=$(ver_of y-server/disklessd)
 PLUGIN_VER=$(ver_of y-server/plugind)
@@ -603,6 +621,7 @@ check "各端版本：resource-layer3d /health version=$LAYER3_VER" "$(curlx htt
 check "各端版本：disklessd /health version=$DISKLESS_VER" "$(curlx http://127.0.0.1:9105/health | json_get "1 if d.get('version')=='$DISKLESS_VER' else 0")"
 check "各端版本：plugind /health version=$PLUGIN_VER" "$(curlx http://127.0.0.1:9106/health | json_get "1 if d.get('version')=='$PLUGIN_VER' else 0")"
 check "各端版本：c-guardian /health version=$GUARD_VER" "$(curlx http://127.0.0.1:19100/health | json_get "1 if d.get('version')=='$GUARD_VER' else 0")"
+check "各端版本：c-diskless /health version=$C_DISKLESS_VER" "$(curlx http://127.0.0.1:19110/health | json_get "1 if d.get('version')=='$C_DISKLESS_VER' else 0")"
 check "各端版本：cashier /health version=$CASH_VER" "$(curlx "$CASHIER/health" | json_get "1 if d.get('version')=='$CASH_VER' else 0")"
 check "各端版本：portal-ui /health version=$SERVER_VER" "$(curlx "$PORTAL_UI/health" | json_get "1 if d.get('version')=='$SERVER_VER' else 0")"
 if [ -x "$ROOT/y-client/nbclient/c-patcher/bin/c-patcher.exe" ]; then

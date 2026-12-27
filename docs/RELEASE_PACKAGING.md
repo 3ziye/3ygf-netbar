@@ -78,7 +78,7 @@ portal-ui-0.3.0-windows-amd64-setup.exe
 ### 组件归档
 
 - 归档包是对应 `dist/<组件>/` 运行目录的完整包，内部保留相对路径（`dist/y-IDC/...` → 归档根为 `y-IDC.exe`、`y-IDC.json`；`dist/y-client/...` → 归档内为 `nbclient/`、`cashier/` 子目录；`dist/y-server/...` → 归档内为各服务同名子目录）。
-  - `y-client` 归档包含顾客侧全部端：`nbclient/{c-guardian,c-patcher,c-ui}/` 与 `cashier/`（含 `ui/cashier-ui`）。
+  - `y-client` 归档包含顾客侧全部端：`nbclient/{c-guardian,c-patcher,c-diskless,c-ui}/` 与 `cashier/`（含 `ui/cashier-ui`）。
   - `y-server` 归档包含门店侧全部端：`portal-ui/`（门户中心 + 看板）、`cashierd/`（计费）、`clientmgrd/`（客户机管理）、`plugind/`（补丁与营销）、`resource-layer3d/`（游戏同步）、`disklessd/`（无盘）。
 - Linux 归档包为 `.tar.gz`；Windows 和 macOS 归档包为 `.zip`。归档内部使用相对于组件目录的路径，不额外套一层带版本号的目录。
 - Linux 组件归档只包含应用 ELF 可执行文件与配置，不包含 GTK/WebKitGTK 系统运行库；运行目标机需自行安装兼容的系统依赖。Windows 便携 exe 和 macOS `.app` 便携 zip 同样只作为组件归档内的程序产物，不额外重复上传。

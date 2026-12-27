@@ -125,7 +125,7 @@ flowchart LR
 
 1. **总部机房**：启动 `y-IDC/y-IDC`，打开管理后台 `http://127.0.0.1:19000/`（默认账号 `admin / admin123`），录入游戏资源、门店授权并发布更新包。
 2. **门店服务器**：启动 `y-server` 下的 `cashierd`、`clientmgrd`、`plugind`、`resource-layer3d`、`disklessd` 与 `portal-ui`；打开门户中心 `http://127.0.0.1:19001/status` 可查看实时连接拓扑。
-3. **顾客机**：启动 `y-client/nbclient` 下的 `c-guardian`、`c-patcher` 与 `c-ui`，开机即可进入游戏菜单。
+3. **顾客机**：启动 `y-client/nbclient` 下的 `c-guardian`、`c-patcher` 与 `c-ui`，开机即可进入游戏菜单；无盘环境先启动 `c-diskless` 无盘引导代理（见 `docs/DISKLESS-CONFIG.md`）。
 4. **收银机**：启动 `y-client/cashier/cashier`（内嵌收银台网页），也可搭配 `y-client/cashier/ui` 的收银台窗口。
 
 本机一键启动整套链路与停止方式、端口清单、配置项说明见 **[docs/RUNNING.md](docs/RUNNING.md)**。
@@ -147,6 +147,7 @@ flowchart LR
 | `disklessd` / `disklessd.json` | 无盘服务器 | 无盘镜像目录、机位授权 |
 | `c-guardian` / `c-guardian.json` | 顾客机 | 守护服务、会话与看门狗 |
 | `c-patcher` / `c-patcher.json` | 顾客机 | 补丁下载与节点共享 |
+| `c-diskless` / `c-diskless.json` | 顾客机 | 无盘引导代理（挂载/缓存/写合并回写） |
 | `c-ui` / `c-ui.json` | 顾客机 | 游戏菜单界面的连接地址 |
 | `cashier` / `cashier.json` | 收银机 | 收银端端口与上游服务端地址 |
 | `cashier-ui` / `cashier-ui.json` | 收银机 | 收银台窗口的连接地址 |
@@ -189,6 +190,7 @@ flowchart LR
 | [docs/PORTAL-AUTH.md](docs/PORTAL-AUTH.md) | 登录认证与门户中心↔IDC 签名通道设计（技术） |
 | [docs/QR-LOGIN.md](docs/QR-LOGIN.md) | 扫码登录流程与各端入口 |
 | [docs/PATCH-SERVICE.md](docs/PATCH-SERVICE.md) | 客户端补丁服务 `c-patcher` 设计（技术） |
+| [docs/DISKLESS-CONFIG.md](docs/DISKLESS-CONFIG.md) | 无盘配置实践与平台支持 |
 | [docs/SPECIAL-RESOURCES.md](docs/SPECIAL-RESOURCES.md) | 特殊资源、更新包上传与服务端自动更新 |
 | [docs/GAME-RESOURCE-FORMAT.md](docs/GAME-RESOURCE-FORMAT.md) | 游戏资源数据格式 |
 | [docs/CASHIER-CONSOLE.md](docs/CASHIER-CONSOLE.md) | 收银台控制台 |

@@ -28,6 +28,7 @@ done
 (cd y-server/portal-ui && go build -o bin/portal-ui.exe .)
 (cd y-client/nbclient/c-guardian && go build -o bin/c-guardian.exe ./cmd/c-guardian)
 (cd y-client/nbclient/c-patcher  && go build -o bin/c-patcher.exe ./cmd/c-patcher)
+(cd y-client/nbclient/c-diskless && go build -o bin/c-diskless.exe ./cmd/c-diskless)
 (cd y-client/cashier             && go build -o bin/cashier.exe ./cmd/cashier)
 # 三个桌面界面（c-ui / cashier-ui / portal-ui）使用 Wails，发布见 docs/PACKAGING.md
 ```
@@ -280,7 +281,7 @@ curl http://127.0.0.1:19000/api/servers/server-01 # IDC 服务端详情（含客
 
 ## 6. 启动顾客机客户端
 
-打包后的顾客机端在 `dist/y-client/nbclient/` 下：`c-guardian/c-guardian.exe`、`c-patcher/c-patcher.exe`、`c-ui/c-ui.exe`（Wails 单文件便携版）与各自同名 JSON 配置；`dist/installers/c-ui/` 另附签名 NSIS 安装包（见 `docs/PACKAGING.md`）。源码位于 `y-client/nbclient/`。
+打包后的顾客机端在 `dist/y-client/nbclient/` 下：`c-guardian/c-guardian.exe`、`c-patcher/c-patcher.exe`、`c-diskless/c-diskless.exe`、`c-ui/c-ui.exe`（Wails 单文件便携版）与各自同名 JSON 配置；`dist/installers/c-ui/` 另附签名 NSIS 安装包（见 `docs/PACKAGING.md`）。源码位于 `y-client/nbclient/`。
 
 **配置仅用 JSON：优先级 `-config <路径>` > 程序同目录 `<程序>.json` > `./<程序>.json` > 程序默认值**（未知键报错）。无配置文件时使用全部默认值。整个目录可拷贝到顾客机双击运行。
 
@@ -288,6 +289,7 @@ curl http://127.0.0.1:19000/api/servers/server-01 # IDC 服务端详情（含客
 cd y-client/nbclient/c-guardian && ./bin/c-guardian.exe    # 守护服务，按 c-guardian.json 启动
 cd ../c-ui                      && go run -tags wails .    # 顾客机界面开发运行
 cd ../c-patcher                 && ./bin/c-patcher.exe     # 补丁通道（可选），按 c-patcher.json 启动
+cd ../c-diskless                && ./bin/c-diskless.exe    # 无盘引导代理（可选，127.0.0.1:19110，按 c-diskless.json 启动）
 ```
 
 **防篡改部署（生产推荐）**：c-guardian 内置 Windows 服务模式与看门狗。在每台顾客机以管理员命令提示符执行一次：
@@ -308,6 +310,7 @@ c-guardian.exe -service start     :: 启动服务（同目录 UI / 补丁通道�
 - `c-guardian.json`：`addr`/`portal`/`machine-id`/`token-file`/`data`（状态持久化）/`games-root`（游戏安装根目录）/`apps-root`/`watchdog`（看门狗开关，默认开启）/`watch-interval`/`watch-max-restarts`/`watch-window`/`watch-ui`/`watch-ui-dir`/`watch-patcher`。
 - `c-ui.json`：`base`（守护服务地址）/`token-file`（须与 c-guardian 一致）/`log-file`，对应 Wails 顾客机界面 `y-client/nbclient/c-ui/`。
 - `c-patcher.json`：`peer-addr`/`portal-ui`/`peers`（同子网 P2P 节点）/`poll`/`data`/`db`/`dsn`/`node-id`。
+- `c-diskless.json`：`addr`/`diskless`/`machine-id`/`image`/`cache-mb`/`flush-interval`/`retry-count`/`retry-interval`/`request-timeout`/`auto-mount`/`unmount-on-exit`；无盘配置实践详见 [`docs/DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)。
 
 Wails 界面只连接本机守护服务，Go 壳读取同一令牌文件并发送 `X-NetBar-Token` 请求头，处理登录、bootstrap 拉取、心跳、菜单启动（游戏 / 常用软件 / 网页）、更新进度、呼叫网管 / 下单与远程指令轮询；断线后每 5 秒自动重连。余额与剩余时长不再在界面主区域显示，而是由系统托盘基于同一会话数据更新。本机协议见 `y-client/nbclient/c-guardian/protocol.md`。
 
@@ -322,6 +325,7 @@ Wails 界面只连接本机守护服务，Go 壳读取同一令牌文件并发�
 ```bash
 cd y-client/nbclient/c-guardian && go build -o bin/c-guardian.exe ./cmd/c-guardian
 cd ../c-patcher                  && go build -o bin/c-patcher.exe ./cmd/c-patcher
+cd ../c-diskless                 && go build -o bin/c-diskless.exe ./cmd/c-diskless
 bash scripts/package.sh     # 生成完整 dist/（绿色目录 + 便携界面 + zip + 签名 NSIS 安装包）
 ```
 

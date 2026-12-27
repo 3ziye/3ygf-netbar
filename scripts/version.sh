@@ -8,7 +8,7 @@
 #   bash scripts/version.sh set <工程> <版本>    # 修改单个工程，如 set portal-ui 1.2.0
 #   bash scripts/version.sh set all <版本>       # 修改全部工程
 # 工程名与目录同名：y-IDC portal-ui cashierd clientmgrd plugind resource-layer3d
-#                   disklessd c-guardian c-patcher cashier wxapp
+#                   disklessd c-guardian c-patcher c-diskless cashier wxapp
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,12 +24,13 @@ projects() {
     disklessd)         echo "y-server/disklessd" ;;
     c-guardian)        echo "y-client/nbclient/c-guardian" ;;
     c-patcher)         echo "y-client/nbclient/c-patcher" ;;
+    c-diskless)        echo "y-client/nbclient/c-diskless" ;;
     cashier)           echo "y-client/cashier" ;;
     wxapp)             echo "y-wxapp" ;;
     *) return 1 ;;
   esac
 }
-ALL="y-IDC portal-ui cashierd clientmgrd plugind resource-layer3d disklessd c-guardian c-patcher cashier wxapp"
+ALL="y-IDC portal-ui cashierd clientmgrd plugind resource-layer3d disklessd c-guardian c-patcher c-diskless cashier wxapp"
 
 # 界面元数据跟随各自模块版本（wails.yaml / package.json / 界面工程的 rc/info.json）。
 sync_rc_version() { # $1 rc/info.json 相对仓库根  $2 版本
@@ -52,6 +53,7 @@ rc_info() { # $1 工程名 -> rc/info.json 相对仓库根路径（无 rc 的工
     disklessd)         echo "y-server/disklessd/rc/info.json" ;;
     c-guardian)        echo "y-client/nbclient/c-guardian/rc/info.json" ;;
     c-patcher)         echo "y-client/nbclient/c-patcher/rc/info.json" ;;
+    c-diskless)        echo "y-client/nbclient/c-diskless/rc/info.json" ;;
     c-ui)              echo "y-client/nbclient/c-ui/rc/info.json" ;;
     cashier)           echo "y-client/cashier/rc/info.json" ;;
     cashier-ui)        echo "y-client/cashier/ui/rc/info.json" ;;

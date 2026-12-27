@@ -11,7 +11,7 @@ tasklist //NH //FO CSV 2>/dev/null | while IFS=, read -r name pid _rest; do
   name="${name//\"/}"
   case "$name" in
     y-IDC.exe|portal-ui.exe|cashierd.exe|clientmgrd.exe|plugind.exe|\
-    resource-layer3d.exe|disklessd.exe|c-guardian.exe|c-patcher.exe|\
+    resource-layer3d.exe|disklessd.exe|c-diskless.exe|c-guardian.exe|c-patcher.exe|\
     cashier.exe|cashier-ui.exe|c-ui.exe|pnode.exe)
       pid="${pid//\"/}"
       echo "    停止 $name (PID $pid)"

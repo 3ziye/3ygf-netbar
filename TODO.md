@@ -48,7 +48,8 @@
 
 ### 业务闭环
 
-- [ ] 无盘引导链路：y-client 侧实现引导代理消费 disklessd HTTP 块协议（母盘挂载/差分回写）；PXE/iPXE 引导与块设备驱动（iSCSI/虚拟磁盘）另立项。分阶段规划见 `docs/DISKLESS.md`（P0 鉴权/工程化、P1 会话与镜像生命周期、P2 引导代理、P3 引导与驱动、P4 生产化）
+- [x] 无盘引导代理（`y-client/nbclient/c-diskless`）：消费 disklessd HTTP 块协议（母盘挂载、读缓存、写合并差分回写、会话失效自动重挂、秒级还原/解除挂载、本机 HTTP 块接口），配置实践见 `docs/DISKLESS-CONFIG.md`
+- [ ] PXE/iPXE 引导与块设备驱动（iSCSI/虚拟磁盘）：另立项（规划见 `docs/DISKLESS.md` P3）
 - [ ] 公安身份体系对接（计费服务承载：cashierd 实名记录表/接口已就绪，补真实设备读卡与上报 API）
 - [ ] 授权校验失败阻断启动（当前仅日志，不阻断本地服务）
 - [ ] 微信/支付宝真实支付回调（本地 cash/balance 通道已闭环，补签名/金额校验/退款）

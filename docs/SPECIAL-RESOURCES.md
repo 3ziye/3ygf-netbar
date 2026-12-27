@@ -64,7 +64,7 @@ IDC 后台左侧的 **特殊资源** 模块（`#special`）是 IDC 集中管理�
 | 门店服务端 | `portal-ui` / `cashierd` / `clientmgrd` | `y-server/{portal-ui,cashierd,clientmgr}/VERSION` | 0.1.0 | 各自 `/health` → `version`；看板「关于」 |
 | 游戏同步 | `resource-layer3d` | `y-server/resource-layer3d/VERSION` | 0.1.0 | `GET /health` → `version` |
 | 无盘 | `disklessd` | `y-server/disklessd/VERSION` | 0.1.0 | `GET /health` → `version` |
-| 客户端守护 / 补丁 | `c-guardian` / `c-patcher` | `y-client/{c-guardian,c-patcher}/VERSION` | 0.1.0 / 0.1.0 | `GET /health` → `version`；客户端界面「关于」 |
+| 客户端守护 / 补丁 / 无盘代理 | `c-guardian` / `c-patcher` / `c-diskless` | `y-client/nbclient/{c-guardian,c-patcher,c-diskless}/VERSION` | 0.2.0 | `GET /health` → `version`；客户端界面「关于」 |
 | 收银端 | `cashier` | `y-client/cashier/VERSION` | 0.1.0 | `GET /health` → `version`；收银台界面「关于」 |
 
 改版本：`bash scripts/set-version.sh <x.y.z>`（批量设置除 `tools/` 外全部程序，或 `bash scripts/version.sh set <工程|all> <x.y.z>` 精细设置；会同步各模块 `VERSION`、`rc/info.json` 与界面元数据），重新编译后生效；更新包的 `version` 与该端程序版本对应（如 `dist/packages/y-client-0.1.0.zip` 来自 `c-guardian VERSION=0.1.0`），服务端只按更新包自身的版本号比较升级。
@@ -87,7 +87,7 @@ e2e 为各程序写独立的 `data/e2e-*.json` 配置（portal-ui 的 `updates-d
 4. 另一个目标端（`cashier`）上传非 zip 文件 → 安装为 `<updates>/cashier/<version>/package.bin`；
 5. 目录模块 `idc` / `server` / `layer3` / `diskless` 同样上传更新包 → 同步后安装到 `<updates>/<target>/<version>/app.txt`；IDC `GET /api/server-updates` 包含 server-01 回报的全部 6 类目标版本（client/cashier 及上述 4 个目录模块）；
 6. 回传更低版本 → 同步后服务端仍保持高版本（不降级）；
-7. 各端 `/health` 的 `version` 与对应 `VERSION` 文件一致：IDC、resource-layer3d、disklessd、c-guardian、cashier、portal-ui、c-patcher；
+7. 各端 `/health` 的 `version` 与对应 `VERSION` 文件一致：IDC、resource-layer3d、disklessd、c-guardian、c-diskless、cashier、portal-ui、c-patcher；
 8. 删除更新包后列表不再包含、同步后服务端已安装版本保持不变；清理 e2e 更新目录。
 
 ## 7. 单元测试

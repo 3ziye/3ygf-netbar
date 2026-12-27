@@ -35,7 +35,7 @@ bash scripts/package.sh
 - **Python 3**（生成 zip 更新包与自检）。
 - **PowerShell**（仅 Windows：生成开发用签名证书、调用 Windows SDK SignTool 签名并校验产物、自检 exe 版本资源）。
 
-脚本流程：清空并重建输出目录 → 构建 IDC 管理后台 `web/dist` → 编译 10 个 Go 程序（Windows 下 `tools/winres` 读取各工程 `rc/info.json` 注入 VERSIONINFO 版本资源；`-trimpath -ldflags "-s -w"`；`y-IDC` 内嵌 `web/dist`，`cashier` 内嵌收银台网页）→ 拷贝各程序 JSON 配置到程序同目录 → 拷贝 `y-wxapp` 小程序源码 → 使用 Wails CLI 在目标系统本机构建三个桌面界面原生程序及分端安装包（打包前把各界面 `rc/info.json` 的版本/版权/说明同步到 `wails.yaml`；Linux 只打包程序文件和 deb，不包含系统运行库）→ 按组件大目录生成 3 个内部更新包 zip（idc / client / server）→ 在 `dist/` 根目录生成规范化组件归档（idc / client / server / wxapp）、分端安装包和 `SHA256SUMS.txt` → 写 `dist/README.md` → 自检产物、归档内容、校验和及 Windows 下 Go 程序的版本资源。Release workflow 仅上传根目录的规范化文件，具体命名见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。任一编译/打包/拷贝失败即中止（`set -euo pipefail`）。
+脚本流程：清空并重建输出目录 → 构建 IDC 管理后台 `web/dist` → 编译 11 个 Go 程序（Windows 下 `tools/winres` 读取各工程 `rc/info.json` 注入 VERSIONINFO 版本资源；`-trimpath -ldflags "-s -w"`；`y-IDC` 内嵌 `web/dist`，`cashier` 内嵌收银台网页）→ 拷贝各程序 JSON 配置到程序同目录 → 拷贝 `y-wxapp` 小程序源码 → 使用 Wails CLI 在目标系统本机构建三个桌面界面原生程序及分端安装包（打包前把各界面 `rc/info.json` 的版本/版权/说明同步到 `wails.yaml`；Linux 只打包程序文件和 deb，不包含系统运行库）→ 按组件大目录生成 3 个内部更新包 zip（idc / client / server）→ 在 `dist/` 根目录生成规范化组件归档（idc / client / server / wxapp）、分端安装包和 `SHA256SUMS.txt` → 写 `dist/README.md` → 自检产物、归档内容、校验和及 Windows 下 Go 程序的版本资源。Release workflow 仅上传根目录的规范化文件，具体命名见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。任一编译/打包/拷贝失败即中止（`set -euo pipefail`）。
 
 ## 2. 产物结构
 
@@ -55,6 +55,8 @@ dist/
 │   │   │   ├── c-guardian.exe  c-guardian.json          # 0.2.0
 │   │   ├── c-patcher/
 │   │   │   ├── c-patcher.exe  c-patcher.json            # 0.2.0
+│   │   ├── c-diskless/
+│   │   │   ├── c-diskless.exe  c-diskless.json          # 0.2.0（无盘引导协议代理）
 │   │   └── c-ui/
 │   │       ├── c-ui.exe  c-ui.json                     # 顾客客户端界面便携版（0.2.0）
 │   └── cashier/
@@ -115,7 +117,7 @@ dist/
 - **配置**：所有接口地址、端口、密钥都在 JSON 配置里。Go 服务读取顺序：`-config <文件>` → 程序同目录 `<程序>.json` → 当前目录 `<程序>.json`（都是覆盖默认值，未知键报错）。桌面端配置名为 `c-ui.json` / `cashier-ui.json` / `portal-ui.json`；Wails UI 在 Windows 便携版与 NSIS 安装目录、Linux 原生程序同目录、macOS 便携 `.app/Contents/` 查找配置；Linux deb 与 macOS dmg 使用内置默认值，也可用 `--config` 指定文件。开发时从当前目录或模块目录查找。收银端配置优先级为 `--base` → `NETBAR_CASHIER_URL` → JSON `base` → `http://127.0.0.1:19300`；`--config` 指定 JSON 文件路径。具体示例见 `docs/RUNNING.md`。
   - 唯一保留的命令行参数：`-config <路径>`（所有 Go 程序）和 `c-guardian -service install|start|stop|uninstall`（Windows 服务）。
 - **界面形态**：顾客机、看板与收银端均由 Wails 提供 Windows 单 exe + NSIS、Linux 原生可执行文件 + deb、macOS `.app` + dmg；使用系统 WebView（Windows 为 WebView2），不再捆绑 Chromium。Linux 发布物不包含 GTK/WebKitGTK 运行库，目标机需自行安装。
-- **客户端目录约定**：`c-guardian`、`c-patcher` 与界面程序同在 `y-client/nbclient/`，程序名与配置文件名一一对应；看门狗默认守护同目录的界面与补丁通道。若界面改用安装包装到别处，把 `c-guardian.json` 的 `watch-ui` / `watch-ui-dir` 指向安装目录的界面程序及其目录。
+- **客户端目录约定**：`c-guardian`、`c-patcher`、`c-diskless` 与界面程序同在 `y-client/nbclient/`，程序名与配置文件名一一对应；看门狗默认守护同目录的界面与补丁通道。若界面改用安装包装到别处，把 `c-guardian.json` 的 `watch-ui` / `watch-ui-dir` 指向安装目录的界面程序及其目录。
 - **运行数据**：`data/`、`cache/`、`*.db`、`updates/`、日志在运行时所在目录生成，不在 dist 内。
 
 ## 3. 从 dist 启动
@@ -136,7 +138,8 @@ cd dist/y-server/portal-ui  && ./portal-ui.exe &   # 门户中心 + 服务端看
 cd dist/y-server/resource-layer3d && ./resource-layer3d.exe
 cd dist/y-server/disklessd        && ./disklessd.exe
 
-# 顾客机：c-guardian :19100、c-patcher :19210
+# 顾客机：c-guardian :19100、c-patcher :19210、c-diskless :19110
+cd dist/y-client/nbclient/c-diskless && ./c-diskless.exe &
 cd dist/y-client/nbclient/c-guardian && ./c-guardian.exe &
 cd dist/y-client/nbclient/c-patcher  && ./c-patcher.exe &
 cd dist/y-client/nbclient/c-ui       && ./c-ui.exe &
@@ -146,14 +149,14 @@ cd dist/y-client/cashier   && ./cashier.exe &
 cd dist/y-client/cashier/ui && ./cashier-ui.exe &
 ```
 
-常用配置键（详见各 JSON 文件）：`y-IDC.json` 的 `addr`/`db`/`dsn`/`admin-user`/`admin-pass`/`server-secrets`；`portal-ui.json` 的 `addr`/`idc`/`server-id`/`server-secret`/`cashier-secret`/`updates-dir`/`cashier`/`clientmgr`；`resource-layer3d.json` 的 `addr`/`idc`/`server-id`/`secret`/`peers`；`disklessd.json` 的 `addr`/`portal`/`strict-auth`；`c-guardian.json` 的 `addr`/`portal`/`machine-id`/`games-root`/`apps-root`/`watch-*`；`c-patcher.json` 的 `peer-addr`/`portal`/`peers`/`poll`；`cashier.json` 的 `addr`/`cashierd`。
+常用配置键（详见各 JSON 文件）：`y-IDC.json` 的 `addr`/`db`/`dsn`/`admin-user`/`admin-pass`/`server-secrets`；`portal-ui.json` 的 `addr`/`idc`/`server-id`/`server-secret`/`cashier-secret`/`updates-dir`/`cashier`/`clientmgr`；`resource-layer3d.json` 的 `addr`/`idc`/`server-id`/`secret`/`peers`；`disklessd.json` 的 `addr`/`portal`/`strict-auth`；`c-guardian.json` 的 `addr`/`portal`/`machine-id`/`games-root`/`apps-root`/`watch-*`；`c-patcher.json` 的 `peer-addr`/`portal`/`peers`/`poll`；`c-diskless.json` 的 `addr`/`diskless`/`machine-id`/`image`/`cache-mb`/`flush-interval`；`cashier.json` 的 `addr`/`cashierd`。
 
 ## 4. 更新包 zip（dist/packages/）与自动更新目标
 
 | 文件 | 目标端（`target`） | 内容（对应 dist 组件大目录整包） | 版本来源 |
 |---|---|---|---|
 | `y-IDC-<v>.zip` | `idc` | `y-IDC(.exe)`、`y-IDC.json` | `y-IDC/VERSION` |
-| `y-client-<v>.zip` | `client` | `nbclient/`（`c-guardian/`、`c-patcher/`、`c-ui/` 各自同名程序与配置）+ `cashier/`（`cashier` 与 `ui/cashier-ui` 各自同名程序与配置） | `y-client/nbclient/c-guardian/VERSION` |
+| `y-client-<v>.zip` | `client` | `nbclient/`（`c-guardian/`、`c-patcher/`、`c-diskless/`、`c-ui/` 各自同名程序与配置）+ `cashier/`（`cashier` 与 `ui/cashier-ui` 各自同名程序与配置） | `y-client/nbclient/c-guardian/VERSION` |
 | `y-server-<v>.zip` | `server` | `portal-ui/`、`cashierd/`、`clientmgrd/`、`plugind/`、`resource-layer3d/`、`disklessd/`（各自同名程序与配置） | `y-server/portal-ui/VERSION` |
 
 - zip 内路径与 dist 组件目录一致，整目录打包（含程序文件与配置，不含系统运行库及桌面构建工具依赖）；更新包随打包目标系统而定（Windows zip 内含 `.exe`，Linux 内含原生 ELF 可执行文件）。

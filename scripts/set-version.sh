@@ -8,7 +8,7 @@
 #   bash scripts/set-version.sh 工程=版本 ...         # 按工程分别设置，如 cashier=0.3.0 portal-ui=0.3.1
 #   bash scripts/set-version.sh --list                # 查看当前版本
 # 工程名：y-IDC portal-ui cashierd clientmgrd plugind resource-layer3d disklessd
-#         c-guardian c-patcher cashier wxapp
+#         c-guardian c-patcher c-diskless cashier wxapp
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

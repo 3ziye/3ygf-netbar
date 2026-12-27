@@ -2,7 +2,7 @@
 
 > 适用范围：`y-server/disklessd`（当前 `0.2.0`，默认 `:9105`）与 `y-server/portal-ui` 的 `/api/diskless/auth` 对接。实现盘点与后续路线见 [`DISKLESS.md`](./DISKLESS.md)。
 >
-> 说明：当前版本已实现**服务端 HTTP 分块协议**（母盘只读共享、每机位差分回写、秒级还原、挂载前授权）；顾客机侧的引导代理、PXE/iPXE 与块设备驱动尚未实现（见 `TODO.md`）。本文指导如何把服务端与授权链路配好，并用 curl 验证协议。
+> 说明：当前版本已实现**服务端 HTTP 分块协议**（母盘只读共享、每机位差分回写、秒级还原、挂载前授权）与**顾客机引导协议代理** `y-client/nbclient/c-diskless`（挂载、读缓存、写合并回写、自动重挂、还原/解除挂载，本机 HTTP 块接口）；块设备驱动（iSCSI/虚拟磁盘）与 PXE/iPXE 引导另立项。本文指导如何把服务端、授权链路与引导代理配好并用 curl 验证。
 
 ## 1. 部署形态与前置条件
 
@@ -14,14 +14,15 @@ disklessd（无盘服务器，独立机器，默认 :9105）
    ├─ data/images/<name>.img        母盘（只读共享）
    └─ data/sessions/<sid>/...       每机位差分盘（meta.json + <idx>.bin）
 
-顾客机（后续由 y-client 引导代理按 HTTP 分块协议访问 disklessd）
+顾客机 c-diskless（引导代理，默认 127.0.0.1:19110）→ HTTP 分块协议访问 disklessd
+  └─ 本机 HTTP 块接口供后续块设备驱动/虚拟磁盘层消费
 ```
 
 前置条件：
 
 - 一台部署 `disklessd` 的无盘服务器（与门店服务器可以是同一台，也可以是独立机器）；磁盘容量按 `母盘大小 + 并发机位差分增量` 预留。
 - 一台可访问的 `portal-ui`（门店服务器），且看板/控制台能管理分组与机位成员。
-- 网络：无盘服务器到 `portal-ui` 的 `:19001` 可达；后续顾客机到无盘服务器的 `:9105` 可达（当前用 curl 或引导代理验证）。
+- 网络：无盘服务器到 `portal-ui` 的 `:19001` 可达；顾客机到无盘服务器的 `:9105` 可达（由 `c-diskless` 或 curl 访问）。
 - 部署顺序：先起 `portal-ui`（至少保证授权接口可用），再起 `disklessd`；单机开发可用 `bash scripts/start.sh` 一键拉起。
 
 ## 2. 配置 portal-ui（授权与分组）
@@ -246,8 +247,59 @@ curl --noproxy '*' http://127.0.0.1:19001/api/connections
 # http://<门店服务器>:19001/status
 ```
 
-- 仓库自带脚本：`bash tests/disklessd/unit.sh`（编译 + 真实进程冒烟：建盘→挂载→写读→还原）、`bash scripts/e2e.sh`（全链路含无盘）。
+- 仓库自带脚本：`bash tests/disklessd/unit.sh`（编译 + 真实进程冒烟：建盘→挂载→写读→还原）、`bash tests/c-diskless/unit.sh`（引导代理单测）、`bash scripts/e2e.sh`（全链路含无盘与引导代理）。
 - 本机单测若不想连 portal-ui，可临时把 `strict-auth` 设为 `false`（仅测试环境）。
+
+### 6.1 顾客机引导代理 `c-diskless` 配置实践
+
+`c-diskless` 运行在顾客机上，作为 disklessd 的协议客户端与后续块设备驱动的本机接口层（源码 `y-client/nbclient/c-diskless`，详见模块 README）。
+
+1. 配置文件 `c-diskless.json` 与程序同目录（或 `-config <文件>`；未知键报错）：
+
+```json
+{
+  "addr": "127.0.0.1:19110",
+  "diskless": "http://192.168.1.20:9105",
+  "machine-id": "A01",
+  "image": "",
+  "cache-mb": 64,
+  "flush-interval": "1s",
+  "retry-count": 3,
+  "retry-interval": "1s",
+  "request-timeout": "15s",
+  "auto-mount": true,
+  "unmount-on-exit": true
+}
+```
+
+   - `machine-id` 必填（留空取本机 hostname，再取 `A01`），须与 `portal-ui` 分组/授权里的机位一致；`image` 留空时按分组 `disk_image` 或磁盘列表首个母盘选择；
+   - `diskless` 也可用环境变量 `NETBAR_DISKLESSD_URL` 覆盖；`addr` 保持 `127.0.0.1` 回环，不要绑到公网；
+   - `flush-interval` 默认 `1s`（写合并+定时回写）；设 `0s` 为同步直写；`cache-mb: 0` 关闭读缓存；`unmount-on-exit: true` 正常退出时回写并删除会话（下次启动干净基线），异常退出时会话保留在无盘服务器。
+
+2. 启动与验证（先确保 `portal-ui`、`disklessd`、母盘就绪）：
+
+```bash
+cd y-client/nbclient/c-diskless
+./c-diskless.exe          # 或 go build -o bin/c-diskless.exe ./cmd/c-diskless；Linux/macOS 用 ./c-diskless
+```
+
+```bash
+AGENT=http://127.0.0.1:19110
+curl --noproxy '*' $AGENT/health                     # 代理存活/是否已挂载
+curl --noproxy '*' -X POST -H 'Content-Type: application/json' \
+  -d '{"machine_id":"A01","image":""}' $AGENT/api/mount   # 显式挂载（空字段用配置值）
+curl --noproxy '*' $AGENT/api/block/0 -o block0.bin  # 读块（先查待写/缓存，再访问 disklessd）
+curl --noproxy '*' -X POST --data-binary @block0.bin $AGENT/api/block/0   # 写块（进入待写队列）
+curl --noproxy '*' -X POST $AGENT/api/flush          # 立即回写全部待写块
+curl --noproxy '*' -X POST $AGENT/api/reset          # 秒级还原（清 disklessd 差分与本地缓存/待写）
+curl --noproxy '*' $AGENT/api/status                 # 会话/缓存/待写/统计/最近错误
+curl --noproxy '*' -X POST $AGENT/api/unmount        # 回写并解除挂载、删除会话
+```
+
+   - 本机接口仅面向驱动/测试工具，不做登录鉴权，依赖回环监听保护；块读取返回 `application/octet-stream`，写请求体不超过会话 `chunk_size`；
+   - 会话丢失（上游 404）会自动重新挂载并保留待写块继续回写；网络错误/5xx 按 `retry-count`/`retry-interval` 重试；磁盘满等上游错误原样返回提示；
+   - 启动顺序建议：`disklessd` / `portal-ui` → `c-diskless` → `c-guardian` / `c-patcher` / `c-ui`；`c-diskless` 不在 `c-guardian` 看门狗目标内，请用系统服务管理器（Windows 服务包装 / systemd / launchd）托管，健康检查用 `GET /health`。
+   - 当前授权仍为 `machine_id`（`disklessd → portal-ui /api/diskless/auth?machine_id=`）；`docs/PORTAL-AUTH.md` 的 end 令牌鉴权落地后再由代理补充请求头。
 
 ## 7. 平台支持：Windows / Linux / macOS
 
@@ -257,9 +309,10 @@ curl --noproxy '*' http://127.0.0.1:19001/api/connections
 |---|---|---|---|---|
 | `disklessd` 服务端 | ✅ | ✅ | ✅ | 纯 Go + 标准库，`CGO_ENABLED=0`，代码中无 Windows 专用 API；`package.sh` 交叉编译矩阵覆盖 `windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}`。Linux 归档为 `.tar.gz`，Windows/macOS 为 `.zip`；可执行文件 Windows 为 `disklessd.exe`，Linux 为 ELF `disklessd`，macOS 为 Mach-O `disklessd` |
 | `portal-ui`（授权来源） | ✅ | ✅ | ✅ | 服务端 Go 程序跨平台；看板桌面界面 Wails 支持 Windows NSIS / Linux deb / macOS dmg（Linux 需系统 GTK4/WebKitGTK，macOS 为 `.app` 便携 zip + dmg） |
-| 顾客机引导代理与块设备驱动 | ⏳ 未实现 | ⏳ 未实现 | ⏳ 未实现 | `y-client` 中尚无实现，`TODO.md` 已列；规划中的引导代理为 Go 跨平台，块设备驱动（iSCSI/虚拟磁盘）与 PXE/iPXE 另立项，实现形态预计以 Windows 顾客机为主 |
+| 顾客机引导代理 `c-diskless` | ✅ | ✅ | ✅ | 纯 Go 标准库 + `CGO_ENABLED=0`，无平台专用代码；`package.sh` 交叉编译覆盖三平台（随 `y-client` 组件包发布，端口 `127.0.0.1:19110`）。负责 HTTP 块协议代理、缓存、写合并回写与重挂 |
+| 顾客机块设备驱动 / PXE 引导 | ⏳ 未实现 | ⏳ 未实现 | ⏳ 未实现 | iSCSI/虚拟磁盘驱动与 PXE/iPXE 引导另立项（`docs/DISKLESS.md` P3）；当前各平台只能通过 `c-diskless` 的本机 HTTP 块接口读写块，尚不能让操作系统直接无盘启动 |
 
-也就是说：**无盘服务端本身完整支持 Linux 与 macOS**，在 Linux/macOS 上可以部署、建母盘、挂载会话、差分读写与还原，并通过 HTTP 分块协议对外服务；但**目前还没有能让顾客机通过网络启动的客户端/驱动**（无论哪个平台），所以 Linux/macOS 暂时只能作为无盘服务端或协议验证环境，不能直接完成“无盘启动顾客机”。此外，若把 `disklessd` 跑在 Linux/macOS 上，将来接入 Windows 顾客机的驱动/引导代理时，服务端协议与 `.img` 原始镜像格式与宿主系统无关，可跨系统互通。
+也就是说：**无盘服务端与引导协议代理 `c-diskless` 本身完整支持 Linux 与 macOS**，在 Linux/macOS 上可以部署服务端、建母盘、挂载会话、差分读写与还原，并在顾客机上运行 `c-diskless` 通过协议代理读写块；但**目前还没有能把块设备暴露给操作系统并完成网络启动的驱动/PXE 实现**（无论哪个平台），所以 Linux/macOS 暂时只能作为无盘服务端、协议验证环境或协议代理运行环境，不能直接完成“无盘启动顾客机”。服务端协议、代理与 `.img` 原始镜像格式与宿主系统无关，可跨系统互通。
 
 ### 7.2 在 Linux / macOS 上构建
 
@@ -268,6 +321,7 @@ curl --noproxy '*' http://127.0.0.1:19001/api/connections
 ```bash
 # Linux 本机
 cd y-server/disklessd && CGO_ENABLED=0 go build -o disklessd ./cmd/disklessd
+cd ../../y-client/nbclient/c-diskless && CGO_ENABLED=0 go build -o c-diskless ./cmd/c-diskless
 
 # macOS 本机
 cd y-server/disklessd && CGO_ENABLED=0 go build -o disklessd ./cmd/disklessd
@@ -290,13 +344,13 @@ SKIP_INSTALLERS=1 TARGET_OS=darwin GOARCH=arm64 bash scripts/package.sh
 
 ### 7.3 Linux / macOS 部署差异与注意点
 
-- 可执行权限：解压/拷贝后 `chmod +x disklessd`。
+- 可执行权限：解压/拷贝后 `chmod +x disklessd c-diskless`。
 - 路径：`data` 相对路径按启动时工作目录解析；systemd/launchd 请显式写 `WorkingDirectory` 或使用绝对 `data` 路径。
 - 大小写敏感：Linux 文件系统通常区分大小写，镜像名 `Win11` 与 `win11` 是两个母盘；`portal-ui` 分组里的 `disk_image` 必须与无盘服务器上的镜像名**完全一致**。建议统一用小写字母、数字、下划线/中划线。
 - 权限：运行用户需对 `data/` 有读写权限（含 `data/images`、`data/sessions`）；若用 systemd 建议使用独立用户并 `chown -R` 数据目录。
 - 端口与防火墙：Linux 用 ufw/firewalld 放行 `9105/tcp`；macOS 首次监听会触发“允许传入连接”提示，或用 `pfctl` 放行。
 - `-config` 指向绝对路径，避免依赖服务管理器的工作目录。
-- `disklessd` 没有各平台的原生安装包/服务注册（见 `docs/PACKAGING.md` 的分端安装包只覆盖三个桌面界面）；Windows 可用任务计划/服务包装器，Linux 用 systemd，macOS 用 launchd（见 §3.3）。
+- `disklessd` 与 `c-diskless` 没有各平台的原生安装包/服务注册（见 `docs/PACKAGING.md` 的分端安装包只覆盖三个桌面界面）；Windows 可用任务计划/服务包装器，Linux 用 systemd，macOS 用 launchd（见 §3.3）。
 
 ## 8. 常见问题排查
 

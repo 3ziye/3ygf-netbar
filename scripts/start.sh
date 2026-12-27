@@ -9,7 +9,7 @@
 #          ├─ resource-layer3d :19220（独立机器部署）
 #          ├─ disklessd :9105（独立机器部署）
 #          ├─ cashier :19300（收银机独立部署）
-#          └─ c-guardian :19100 / c-patcher :19210 / c-ui 顾客机界面
+#          └─ c-diskless :19110 / c-guardian :19100 / c-patcher :19210 / c-ui 顾客机界面
 #
 # 用法：
 #   bash scripts/start.sh          # 启动全部（含桌面界面）
@@ -37,7 +37,7 @@ stop_all() {
     name="${name//\"/}"
     case "$name" in
       y-IDC.exe|portal-ui.exe|cashierd.exe|clientmgrd.exe|plugind.exe|\
-      resource-layer3d.exe|disklessd.exe|c-guardian.exe|c-patcher.exe|\
+      resource-layer3d.exe|disklessd.exe|c-diskless.exe|c-guardian.exe|c-patcher.exe|\
       cashier.exe|cashier-ui.exe|c-ui.exe|pnode.exe)
         taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
         ;;
@@ -92,8 +92,8 @@ if [ -x "$ROOT/y-client/cashier/bin/cashier.exe" ]; then
   (cd "$ROOT/y-client/cashier" && ./bin/cashier.exe > "$LOG/cashier.log" 2>&1 &)
 fi
 
-echo "==> 构建并启动顾客机守护与补丁通道"
-for name in c-guardian c-patcher; do
+echo "==> 构建并启动顾客机无盘引导代理、守护与补丁通道"
+for name in c-diskless c-guardian c-patcher; do
   build_bin "y-client/nbclient/$name" "./cmd/$name" "$name" || continue
   (cd "$ROOT/y-client/nbclient/$name" && ./bin/$name.exe > "$LOG/$name.log" 2>&1 &)
   if [ "$name" = "c-patcher" ]; then

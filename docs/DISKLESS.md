@@ -61,8 +61,8 @@
 
 ### 1.7 客户端现状
 
-- `y-client` 与 `common/go` 中**没有**无盘相关代码（仅 `y-IDC` 的预设/展示有字样，不涉及协议）。
-- `TODO.md` 已列：y-client 侧引导代理消费 disklessd HTTP 块协议为待办；PXE/iPXE 与块设备驱动（iSCSI/虚拟磁盘）另立项。
+- 已实现 `y-client/nbclient/c-diskless`（无盘引导协议代理，纯 Go 跨平台，默认监听 `127.0.0.1:19110`）：消费 disklessd HTTP 块协议（挂载/读块/差分写/还原/解除）、本地 LRU 读缓存、待写块合并与定时回写、会话 404 自动重挂（保留待写块）、优雅退出解除挂载，并提供本机 HTTP 块接口供后续驱动/虚拟盘消费。`go test ./...` 覆盖挂载/读写/还原、缓存淘汰、写合并、重挂、重试、403 与代理接口。
+- 仍**未实现**块设备驱动（iSCSI/虚拟磁盘）与 PXE/iPXE 引导（另立项，见 P3）；除 `c-diskless` 外 `y-client` 与 `common/go` 无其他无盘代码。
 
 ## 2. 差距分析
 
@@ -76,7 +76,7 @@
 | 可观测性 | 仅 `/health` 与 `/api/status` 概要；无结构化日志、指标、慢请求 | 补访问/错误日志、会话/IO 指标、异常（磁盘满、母盘缺失、授权失败）汇总，供 portal-ui 看板展示 |
 | 与门户中心联动 | 门户侧仅做 `/api/status` 总览与 `/health` 连接状态；无镜像/会话管理界面与操作 | 需 portal-ui 看板增加无盘详情（镜像/会话/还原/回收/容量），并做权限控制 |
 | 更新包 | portal-ui 安装 `target=diskless` 包到 `updates/diskless/<ver>/`，disklessd 不感知 | 明确 disklessd 更新方式（停服替换/热更新校验），或由门店脚本读取 `updates/diskless` 执行 |
-| 引导链路 | 无客户端代理，无块设备驱动；HTTP 分块协议只完成服务端 | y-client 引导代理消费块协议；PXE/iPXE 与 iSCSI/虚拟磁盘驱动另立项 |
+| 引导链路 | 服务端 HTTP 块协议 + 客户端 `c-diskless` 协议代理已完成；无块设备驱动/PXE | 块设备驱动（iSCSI/虚拟磁盘）与 PXE/iPXE 引导另立项；代理侧后续接 end 令牌鉴权与心跳 |
 | 测试 | 无 Go 单测；e2e 仅 4 个 GET；冒烟脚本依赖手工编译 | 补 `internal/server` 单测（授权、挂载、读写、越界、重置、并发）、e2e 覆盖完整会话流程与鉴权失败，CI 接入 |
 
 ## 3. 分阶段规划
@@ -102,14 +102,17 @@
 
 验收：并发 10 会话读写压测无明显退化；重启恢复；会话过期回收可验证；portal-ui 能查看并还原会话。
 
-### P2 — 客户端引导代理（y-client，建议 v0.4/v0.5）
+### P2 — 客户端引导代理（已实现 `c-diskless`）
 
-1. 在 `y-client/nbclient`（或 `c-guardian` 子模块）新增无盘引导代理：设备启动时调 `POST /api/session` 挂载（携带 `machine_id` 与 `end` 凭据），通过 HTTP 分块协议按需读取/回写块。
-2. 本地读缓存 + 写合并；断线重连、会话失效自动重挂；关机/重启时上报并正常解除挂载（或交给 TTL 回收）。
-3. 与 `c-guardian` 的启动顺序、日志与健康检查集成；配置项与 `portal`/`disklessd` 地址一致支持 `NETBAR_*_URL`。
-4. 明确与 Windows 块设备驱动的交界：先做协议代理服务（供驱动/虚拟盘消费），驱动实现另立项。
+实现位置：`y-client/nbclient/c-diskless`（模块 `c-diskless`，配置 `c-diskless.json`，默认本机 `:19110`；说明见模块 README 与 `docs/DISKLESS-CONFIG.md`）。
 
-验收：单机可完整走通挂载→读母盘→写差分→reset→重挂恢复基线的协议闭环；`tests/c-guardian` 或独立测试脚本覆盖。
+- [x] 启动自动挂载（失败重试）与显式挂载：调用 `POST /api/session`，支持 `image`/分组 `disk_image`/默认母盘；当前使用 `machine_id` 授权（end 令牌待 P0 落地后接入，代理已预留配置与请求层）。
+- [x] HTTP 分块读取（LRU 内存缓存）、写合并（同一块只保留最新）与定时批量回写（`flush-interval`，`0s` 为同步直写）。
+- [x] 断线重试（`retry-count`/`retry-interval`）与会话 404 自动重挂，待写块保留并在新会话回写；显式 flush/reset/unmount。
+- [x] 优雅退出回写并解除挂载（`unmount-on-exit`）；启动顺序与健康检查集成（先于 `c-guardian` 启动，`GET :19110/health` 供看门狗/运维检查；支持 `NETBAR_DISKLESSD_URL`）。
+- [x] 明确与块设备驱动交界：本机 HTTP 代理接口 `/api/mount`、`/api/block/{idx}`、`/api/flush`、`/api/reset`、`/api/unmount`、`/api/status`，驱动实现另立项。
+
+验收：`go test ./...`（`tests/c-diskless/unit.sh`）与 `scripts/e2e.sh` 已覆盖挂载→读母盘→写差分→flush→reset 回落母盘→解除挂载，以及缓存、写合并、重挂与错误处理。
 
 ### P3 — 引导与块设备驱动（另立项）
 
@@ -164,5 +167,5 @@
 
 - P0 鉴权依赖 `docs/PORTAL-AUTH.md` 中 `end` 登录与令牌校验在 portal-ui 落地（当前 `/api/auth/end/login` 已在 `internal/auth/handlers.go` 存在，需补齐 `/api/diskless/auth` 的令牌校验与签发配置）。
 - P1 的 portal-ui 管理页依赖 `y-server/portal-ui` 现有后端与看板布局。
-- P2 依赖 P0 鉴权与 P1 会话租约，避免客户端挂在旧协议上。
+- P2 基础代理 `c-diskless` 已实现（当前基于 `machine_id` 授权与无租约会话）；P0 落地后接入 end 令牌请求头，P1 落地后接入会话租约/心跳，避免客户端挂在旧协议上。
 - P3 独立立项，不阻塞 P0–P2。

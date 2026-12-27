@@ -5,6 +5,7 @@ use (
 	./y-client/cashier
 	./y-client/cashier/ui
 	./y-client/nbclient/c-guardian
+	./y-client/nbclient/c-diskless
 	./y-client/nbclient/c-patcher
 	./y-client/nbclient/c-ui
 	./y-server/portal-ui

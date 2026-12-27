@@ -14,6 +14,7 @@
 #   dist/y-IDC/                       y-IDC(.exe) + y-IDC.json
 #   dist/y-client/nbclient/c-guardian/ c-guardian(.exe) + c-guardian.json
 #   dist/y-client/nbclient/c-patcher/  c-patcher(.exe) + c-patcher.json
+#   dist/y-client/nbclient/c-diskless/ c-diskless(.exe) + c-diskless.json
 #   dist/y-client/nbclient/c-ui/       c-ui(.exe|.zip) + c-ui.json
 #   dist/y-client/cashier/             cashier(.exe) + cashier.json
 #   dist/y-client/cashier/ui/          cashier-ui(.exe|.zip) + cashier-ui.json
@@ -102,6 +103,7 @@ LAYER3_VERSION="$(ver_of y-server/resource-layer3d)"
 DISKLESS_VERSION="$(ver_of y-server/disklessd)"
 CLIENT_VERSION="$(ver_of y-client/nbclient/c-guardian)"
 PATCH_VERSION="$(ver_of y-client/nbclient/c-patcher)"
+C_DISKLESS_VERSION="$(ver_of y-client/nbclient/c-diskless)"
 CASHIER_VERSION="$(ver_of y-client/cashier)"
 WXAPP_VERSION="$(ver_of y-wxapp)"
 
@@ -152,7 +154,7 @@ build() {
   if [ "$TARGET_OS" = "windows" ]; then rm -f "$syso"; fi
 }
 
-echo "==> 构建 Go 程序（${IDC_VERSION} / ${SERVER_VERSION} / ${CASHIERD_VERSION} / ${CLIENTMGR_VERSION} / ${PLUGIN_VERSION} / ${LAYER3_VERSION} / ${DISKLESS_VERSION} / ${CLIENT_VERSION} / ${PATCH_VERSION} / ${CASHIER_VERSION}）"
+echo "==> 构建 Go 程序（${IDC_VERSION} / ${SERVER_VERSION} / ${CASHIERD_VERSION} / ${CLIENTMGR_VERSION} / ${PLUGIN_VERSION} / ${LAYER3_VERSION} / ${DISKLESS_VERSION} / ${CLIENT_VERSION} / ${PATCH_VERSION} / ${C_DISKLESS_VERSION} / ${CASHIER_VERSION}）"
 build y-IDC                          "y-IDC/y-IDC$BIN_EXT"                                          "$IDC_VERSION"
 build y-server/cashierd              "y-server/cashierd/cashierd$BIN_EXT"                           "$CASHIERD_VERSION"
 build y-server/clientmgrd            "y-server/clientmgrd/clientmgrd$BIN_EXT"                       "$CLIENTMGR_VERSION"
@@ -161,6 +163,7 @@ build y-server/resource-layer3d      "y-server/resource-layer3d/resource-layer3d
 build y-server/disklessd             "y-server/disklessd/disklessd$BIN_EXT"                         "$DISKLESS_VERSION"
 build y-client/nbclient/c-guardian   "y-client/nbclient/c-guardian/c-guardian$BIN_EXT"              "$CLIENT_VERSION"
 build y-client/nbclient/c-patcher    "y-client/nbclient/c-patcher/c-patcher$BIN_EXT"                "$PATCH_VERSION"
+build y-client/nbclient/c-diskless   "y-client/nbclient/c-diskless/c-diskless$BIN_EXT"            "$C_DISKLESS_VERSION"
 build y-client/cashier               "y-client/cashier/cashier$BIN_EXT"                             "$CASHIER_VERSION"
 if [ "${SKIP_INSTALLERS:-0}" = "1" ]; then
   # 交叉编译/跳过界面时，portal-ui 输出仅含门户中心后端（!wails 构建入口）。
@@ -181,6 +184,7 @@ for name in y-IDC/y-IDC \
             y-server/portal-ui/portal-ui \
             y-server/resource-layer3d/resource-layer3d \
             y-server/disklessd/disklessd \
+            y-client/nbclient/c-diskless/c-diskless \
             y-client/nbclient/c-guardian/c-guardian \
             y-client/nbclient/c-patcher/c-patcher \
             y-client/nbclient/c-ui/c-ui \
@@ -500,6 +504,7 @@ Go 程序编译时内嵌 \`VERSION\`（\`/health\` 的 \`version\` 与界面「�
 | \`y-IDC/\` | IDC 中心机房 | \`y-IDC$BIN_EXT\` + \`y-IDC.json\` | $IDC_VERSION |
 | \`y-client/nbclient/c-guardian/\` | 顾客机守护 | \`c-guardian$BIN_EXT\` + \`c-guardian.json\` | $CLIENT_VERSION |
 | \`y-client/nbclient/c-patcher/\` | 顾客机补丁 | \`c-patcher$BIN_EXT\` + \`c-patcher.json\` | $PATCH_VERSION |
+| \`y-client/nbclient/c-diskless/\` | 顾客机无盘引导代理 | \`c-diskless$BIN_EXT\` + \`c-diskless.json\` | $C_DISKLESS_VERSION |
 | \`y-client/nbclient/c-ui/\` | 顾客客户端界面 | \`${UI_CLIENT}\` + \`c-ui.json\` | $CLIENT_VERSION |
 | \`y-client/cashier/\` | 收银端 | \`cashier$BIN_EXT\` + \`cashier.json\` | $CASHIER_VERSION |
 | \`y-client/cashier/ui/\` | 收银台界面 | \`${UI_CASH}\` + \`cashier-ui.json\` | $CASHIER_VERSION |
@@ -534,7 +539,8 @@ cd y-server/portal-ui       && ./portal-ui$BIN_EXT &
 cd y-server/resource-layer3d && ./resource-layer3d$BIN_EXT
 cd y-server/disklessd        && ./disklessd$BIN_EXT
 
-# 顾客机（c-guardian :19100、c-patcher :19210）
+# 顾客机（c-diskless :19110、c-guardian :19100、c-patcher :19210）
+cd y-client/nbclient/c-diskless  && ./c-diskless$BIN_EXT &
 cd y-client/nbclient/c-guardian && ./c-guardian$BIN_EXT &
 cd y-client/nbclient/c-patcher  && ./c-patcher$BIN_EXT &
 
@@ -587,6 +593,7 @@ for f in "y-IDC/y-IDC$BIN_EXT" y-IDC/y-IDC.json \
          "y-server/disklessd/disklessd$BIN_EXT" y-server/disklessd/disklessd.json \
          "y-client/nbclient/c-guardian/c-guardian$BIN_EXT" y-client/nbclient/c-guardian/c-guardian.json \
          "y-client/nbclient/c-patcher/c-patcher$BIN_EXT" y-client/nbclient/c-patcher/c-patcher.json \
+         "y-client/nbclient/c-diskless/c-diskless$BIN_EXT" y-client/nbclient/c-diskless/c-diskless.json \
          y-client/nbclient/c-ui/c-ui.json \
          "y-client/cashier/cashier$BIN_EXT" y-client/cashier/cashier.json \
          y-client/cashier/ui/cashier-ui.json \
@@ -720,6 +727,7 @@ if [ "$TARGET_OS" = "windows" ] && [ "$HOST_OS" = "windows" ]; then
   check_file_version "y-server/disklessd/disklessd$BIN_EXT"                        "$DISKLESS_VERSION"
   check_file_version "y-client/nbclient/c-guardian/c-guardian$BIN_EXT"             "$CLIENT_VERSION"
   check_file_version "y-client/nbclient/c-patcher/c-patcher$BIN_EXT"               "$PATCH_VERSION"
+  check_file_version "y-client/nbclient/c-diskless/c-diskless$BIN_EXT"             "$C_DISKLESS_VERSION"
   check_file_version "y-client/cashier/cashier$BIN_EXT"                            "$CASHIER_VERSION"
 elif [ "$TARGET_OS" = "windows" ]; then
   echo "    跳过 exe 版本资源检查（交叉编译主机 $HOST_OS 无法读取 Windows 文件属性）"

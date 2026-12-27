@@ -84,4 +84,4 @@ go build -o bin/disklessd.exe ./cmd/disklessd
 
 ## TODO
 
-统一待办见 [TODO.md](../../TODO.md)；现状盘点、差距分析与分阶段规划见 [`docs/DISKLESS.md`](../../docs/DISKLESS.md)；配置与部署实践（含 Windows/Linux/macOS 支持说明）见 [`docs/DISKLESS-CONFIG.md`](../../docs/DISKLESS-CONFIG.md)；母盘镜像制作流程（Windows/Ubuntu 24.04/OpenWrt 母盘、`scripts/build-windows-image.ps1` 与 `scripts/fetch-base-image.sh`、macOS 不支持说明）见 [`docs/DISKLESS-IMAGE.md`](../../docs/DISKLESS-IMAGE.md)。
+统一待办见 [TODO.md](../../TODO.md)；现状盘点、差距分析与分阶段规划见 [`docs/DISKLESS.md`](../../docs/DISKLESS.md)；配置与部署实践（含 Windows/Linux/macOS 支持说明）见 [`docs/DISKLESS-CONFIG.md`](../../docs/DISKLESS-CONFIG.md)；母盘镜像制作流程（Windows/Ubuntu 24.04/OpenWrt 母盘、`scripts/build-windows-image.ps1` 与 `scripts/fetch-base-image.sh`、macOS 不支持说明）见 [`docs/DISKLESS-IMAGE.md`](../../docs/DISKLESS-IMAGE.md)；QEMU 虚拟机测试（`tests/disklessd/vm-test.sh`、`cmd/vmprobe` 引导探针、真实母盘与 PXE 操作及排查）见 [`docs/DISKLESS-VM-TEST.md`](../../docs/DISKLESS-VM-TEST.md)。

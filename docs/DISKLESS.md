@@ -1,6 +1,6 @@
 # 无盘系统现状与规划（disklessd）
 
-> 对应代码：`y-server/disklessd/`（Go，默认 `:9105`，无盘服务 + iSCSI target + PXE/iPXE 引导）与 `y-client/nbclient/c-diskless`（顾客机引导代理 + 本机 iSCSI 虚拟盘）。本文先盘点当前已实现能力，再对照 `docs/PORTAL-AUTH.md`、`docs/ARCHITECTURE.md`、`docs/RUNNING.md`、`docs/SPECIAL-RESOURCES.md` 与 `TODO.md` 找差距，最后给出分阶段路线。配置与部署实践（含 Linux/macOS 支持说明）见 [`DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)；母盘镜像制作流程与下载脚本见 [`DISKLESS-IMAGE.md`](./DISKLESS-IMAGE.md)。
+> 对应代码：`y-server/disklessd/`（Go，默认 `:9105`，无盘服务 + iSCSI target + PXE/iPXE 引导）与 `y-client/nbclient/c-diskless`（顾客机引导代理 + 本机 iSCSI 虚拟盘）。本文先盘点当前已实现能力，再对照 `docs/PORTAL-AUTH.md`、`docs/ARCHITECTURE.md`、`docs/RUNNING.md`、`docs/SPECIAL-RESOURCES.md` 与 `TODO.md` 找差距，最后给出分阶段路线。配置与部署实践（含 Linux/macOS 支持说明）见 [`DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)；母盘镜像制作流程与下载脚本见 [`DISKLESS-IMAGE.md`](./DISKLESS-IMAGE.md)；QEMU 虚拟机测试（启动无盘系统、探针/真实母盘/PXE 操作与排查）见 [`DISKLESS-VM-TEST.md`](./DISKLESS-VM-TEST.md)。
 
 ## 1. 当前实现盘点
 
@@ -54,9 +54,10 @@
 
 ### 1.6 测试与验证现状
 
-- `tests/disklessd/unit.sh`：`go test`（当前目录无 `*_test.go`）+ 起真实进程冒烟：health、建母盘、挂载会话、差分块写读一致、reset 后脏块为 0。
-- `tests/disklessd/e2e.sh`：仅 4 个 GET（`/health`、`/api/status`、`/api/images`、`/api/sessions`）。
-- `scripts/e2e.sh` 全链路包含 diskless 挂载/写读/还原（TODO 已记录）。
+- `tests/disklessd/unit.sh`：`go test ./...`（`internal/boot` 覆盖 ProxyDHCP/TFTP/HTTP 引导脚本；`internal/server` 覆盖授权/挂载/读写/越界/重置/auth 与 iSCSI 目标读写；`internal/vmtest` 覆盖引导探针结构；含 `TestISCSIProbeBootSector` 探针 iSCSI 启动读取）+ 起真实进程冒烟（health、iPXE 脚本、建母盘、挂载会话、差分块写读一致、reset 后脏块为 0）+ vmprobe/`vm-test.sh` 预检。
+- `tests/disklessd/e2e.sh`：`/health`（含 `iscsi`/`boot` 字段）、`/api/status`、`/api/images`、`/api/sessions`、`/boot/script`（`initiator-iqn` 与 `sanboot iscsi:` 目标）。
+- `tests/disklessd/vm-test.sh`：QEMU 虚拟机测试——默认用 512 字节引导探针镜像双机位从临时 `disklessd` iSCSI 启动（debugcon 标记 + 退出码 33 + 会话隔离/还原），`--image <name>` 用已有母盘启动真实系统并匹配串口启动日志；无 QEMU 时 SKIP；操作见 [`DISKLESS-VM-TEST.md`](./DISKLESS-VM-TEST.md)。
+- `scripts/e2e.sh` 全链路包含 disklessd iSCSI 启用、iPXE 引导脚本、diskless 挂载/写读/还原与 `c-diskless` 代理链路。
 - 仓库内残留验证数据：`y-server/disklessd/data/e2e-diskless/`、`data/e2e-disklessd.json`、`data/images/e2e-img.img`、`data/sessions/45fda1205040240c/`。
 
 ### 1.7 客户端现状
@@ -129,6 +130,7 @@
 - [x] PXE/iPXE 引导：ProxyDHCP（UDP 67）+ TFTP（UDP 69，`blksize`/`tsize` 选项）+ HTTP `/boot/script` 引导脚本与 `/boot/<file>` 固件分发；`scripts/fetch-ipxe.sh` 获取 `undionly.kpxe` / `ipxe.efi`。
 - [x] 顾客机虚拟磁盘：`c-diskless` 本机 iSCSI target 映射 HTTP 代理后端，Windows/Linux 用系统 iSCSI 发起端接入（macOS 需第三方发起端）。
 - [x] 母盘镜像制作与获取：流程文档 [`DISKLESS-IMAGE.md`](./DISKLESS-IMAGE.md)（Windows 官方 ISO→DISM 应用/脚本 `scripts/build-windows-image.ps1` 或虚拟机安装导出 raw；Ubuntu 24.04 云镜像与 OpenWrt 由 `scripts/fetch-base-image.sh` 下载校验并转 raw；macOS 不可作为母盘）、`scripts/qcow2-to-raw.py` 内置转换器；已用脚本生成并验证 `ubuntu-24-04.img`。
+- [x] 虚拟机测试与文档：`tests/disklessd/vm-test.sh` + `docs/DISKLESS-VM-TEST.md`（QEMU 作为 iSCSI 发起端从 `disklessd` 启动探针镜像/真实母盘，校验引导执行、自动机位会话与还原；`internal/vmtest`、`internal/server` 探针单测与 `tests/disklessd/unit.sh`/`e2e.sh` 配套检查；完整 PXE 手工步骤见文档 §3.3）。
 - [ ] 可选增强：原生内核态虚拟磁盘驱动（面向无内置 iSCSI 发起端的平台）、iSCSI/PXE 端点接入 `PORTAL-AUTH` end 令牌、MAC 与机位强绑定、性能压测（首块延迟、并发机位数）与 Win10/Win11 兼容性矩阵。
 
 ### P4 — 生产化与运维

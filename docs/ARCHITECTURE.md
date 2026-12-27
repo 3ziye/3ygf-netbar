@@ -77,5 +77,6 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 | [docs/DISKLESS.md](DISKLESS.md) | 无盘系统现状盘点与分阶段规划 |
 | [docs/DISKLESS-CONFIG.md](DISKLESS-CONFIG.md) | 无盘配置实践（服务端/引导代理/平台支持） |
 | [docs/DISKLESS-IMAGE.md](DISKLESS-IMAGE.md) | 无盘母盘镜像制作流程（Windows/Ubuntu 24.04 母盘脚本、macOS 不支持说明） |
+| [docs/DISKLESS-VM-TEST.md](DISKLESS-VM-TEST.md) | 无盘虚拟机测试（QEMU 启动无盘系统、探针/真实母盘/PXE 操作与排查） |
 | [docs/PACKAGING.md](PACKAGING.md) | 打包、产物结构、跨平台与 CI |
 | [docs/RELEASE_PACKAGING.md](RELEASE_PACKAGING.md) | 发布打包规范（四大发布目录与分端安装包） |

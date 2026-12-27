@@ -53,5 +53,44 @@ else
   nb_skip "disklessd 未编译，跳过功能冒烟"
 fi
 
+# ---- 虚拟机测试配套检查（不依赖 QEMU）----
+# 1) vmprobe：生成 512 字节探针引导扇区镜像
+VM_BIN="$(mktemp -d)/vmprobe.exe"
+VM_PROBE="$(mktemp -d)/vm-probe.img"
+VM_PROBE_ARG="$(cygpath -m "$VM_PROBE" 2>/dev/null || echo "$VM_PROBE")"
+if (cd "$ROOT/y-server/disklessd" && go build -o "$VM_BIN" ./cmd/vmprobe) >/dev/null 2>&1; then
+  if "$VM_BIN" -out "$VM_PROBE_ARG" >/dev/null 2>&1; then
+    vm_size=$(wc -c < "$VM_PROBE" | tr -d ' ')
+    [ "$vm_size" = "1048576" ] && nb_pass "vmprobe 生成 1 MiB 探针镜像" || nb_fail "vmprobe 生成 1 MiB 探针镜像 (size=$vm_size)"
+    vm_ok=$(python -c "d=open(r'$VM_PROBE_ARG','rb').read();print(1 if d[510:512]==b'\x55\xaa' and b'NETBAR-DISKLESS-BOOT-OK' in d[:64] else 0)" 2>/dev/null)
+    [ "$vm_ok" = "1" ] && nb_pass "探针镜像含 MBR 55aa 与引导标记" || nb_fail "探针镜像含 MBR 55aa 与引导标记"
+  else
+    nb_fail "vmprobe 运行失败"
+  fi
+else
+  nb_fail "构建 vmprobe"
+fi
+
+# 2) vm-test.sh 语法、帮助与预检（有 QEMU 预检返回 0，无 QEMU 返回 2）
+bash -n "$ROOT/tests/disklessd/vm-test.sh" && nb_pass "vm-test.sh 语法检查" || nb_fail "vm-test.sh 语法检查"
+bash "$ROOT/tests/disklessd/vm-test.sh" --help 2>/dev/null | grep -q -- "--image" && nb_pass "vm-test.sh --help 可用" || nb_fail "vm-test.sh --help 可用"
+bash "$ROOT/tests/disklessd/vm-test.sh" --check >/tmp/disklessd-vm-check.log 2>&1
+vm_rc=$?
+if [ "$vm_rc" = "0" ] || [ "$vm_rc" = "2" ]; then
+  nb_pass "vm-test.sh --check 预检可运行（rc=$vm_rc）"
+else
+  nb_fail "vm-test.sh --check 预检可运行（rc=$vm_rc）"
+fi
+# 无 QEMU 时必须按约定 SKIP 且退出 0
+if ! command -v qemu-system-x86_64 >/dev/null 2>&1 && [ -z "${QEMU:-}" ] && [ -z "${VM_SKIP_QEMU_CHECK:-}" ]; then
+  bash "$ROOT/tests/disklessd/vm-test.sh" >/tmp/disklessd-vm-skip.log 2>&1
+  vm_skip_rc=$?
+  if [ "$vm_skip_rc" = "0" ] && grep -q "SKIP" /tmp/disklessd-vm-skip.log; then
+    nb_pass "无 QEMU 时 vm-test.sh 记 SKIP 并退出 0"
+  else
+    nb_fail "无 QEMU 时 vm-test.sh 记 SKIP 并退出 0（rc=$vm_skip_rc）"
+  fi
+fi
+
 nb_summary
 exit $?

@@ -51,6 +51,20 @@ ONLY=y-IDC bash tests/run-all.sh
 （分别为 `portal-ui`、`c-guardian` 与 `cashier`）。`auth` 是按功能划分的认证与扫码登录测试套件，
 同样消费 `portal-ui` 的接口。
 
+## 无盘虚拟机测试（可选，需要 QEMU）
+
+`disklessd` 另提供 `tests/disklessd/vm-test.sh`，用 QEMU 虚拟机验证无盘启动链路（不属于 `run-all.sh`，因为需要安装 QEMU 且耗时更长）：
+
+```bash
+bash tests/disklessd/vm-test.sh --check          # 预检：QEMU / OVMF / Go / 母盘（就绪 0，缺项 2）
+bash tests/disklessd/vm-test.sh                  # 探针模式：临时 disklessd + 512B 引导探针，双机位 iSCSI 启动
+bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware bios --timeout 180   # 真实母盘启动
+```
+
+- 默认生成最小引导探针镜像：QEMU 通过 `disklessd` 的 iSCSI target（`127.0.0.1:13270`）启动，校验 debugcon 标记、QEMU 退出码 33、机位会话自动挂载与秒级还原。
+- `--image <name>` 使用 `y-server/disklessd/data/images/<name>.img` 启动真实系统，按串口日志匹配启动特征并校验会话；测试结束只清理本次新产生的会话。
+- 未安装 QEMU 时记 `SKIP` 并退出 0；有 QEMU 时输出 `NB_RESULT name=disklessd/vm ...`。详细操作、完整 PXE 网络启动步骤与排查见 [docs/DISKLESS-VM-TEST.md](../docs/DISKLESS-VM-TEST.md)。
+
 ## CI 中全量运行
 
 ```bash

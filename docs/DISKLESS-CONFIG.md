@@ -279,7 +279,8 @@ curl --noproxy '*' http://127.0.0.1:19001/api/connections
 # http://<门店服务器>:19001/status
 ```
 
-- 仓库自带脚本：`bash tests/disklessd/unit.sh`（编译 + 真实进程冒烟：建盘→挂载→写读→还原）、`bash tests/c-diskless/unit.sh`（引导代理单测）、`bash scripts/e2e.sh`（全链路含无盘与引导代理）。
+- 仓库自带脚本：`bash tests/disklessd/unit.sh`（编译 + 真实进程冒烟：建盘→挂载→写读→还原 + 探针/虚拟机测试预检）、`bash tests/disklessd/e2e.sh`（对运行中的 disklessd 校验 iSCSI/PXE 引导字段与脚本）、`bash tests/c-diskless/unit.sh`（引导代理单测）、`bash scripts/e2e.sh`（全链路含无盘与引导代理）。
+- QEMU 虚拟机验证（无需物理机）：`bash tests/disklessd/vm-test.sh`（探针模式）或 `--image ubuntu-24-04`（真实母盘），操作、完整 PXE 虚拟机步骤与排查见 [`DISKLESS-VM-TEST.md`](./DISKLESS-VM-TEST.md)。
 - 本机单测若不想连 portal-ui，可临时把 `strict-auth` 设为 `false`（仅测试环境）。
 
 ### 6.1 顾客机引导代理 `c-diskless` 配置实践
@@ -409,6 +410,8 @@ Windows：开始菜单运行「iSCSI 发起程序」→「发现门户」填 `<�
    3. PXE ROM 通过 TFTP 下载 iPXE 固件，iPXE 再次 DHCP 收到 `http://<server>:9105/boot/script?...`；
    4. iPXE 执行 `sanboot iscsi:...`，`disklessd` 日志出现 `iSCSI 会话已连接 machine=... session=...`，此时 `GET /api/sessions` 可见挂载会话；
    5. 若母盘不是可引导系统（例如用 `POST /api/images` 建的空白盘或在用已安装系统的原始磁盘镜像），iPXE 会在 iSCSI 读盘后提示无可启动设备——请导入可引导的母盘镜像（含分区表/引导分区）。
+
+> 没有物理顾客机时，可用 QEMU 验证无盘链路：`bash tests/disklessd/vm-test.sh`（iSCSI 直连启动探针/真实母盘）或按 [`DISKLESS-VM-TEST.md`](./DISKLESS-VM-TEST.md) §3.3 用 TAP 网桥做完整 PXE/iPXE 网络启动。
 
 ### 6.3 顾客机本机 iSCSI 虚拟盘（`c-diskless` 的 `iscsi-addr`）
 

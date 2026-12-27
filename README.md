@@ -191,7 +191,7 @@ flowchart LR
 | [docs/QR-LOGIN.md](docs/QR-LOGIN.md) | 扫码登录流程与各端入口 |
 | [docs/PATCH-SERVICE.md](docs/PATCH-SERVICE.md) | 客户端补丁服务 `c-patcher` 设计（技术） |
 | [docs/DISKLESS-CONFIG.md](docs/DISKLESS-CONFIG.md) | 无盘配置实践与平台支持 |
-| [docs/DISKLESS-IMAGE.md](docs/DISKLESS-IMAGE.md) | 无盘母盘镜像制作流程（Windows/Linux/macOS 支持说明与下载脚本） |
+| [docs/DISKLESS-IMAGE.md](docs/DISKLESS-IMAGE.md) | 无盘母盘镜像制作流程（Windows/Ubuntu 24.04 母盘脚本、macOS 不支持说明） |
 | [docs/SPECIAL-RESOURCES.md](docs/SPECIAL-RESOURCES.md) | 特殊资源、更新包上传与服务端自动更新 |
 | [docs/GAME-RESOURCE-FORMAT.md](docs/GAME-RESOURCE-FORMAT.md) | 游戏资源数据格式 |
 | [docs/CASHIER-CONSOLE.md](docs/CASHIER-CONSOLE.md) | 收银台控制台 |

@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
-# 下载一个可用的无盘母盘原始磁盘镜像（Linux 示例，OpenWrt x86-64），校验 SHA-256 后解压到
-# disklessd 的母盘目录（默认 y-server/disklessd/data/images）。
-# 用法：bash scripts/fetch-base-image.sh [--uefi] [--name 名称] [--dest 目录] [--force]
-# 环境变量：OPENWRT_BASE_URL 覆盖下载源（默认官方 downloads.openwrt.org，镜像加速时可用）。
-# 说明：下载的是 Linux 示例母盘，用于验证「下载→导入→挂载/挂成块设备」链路；
-#       Windows 母盘需按 docs/DISKLESS-IMAGE.md 用官方 ISO 在虚拟机中安装后导出 raw。
+# 下载可用的无盘母盘原始磁盘镜像并放入 disklessd 的母盘目录（默认 y-server/disklessd/data/images）。
+# 支持来源：
+#   openwrt（默认）OpenWrt 24.10.0 x86-64 generic ext4 combined（BIOS，或 --uefi 选 UEFI）
+#   ubuntu2404      Ubuntu 24.04 LTS (noble) amd64 云镜像 qcow2 → 校验 SHA-256 → 转为 raw
+# 用法：bash scripts/fetch-base-image.sh [--source openwrt|ubuntu2404] [--uefi] [--name 名称] [--dest 目录] [--force]
+# 环境变量：
+#   OPENWRT_BASE_URL        覆盖 OpenWrt 下载源（默认官方 downloads.openwrt.org）
+#   UBUNTU_IMAGE_BASE_URL   覆盖 Ubuntu 镜像下载源（默认官方 cloud-images.ubuntu.com；
+#                           国内可用 https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cloud-images/noble/current）
+#   UBUNTU_SHA256SUMS_URL   指定 Ubuntu SHA256SUMS 地址（默认官方）
+# 说明：下载的是 Linux 母盘示例；Windows 母盘需按 docs/DISKLESS-IMAGE.md 制作（scripts/build-windows-image.ps1）。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEST="$ROOT/y-server/disklessd/data/images"
+SOURCE="openwrt"
 UEFI=0
 FORCE=0
 NAME=""
@@ -16,17 +22,24 @@ NAME=""
 usage() {
   cat <<'EOF'
 用法：bash scripts/fetch-base-image.sh [选项]
-  --uefi         下载 UEFI（combined-efi）版本，默认下载 BIOS 版本
-  --name 名称    母盘名称（只允许字母数字下划线中划线，默认 openwrt-x86-64 / openwrt-x86-64-efi）
+  --source 名称  下载来源：openwrt（默认）或 ubuntu2404
+  --uefi         仅 openwrt：下载 UEFI（combined-efi）版本，默认 BIOS 版本
+  --name 名称    母盘名称（字母数字下划线中划线，默认 openwrt-x86-64 / openwrt-x86-64-efi / ubuntu-24-04）
   --dest 目录    目标目录（默认 y-server/disklessd/data/images）
   --force        覆盖已存在的同名母盘（有会话占用时不要覆盖）
   -h, --help     显示帮助
-环境变量 OPENWRT_BASE_URL 可指向镜像站（需保持相同文件名与内容）。
+环境变量：
+  OPENWRT_BASE_URL       OpenWrt 镜像站（默认官方）
+  UBUNTU_IMAGE_BASE_URL  Ubuntu 云镜像站（默认官方；国内可用清华镜像）
+  UBUNTU_SHA256SUMS_URL  Ubuntu 校验和文件地址（默认官方）
 EOF
 }
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --source)
+      [ $# -ge 2 ] || { echo "错误：--source 需要参数" >&2; exit 2; }
+      SOURCE="$2"; shift 2 ;;
     --uefi) UEFI=1; shift ;;
     --name)
       [ $# -ge 2 ] || { echo "错误：--name 需要参数" >&2; exit 2; }
@@ -40,16 +53,36 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-BASE_URL="${OPENWRT_BASE_URL:-https://downloads.openwrt.org/releases/24.10.0/targets/x86/64}"
-if [ "$UEFI" = 1 ]; then
-  FILE="openwrt-24.10.0-x86-64-generic-ext4-combined-efi.img.gz"
-  SHA256="b0f3ba38bd9d6274fcf7868c02704eaa2c2caee62629b22828f6543dc27d6092"
-  : "${NAME:=openwrt-x86-64-efi}"
-else
-  FILE="openwrt-24.10.0-x86-64-generic-ext4-combined.img.gz"
-  SHA256="a873d9f2e6e667d03dd06f75ed1f1b580beb7ce4337d5a44b60911a266965fb5"
-  : "${NAME:=openwrt-x86-64}"
-fi
+case "$SOURCE" in
+  openwrt)
+    OPENWRT_BASE_URL="${OPENWRT_BASE_URL:-https://downloads.openwrt.org/releases/24.10.0/targets/x86/64}"
+    if [ "$UEFI" = 1 ]; then
+      FILE="openwrt-24.10.0-x86-64-generic-ext4-combined-efi.img.gz"
+      SHA256="b0f3ba38bd9d6274fcf7868c02704eaa2c2caee62629b22828f6543dc27d6092"
+      : "${NAME:=openwrt-x86-64-efi}"
+    else
+      FILE="openwrt-24.10.0-x86-64-generic-ext4-combined.img.gz"
+      SHA256="a873d9f2e6e667d03dd06f75ed1f1b580beb7ce4337d5a44b60911a266965fb5"
+      : "${NAME:=openwrt-x86-64}"
+    fi
+    URL="$OPENWRT_BASE_URL/$FILE"
+    ;;
+  ubuntu2404)
+    if [ "$UEFI" = 1 ]; then
+      echo "错误：--uefi 仅适用于 --source openwrt（Ubuntu 云镜像是 BIOS+UEFI 通用 GPT 镜像）" >&2
+      exit 2
+    fi
+    UBUNTU_IMAGE_BASE_URL="${UBUNTU_IMAGE_BASE_URL:-https://cloud-images.ubuntu.com/noble/current}"
+    UBUNTU_SHA256SUMS_URL="${UBUNTU_SHA256SUMS_URL:-https://cloud-images.ubuntu.com/noble/current/SHA256SUMS}"
+    FILE="noble-server-cloudimg-amd64.img"
+    : "${NAME:=ubuntu-24-04}"
+    URL="$UBUNTU_IMAGE_BASE_URL/$FILE"
+    ;;
+  *)
+    echo "错误：不支持的 --source $SOURCE（可选 openwrt、ubuntu2404）" >&2
+    exit 2
+    ;;
+esac
 
 if ! [[ "$NAME" =~ ^[A-Za-z0-9_-]{1,64}$ ]]; then
   echo "错误：母盘名只允许字母、数字、下划线、中划线，1..64 字符：$NAME" >&2
@@ -63,20 +96,52 @@ if [ -e "$TARGET" ] && [ "$FORCE" != 1 ]; then
   exit 1
 fi
 
+native_path() {
+  if command -v cygpath >/dev/null 2>&1; then
+    cygpath -m "$1"
+  else
+    printf '%s\n' "$1"
+  fi
+}
+
+find_python() {
+  local c py
+  for c in python3 python; do
+    py="$(command -v "$c" 2>/dev/null)" || continue
+    # 跳过 Windows 应用商店的 python3 占位别名（能 command -v 到但执行失败）
+    if "$py" -c "import sys" >/dev/null 2>&1; then
+      printf '%s\n' "$py"
+      return 0
+    fi
+  done
+  return 1
+}
+
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then
     sha256sum "$1" | awk '{print $1}'
   elif command -v shasum >/dev/null 2>&1; then
     shasum -a 256 "$1" | awk '{print $1}'
   else
-    python -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$1"
+    local py
+    py="$(find_python)" || { echo "错误：缺少 sha256sum/shasum/python，无法校验" >&2; return 1; }
+    "$py" -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$(native_path "$1")"
   fi
 }
 
 TMP="$(mktemp -d "$DEST/.fetch-base.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
 
-URL="$BASE_URL/$FILE"
+if [ "$SOURCE" = "ubuntu2404" ]; then
+  echo "==> 获取官方 SHA-256 校验和 $UBUNTU_SHA256SUMS_URL"
+  curl -fsSL --retry 3 --connect-timeout 10 -o "$TMP/SHA256SUMS" "$UBUNTU_SHA256SUMS_URL"
+  SHA256="$(awk -v f="$FILE" '$2==("*" f) || $2==f {print $1}' "$TMP/SHA256SUMS" | head -1)"
+  if [ -z "$SHA256" ]; then
+    echo "错误：在 SHA256SUMS 中找不到 $FILE" >&2
+    exit 1
+  fi
+fi
+
 echo "==> 下载 $FILE"
 echo "    $URL"
 curl -fL --retry 3 --connect-timeout 10 -o "$TMP/$FILE" "$URL"
@@ -89,22 +154,38 @@ if [ "$ACTUAL" != "$SHA256" ]; then
 fi
 echo "    通过 $ACTUAL"
 
-echo "==> 解压 $NAME.img"
-# OpenWrt 官方 .img.gz 末尾附带防病毒误报的填充字节，gzip 会报 trailing garbage 但解压数据完整。
-if ! gzip -dc "$TMP/$FILE" > "$TMP/$NAME.img" 2>"$TMP/gzip.log"; then
-  if [ ! -s "$TMP/$NAME.img" ] || ! grep -q "trailing garbage" "$TMP/gzip.log"; then
-    cat "$TMP/gzip.log" >&2
-    exit 1
+if [ "$SOURCE" = "ubuntu2404" ]; then
+  echo "==> 转换为原始镜像 $NAME.img（qcow2 → raw）"
+  if command -v qemu-img >/dev/null 2>&1; then
+    qemu-img convert -f qcow2 -O raw "$TMP/$FILE" "$TMP/$NAME.img"
+  else
+    PY="$(find_python)" || { echo "错误：未找到 qemu-img 或 python，无法转换 qcow2" >&2; exit 1; }
+    echo "    未检测到 qemu-img，使用内置转换器 scripts/qcow2-to-raw.py（$PY）"
+    "$PY" "$(native_path "$ROOT/scripts/qcow2-to-raw.py")" \
+      "$(native_path "$TMP/$FILE")" "$(native_path "$TMP/$NAME.img")"
+  fi
+else
+  echo "==> 解压 $NAME.img"
+  # OpenWrt 官方 .img.gz 末尾附带防病毒误报的填充字节，gzip 会报 trailing garbage 但解压数据完整。
+  if ! gzip -dc "$TMP/$FILE" > "$TMP/$NAME.img" 2>"$TMP/gzip.log"; then
+    if [ ! -s "$TMP/$NAME.img" ] || ! grep -q "trailing garbage" "$TMP/gzip.log"; then
+      cat "$TMP/gzip.log" >&2
+      exit 1
+    fi
   fi
 fi
 
 SIZE="$(wc -c < "$TMP/$NAME.img" | tr -d ' ')"
 if [ "$SIZE" -lt 1048576 ] || [ $((SIZE % 512)) -ne 0 ]; then
-  echo "错误：解压结果异常（大小 $SIZE 字节，应为 512 的整数倍且不小于 1MiB）" >&2
+  echo "错误：输出镜像大小异常（$SIZE 字节，应为 512 的整数倍且不小于 1MiB）" >&2
   exit 1
 fi
 mv -f "$TMP/$NAME.img" "$TARGET"
 
-echo "==> 完成：$TARGET（$SIZE 字节）"
+echo "==> 完成：$TARGET（$SIZE 字节 = $(awk -v s="$SIZE" 'BEGIN{printf "%.2f", s/1073741824}') GiB）"
 echo "验证：curl --noproxy '*' http://127.0.0.1:9105/api/images | grep $NAME"
-echo "说明：OpenWrt 镜像为链路验证用 Linux 示例母盘；生产 Windows 母盘制作流程见 docs/DISKLESS-IMAGE.md"
+if [ "$SOURCE" = "ubuntu2404" ]; then
+  echo "说明：Ubuntu 24.04 云镜像是通用基础镜像（首次启动由 cloud-init 初始化，可按需定制后再导入）；制作与使用见 docs/DISKLESS-IMAGE.md"
+else
+  echo "说明：OpenWrt 镜像为链路验证用 Linux 示例母盘；Windows 母盘制作见 docs/DISKLESS-IMAGE.md"
+fi

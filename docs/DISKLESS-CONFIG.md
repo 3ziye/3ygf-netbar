@@ -186,7 +186,7 @@ launchctl load -w ~/Library/LaunchAgents/com.netbar.disklessd.plist
 
 ## 4. 准备母盘
 
-> 完整母盘制作流程（Windows 装系统→泛化→导出 raw；Linux 云镜像转换；macOS 不可作为母盘；支持矩阵与排查）见 [`DISKLESS-IMAGE.md`](./DISKLESS-IMAGE.md)；快速得到第一个 Linux 示例母盘：`bash scripts/fetch-base-image.sh`。
+> 完整母盘制作流程（Windows 用 `scripts/build-windows-image.ps1` 从官方 ISO 直接构建或虚拟机安装→导出 raw；Ubuntu 24.04 / OpenWrt 用 `scripts/fetch-base-image.sh` 下载并转 raw；macOS 不可作为母盘；支持矩阵与排查）见 [`DISKLESS-IMAGE.md`](./DISKLESS-IMAGE.md)。
 
 母盘命名为 `^[A-Za-z0-9_-]{1,64}$`，存放在 `data/images/<name>.img`。两种方式：
 

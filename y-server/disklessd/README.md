@@ -84,4 +84,4 @@ go build -o bin/disklessd.exe ./cmd/disklessd
 
 ## TODO
 
-统一待办见 [TODO.md](../../TODO.md)；现状盘点、差距分析与分阶段规划见 [`docs/DISKLESS.md`](../../docs/DISKLESS.md)；配置与部署实践（含 Windows/Linux/macOS 支持说明）见 [`docs/DISKLESS-CONFIG.md`](../../docs/DISKLESS-CONFIG.md)；母盘镜像制作流程（Windows/Linux 母盘、macOS 不支持说明、`scripts/fetch-base-image.sh` 下载脚本）见 [`docs/DISKLESS-IMAGE.md`](../../docs/DISKLESS-IMAGE.md)。
+统一待办见 [TODO.md](../../TODO.md)；现状盘点、差距分析与分阶段规划见 [`docs/DISKLESS.md`](../../docs/DISKLESS.md)；配置与部署实践（含 Windows/Linux/macOS 支持说明）见 [`docs/DISKLESS-CONFIG.md`](../../docs/DISKLESS-CONFIG.md)；母盘镜像制作流程（Windows/Ubuntu 24.04/OpenWrt 母盘、`scripts/build-windows-image.ps1` 与 `scripts/fetch-base-image.sh`、macOS 不支持说明）见 [`docs/DISKLESS-IMAGE.md`](../../docs/DISKLESS-IMAGE.md)。

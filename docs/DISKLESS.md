@@ -1,6 +1,6 @@
 # 无盘系统现状与规划（disklessd）
 
-> 对应代码：`y-server/disklessd/`（Go，默认 `:9105`，无盘服务 + iSCSI target + PXE/iPXE 引导）与 `y-client/nbclient/c-diskless`（顾客机引导代理 + 本机 iSCSI 虚拟盘）。本文先盘点当前已实现能力，再对照 `docs/PORTAL-AUTH.md`、`docs/ARCHITECTURE.md`、`docs/RUNNING.md`、`docs/SPECIAL-RESOURCES.md` 与 `TODO.md` 找差距，最后给出分阶段路线。配置与部署实践（含 Linux/macOS 支持说明）见 [`DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)。
+> 对应代码：`y-server/disklessd/`（Go，默认 `:9105`，无盘服务 + iSCSI target + PXE/iPXE 引导）与 `y-client/nbclient/c-diskless`（顾客机引导代理 + 本机 iSCSI 虚拟盘）。本文先盘点当前已实现能力，再对照 `docs/PORTAL-AUTH.md`、`docs/ARCHITECTURE.md`、`docs/RUNNING.md`、`docs/SPECIAL-RESOURCES.md` 与 `TODO.md` 找差距，最后给出分阶段路线。配置与部署实践（含 Linux/macOS 支持说明）见 [`DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)；母盘镜像制作流程与下载脚本见 [`DISKLESS-IMAGE.md`](./DISKLESS-IMAGE.md)。
 
 ## 1. 当前实现盘点
 
@@ -128,6 +128,7 @@
 - [x] 服务端 iSCSI target（`common/go/iscsi` + `disklessd`）：Login/CHAP/Text/SCSI 读写/R2T/Data-In/Out、会话差分后端，供 iPXE `sanboot` 与系统 iSCSI 发起端使用。
 - [x] PXE/iPXE 引导：ProxyDHCP（UDP 67）+ TFTP（UDP 69，`blksize`/`tsize` 选项）+ HTTP `/boot/script` 引导脚本与 `/boot/<file>` 固件分发；`scripts/fetch-ipxe.sh` 获取 `undionly.kpxe` / `ipxe.efi`。
 - [x] 顾客机虚拟磁盘：`c-diskless` 本机 iSCSI target 映射 HTTP 代理后端，Windows/Linux 用系统 iSCSI 发起端接入（macOS 需第三方发起端）。
+- [x] 母盘镜像制作与获取：流程文档 [`DISKLESS-IMAGE.md`](./DISKLESS-IMAGE.md)（Windows 官方 ISO→VM 安装→Sysprep→导出 raw；Linux 转换/示例镜像；macOS 不可作为母盘）、`scripts/fetch-base-image.sh` 从 OpenWrt 官网下载并校验 Linux 示例母盘；`c-diskless` 本机 iSCSI 虚拟盘 + `disklessd` PXE/iPXE 引导已覆盖验证。
 - [ ] 可选增强：原生内核态虚拟磁盘驱动（面向无内置 iSCSI 发起端的平台）、iSCSI/PXE 端点接入 `PORTAL-AUTH` end 令牌、MAC 与机位强绑定、性能压测（首块延迟、并发机位数）与 Win10/Win11 兼容性矩阵。
 
 ### P4 — 生产化与运维

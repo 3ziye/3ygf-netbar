@@ -76,5 +76,6 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 | [docs/PATCH-SERVICE.md](PATCH-SERVICE.md) | 客户端补丁服务 `c-patcher` 设计 |
 | [docs/DISKLESS.md](DISKLESS.md) | 无盘系统现状盘点与分阶段规划 |
 | [docs/DISKLESS-CONFIG.md](DISKLESS-CONFIG.md) | 无盘配置实践（服务端/引导代理/平台支持） |
+| [docs/DISKLESS-IMAGE.md](DISKLESS-IMAGE.md) | 无盘母盘镜像制作流程（Windows/Linux/macOS 支持说明与下载脚本） |
 | [docs/PACKAGING.md](PACKAGING.md) | 打包、产物结构、跨平台与 CI |
 | [docs/RELEASE_PACKAGING.md](RELEASE_PACKAGING.md) | 发布打包规范（四大发布目录与分端安装包） |

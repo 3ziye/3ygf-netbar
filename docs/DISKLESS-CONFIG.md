@@ -23,7 +23,7 @@ disklessd（无盘服务器，独立机器，默认 :9105）
 - 一台部署 `disklessd` 的无盘服务器（与门店服务器可以是同一台，也可以是独立机器）；磁盘容量按 `母盘大小 + 并发机位差分增量` 预留。
 - 一台可访问的 `portal-ui`（门店服务器），且看板/控制台能管理分组与机位成员。
 - 网络：无盘服务器到 `portal-ui` 的 `:19001` 可达；顾客机到无盘服务器的 `:9105/tcp`（HTTP 与引导脚本）、`:3260/tcp`（iSCSI）可达；PXE 启动还需同一广播域内放行 UDP `67`（ProxyDHCP）与 UDP `69`（TFTP）。
-- iPXE 固件（`undionly.kpxe` / `ipxe.efi`）放到 `disklessd` 的 `boot-dir`（运行 `bash scripts/fetch-ipxe.sh` 下载）；母盘需为可引导的操作系统镜像。
+- iPXE 固件（`undionly.kpxe` / `ipxe.efi`）放到 `disklessd` 的 `boot-dir`（运行 `bash scripts/fetch-ipxe.sh` 下载）；母盘需为可引导的操作系统镜像（Windows/Linux 支持及 macOS 不支持的说明、母盘制作流程与下载脚本见 [`DISKLESS-IMAGE.md`](./DISKLESS-IMAGE.md)）。
 - 部署顺序：先起 `portal-ui`（至少保证授权接口可用），再起 `disklessd`；单机开发可用 `bash scripts/start.sh` 一键拉起。
 
 ## 2. 配置 portal-ui（授权与分组）
@@ -185,6 +185,8 @@ launchctl load -w ~/Library/LaunchAgents/com.netbar.disklessd.plist
 ```
 
 ## 4. 准备母盘
+
+> 完整母盘制作流程（Windows 装系统→泛化→导出 raw；Linux 云镜像转换；macOS 不可作为母盘；支持矩阵与排查）见 [`DISKLESS-IMAGE.md`](./DISKLESS-IMAGE.md)；快速得到第一个 Linux 示例母盘：`bash scripts/fetch-base-image.sh`。
 
 母盘命名为 `^[A-Za-z0-9_-]{1,64}$`，存放在 `data/images/<name>.img`。两种方式：
 

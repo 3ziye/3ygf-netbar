@@ -3,7 +3,7 @@
 > 适用范围：为 `y-server/disklessd` 准备母盘（`data/images/<name>.img`）。配置、部署与 PXE/iPXE 引导步骤见 [`DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)，系统现状与规划见 [`DISKLESS.md`](./DISKLESS.md)。
 >
 > 配套脚本：
-> - [`scripts/fetch-base-image.sh`](../scripts/fetch-base-image.sh)：从官网下载 Linux 母盘（OpenWrt x86-64 或 Ubuntu 24.04 amd64），校验 SHA-256、必要时转换 qcow2→raw 后写入母盘目录；`scripts/qcow2-to-raw.py` 是无 qemu-img 时的内置转换器。
+> - [`scripts/fetch-base-image.sh`](../scripts/fetch-base-image.sh)：从官网下载 Linux 母盘（OpenWrt x86-64 或 Ubuntu 24.04 amd64），校验 SHA-256、必要时转换 qcow2→raw 后写入母盘目录；**原始下载文件保留在 `data/images/originals/`**（gzip 包 / qcow2 云镜像 / `SHA256SUMS`），与母盘一一对应，已有且 SHA-256 相符时直接复用不重复下载；`scripts/qcow2-to-raw.py` 是无 qemu-img 时的内置转换器。
 > - [`scripts/build-windows-image.ps1`](../scripts/build-windows-image.ps1)：在 64 位 Windows 上以管理员身份，从微软官方 Windows 10/11 x64 ISO 直接构建 raw 母盘（离线建 VHDX → DISM 应用 `install.wim` → `bcdboot` → `qemu-img` 转 raw，无需虚拟机安装）。
 
 ## 1. 母盘是什么
@@ -55,6 +55,7 @@ UBUNTU_IMAGE_BASE_URL=https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cloud-images/n
 
 脚本做的事：
 
+- **原始下载保留**：下载的原始文件不删除，存放到 `y-server/disklessd/data/images/originals/`：OpenWrt 为 `openwrt-24.10.0-x86-64-generic-ext4-combined.img.gz` / `...-combined-efi.img.gz`，Ubuntu 为 `noble-server-cloudimg-amd64.img`（qcow2）与官方 `SHA256SUMS`。再次执行时若原始文件已在且 SHA-256 相符则直接复用，不再重复下载；母盘与原始文件的对应关系见下方实测表。
 - **OpenWrt**：从 `https://downloads.openwrt.org/releases/24.10.0/targets/x86/64/` 下载 `*.img.gz`（可用 `OPENWRT_BASE_URL` 换镜站），按内置官方 SHA-256 校验后解压为 raw。
 - **Ubuntu 24.04**：从 `UBUNTU_IMAGE_BASE_URL`（默认 `https://cloud-images.ubuntu.com/noble/current`）下载 `noble-server-cloudimg-amd64.img`（当前 607,831,552 字节），从官方 `SHA256SUMS` 取哈希校验（本次值 `8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757`，随 noble/current 更新会变化，以官方文件为准），然后转换为 raw：
   - 本机有 `qemu-img` 时用 `qemu-img convert -f qcow2 -O raw`；
@@ -62,12 +63,15 @@ UBUNTU_IMAGE_BASE_URL=https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cloud-images/n
 - 产物默认写入 `y-server/disklessd/data/images/<name>.img`，只做大小自检（≥1MiB、512 字节对齐）；已存在的同名母盘默认拒绝覆盖。
 - 母盘名不能含 `.`，所以 Ubuntu 24.04 默认命名为 `ubuntu-24-04`。
 
-本次实测（本仓库工作区已生成，`data/` 已 gitignore 不入库）：
+本次实测（本仓库工作区已生成，`data/` 已 gitignore 不入库；原始文件保留在 `data/images/originals/`）：
 
-| 母盘 | 来源镜像 | raw 大小 | 分区结构 |
-|---|---|---|---|
-| `ubuntu-24-04.img` | `noble-server-cloudimg-amd64.img`（607.8 MB qcow2） | 3,758,096,384 字节（3.50 GiB） | GPT 混合：BIOS boot 分区 + EFI System 分区 + `/boot` + ext4 根分区；BIOS/UEFI 均可引导 |
-| `openwrt-x86-64.img`（可选） | OpenWrt 24.10.0 combined（13.6 MB gz） | 126,353,408 字节（120.5 MiB） | MBR 引导盘（`--uefi` 为 combined-efi） |
+| 母盘 | 原始下载文件（`originals/`） | 原始文件大小 / SHA-256 | raw 大小 | 分区结构 | 虚拟机测试（QEMU，详见 `DISKLESS-VM-TEST.md` §3.2） |
+|---|---|---|---|---|---|
+| `ubuntu-24-04.img` | `noble-server-cloudimg-amd64.img`（qcow2，来源 Noble current，本次用清华镜像下载） | 607,831,552 字节 / `8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757`（以官方 `originals/SHA256SUMS` 为准） | 3,758,096,384 字节（3.50 GiB） | GPT 混合：BIOS boot 分区 + EFI System 分区 + `/boot` + ext4 根分区；BIOS/UEFI 均可引导 | `--firmware bios` PASS 6/6（~19s）；`--firmware uefi` PASS 6/6（~18s） |
+| `openwrt-x86-64.img` | `openwrt-24.10.0-x86-64-generic-ext4-combined.img.gz` | 13,614,829 字节 / `a873d9f2e6e667d03dd06f75ed1f1b580beb7ce4337d5a44b60911a266965fb5` | 126,353,408 字节（120.5 MiB） | MBR 引导盘（GRUB，BIOS） | `--firmware bios` PASS 6/6（~11s） |
+| `openwrt-x86-64-efi.img` | `openwrt-24.10.0-x86-64-generic-ext4-combined-efi.img.gz` | 13,809,666 字节 / `b0f3ba38bd9d6274fcf7868c02704eaa2c2caee62629b22828f6543dc27d6092` | 126,123,520 字节（120.3 MiB） | GPT + EFI 系统分区（GRUB，UEFI） | `--firmware uefi` PASS 6/6（~13s，OVMF pflash） |
+
+> Windows 10/11 x64 母盘本次未生成：当前工作区环境为非管理员且未提供官方 ISO，`scripts/build-windows-image.ps1 -CheckOnly` 报 `[MISSING] 管理员权限` 与 `[MISSING] Windows ISO 文件`；管理员环境下按 §4 执行即可制作并保留 ISO。
 
 下载完成后，若 `disklessd` 正在运行且 `data` 目录就是仓库下的 `y-server/disklessd/data`，`GET /api/images` 会立即看到该母盘（列表每次扫描目录），无需重启：
 
@@ -231,7 +235,7 @@ curl --noproxy '*' http://127.0.0.1:9105/api/images
 ## 7. 相关脚本与链接
 
 - iPXE 固件下载：`bash scripts/fetch-ipxe.sh`（产物在 `y-server/disklessd/data/boot/`，详见 `DISKLESS-CONFIG.md` §6.2）。
-- 母盘下载：`bash scripts/fetch-base-image.sh [--source openwrt|ubuntu2404] [--uefi] [--name ...] [--dest ...] [--force]`。
+- 母盘下载：`bash scripts/fetch-base-image.sh [--source openwrt|ubuntu2404] [--uefi] [--name ...] [--dest ...] [--force]`；原始下载文件保留到 `<dest>/originals/`（默认 `y-server/disklessd/data/images/originals/`），再次执行命中相同 SHA-256 时复用不重下。
 - qcow2 转 raw（纯 Python）：`python scripts/qcow2-to-raw.py <输入.qcow2> <输出.img>`。
 - Windows 母盘构建（管理员 Windows）：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows-image.ps1 -CheckOnly` / `-Iso <ISO> -Name win11-x64`。
 - 官方来源：

@@ -20,7 +20,10 @@
 #
 # 选项：
 #   --image <name>       使用已有母盘启动真实系统（默认生成探针镜像）
-#   --firmware bios|uefi 虚拟机固件（默认 bios；uefi 需要 OVMF，见 OVMF_CODE）
+#   --firmware bios|uefi 虚拟机固件（默认 bios；uefi 需要 OVMF 的 CODE 与配套 VARS）
+#   --transport auto|iscsi|nbd  QEMU 连接 disklessd 的方式（默认 auto：QEMU 支持
+#                        libiscsi 直连；Windows 官方 QEMU 无 iSCSI 驱动时自动改用
+#                        nbdproxy：以 iSCSI 发起端登录 disklessd，经内置 NBD 给 QEMU）
 #   --accel <加速器>     QEMU -accel 值（默认 tcg；Windows 可试 whpx，Linux kvm）
 #   --timeout <秒>       单次虚拟机启动超时（默认 60）
 #   --machine-id <id>    探针模式首个机位（默认 VM-PC-01，第二机位追加 -B）
@@ -32,8 +35,8 @@
 #   --check              仅预检并打印环境状态（就绪退出 0，缺项退出 2）
 #   -h, --help           显示帮助
 #
-# 环境变量：QEMU（qemu-system-x86_64 路径）、OVMF_CODE（UEFI 固件路径）、
-#           VM_TEST_DATA（默认数据目录）、VM_TEST_ACCEL（默认加速器）。
+# 环境变量：QEMU（qemu-system-x86_64 路径）、OVMF_CODE / OVMF_VARS（UEFI 固件
+#           与变量模板路径）、VM_TEST_DATA（默认数据目录）、VM_TEST_ACCEL（默认加速器）。
 #
 # 未安装 QEMU 时按 tests/common.sh 约定记 SKIP 并退出 0。
 set -u
@@ -51,15 +54,17 @@ HTTP_PORT="${VM_TEST_PORT_HTTP:-19125}"
 ISCSI_PORT="${VM_TEST_PORT_ISCSI:-13270}"
 KEEP=0
 CHECK_ONLY=0
+TRANSPORT="auto"
 
 usage() {
-  sed -n '2,38p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --image) [ $# -ge 2 ] || { echo "缺少 --image 参数" >&2; exit 2; }; IMAGE_NAME="$2"; shift 2 ;;
     --firmware) [ $# -ge 2 ] || { echo "缺少 --firmware 参数" >&2; exit 2; }; FIRMWARE="$2"; shift 2 ;;
+    --transport) [ $# -ge 2 ] || { echo "缺少 --transport 参数" >&2; exit 2; }; TRANSPORT="$2"; shift 2 ;;
     --accel) [ $# -ge 2 ] || { echo "缺少 --accel 参数" >&2; exit 2; }; ACCEL="$2"; shift 2 ;;
     --timeout) [ $# -ge 2 ] || { echo "缺少 --timeout 参数" >&2; exit 2; }; TIMEOUT="$2"; shift 2 ;;
     --machine-id) [ $# -ge 2 ] || { echo "缺少 --machine-id 参数" >&2; exit 2; }; MACHINE_ID="$2"; shift 2 ;;
@@ -77,6 +82,10 @@ done
 case "$FIRMWARE" in
   bios|uefi) ;;
   *) echo "--firmware 只支持 bios 或 uefi：$FIRMWARE" >&2; exit 2 ;;
+esac
+case "$TRANSPORT" in
+  auto|iscsi|nbd) ;;
+  *) echo "--transport 只支持 auto / iscsi / nbd：$TRANSPORT" >&2; exit 2 ;;
 esac
 PROBE_MODE=1
 [ -n "$IMAGE_NAME" ] && PROBE_MODE=0
@@ -104,29 +113,100 @@ QEMU_BIN="${QEMU:-}"
 if [ -n "$QEMU_BIN" ]; then
   command -v "$QEMU_BIN" >/dev/null 2>&1 || QEMU_BIN="$(command -v "$QEMU_BIN" 2>/dev/null || true)"
 else
-  for c in qemu-system-x86_64 qemu-system-x86_64.exe; do
+  for c in qemu-system-x86_64 qemu-system-x86_64.exe \
+           "/c/Program Files/qemu/qemu-system-x86_64.exe" \
+           "/c/Program Files (x86)/qemu/qemu-system-x86_64.exe"; do
     if command -v "$c" >/dev/null 2>&1; then QEMU_BIN="$(command -v "$c")"; break; fi
   done
 fi
 
-OVMF_FILE=""
+OVMF_CODE_FILE=""
+OVMF_VARS_FILE=""
+ovmf_vars_from_code() { # <code_path>：按常见命名推导配套 VARS 模板
+  local code="$1" d base v=""
+  d="$(dirname "$code")"
+  base="$(basename "$code")"
+  case "$base" in
+    *CODE*) v="$d/$(printf '%s' "$base" | sed 's/CODE/VARS/')" ;;
+    edk2-x86_64-code.fd) v="$d/edk2-x86_64-vars.fd" ;;
+    edk2-x86_64-secure-code.fd) v="$d/edk2-i386-vars.fd" ;;
+    ovmf-x86_64-code.bin) v="$d/ovmf-x86_64-vars.bin" ;;
+  esac
+  if [ -n "$v" ] && [ -f "$v" ]; then printf '%s\n' "$v"; fi
+}
 if [ "$FIRMWARE" = "uefi" ]; then
-  for c in "${OVMF_CODE:-}" \
-           /usr/share/OVMF/OVMF_CODE.fd /usr/share/OVMF/OVMF_CODE_4M.fd \
-           /usr/share/ovmf/OVMF.fd /usr/share/qemu/OVMF.fd \
-           /usr/share/edk2/x64/OVMF_CODE.fd /usr/share/edk2-ovmf/x64/OVMF_CODE.fd \
-           /usr/local/share/ovmf/OVMF_CODE.fd \
-           /opt/homebrew/share/qemu/edk2-x86_64-code.fd; do
-    if [ -n "$c" ] && [ -f "$c" ]; then OVMF_FILE="$c"; break; fi
-  done
-  if [ -z "$OVMF_FILE" ] && [ -n "$QEMU_BIN" ]; then
-    qdir="$(dirname "$QEMU_BIN")"
-    for c in "$qdir/../share/qemu/edk2-x86_64-code.fd" \
-             "$qdir/../share/qemu/OVMF.fd" \
-             "$qdir/../share/OVMF/OVMF_CODE.fd"; do
-      if [ -f "$c" ]; then OVMF_FILE="$c"; break; fi
-    done
+  ovmf_candidates=()
+  [ -n "${OVMF_CODE:-}" ] && ovmf_candidates+=("$OVMF_CODE")
+  if [ -n "${LOCALAPPDATA:-}" ]; then
+    ovmf_candidates+=("$(printf '%s' "$LOCALAPPDATA" | sed 's#\\#/#g')/netbar/ovmf/OVMF_CODE_4M.fd")
   fi
+  ovmf_candidates+=(
+    "$HOME/.local/share/netbar/ovmf/OVMF_CODE_4M.fd"
+    /usr/share/OVMF/OVMF_CODE_4M.fd
+    /usr/share/OVMF/OVMF_CODE.fd
+    /usr/share/ovmf/OVMF_CODE.fd
+    /usr/share/edk2/x64/OVMF_CODE.4m.fd
+    /usr/share/edk2/x64/OVMF_CODE.fd
+    /usr/share/edk2-ovmf/x64/OVMF_CODE.fd
+    /usr/share/qemu/ovmf-x86_64-code.bin
+    /usr/local/share/ovmf/OVMF_CODE.fd
+    /opt/homebrew/share/qemu/edk2-x86_64-code.fd
+  )
+  if [ -n "$QEMU_BIN" ]; then
+    qdir="$(dirname "$QEMU_BIN")"
+    ovmf_candidates+=(
+      "$qdir/share/OVMF/OVMF_CODE_4M.fd"
+      "$qdir/share/OVMF/OVMF_CODE.fd"
+      "$qdir/../share/OVMF/OVMF_CODE_4M.fd"
+      "$qdir/../share/OVMF/OVMF_CODE.fd"
+      "$qdir/share/edk2-x86_64-code.fd"
+      "$qdir/../share/qemu/edk2-x86_64-code.fd"
+    )
+  fi
+  ovmf_first_code=""
+  for c in "${ovmf_candidates[@]}"; do
+    [ -n "$c" ] && [ -f "$c" ] || continue
+    [ -n "$ovmf_first_code" ] || ovmf_first_code="$c"
+    v="${OVMF_VARS:-}"
+    [ -n "$v" ] || v="$(ovmf_vars_from_code "$c")"
+    if [ -n "$v" ] && [ -f "$v" ]; then
+      OVMF_CODE_FILE="$c"
+      OVMF_VARS_FILE="$v"
+      break
+    fi
+  done
+  if [ -z "$OVMF_CODE_FILE" ] && [ -n "$ovmf_first_code" ]; then
+    OVMF_CODE_FILE="$ovmf_first_code"
+    OVMF_VARS_FILE="${OVMF_VARS:-}"
+  fi
+fi
+
+qemu_iscsi_supported() {
+  local img="" c out
+  [ -n "$QEMU_BIN" ] || return 1
+  for c in qemu-img qemu-img.exe \
+           "$(dirname "$QEMU_BIN")/qemu-img.exe" \
+           "$(dirname "$QEMU_BIN")/qemu-img"; do
+    if command -v "$c" >/dev/null 2>&1; then img="$(command -v "$c")"; break; fi
+  done
+  [ -n "$img" ] || return 1
+  out="$("$img" info 'iscsi://127.0.0.1:1/iqn.2024-01.netbar:diskless/0' 2>&1 || true)"
+  case "$out" in
+    *"Unknown protocol"*|*"Unknown driver"*) return 1 ;;
+  esac
+  return 0
+}
+
+TRANSPORT_MODE="nbd"
+if [ "$TRANSPORT" = "iscsi" ]; then
+  qemu_iscsi_supported && TRANSPORT_MODE="iscsi"
+elif [ "$TRANSPORT" = "auto" ]; then
+  if qemu_iscsi_supported; then TRANSPORT_MODE="iscsi"; fi
+fi
+if [ "$TRANSPORT_MODE" = "iscsi" ]; then
+  TRANSPORT_LABEL="iSCSI 直连（QEMU driver=iscsi）"
+else
+  TRANSPORT_LABEL="NBD 适配（nbdproxy 以 iSCSI 发起端登录 disklessd，QEMU 用内置 NBD 客户端）"
 fi
 
 PY=""
@@ -146,11 +226,23 @@ if [ "$CHECK_ONLY" = "1" ]; then
   rc=0
   if [ -n "$QEMU_BIN" ]; then echo "[OK] QEMU: $QEMU_BIN"; else echo "[MISSING] QEMU: 未找到 qemu-system-x86_64（Windows 可 winget install SoftwareFreedomConservancy.QEMU）"; rc=2; fi
   if [ "$FIRMWARE" = "uefi" ]; then
-    if [ -n "$OVMF_FILE" ]; then echo "[OK] OVMF: $OVMF_FILE"; else echo "[MISSING] OVMF: 未找到 UEFI 固件（设置 OVMF_CODE 或安装 ovmf/edk2）"; rc=2; fi
+    if [ -n "$OVMF_CODE_FILE" ] && [ -n "$OVMF_VARS_FILE" ]; then
+      echo "[OK] OVMF: code=$OVMF_CODE_FILE vars=$OVMF_VARS_FILE"
+    elif [ -n "$OVMF_CODE_FILE" ]; then
+      echo "[MISSING] OVMF VARS: 找到 code=$OVMF_CODE_FILE 但缺少配套 VARS 模板（设置 OVMF_VARS 或放置 OVMF_VARS_4M.fd）"; rc=2
+    else
+      echo "[MISSING] OVMF: 未找到 UEFI 固件（设置 OVMF_CODE/OVMF_VARS 或安装 ovmf/edk2）"; rc=2
+    fi
   else
     echo "[OK] 固件模式: BIOS（SeaBIOS）"
   fi
   if [ -n "$GO_BIN" ]; then echo "[OK] Go: $GO_BIN"; else echo "[MISSING] Go: 需要 go 构建 disklessd/vmprobe"; rc=2; fi
+  if [ "$TRANSPORT" = "iscsi" ] && [ "$TRANSPORT_MODE" != "iscsi" ]; then
+    echo "[MISSING] 传输方式: 当前 QEMU 不支持 iSCSI 块驱动（driver=iscsi 未知），请改用 --transport nbd 或 auto"
+    rc=2
+  else
+    echo "[OK] 虚拟磁盘传输: $TRANSPORT_LABEL"
+  fi
   if [ -n "$IMAGE_NAME" ]; then
     if [ -n "$REAL_IMAGE_SIZE" ]; then echo "[OK] 母盘: $REAL_IMAGE_FILE（$REAL_IMAGE_SIZE 字节）"; else echo "[MISSING] 母盘: $REAL_IMAGE_FILE（先运行 scripts/fetch-base-image.sh 或导入母盘）"; rc=2; fi
   else
@@ -165,8 +257,8 @@ if [ -z "$QEMU_BIN" ]; then
   nb_summary
   exit $?
 fi
-if [ "$FIRMWARE" = "uefi" ] && [ -z "$OVMF_FILE" ]; then
-  nb_skip "缺少 UEFI 固件 OVMF（设置 OVMF_CODE 或安装 ovmf/edk2）；跳过 UEFI 虚拟机测试"
+if [ "$FIRMWARE" = "uefi" ] && { [ -z "$OVMF_CODE_FILE" ] || [ -z "$OVMF_VARS_FILE" ]; }; then
+  nb_skip "缺少 UEFI 固件 OVMF（需 OVMF_CODE 与配套 OVMF_VARS；安装 ovmf/edk2 或设置环境变量）；跳过 UEFI 虚拟机测试"
   nb_summary
   exit $?
 fi
@@ -174,6 +266,11 @@ if [ -z "$GO_BIN" ]; then
   nb_skip "未找到 go，无法构建 disklessd/vmprobe"
   nb_summary
   exit $?
+fi
+if [ "$TRANSPORT" = "iscsi" ] && [ "$TRANSPORT_MODE" != "iscsi" ]; then
+  nb_fail "当前 QEMU 不支持 iSCSI 块驱动（driver=iscsi 未知）；请改用 --transport auto 或 nbd"
+  nb_summary
+  exit 1
 fi
 if [ -n "$IMAGE_NAME" ] && [ ! -f "$REAL_IMAGE_FILE" ]; then
   nb_fail "母盘不存在：$REAL_IMAGE_FILE（先运行 scripts/fetch-base-image.sh 或导入母盘）"
@@ -186,6 +283,7 @@ LOGS="$WORK/logs"
 mkdir -p "$LOGS" || { nb_fail "创建日志目录失败"; nb_summary; exit 1; }
 
 DPID=""
+NPIDS=""
 DATA_RUNTIME=""
 BEFORE_IDS=""
 SESSIONS_TO_CLEAN=""
@@ -198,6 +296,10 @@ cleanup() {
       curl -s -m 5 --noproxy '*' -X DELETE "$HTTP_BASE/api/session/$sid" >/dev/null 2>&1
     done
   fi
+  for p in $NPIDS; do
+    kill "$p" 2>/dev/null
+    wait "$p" 2>/dev/null
+  done
   if [ -n "$DPID" ] && kill -0 "$DPID" 2>/dev/null; then
     kill "$DPID" 2>/dev/null
     wait "$DPID" 2>/dev/null
@@ -248,6 +350,13 @@ if ! (cd "$ROOT/y-server/disklessd" && "$GO_BIN" build -o "$WORK/disklessd-vmtes
   nb_fail "构建 disklessd 失败：$(tail -n 3 "$LOGS/build-disklessd.log" 2>/dev/null | tr '\n' ' ')"
   nb_summary
   exit 1
+fi
+if [ "$TRANSPORT_MODE" = "nbd" ]; then
+  if ! (cd "$ROOT/y-server/disklessd" && "$GO_BIN" build -o "$WORK/nbdproxy$EXE" ./cmd/nbdproxy) >"$LOGS/build-nbdproxy.log" 2>&1; then
+    nb_fail "构建 nbdproxy 失败：$(tail -n 3 "$LOGS/build-nbdproxy.log" 2>/dev/null | tr '\n' ' ')"
+    nb_summary
+    exit 1
+  fi
 fi
 
 if [ -n "$IMAGE_NAME" ]; then
@@ -320,13 +429,39 @@ run_vm() { # <machine_id> <probe|real>
   local qlog="$LOGS/qemu-$mid.log"
   : > "$dbg"
   : > "$ser"
+  local npid="" nbd_addr="$LOGS/nbd-$mid.addr" nbd_log="$LOGS/nbd-$mid.log"
   local blockdev
-  blockdev="$(printf '{"driver":"iscsi","node-name":"vmdisk","transport":"tcp","portal":"127.0.0.1:%s","target":"iqn.2024-01.netbar:diskless","lun":0,"initiator-name":"iqn.2024-01.netbar:%s"}' "$ISCSI_PORT" "$mid")"
+  if [ "$TRANSPORT_MODE" = "nbd" ]; then
+    rm -f "$nbd_addr"
+    "$WORK/nbdproxy$EXE" -addr 127.0.0.1:0 -portal "127.0.0.1:$ISCSI_PORT" \
+      -target "iqn.2024-01.netbar:diskless" -initiator "iqn.2024-01.netbar:$mid" \
+      -addr-file "$(native_path "$nbd_addr")" >"$nbd_log" 2>&1 &
+    npid=$!
+    NPIDS="$NPIDS $npid"
+    local nw=0
+    while [ ! -s "$nbd_addr" ] && [ "$nw" -lt 50 ]; do
+      kill -0 "$npid" 2>/dev/null || break
+      sleep 0.1
+      nw=$((nw + 1))
+    done
+    if [ ! -s "$nbd_addr" ]; then
+      echo "nbdproxy 启动失败：$(tail -n 2 "$nbd_log" 2>/dev/null | tr '\n' ' ')" > "$qlog"
+      kill "$npid" 2>/dev/null
+      wait "$npid" 2>/dev/null
+      LAST_QRC="nbd-error"
+      return
+    fi
+    local nbd_port
+    nbd_port="$(tr -d '\r\n' < "$nbd_addr" | sed 's/.*://')"
+    blockdev="$(printf '{"driver":"nbd","node-name":"vmdisk","server":{"type":"inet","host":"127.0.0.1","port":"%s"},"export":"vmdisk"}' "$nbd_port")"
+  else
+    blockdev="$(printf '{"driver":"iscsi","node-name":"vmdisk","transport":"tcp","portal":"127.0.0.1:%s","target":"iqn.2024-01.netbar:diskless","lun":0,"initiator-name":"iqn.2024-01.netbar:%s"}' "$ISCSI_PORT" "$mid")"
+  fi
   local args=(
     -name "netbar-vm-$mid"
     -machine pc
     -accel "$ACCEL"
-    -m 512
+    -m 1024
     -display none
     -no-reboot
     -chardev "file,id=dbg,path=$(native_path "$dbg")"
@@ -338,7 +473,15 @@ run_vm() { # <machine_id> <probe|real>
     -boot order=c
   )
   if [ "$FIRMWARE" = "uefi" ]; then
-    args+=( -bios "$(native_path "$OVMF_FILE")" )
+    local ovmf_vars_copy="$WORK/ovmf-vars-$mid.fd"
+    if ! cp "$OVMF_VARS_FILE" "$ovmf_vars_copy" 2>"$qlog"; then
+      LAST_QRC="ovmf-error"
+      return
+    fi
+    args+=(
+      -drive "if=pflash,unit=0,format=raw,readonly=on,file=$(native_path "$OVMF_CODE_FILE")"
+      -drive "if=pflash,unit=1,format=raw,file=$(native_path "$ovmf_vars_copy")"
+    )
   fi
   MSYS2_ARG_CONV_EXCL='*' "$QEMU_BIN" "${args[@]}" >"$qlog" 2>&1 &
   local qpid=$!
@@ -382,6 +525,10 @@ run_vm() { # <machine_id> <probe|real>
     fi
     kill "$qpid" 2>/dev/null
     wait "$qpid" 2>/dev/null
+  fi
+  if [ -n "$npid" ]; then
+    kill "$npid" 2>/dev/null
+    wait "$npid" 2>/dev/null
   fi
 }
 

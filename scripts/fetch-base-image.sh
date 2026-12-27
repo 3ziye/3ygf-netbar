@@ -4,6 +4,8 @@
 #   openwrt（默认）OpenWrt 24.10.0 x86-64 generic ext4 combined（BIOS，或 --uefi 选 UEFI）
 #   ubuntu2404      Ubuntu 24.04 LTS (noble) amd64 云镜像 qcow2 → 校验 SHA-256 → 转为 raw
 # 用法：bash scripts/fetch-base-image.sh [--source openwrt|ubuntu2404] [--uefi] [--name 名称] [--dest 目录] [--force]
+# 原始下载文件（*.img.gz / qcow2 云镜像 / SHA256SUMS）保留在 <目标目录>/originals/，与母盘一一对应；
+# 已有且 SHA-256 相符时直接复用，不重复下载。
 # 环境变量：
 #   OPENWRT_BASE_URL        覆盖 OpenWrt 下载源（默认官方 downloads.openwrt.org）
 #   UBUNTU_IMAGE_BASE_URL   覆盖 Ubuntu 镜像下载源（默认官方 cloud-images.ubuntu.com；
@@ -26,6 +28,8 @@ usage() {
   --uefi         仅 openwrt：下载 UEFI（combined-efi）版本，默认 BIOS 版本
   --name 名称    母盘名称（字母数字下划线中划线，默认 openwrt-x86-64 / openwrt-x86-64-efi / ubuntu-24-04）
   --dest 目录    目标目录（默认 y-server/disklessd/data/images）
+                 原始下载文件保留在 <目标目录>/originals/（gzip 包 / qcow2 云镜像 / SHA256SUMS），
+                 与转换出的母盘一一对应；已有且 SHA-256 相符时直接复用，不重复下载
   --force        覆盖已存在的同名母盘（有会话占用时不要覆盖）
   -h, --help     显示帮助
 环境变量：
@@ -90,6 +94,7 @@ if ! [[ "$NAME" =~ ^[A-Za-z0-9_-]{1,64}$ ]]; then
 fi
 
 mkdir -p "$DEST"
+ORIG_DIR="$DEST/originals"
 TARGET="$DEST/$NAME.img"
 if [ -e "$TARGET" ] && [ "$FORCE" != 1 ]; then
   echo "错误：母盘已存在 $TARGET（如需覆盖请加 --force，或改用 --name 新名称；有会话在用时不要覆盖）" >&2
@@ -140,34 +145,43 @@ if [ "$SOURCE" = "ubuntu2404" ]; then
     echo "错误：在 SHA256SUMS 中找不到 $FILE" >&2
     exit 1
   fi
+  mkdir -p "$ORIG_DIR"
+  cp -f "$TMP/SHA256SUMS" "$ORIG_DIR/SHA256SUMS"
 fi
 
-echo "==> 下载 $FILE"
-echo "    $URL"
-curl -fL --retry 3 --connect-timeout 10 -o "$TMP/$FILE" "$URL"
+ORIG="$ORIG_DIR/$FILE"
+if [ -f "$ORIG" ] && [ "$(sha256_of "$ORIG")" = "$SHA256" ]; then
+  echo "==> 复用已保留的原始镜像 $ORIG（SHA-256 通过）"
+else
+  echo "==> 下载 $FILE"
+  echo "    $URL"
+  curl -fL --retry 3 --connect-timeout 10 -o "$TMP/$FILE" "$URL"
 
-echo "==> 校验 SHA-256"
-ACTUAL="$(sha256_of "$TMP/$FILE")"
-if [ "$ACTUAL" != "$SHA256" ]; then
-  echo "错误：SHA-256 不匹配（期望 $SHA256，实际 $ACTUAL），已中止" >&2
-  exit 1
+  echo "==> 校验 SHA-256"
+  ACTUAL="$(sha256_of "$TMP/$FILE")"
+  if [ "$ACTUAL" != "$SHA256" ]; then
+    echo "错误：SHA-256 不匹配（期望 $SHA256，实际 $ACTUAL），已中止" >&2
+    exit 1
+  fi
+  echo "    通过 $ACTUAL"
+  mkdir -p "$ORIG_DIR"
+  mv -f "$TMP/$FILE" "$ORIG"
 fi
-echo "    通过 $ACTUAL"
 
 if [ "$SOURCE" = "ubuntu2404" ]; then
   echo "==> 转换为原始镜像 $NAME.img（qcow2 → raw）"
   if command -v qemu-img >/dev/null 2>&1; then
-    qemu-img convert -f qcow2 -O raw "$TMP/$FILE" "$TMP/$NAME.img"
+    qemu-img convert -f qcow2 -O raw "$ORIG" "$TMP/$NAME.img"
   else
     PY="$(find_python)" || { echo "错误：未找到 qemu-img 或 python，无法转换 qcow2" >&2; exit 1; }
     echo "    未检测到 qemu-img，使用内置转换器 scripts/qcow2-to-raw.py（$PY）"
     "$PY" "$(native_path "$ROOT/scripts/qcow2-to-raw.py")" \
-      "$(native_path "$TMP/$FILE")" "$(native_path "$TMP/$NAME.img")"
+      "$(native_path "$ORIG")" "$(native_path "$TMP/$NAME.img")"
   fi
 else
   echo "==> 解压 $NAME.img"
   # OpenWrt 官方 .img.gz 末尾附带防病毒误报的填充字节，gzip 会报 trailing garbage 但解压数据完整。
-  if ! gzip -dc "$TMP/$FILE" > "$TMP/$NAME.img" 2>"$TMP/gzip.log"; then
+  if ! gzip -dc "$ORIG" > "$TMP/$NAME.img" 2>"$TMP/gzip.log"; then
     if [ ! -s "$TMP/$NAME.img" ] || ! grep -q "trailing garbage" "$TMP/gzip.log"; then
       cat "$TMP/gzip.log" >&2
       exit 1
@@ -183,6 +197,7 @@ fi
 mv -f "$TMP/$NAME.img" "$TARGET"
 
 echo "==> 完成：$TARGET（$SIZE 字节 = $(awk -v s="$SIZE" 'BEGIN{printf "%.2f", s/1073741824}') GiB）"
+echo "原始下载保留：$ORIG"
 echo "验证：curl --noproxy '*' http://127.0.0.1:9105/api/images | grep $NAME"
 if [ "$SOURCE" = "ubuntu2404" ]; then
   echo "说明：Ubuntu 24.04 云镜像是通用基础镜像（首次启动由 cloud-init 初始化，可按需定制后再导入）；制作与使用见 docs/DISKLESS-IMAGE.md"

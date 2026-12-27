@@ -9,5 +9,9 @@
   "retry-interval": "1s",
   "request-timeout": "15s",
   "auto-mount": true,
-  "unmount-on-exit": true
+  "unmount-on-exit": true,
+  "iscsi-addr": "127.0.0.1:3260",
+  "iscsi-iqn": "iqn.2024-01.netbar:c-diskless",
+  "iscsi-chap-user": "",
+  "iscsi-chap-secret": ""
 }

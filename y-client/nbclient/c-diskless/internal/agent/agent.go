@@ -39,6 +39,8 @@ type Config struct {
 	AutoMount      bool
 	UnmountOnExit  bool
 	Version        string
+	ISCSIAddr      string
+	ISCSIIQN       string
 }
 
 // Session mirrors the session payload returned by disklessd POST /api/session.
@@ -90,6 +92,8 @@ type Status struct {
 	Stats         Stats    `json:"stats"`
 	LastError     string   `json:"last_error,omitempty"`
 	UptimeS       int64    `json:"uptime_s"`
+	ISCSIAddr     string   `json:"iscsi_addr,omitempty"`
+	ISCSIIQN      string   `json:"iscsi_iqn,omitempty"`
 }
 
 // ClientError carries the HTTP status suggested for the local proxy API.
@@ -275,6 +279,8 @@ func (a *Agent) Status() Status {
 		Stats:         a.stats,
 		LastError:     a.lastError,
 		UptimeS:       int64(time.Since(a.startedAt).Seconds()),
+		ISCSIAddr:     a.cfg.ISCSIAddr,
+		ISCSIIQN:      a.cfg.ISCSIIQN,
 	}
 	if a.session != nil {
 		s := *a.session

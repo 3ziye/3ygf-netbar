@@ -3,5 +3,18 @@
   "portal": "http://127.0.0.1:19001",
   "data": "data",
   "chunk": 4,
-  "strict-auth": true
+  "strict-auth": true,
+  "iscsi-addr": ":3260",
+  "iscsi-iqn": "iqn.2024-01.netbar:diskless",
+  "iscsi-initiator-prefix": "iqn.2024-01.netbar:",
+  "iscsi-image": "",
+  "iscsi-chap-user": "",
+  "iscsi-chap-secret": "",
+  "pxe-addr": ":67",
+  "tftp-addr": ":69",
+  "boot-dir": "data/boot",
+  "boot-http": "",
+  "boot-bios-file": "undionly.kpxe",
+  "boot-efi-file": "ipxe.efi",
+  "boot-machine-prefix": "PXE-"
 }

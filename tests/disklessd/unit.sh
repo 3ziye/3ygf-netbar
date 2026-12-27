@@ -19,7 +19,7 @@ fi
 if [ -x "$BIN" ]; then
   CFG="$(mktemp -d)/disklessd-unit.json"
   DATA_WIN="$(cygpath -m "$DATA" 2>/dev/null || echo "$DATA")"
-  printf '{"addr":"127.0.0.1:%s","portal":"http://127.0.0.1:19001","data":"%s","chunk":4,"strict-auth":false}\n' "$PORT" "$DATA_WIN" > "$CFG"
+  printf '{"addr":"127.0.0.1:%s","portal":"http://127.0.0.1:19001","data":"%s","chunk":4,"strict-auth":false,"iscsi-addr":"","pxe-addr":"","tftp-addr":""}\n' "$PORT" "$DATA_WIN" > "$CFG"
   "$BIN" -config "$CFG" > /tmp/disklessd-unit.log 2>&1 &
   DPID=$!
   trap 'kill $DPID 2>/dev/null' EXIT
@@ -29,6 +29,10 @@ if [ -x "$BIN" ]; then
   done
 
   capic http://127.0.0.1:$PORT/health | grep -q '"ok":true' && nb_pass "health 可用" || nb_fail "health 可用"
+
+  # iPXE 引导脚本：按机位生成 initiator-iqn 与 sanboot
+  BOOT=$(capic "http://127.0.0.1:$PORT/boot/script?machine_id=UT-PC-01")
+  [[ "$BOOT" == *"#!ipxe"* && "$BOOT" == *"sanboot --no-describe iscsi:"*":0:iqn.2024-01.netbar:diskless"* ]] && nb_pass "iPXE 引导脚本可用" || nb_fail "iPXE 引导脚本可用"
 
   # 建空白母盘 + 挂载会话
   capic -X POST http://127.0.0.1:$PORT/api/images -d '{"name":"ut-img","size_gb":1}' >/dev/null

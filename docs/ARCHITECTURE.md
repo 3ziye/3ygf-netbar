@@ -35,11 +35,11 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 | 服务端 | `y-server/plugind` | `plugind` / `plugind.json` | 补丁配置代理与网吧客户端广告位/营销汇总 |
 | 公共 | `common/go` | — | 跨端公共 Go 包（公共模块：SQLite/MySQL 打开逻辑等；后续可扩展 `common/js` 等其他语言） |
 | 游戏软件同步 | `y-server/resource-layer3d` | `resource-layer3d` / `resource-layer3d.json` | 三层更新下载、分块续传、节点 P2P |
-| 无盘 | `y-server/disklessd` | `disklessd` / `disklessd.json` | 只读基础镜像共享、差分回写、还原、机位授权 |
+| 无盘 | `y-server/disklessd` | `disklessd` / `disklessd.json` | 只读基础镜像共享、差分回写、还原、机位授权；iSCSI target 与 PXE/iPXE 引导（ProxyDHCP/TFTP/HTTP 脚本） |
 | 顾客机 | `y-client/nbclient/c-ui` | `c-ui` / `c-ui.json` | Wails 游戏菜单（锁屏、游戏列表、皮肤、多语言、扫码登录） |
 | 顾客机 | `y-client/nbclient/c-guardian` | `c-guardian` / `c-guardian.json` | 本地 API、心跳、防逃单、远程指令、上报 |
 | 顾客机 | `y-client/nbclient/c-patcher` | `c-patcher` / `c-patcher.json` | 定时下载补丁、zip 校验解压、P2P 共享 |
-| 顾客机 | `y-client/nbclient/c-diskless` | `c-diskless` / `c-diskless.json` | 无盘引导协议代理：HTTP 块协议挂载/读写、读缓存、写合并回写、自动重挂，本机块接口供后续驱动 |
+| 顾客机 | `y-client/nbclient/c-diskless` | `c-diskless` / `c-diskless.json` | 无盘引导协议代理：HTTP 块协议挂载/读写、读缓存、写合并回写、自动重挂；本机 iSCSI target 虚拟盘供系统发起端接入 |
 | 收银台 | `y-client/cashier` | `cashier` / `cashier.json`；`cashier-ui` / `cashier-ui.json` | `cashier`（内嵌收银台网页）与 `y-client/cashier/ui` Wails 界面 |
 | 小程序 | `y-wxapp` | — | 微信小程序（扫码登录手机确认端） |
 | 工具 | `tools/` | — | `idcspider` 爬虫、`icongen` 图标、`testdata` 测试数据模拟、`winres` 读取各工程 `rc/` 资源生成版本资源 |
@@ -63,7 +63,7 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 - 服务端与客户端逻辑为 **Go**（默认 SQLite 兜底，可切换 MySQL；无 Redis/MongoDB）；桌面界面使用 **Wails**（仅负责展示，不承载安全逻辑；本机令牌不暴露给界面）。
 - 端到端 HTTP/JSON 通信；门户中心的 `/status` 页面实时展示连接拓扑与连接计数。
 - 资源编码 `<前缀>-<8 位可读字符>`（`GAME / APP / MOV / WEB / SKIN / I18N / OEM / THEME / LAYOUT / PATCH / CFG`）跨模块透传。
-- 无盘存储与 HTTP 块协议代理由 `disklessd` + `c-diskless` 实现；PXE/iPXE 引导与 iSCSI/虚拟磁盘驱动保留给独立驱动层（C++ / WDK，另立项）。
+- 无盘存储、HTTP 块协议代理、iSCSI target（服务端 `disklessd` 与顾客机本机虚拟盘 `c-diskless`，公共包 `common/go/iscsi`）及 PXE/iPXE 引导（ProxyDHCP/TFTP/HTTP 引导脚本）均已实现，详见 `docs/DISKLESS.md`。
 - 认证与签名通道设计见 [docs/PORTAL-AUTH.md](PORTAL-AUTH.md)；补丁服务设计见 [docs/PATCH-SERVICE.md](PATCH-SERVICE.md)。
 
 ## 相关文档

@@ -1,13 +1,13 @@
 # 无盘系统现状与规划（disklessd）
 
-> 对应代码：`y-server/disklessd/`（Go，默认 `:9105`）。本文先盘点当前已实现能力，再对照 `docs/PORTAL-AUTH.md`、`docs/ARCHITECTURE.md`、`docs/RUNNING.md`、`docs/SPECIAL-RESOURCES.md` 与 `TODO.md` 找差距，最后给出分阶段路线。配置与部署实践（含 Linux/macOS 支持说明）见 [`DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)。
+> 对应代码：`y-server/disklessd/`（Go，默认 `:9105`，无盘服务 + iSCSI target + PXE/iPXE 引导）与 `y-client/nbclient/c-diskless`（顾客机引导代理 + 本机 iSCSI 虚拟盘）。本文先盘点当前已实现能力，再对照 `docs/PORTAL-AUTH.md`、`docs/ARCHITECTURE.md`、`docs/RUNNING.md`、`docs/SPECIAL-RESOURCES.md` 与 `TODO.md` 找差距，最后给出分阶段路线。配置与部署实践（含 Linux/macOS 支持说明）见 [`DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)。
 
 ## 1. 当前实现盘点
 
 ### 1.1 进程与配置
 
 - 入口：`y-server/disklessd/cmd/disklessd/main.go`，读取同目录 `disklessd.json`（或 `-config <文件>`），`net/http` 标准库起服务。
-- 配置项：`addr`（默认 `:9105`）、`portal`（portal-ui 地址，默认 `http://127.0.0.1:19001`）、`data`（数据目录，默认 `data`）、`chunk`（分块 MB，默认 4）、`strict-auth`（默认 `true`）。
+- 配置项：`addr`（默认 `:9105`）、`portal`（portal-ui 地址，默认 `http://127.0.0.1:19001`）、`data`（数据目录，默认 `data`）、`chunk`（分块 MB，默认 4）、`strict-auth`（默认 `true`）；iSCSI 与引导扩展键：`iscsi-addr`（默认 `:3260`）、`iscsi-iqn`、`iscsi-initiator-prefix`、`iscsi-image`、`iscsi-chap-user`/`iscsi-chap-secret`、`pxe-addr`（默认 `:67`）、`tftp-addr`（默认 `:69`）、`boot-dir`（默认 `data/boot`）、`boot-http`、`boot-bios-file`、`boot-efi-file`、`boot-machine-prefix`。
 - 版本：`VERSION` = `0.2.0`；`/health` 返回 `version`、`uptime_s`、`images`、`sessions`、`chunk_size`。
 - 依赖：仅 `netbar-common`（`config`、`httpclient`、`httpx`），无数据库。
 
@@ -62,7 +62,16 @@
 ### 1.7 客户端现状
 
 - 已实现 `y-client/nbclient/c-diskless`（无盘引导协议代理，纯 Go 跨平台，默认监听 `127.0.0.1:19110`）：消费 disklessd HTTP 块协议（挂载/读块/差分写/还原/解除）、本地 LRU 读缓存、待写块合并与定时回写、会话 404 自动重挂（保留待写块）、优雅退出解除挂载，并提供本机 HTTP 块接口供后续驱动/虚拟盘消费。`go test ./...` 覆盖挂载/读写/还原、缓存淘汰、写合并、重挂、重试、403 与代理接口。
-- 仍**未实现**块设备驱动（iSCSI/虚拟磁盘）与 PXE/iPXE 引导（另立项，见 P3）；除 `c-diskless` 外 `y-client` 与 `common/go` 无其他无盘代码。
+- 已实现**本机 iSCSI 虚拟盘**：`c-diskless` 在 `iscsi-addr`（默认 `127.0.0.1:3260`）提供本地 iSCSI target（目标名 `iscsi-iqn`，默认 `iqn.2024-01.netbar:c-diskless`，可选 CHAP），后端直接消费本代理的 HTTP 块接口（读缓存、写合并、SYNCHRONIZE CACHE 回写、会话 404 自动重挂）。Windows 用系统「iSCSI 发起程序」、Linux 用 `open-iscsi`（`iscsiadm`）连接后即可得到真实块设备（\.PhysicalDriveN / `/dev/sdX`）；macOS 无内置 iSCSI 发起端，需安装第三方 iSCSI initiator。纯 Go 跨平台，不需要内核态驱动。
+
+### 1.8 iSCSI target 与 PXE/iPXE 引导（已实现）
+
+- **iSCSI target**（`y-server/disklessd/internal/server/iscsi.go` + `common/go/iscsi`）：TCP `iscsi-addr`（默认 `:3260`），目标 IQN `iscsi-iqn`（默认 `iqn.2024-01.netbar:diskless`）。实现 RFC 7143 最小可用子集：Login（无认证或 CHAP/MD5）、Text（SendTargets）、NOP、Logout、SCSI Command/Response、Data-In/Data-Out、R2T、Task Management 应答；SCSI 命令覆盖 INQUIRY（含 VPD 0x00/0x80）、READ CAPACITY(10/16)、READ/WRITE(6/10/12/16)、SYNCHRONIZE CACHE、MODE SENSE/SELECT(6/10)、REPORT LUNS、READ FORMAT CAPACITIES、TEST UNIT READY、REQUEST SENSE、VERIFY/START STOP/PREVENT ALLOW 等。LUN 0 按发起端 IQN 解析机位（`iscsi-initiator-prefix` 前缀之后的机位 ID，否则取最后一个 `:` 后缀；如 `iqn.2024-01.netbar:A01` → `A01`），经 `MountSession` 鉴权并复用/创建会话，块读写走会话差分存储；`iscsi-image` 可固定镜像名（空则按分组/默认母盘）。
+- **PXE/iPXE 引导**（`y-server/disklessd/internal/boot`）：
+  - ProxyDHCP（UDP `pxe-addr`，默认 `:67`）：只响应 vendor class `PXEClient` 或 user class 含 `iPXE` 的 Discover/Request，不分配 IP，仅下发 `siaddr`/option 66/67/43 与启动文件名；BIOS (arch 0) 下发 `undionly.kpxe`，x64 UEFI (arch 6/7/9) 下发 `ipxe.efi`；检测到 iPXE 后再下发 `http://<boot-http>/boot/script?mac=...&uuid=...&arch=...`。
+  - TFTP（UDP `tftp-addr`，默认 `:69`）：RRQ 传输（octet，支持 `blksize`/`tsize`/`timeout` 选项与 OACK、超时重传），仅允许配置的 BIOS/EFI 固件文件，文件缺失返回 ERROR 1。
+  - HTTP 引导：`GET /boot/script` 动态生成 `#!ipxe` 脚本（`dhcp` → `set initiator-iqn <prefix><machine-id>` → 可选 CHAP `set username/password` → `sanboot --no-describe iscsi:<serverIP>::<iscsiPort>:0:<target-iqn>`，失败回 `:retry` 重试）；`GET /boot/<file>` 提供固件下载。机位解析顺序：`machine_id` 查询参数 > `boot-dir/machines.json` 的 MAC→机位映射 > `boot-machine-prefix` + MAC（默认 `PXE-AABBCCDDEEFF`）。iPXE 固件不随仓库分发，用 `scripts/fetch-ipxe.sh` 下载到 `boot-dir`。
+- **顾客机本机 iSCSI 虚拟盘**（`c-diskless`）：本机 `iscsi-addr`（默认 `127.0.0.1:3260`）提供 iSCSI target，`Open` 时确保挂载磁盘会话后把 LUN 0 读写映射到 HTTP 代理；部分块写入按块做读-改-写并保留相邻数据，SYNCHRONIZE CACHE 触发 `Flush` 回写差分，Reset 后自动回落母盘。OS 自带 iSCSI 发起端即可把会话作为真实块设备使用（Windows 原生 / Linux open-iscsi；macOS 需第三方发起端）。
 
 ## 2. 差距分析
 
@@ -76,7 +85,7 @@
 | 可观测性 | 仅 `/health` 与 `/api/status` 概要；无结构化日志、指标、慢请求 | 补访问/错误日志、会话/IO 指标、异常（磁盘满、母盘缺失、授权失败）汇总，供 portal-ui 看板展示 |
 | 与门户中心联动 | 门户侧仅做 `/api/status` 总览与 `/health` 连接状态；无镜像/会话管理界面与操作 | 需 portal-ui 看板增加无盘详情（镜像/会话/还原/回收/容量），并做权限控制 |
 | 更新包 | portal-ui 安装 `target=diskless` 包到 `updates/diskless/<ver>/`，disklessd 不感知 | 明确 disklessd 更新方式（停服替换/热更新校验），或由门店脚本读取 `updates/diskless` 执行 |
-| 引导链路 | 服务端 HTTP 块协议 + 客户端 `c-diskless` 协议代理已完成；无块设备驱动/PXE | 块设备驱动（iSCSI/虚拟磁盘）与 PXE/iPXE 引导另立项；代理侧后续接 end 令牌鉴权与心跳 |
+| 引导链路 | HTTP 块协议 + `c-diskless` 代理、服务端 iSCSI target、ProxyDHCP/TFTP/HTTP 引导脚本、`c-diskless` 本机 iSCSI 虚拟盘均已实现（真实无盘启动需母盘本身可引导 + iPXE 固件） | 剩余：iSCSI/PXE 端点接入 `PORTAL-AUTH` end 令牌与机位 MAC 强绑定；无内置 iSCSI 发起端平台的原生内核驱动；固件需运维放入 `boot-dir` |
 | 测试 | 无 Go 单测；e2e 仅 4 个 GET；冒烟脚本依赖手工编译 | 补 `internal/server` 单测（授权、挂载、读写、越界、重置、并发）、e2e 覆盖完整会话流程与鉴权失败，CI 接入 |
 
 ## 3. 分阶段规划
@@ -114,10 +123,12 @@
 
 验收：`go test ./...`（`tests/c-diskless/unit.sh`）与 `scripts/e2e.sh` 已覆盖挂载→读母盘→写差分→flush→reset 回落母盘→解除挂载，以及缓存、写合并、重挂与错误处理。
 
-### P3 — 引导与块设备驱动（另立项）
+### P3 — 引导与块设备驱动（基础链路已实现）
 
-- PXE/iPXE 引导（DHCP/TFTP 或代理）与 Windows 虚拟磁盘/iSCSI target 驱动；
-- 与 y-client 引导代理的接口定义、性能目标（首块延迟、并发机位数）、兼容性矩阵（Win10/Win11 版本）。
+- [x] 服务端 iSCSI target（`common/go/iscsi` + `disklessd`）：Login/CHAP/Text/SCSI 读写/R2T/Data-In/Out、会话差分后端，供 iPXE `sanboot` 与系统 iSCSI 发起端使用。
+- [x] PXE/iPXE 引导：ProxyDHCP（UDP 67）+ TFTP（UDP 69，`blksize`/`tsize` 选项）+ HTTP `/boot/script` 引导脚本与 `/boot/<file>` 固件分发；`scripts/fetch-ipxe.sh` 获取 `undionly.kpxe` / `ipxe.efi`。
+- [x] 顾客机虚拟磁盘：`c-diskless` 本机 iSCSI target 映射 HTTP 代理后端，Windows/Linux 用系统 iSCSI 发起端接入（macOS 需第三方发起端）。
+- [ ] 可选增强：原生内核态虚拟磁盘驱动（面向无内置 iSCSI 发起端的平台）、iSCSI/PXE 端点接入 `PORTAL-AUTH` end 令牌、MAC 与机位强绑定、性能压测（首块延迟、并发机位数）与 Win10/Win11 兼容性矩阵。
 
 ### P4 — 生产化与运维
 

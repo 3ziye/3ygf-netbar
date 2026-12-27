@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -51,6 +52,7 @@ type Session struct {
 	DirtyBytes int64     `json:"-"`
 
 	mu    sync.Mutex
+	ioMu  sync.Mutex
 	dirty map[int64]bool
 }
 
@@ -64,8 +66,27 @@ type Server struct {
 	client     *http.Client
 	version    string
 
+	iscsiAddr string
+	iscsiIQN  string
+	pxeAddr   string
+	tftpAddr  string
+	bootHTTP  string
+
 	mu       sync.Mutex
 	sessions map[string]*Session
+}
+
+func (s *Server) logf(format string, args ...any) {
+	log.Printf(format, args...)
+}
+
+// SetProtocolInfo stores the iSCSI/boot endpoint summary reported by /health
+// and /api/status (purely informational).
+func (s *Server) SetProtocolInfo(iscsiAddr, iscsiIQN, pxeAddr, tftpAddr, bootHTTP string) {
+	s.mu.Lock()
+	s.iscsiAddr, s.iscsiIQN = iscsiAddr, iscsiIQN
+	s.pxeAddr, s.tftpAddr, s.bootHTTP = pxeAddr, tftpAddr, bootHTTP
+	s.mu.Unlock()
 }
 
 // New 创建 Server 并从磁盘恢复既有会话（重启不丢机位状态）。
@@ -503,10 +524,14 @@ func (s *Server) Register(mux *http.ServeMux) {
 		s.mu.Lock()
 		n := len(s.sessions)
 		ver := s.version
+		iAddr, iIQN := s.iscsiAddr, s.iscsiIQN
+		pAddr, tAddr, bHTTP := s.pxeAddr, s.tftpAddr, s.bootHTTP
 		s.mu.Unlock()
 		httpx.WriteJSON(w, 200, map[string]any{
 			"ok": true, "service": "disklessd", "version": ver, "uptime_s": int(time.Since(s.startedAt).Seconds()),
 			"images": len(s.ListImages()), "sessions": n, "chunk_size": s.chunk,
+			"iscsi": map[string]any{"enabled": iAddr != "", "addr": iAddr, "iqn": iIQN},
+			"boot":  map[string]any{"pxe_addr": pAddr, "tftp_addr": tAddr, "http": bHTTP},
 		})
 	})
 
@@ -605,11 +630,15 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		n := len(s.sessions)
+		iAddr, iIQN := s.iscsiAddr, s.iscsiIQN
+		pAddr, tAddr, bHTTP := s.pxeAddr, s.tftpAddr, s.bootHTTP
 		s.mu.Unlock()
 		httpx.WriteJSON(w, 200, map[string]any{
 			"service": "disklessd", "uptime_s": int(time.Since(s.startedAt).Seconds()),
 			"chunk_size": s.chunk, "images": s.ListImages(), "sessions": s.ListSessions(),
 			"session_count": n, "generated_at": time.Now().Format(time.RFC3339),
+			"iscsi": map[string]any{"enabled": iAddr != "", "addr": iAddr, "iqn": iIQN},
+			"boot":  map[string]any{"pxe_addr": pAddr, "tftp_addr": tAddr, "http": bHTTP},
 		})
 	})
 }

@@ -138,7 +138,7 @@ cd dist/y-server/portal-ui  && ./portal-ui.exe &   # 门户中心 + 服务端看
 cd dist/y-server/resource-layer3d && ./resource-layer3d.exe
 cd dist/y-server/disklessd        && ./disklessd.exe
 
-# 顾客机：c-guardian :19100、c-patcher :19210、c-diskless :19110
+# 顾客机：c-guardian :19100、c-patcher :19210、c-diskless :19110（另含本机 iSCSI 127.0.0.1:3260）
 cd dist/y-client/nbclient/c-diskless && ./c-diskless.exe &
 cd dist/y-client/nbclient/c-guardian && ./c-guardian.exe &
 cd dist/y-client/nbclient/c-patcher  && ./c-patcher.exe &
@@ -149,7 +149,7 @@ cd dist/y-client/cashier   && ./cashier.exe &
 cd dist/y-client/cashier/ui && ./cashier-ui.exe &
 ```
 
-常用配置键（详见各 JSON 文件）：`y-IDC.json` 的 `addr`/`db`/`dsn`/`admin-user`/`admin-pass`/`server-secrets`；`portal-ui.json` 的 `addr`/`idc`/`server-id`/`server-secret`/`cashier-secret`/`updates-dir`/`cashier`/`clientmgr`；`resource-layer3d.json` 的 `addr`/`idc`/`server-id`/`secret`/`peers`；`disklessd.json` 的 `addr`/`portal`/`strict-auth`；`c-guardian.json` 的 `addr`/`portal`/`machine-id`/`games-root`/`apps-root`/`watch-*`；`c-patcher.json` 的 `peer-addr`/`portal`/`peers`/`poll`；`c-diskless.json` 的 `addr`/`diskless`/`machine-id`/`image`/`cache-mb`/`flush-interval`；`cashier.json` 的 `addr`/`cashierd`。
+常用配置键（详见各 JSON 文件）：`y-IDC.json` 的 `addr`/`db`/`dsn`/`admin-user`/`admin-pass`/`server-secrets`；`portal-ui.json` 的 `addr`/`idc`/`server-id`/`server-secret`/`cashier-secret`/`updates-dir`/`cashier`/`clientmgr`；`resource-layer3d.json` 的 `addr`/`idc`/`server-id`/`secret`/`peers`；`disklessd.json` 的 `addr`/`portal`/`strict-auth`/`iscsi-*`/`pxe-addr`/`tftp-addr`/`boot-*`；`c-guardian.json` 的 `addr`/`portal`/`machine-id`/`games-root`/`apps-root`/`watch-*`；`c-patcher.json` 的 `peer-addr`/`portal`/`peers`/`poll`；`c-diskless.json` 的 `addr`/`diskless`/`machine-id`/`image`/`cache-mb`/`flush-interval`/`iscsi-addr`/`iscsi-iqn`；`cashier.json` 的 `addr`/`cashierd`。
 
 ## 4. 更新包 zip（dist/packages/）与自动更新目标
 

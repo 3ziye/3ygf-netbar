@@ -33,6 +33,7 @@ func (a *Agent) handleHealth(w http.ResponseWriter, r *http.Request) {
 		"mounted": st.Mounted, "machine_id": st.MachineID,
 		"session_id": sessionID(st.Session), "chunk_size": st.ChunkSize,
 		"pending_chunks": st.PendingChunks,
+		"iscsi_addr": st.ISCSIAddr, "iscsi_iqn": st.ISCSIIQN,
 	})
 }
 

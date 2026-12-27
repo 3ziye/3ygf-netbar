@@ -37,6 +37,7 @@ rm -rf "$ROOT/y-server/portal-ui/data/e2e-updates" "$ROOT/y-server/portal-ui/dat
   "$ROOT/y-client/nbclient/c-guardian/data/e2e-guardian" \
   "$ROOT/y-client/nbclient/c-patcher/data/e2e-c-patcher.db"* \
   "$ROOT/y-server/disklessd/data/e2e-diskless" \
+  "$ROOT/y-server/disklessd/data/e2e-diskless-boot" \
   "$ROOT/y-IDC/data/e2e-idc-files" "$ROOT/y-client/nbclient/c-patcher/data/e2e-patcher" \
   "$ROOT/y-server/resource-layer3d/data/e2e-layer3"
 
@@ -68,7 +69,7 @@ write_cfg "$ROOT/y-server/resource-layer3d/data/e2e-resource-layer3d.json" <<'JS
 {"addr":":19220","idc":"http://127.0.0.1:19000","server-id":"layer3-01","secret":"netbar-secret","name":"","peers":"","data":"data/e2e-layer3","db":"data/e2e-layer3d.db","dsn":"","chunk":4,"poll":10,"report":30}
 JSON
 write_cfg "$ROOT/y-server/disklessd/data/e2e-disklessd.json" <<'JSON'
-{"addr":":9105","portal":"http://127.0.0.1:19001","data":"data/e2e-diskless","chunk":4,"strict-auth":false}
+{"addr":":9105","portal":"http://127.0.0.1:19001","data":"data/e2e-diskless","chunk":4,"strict-auth":false,"iscsi-addr":"127.0.0.1:13260","iscsi-iqn":"iqn.2024-01.netbar:diskless","iscsi-initiator-prefix":"iqn.2024-01.netbar:","iscsi-image":"","iscsi-chap-user":"","iscsi-chap-secret":"","pxe-addr":"127.0.0.1:13067","tftp-addr":"127.0.0.1:13069","boot-dir":"data/e2e-diskless-boot","boot-http":"http://127.0.0.1:9105","boot-bios-file":"undionly.kpxe","boot-efi-file":"ipxe.efi","boot-machine-prefix":"PXE-"}
 JSON
 write_cfg "$ROOT/y-server/plugind/data/e2e-plugind.json" <<'JSON'
 {"addr":":9106","portal":"http://127.0.0.1:19001","ad_slots":[{"id":"desktop-wallpaper","name":"桌面壁纸","placement":"client_desktop","content":"","status":"idle"},{"id":"popup-banner","name":"弹窗横幅","placement":"client_login","content":"","status":"idle"},{"id":"menu-banner","name":"游戏菜单横幅","placement":"game_menu","content":"","status":"idle"}]}
@@ -77,7 +78,7 @@ write_cfg "$ROOT/y-client/nbclient/c-guardian/data/e2e-c-guardian.json" <<'JSON'
 {"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data/e2e-guardian","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-ui":"","watch-ui-dir":"","watch-patcher":""}
 JSON
 write_cfg "$ROOT/y-client/nbclient/c-diskless/data/e2e-c-diskless.json" <<'JSON'
-{"addr":"127.0.0.1:19110","diskless":"http://127.0.0.1:9105","machine-id":"E2E-AGENT-01","image":"e2e-img","cache-mb":16,"flush-interval":"200ms","retry-count":2,"retry-interval":"200ms","request-timeout":"5s","auto-mount":false,"unmount-on-exit":true}
+{"addr":"127.0.0.1:19110","diskless":"http://127.0.0.1:9105","machine-id":"E2E-AGENT-01","image":"e2e-img","cache-mb":16,"flush-interval":"200ms","retry-count":2,"retry-interval":"200ms","request-timeout":"5s","auto-mount":false,"unmount-on-exit":true,"iscsi-addr":"127.0.0.1:13261","iscsi-iqn":"iqn.2024-01.netbar:c-diskless","iscsi-chap-user":"","iscsi-chap-secret":""}
 JSON
 write_cfg "$ROOT/y-client/cashier/data/e2e-cashier.json" <<JSON
 {"addr":":19300","cashierd":"http://127.0.0.1:9101"}
@@ -301,6 +302,10 @@ check "bootstrap 聚合可用" "$(echo "$BOOT" | json_get "1 if 'menu' in d else
 echo
 echo "==> [4b] 无盘服务 disklessd"
 check "diskless 状态可读" "$(curlx http://127.0.0.1:9105/api/status | json_get "1 if 'images' in d else 0")"
+check "disklessd iSCSI 目标已启用" "$(curlx http://127.0.0.1:9105/health | json_get "1 if d.get('iscsi',{}).get('enabled') and d['iscsi'].get('addr')=='127.0.0.1:13260' and d['iscsi'].get('iqn')=='iqn.2024-01.netbar:diskless' else 0")"
+BOOTSCRIPT=$(curlx "http://127.0.0.1:9105/boot/script?machine_id=E2E-PC-01&mac=aa:bb:cc:dd:ee:ff")
+check "iPXE 引导脚本含 iSCSI sanboot" "$([[ "$BOOTSCRIPT" == *"#!ipxe"* && "$BOOTSCRIPT" == *"set initiator-iqn iqn.2024-01.netbar:E2E-PC-01"* && "$BOOTSCRIPT" == *"sanboot --no-describe iscsi:127.0.0.1::13260:0:iqn.2024-01.netbar:diskless"* ]] && echo 1 || echo 0)"
+check "disklessd /health 汇报 HTTP 引导地址" "$(curlx http://127.0.0.1:9105/health | json_get "1 if d.get('boot',{}).get('http')=='http://127.0.0.1:9105' else 0")"
 curlx -X POST http://127.0.0.1:9105/api/images -d '{"name":"e2e-img","size_gb":1}' > /dev/null
 DSESSION=$(curlx -X POST http://127.0.0.1:9105/api/session -d '{"machine_id":"E2E-PC-01"}')
 check "机位挂载会话" "$(echo "$DSESSION" | json_get "1 if d.get('ok') else 0")"
@@ -319,6 +324,7 @@ check "引导代理还原" "$(curlx -X POST "$AGENT/api/reset" | json_get "1 if 
 AGENT_AFTER=$(curlx "$AGENT/api/block/3" | wc -c | tr -d ' ')
 check "引导代理还原后回落母盘块（长度 $AGENT_AFTER）" "$([ "$AGENT_AFTER" = "4194304" ] && echo 1 || echo 0)"
 check "引导代理解除挂载" "$(curlx -X POST "$AGENT/api/unmount" | json_get "1 if d.get('ok') else 0")"
+check "引导代理本机 iSCSI 虚拟盘已启用" "$(curlx http://127.0.0.1:19110/health | json_get "1 if d.get('iscsi_addr')=='127.0.0.1:13261' and d.get('iscsi_iqn')=='iqn.2024-01.netbar:c-diskless' else 0")"
 
 echo
 echo "==> [5] 守护服务与收银台页面"

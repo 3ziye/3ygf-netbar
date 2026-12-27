@@ -165,7 +165,7 @@ cd y-server/cashierd          && ./bin/cashierd.exe     # 9101，读 cashierd.js
 cd ../clientmgrd              && ./bin/clientmgrd.exe   # 9103，读 clientmgrd.json
 cd ../plugind                 && ./bin/plugind.exe      # 9106，读 plugind.json (addr, portal, ad_slots)
 cd ../resource-layer3d        && ./bin/resource-layer3d.exe # 19220，读 resource-layer3d.json (idc, server-id, secret, peers, chunk, poll, data, db)
-cd ../disklessd               && ./bin/disklessd.exe    # 9105，读 disklessd.json (portal, data, chunk, strict-auth)
+cd ../disklessd               && ./bin/disklessd.exe    # 9105，读 disklessd.json (portal, data, chunk, strict-auth, iscsi-*, pxe/tftp/boot-*)
 cd ../portal-ui               && ./bin/portal-ui.exe    # 19001，门户中心 + 服务端看板，读 portal-ui.json
 ```
 
@@ -289,7 +289,7 @@ curl http://127.0.0.1:19000/api/servers/server-01 # IDC 服务端详情（含客
 cd y-client/nbclient/c-guardian && ./bin/c-guardian.exe    # 守护服务，按 c-guardian.json 启动
 cd ../c-ui                      && go run -tags wails .    # 顾客机界面开发运行
 cd ../c-patcher                 && ./bin/c-patcher.exe     # 补丁通道（可选），按 c-patcher.json 启动
-cd ../c-diskless                && ./bin/c-diskless.exe    # 无盘引导代理（可选，127.0.0.1:19110，按 c-diskless.json 启动）
+cd ../c-diskless                && ./bin/c-diskless.exe    # 无盘引导代理（可选，127.0.0.1:19110 + 本机 iSCSI 127.0.0.1:3260，按 c-diskless.json 启动）
 ```
 
 **防篡改部署（生产推荐）**：c-guardian 内置 Windows 服务模式与看门狗。在每台顾客机以管理员命令提示符执行一次：
@@ -310,7 +310,7 @@ c-guardian.exe -service start     :: 启动服务（同目录 UI / 补丁通道�
 - `c-guardian.json`：`addr`/`portal`/`machine-id`/`token-file`/`data`（状态持久化）/`games-root`（游戏安装根目录）/`apps-root`/`watchdog`（看门狗开关，默认开启）/`watch-interval`/`watch-max-restarts`/`watch-window`/`watch-ui`/`watch-ui-dir`/`watch-patcher`。
 - `c-ui.json`：`base`（守护服务地址）/`token-file`（须与 c-guardian 一致）/`log-file`，对应 Wails 顾客机界面 `y-client/nbclient/c-ui/`。
 - `c-patcher.json`：`peer-addr`/`portal-ui`/`peers`（同子网 P2P 节点）/`poll`/`data`/`db`/`dsn`/`node-id`。
-- `c-diskless.json`：`addr`/`diskless`/`machine-id`/`image`/`cache-mb`/`flush-interval`/`retry-count`/`retry-interval`/`request-timeout`/`auto-mount`/`unmount-on-exit`；无盘配置实践详见 [`docs/DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)。
+- `c-diskless.json`：`addr`/`diskless`/`machine-id`/`image`/`cache-mb`/`flush-interval`/`retry-count`/`retry-interval`/`request-timeout`/`auto-mount`/`unmount-on-exit`/`iscsi-addr`/`iscsi-iqn`/`iscsi-chap-user`/`iscsi-chap-secret`；无盘配置实践详见 [`docs/DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)。
 
 Wails 界面只连接本机守护服务，Go 壳读取同一令牌文件并发送 `X-NetBar-Token` 请求头，处理登录、bootstrap 拉取、心跳、菜单启动（游戏 / 常用软件 / 网页）、更新进度、呼叫网管 / 下单与远程指令轮询；断线后每 5 秒自动重连。余额与剩余时长不再在界面主区域显示，而是由系统托盘基于同一会话数据更新。本机协议见 `y-client/nbclient/c-guardian/protocol.md`。
 
@@ -411,4 +411,4 @@ curl -H "X-NetBar-Token: $TOKEN" http://127.0.0.1:19100/api/queue
 
 ## 8. 与目标架构的差距
 
-业务模块仍有演示数据，需接入真实 MySQL 与完整业务逻辑；内部各端（y-IDC、portal-ui、各 y-server 模块、layer3、diskless 授权、顾客机守护/补丁通道）统一使用 HTTP/JSON，因此每个接口都可用 curl 测试，连接状态可在 `/status` 查看。尚待补充：认证体系、WebSocket 推送、分块级增量更新、下载限速。无盘已有真实 Go 实现（`y-server/disklessd`：基础镜像共享 + 差分回写 + 基于 HTTP 分块协议的秒级还原）；PXE/iPXE 启动与块设备驱动（iSCSI target / WDK 虚拟磁盘）仍属客户端侧工作。详见各目录 README 中的 TODO。
+业务模块仍有演示数据，需接入真实 MySQL 与完整业务逻辑；内部各端（y-IDC、portal-ui、各 y-server 模块、layer3、diskless 授权、顾客机守护/补丁通道）统一使用 HTTP/JSON，因此每个接口都可用 curl 测试，连接状态可在 `/status` 查看。尚待补充：认证体系、WebSocket 推送、分块级增量更新、下载限速。无盘体系已完整实现：`y-server/disklessd`（基础镜像共享 + 差分回写 + 秒级还原 + iSCSI target + ProxyDHCP/TFTP/HTTP 引导脚本）与 `y-client/nbclient/c-diskless`（HTTP 块代理 + 本机 iSCSI target 虚拟盘），公共协议包 `common/go/iscsi`；顾客机可用系统 iSCSI 发起端挂载虚拟盘，或由 iPXE `sanboot` 网络引导（固件获取与配置见 `docs/DISKLESS-CONFIG.md`）。详见各目录 README 中的 TODO。

@@ -4,7 +4,7 @@
 
 运行在顾客机侧的**无盘引导协议代理**：作为 `y-client` 与无盘服务器 `y-server/disklessd` 之间的客户端实现，消费 disklessd 的 HTTP 分块协议（母盘挂载 / 差分回写 / 秒级还原），并为后续块设备驱动或虚拟磁盘层提供稳定的本机 HTTP 块接口。
 
-- 不实现 PXE/iPXE 引导，不实现 Windows iSCSI/虚拟磁盘驱动（另立项，见 `docs/DISKLESS.md` P3）。
+- 提供**本机 iSCSI target 虚拟盘**（默认 `127.0.0.1:3260`，目标 `iqn.2024-01.netbar:c-diskless`），Windows/Linux 用系统自带 iSCSI 发起端连接即可得到真实块设备（无需内核驱动）；PXE/iPXE 引导由服务端 `disklessd` 提供（见 `docs/DISKLESS-CONFIG.md` §6.2）。
 - 纯 Go 标准库实现，可交叉编译到 Windows / Linux / macOS；默认只监听 `127.0.0.1`。
 - 不直连数据库；所有状态经 `disklessd` HTTP API 落在无盘服务器上。
 
@@ -15,7 +15,8 @@
 3. 写块进入待写队列（按块号合并，同一块多次写只保留最新内容），按 `flush-interval` 定时批量回写到 disklessd 的差分盘；`flush-interval` 设为 `0s` 时退化为同步直写。
 4. 会话丢失（上游 404）自动重新挂载并重试请求，待写块保留并在新会话继续回写；网络错误/5xx 按 `retry-count`、`retry-interval` 重试。
 5. 提供显式还原（清空差分与本地缓存）、解除挂载（先回写再删除会话）；退出时默认回写并解除挂载（`unmount-on-exit`）。
-6. 本机 HTTP 接口供后续驱动/虚拟磁盘层或测试工具消费，见下。
+6. 本机 HTTP 接口供测试工具/运维消费；另在本机提供 **iSCSI target**，把 OS 原生 iSCSI 发起端的块读写映射到上述 HTTP 块协议后端（部分块写做读-改-写、SYNCHRONIZE CACHE 触发回写），`iscsi-addr` 置空可关闭。
+7. 本机接口与 iSCSI 均只监听回环地址，不做登录鉴权，依赖本机隔离。
 
 ## 配置
 
@@ -33,7 +34,11 @@
   "retry-interval": "1s",
   "request-timeout": "15s",
   "auto-mount": true,
-  "unmount-on-exit": true
+  "unmount-on-exit": true,
+  "iscsi-addr": "127.0.0.1:3260",
+  "iscsi-iqn": "iqn.2024-01.netbar:c-diskless",
+  "iscsi-chap-user": "",
+  "iscsi-chap-secret": ""
 }
 ```
 
@@ -50,6 +55,9 @@
 | `request-timeout` | `15s` | 单次请求 disklessd 的超时 |
 | `auto-mount` | `true` | 启动后在后台尝试挂载（失败按 `retry-interval` 持续重试，直到成功或退出） |
 | `unmount-on-exit` | `true` | 正常退出时先回写待写块并 `DELETE /api/session/{sid}` 解除挂载（下次启动从干净基线开始）；崩溃/断电时会话保留在 disklessd，重启后复用（可手工还原） |
+| `iscsi-addr` | `127.0.0.1:3260` | 本机 iSCSI 虚拟盘监听地址（TCP）；空字符串关闭。同机运行 `disklessd` 时改高位端口（如 `127.0.0.1:3261`）避免 3260 冲突 |
+| `iscsi-iqn` | `iqn.2024-01.netbar:c-diskless` | 本机 iSCSI target 名称（OS 发起端连接的目标 IQN） |
+| `iscsi-chap-user` / `iscsi-chap-secret` | 空 | 配置 `iscsi-chap-secret` 后要求发起端 CHAP/MD5 认证；用户名留空接受任意 CHAP 名 |
 
 > 当前 `disklessd` 的授权为 `machine_id` 反向校验（`POST /api/diskless/auth?machine_id=`）；`docs/PORTAL-AUTH.md` 的 end 令牌鉴权（`diskless-01` / `nbp_e_`）落地时由后续版本补充到本代理请求头。
 
@@ -57,7 +65,7 @@
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET | `/health` | 存活检查：`{ok, service:"c-diskless", version, mounted, machine_id, session_id, chunk_size, pending_chunks}` |
+| GET | `/health` | 存活检查：`{ok, service:"c-diskless", version, mounted, machine_id, session_id, chunk_size, pending_chunks, iscsi_addr, iscsi_iqn}` |
 | GET | `/api/status` | 会话、缓存、待写块、累计统计与最近错误（供看门狗/测试查看） |
 | POST | `/api/mount` | 请求体可选 `{machine_id, image}`；挂载/复用会话（不传字段用配置值），返回 `{ok, session}` |
 | GET | `/api/block/{idx}` | 读一个分块，返回 `application/octet-stream` 原始字节；优先待写块与本地缓存，未命中走 disklessd |
@@ -68,7 +76,16 @@
 
 错误统一返回 JSON `{ok:false, error}`：参数错误 `400`、授权拒绝 `403`、上游异常 `502`、disklessd 不可达 `503`；块读取的未找到/越界由上游或本地参数校验决定。
 
-### 与块设备驱动的边界约定（后续 P3）
+### 本机 iSCSI 虚拟盘（驱动接入）
+
+- 启动后 `c-diskless` 在 `iscsi-addr` 上提供 iSCSI target：`Open` 时若尚未挂载会先按配置（`machine-id`/`image`）挂载会话；挂载被授权拒绝时 iSCSI 登录失败并在日志记录原因。
+- Windows（系统「iSCSI 发起程序」）：发现门户 `127.0.0.1`（或配置端口）→ 连接目标 `iqn.2024-01.netbar:c-diskless`（配置了 CHAP 则填用户名/密钥）→ 磁盘管理联机即可看到块设备。
+- Linux（`open-iscsi`）：`iscsiadm -m discovery -t st -p 127.0.0.1:3260`；`iscsiadm -m node -T iqn.2024-01.netbar:c-diskless -p 127.0.0.1:3260 --login`；`lsblk` 查看新盘。
+- macOS 无内置 iSCSI 发起端，需第三方 iSCSI initiator；PXE/iSCSI 启动场景由服务端 `disklessd` 直接提供。
+- 能力边界：支持 READ/WRITE(6/10/12/16)、INQUIRY、READ CAPACITY(10/16)、SYNCHRONIZE CACHE、MODE SENSE/SELECT、REPORT LUNS、TEST UNIT READY/REQUEST SENSE 等最小 SCSI 子集；只暴露 LUN 0（当前会话盘），不协商 digest/ERL；逻辑块 512 字节；`iscsi-addr` 默认只监听回环。
+- 写路径：部分块写入按分块读-改-写并进入待写队列，系统发 SYNCHRONIZE CACHE（卸载/同步/关机前）时触发 `Flush` 回写差分；`POST /api/reset` 后需让发起端重新读取（重新 scan/挂载）。
+
+## 与块设备/虚拟盘的边界约定
 
 - 驱动/虚拟磁盘层只需实现本机 HTTP 客户端：`POST /api/mount` → 按 `chunk_size`（来自 `/api/status` 的 `chunk_size`）读写 `/api/block/{idx}` → 关机前 `POST /api/unmount`。
 - 驱动层负责把扇区/偏移换算成 `idx = offset / chunk_size` 与块内偏移；对跨越块边界的 IO 需自行拆分。
@@ -93,7 +110,7 @@ go build -o bin/c-diskless.exe ./cmd/c-diskless
 
 ## 测试
 
-- `go test ./...`：使用本地假 disklessd 覆盖挂载/读写/还原/解除、缓存命中与淘汰、异步写合并、404 自动重挂并保留待写块、读取重试、授权 403、本机 HTTP 代理接口。
+- `go test ./...`：使用本地假 disklessd 覆盖挂载/读写/还原/解除、缓存命中与淘汰、异步写合并、404 自动重挂并保留待写块、读取重试、授权 403、本机 HTTP 代理接口，以及本机 iSCSI target 端到端（真实 iSCSI 协议读写/部分块读改写/SYNCHRONIZE CACHE 回写/Reset 回落母盘/授权拒绝）。
 - `bash tests/c-diskless/unit.sh`、`bash tests/c-diskless/e2e.sh`、`bash scripts/e2e.sh`（全链路含代理挂载/写合并/回写/还原）。
 
 ## TODO

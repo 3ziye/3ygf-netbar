@@ -144,10 +144,10 @@ flowchart LR
 | `clientmgrd` / `clientmgrd.json` | 门店服务器 | 客户机列表、心跳与远程指令 |
 | `plugind` / `plugind.json` | 门店服务器 | 补丁配置代理、广告位与营销汇总 |
 | `resource-layer3d` / `resource-layer3d.json` | 游戏同步服务器 | 游戏软件同步、分块大小与节点认证 |
-| `disklessd` / `disklessd.json` | 无盘服务器 | 无盘镜像目录、机位授权 |
+| `disklessd` / `disklessd.json` | 无盘服务器 | 无盘镜像目录、机位授权、iSCSI target、PXE/iPXE 引导 |
 | `c-guardian` / `c-guardian.json` | 顾客机 | 守护服务、会话与看门狗 |
 | `c-patcher` / `c-patcher.json` | 顾客机 | 补丁下载与节点共享 |
-| `c-diskless` / `c-diskless.json` | 顾客机 | 无盘引导代理（挂载/缓存/写合并回写） |
+| `c-diskless` / `c-diskless.json` | 顾客机 | 无盘引导代理（挂载/缓存/写合并回写/本机 iSCSI 虚拟盘） |
 | `c-ui` / `c-ui.json` | 顾客机 | 游戏菜单界面的连接地址 |
 | `cashier` / `cashier.json` | 收银机 | 收银端端口与上游服务端地址 |
 | `cashier-ui` / `cashier-ui.json` | 收银机 | 收银台窗口的连接地址 |

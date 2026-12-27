@@ -1,19 +1,32 @@
-// disklessd 无盘服务（Go 实现版，替代原 C++ 骨架）。
+// disklessd 无盘服务（Go 实现）。
 //
-// 职责：母盘只读共享 + 每顾客机独立差分回写 + 秒级还原 + 机位授权。
-// 挂载会话前反向调用 portal-ui /api/diskless/auth?machine_id= 校验授权；
-// 顾客机侧驱动与守护程序由 y-client 提供，本机只承担服务端部分。
+// 职责：母盘只读共享 + 每顾客机独立差分回写 + 秒级还原 + 机位授权，
+// 并提供完整的无盘引导链路：
+//   - HTTP 块协议与 c-diskless 代理（:9105）
+//   - iSCSI target（TCP :3260），iPXE sanboot 与系统 iSCSI 发起端可直接挂载本机位差分盘
+//   - PXE/iPXE 引导：ProxyDHCP（UDP :67）、TFTP 固件分发（UDP :69）、HTTP 引导脚本
+//
+// 挂载会话前反向调用 portal-ui /api/diskless/auth?machine_id= 校验机位授权；
 // 配置来自同目录或当前目录的 disklessd.json（-config 可指定其他路径）。
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"log"
+	"net"
 	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"strings"
+	"syscall"
 	"time"
 
 	"netbar-common/config"
 	disklessver "disklessd"
+	"disklessd/internal/boot"
 	"disklessd/internal/server"
 )
 
@@ -23,10 +36,44 @@ type disklessConfig struct {
 	Data       string `json:"data"`
 	Chunk      int64  `json:"chunk"`
 	StrictAuth bool   `json:"strict-auth"`
+
+	IscsiAddr            string `json:"iscsi-addr"`
+	IscsiIQN             string `json:"iscsi-iqn"`
+	IscsiInitiatorPrefix string `json:"iscsi-initiator-prefix"`
+	IscsiImage           string `json:"iscsi-image"`
+	IscsiCHAPUser        string `json:"iscsi-chap-user"`
+	IscsiCHAPSecret      string `json:"iscsi-chap-secret"`
+
+	PXEAddr           string `json:"pxe-addr"`
+	TFTPAddr          string `json:"tftp-addr"`
+	BootDir           string `json:"boot-dir"`
+	BootHTTP          string `json:"boot-http"`
+	BootBIOSFile      string `json:"boot-bios-file"`
+	BootEFIFile       string `json:"boot-efi-file"`
+	BootMachinePrefix string `json:"boot-machine-prefix"`
+}
+
+func portOf(addr string, def int) int {
+	if _, p, err := net.SplitHostPort(addr); err == nil {
+		if n, err := strconv.Atoi(p); err == nil && n > 0 {
+			return n
+		}
+	}
+	if n, err := strconv.Atoi(strings.TrimPrefix(strings.TrimSpace(addr), ":")); err == nil && n > 0 {
+		return n
+	}
+	return def
 }
 
 func main() {
-	cfg := disklessConfig{Addr: ":9105", Portal: "http://127.0.0.1:19001", Data: "data", Chunk: 4, StrictAuth: true}
+	cfg := disklessConfig{
+		Addr: ":9105", Portal: "http://127.0.0.1:19001", Data: "data", Chunk: 4, StrictAuth: true,
+		IscsiAddr: ":3260", IscsiIQN: "iqn.2024-01.netbar:diskless",
+		IscsiInitiatorPrefix: "iqn.2024-01.netbar:",
+		PXEAddr:              ":67", TFTPAddr: ":69",
+		BootDir: "data/boot", BootBIOSFile: "undionly.kpxe", BootEFIFile: "ipxe.efi",
+		BootMachinePrefix: "PXE-",
+	}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 disklessd.json）")
 	flag.Parse()
 	if err := config.Load(*configPath, "disklessd.json", &cfg); err != nil {
@@ -41,8 +88,64 @@ func main() {
 	mux := http.NewServeMux()
 	srv.Register(mux)
 
-	log.Printf("disklessd %s 监听 %s（portal=%s data=%s chunk=%dMB strict-auth=%v）",
-		disklessver.Version, cfg.Addr, cfg.Portal, cfg.Data, cfg.Chunk, cfg.StrictAuth)
+	bootSrv := boot.New(boot.Config{
+		ProxyDHCPAddr:   cfg.PXEAddr,
+		TFTPAddr:        cfg.TFTPAddr,
+		BootDir:         cfg.BootDir,
+		BIOSFile:        cfg.BootBIOSFile,
+		EFIFile:         cfg.BootEFIFile,
+		HTTPBase:        cfg.BootHTTP,
+		HTTPPort:        strconv.Itoa(portOf(cfg.Addr, 9105)),
+		IQN:             cfg.IscsiIQN,
+		IscsiPort:       portOf(cfg.IscsiAddr, 3260),
+		InitiatorPrefix: cfg.IscsiInitiatorPrefix,
+		CHAPUser:        cfg.IscsiCHAPUser,
+		CHAPSecret:      cfg.IscsiCHAPSecret,
+		MachinePrefix:   cfg.BootMachinePrefix,
+		Logf:            log.Printf,
+	})
+	if cfg.BootDir != "" {
+		_ = os.MkdirAll(cfg.BootDir, 0o755)
+	}
+	bootSrv.Register(mux)
+	srv.SetProtocolInfo(cfg.IscsiAddr, cfg.IscsiIQN, cfg.PXEAddr, cfg.TFTPAddr, bootSrv.HTTPBase())
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	bootSrv.Start(ctx)
+	if strings.TrimSpace(cfg.IscsiAddr) != "" {
+		go func() {
+			if err := srv.ServeISCSI(ctx, server.ISCSIOptions{
+				Addr:            cfg.IscsiAddr,
+				IQN:             cfg.IscsiIQN,
+				InitiatorPrefix: cfg.IscsiInitiatorPrefix,
+				Image:           cfg.IscsiImage,
+				CHAPUser:        cfg.IscsiCHAPUser,
+				CHAPSecret:      cfg.IscsiCHAPSecret,
+				Logf:            log.Printf,
+			}); err != nil && ctx.Err() == nil {
+				log.Printf("[disklessd] iSCSI 服务异常（HTTP 仍可用）: %v", err)
+			}
+		}()
+	}
+
+	log.Printf("disklessd %s 监听 %s（portal=%s data=%s chunk=%dMB strict-auth=%v iSCSI=%s iqn=%s ProxyDHCP=%s TFTP=%s boot-http=%s boot-dir=%s）",
+		disklessver.Version, cfg.Addr, cfg.Portal, cfg.Data, cfg.Chunk, cfg.StrictAuth,
+		cfg.IscsiAddr, cfg.IscsiIQN, cfg.PXEAddr, cfg.TFTPAddr, bootSrv.HTTPBase(), cfg.BootDir)
+
 	httpSrv := &http.Server{Addr: cfg.Addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	log.Fatal(httpSrv.ListenAndServe())
+	go func() {
+		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Fatalf("HTTP 监听失败: %v", err)
+		}
+	}()
+
+	<-ctx.Done()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := httpSrv.Shutdown(shutdownCtx); err != nil {
+		log.Printf("[disklessd] HTTP 关闭异常: %v", err)
+	}
+	log.Printf("[disklessd] 已退出")
 }

@@ -20,6 +20,7 @@ check_http GET "$URL/health" 200
 check_http GET "$URL/api/status" 200
 check_http GET "$URL/api/images" 200
 check_http GET "$URL/api/sessions" 200
+check_http GET "$URL/boot/script?machine_id=E2E-PC-01" 200
 
 nb_summary
 exit $?

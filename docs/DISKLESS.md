@@ -1,6 +1,6 @@
 # 无盘系统现状与规划（disklessd）
 
-> 对应代码：`y-server/disklessd/`（Go，默认 `:9105`）。本文先盘点当前已实现能力，再对照 `docs/PORTAL-AUTH.md`、`docs/ARCHITECTURE.md`、`docs/RUNNING.md`、`docs/SPECIAL-RESOURCES.md` 与 `TODO.md` 找差距，最后给出分阶段路线。
+> 对应代码：`y-server/disklessd/`（Go，默认 `:9105`）。本文先盘点当前已实现能力，再对照 `docs/PORTAL-AUTH.md`、`docs/ARCHITECTURE.md`、`docs/RUNNING.md`、`docs/SPECIAL-RESOURCES.md` 与 `TODO.md` 找差距，最后给出分阶段路线。配置与部署实践（含 Linux/macOS 支持说明）见 [`DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)。
 
 ## 1. 当前实现盘点
 

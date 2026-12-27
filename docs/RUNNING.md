@@ -260,7 +260,7 @@ go run ./cmd/dbmigrate -from ../cashierd/data/cashierd.db \
 
 迁移前务必备份目标 MySQL 库，迁移后人工核对行数与关键字段（会员余额、订单金额）。
 
-`portal-ui` 启动时并行连接各模块（2 秒超时）；单个模块不可用仅标记 `offline`，不影响 bootstrap。无盘程序 `disklessd`（Go 版 `y-server/disklessd`，独立部署在无盘服务器）监听 `:9105`，挂载会话前反向调用 `portal-ui POST /api/diskless/auth?machine_id=A01` 校验机位授权；各端点地址均可用 `NETBAR_<module>_URL`（如 `NETBAR_DISKLESSD_URL=http://<无盘机>:9105`）覆盖以支持多机部署。
+`portal-ui` 启动时并行连接各模块（2 秒超时）；单个模块不可用仅标记 `offline`，不影响 bootstrap。无盘程序 `disklessd`（Go 版 `y-server/disklessd`，独立部署在无盘服务器）监听 `:9105`，挂载会话前反向调用 `portal-ui POST /api/diskless/auth?machine_id=A01` 校验机位授权；各端点地址均可用 `NETBAR_<module>_URL`（如 `NETBAR_DISKLESSD_URL=http://<无盘机>:9105`）覆盖以支持多机部署。无盘的完整配置实践（母盘/分组/协议验证/平台支持）见 [`docs/DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)。
 
 验证命令：
 

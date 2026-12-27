@@ -51,4 +51,4 @@ go build -o bin/disklessd.exe ./cmd/disklessd
 
 ## TODO
 
-统一待办见 [TODO.md](../TODO.md)。
+统一待办见 [TODO.md](../TODO.md)；现状盘点、差距分析与分阶段规划见 [`docs/DISKLESS.md`](../../docs/DISKLESS.md)。

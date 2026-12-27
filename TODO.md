@@ -13,7 +13,7 @@
 - **服务端**：IDC 资源/授权/运维报表 + portal-ui 门户中心（菜单/计费/指令/事件/汇总）+ cashierd（费率/结算/续费/预警/会员钱包/实名记录）+ clientmgrd（客户机/指令）+ resource-layer3d（三层游戏更新下载，IDC→门店缓存→客户机）。
 - **客户端**：c-guardian 守护服务（会话/指令/事件队列/看门狗/Windows 服务）+ 顾客机界面（游戏菜单/详情/搜索/皮肤/扫码登录/挂机锁/呼叫网管/计费信息）+ c-patcher 补丁服务。
 - **收银端**：cashier（实名核验/开卡/充值/会员查询/上下机/换机 + 呼叫接收/机位计费查询/远程锁机）+ 收银台窗口（amber 图标、托盘常驻，功能见 docs/CASHIER-CONSOLE.md）。
-- **无盘**：y-server/disklessd（:9105）— 母盘只读共享 + 每机差分回写 + 秒级还原 + 挂载前经 portal-ui 机位授权；块协议 API 见模块 README。
+- **无盘**：y-server/disklessd（:9105）— 母盘只读共享 + 每机差分回写 + 秒级还原 + 挂载前经 portal-ui 机位授权；块协议 API 见模块 README，现状盘点与分阶段规划见 `docs/DISKLESS.md`。
 - **内容**：idcspider 双源爬虫（4399/17yoo，5654 条资源全本地化素材）+ icongen 图标工具（21 主题按端分配）。
 - **验证**：`bash scripts/e2e.sh` 全链路检查（含 diskless 挂载/写读/还原）；`tests/<端>/e2e.sh` 覆盖全部端点；各模块单元测试通过；`tools/testdata` 模拟产生各端测试数据。
 - **发布架构（v0.3.0 已落地）**：打包组件归并为 `y-IDC / y-client / y-server / y-wxapp` 四大目录；跨端公共代码迁移到 `common/go/`；安装包按端细分命名（`{c-ui,cashier-ui,portal-ui}-...`）；`tools/testdata` 测试数据模拟工具；IDC 更新包 target 收敛为 idc/server/client。
@@ -48,7 +48,7 @@
 
 ### 业务闭环
 
-- [ ] 无盘引导链路：y-client 侧实现引导代理消费 disklessd HTTP 块协议（母盘挂载/差分回写）；PXE/iPXE 引导与块设备驱动（iSCSI/虚拟磁盘）另立项
+- [ ] 无盘引导链路：y-client 侧实现引导代理消费 disklessd HTTP 块协议（母盘挂载/差分回写）；PXE/iPXE 引导与块设备驱动（iSCSI/虚拟磁盘）另立项。分阶段规划见 `docs/DISKLESS.md`（P0 鉴权/工程化、P1 会话与镜像生命周期、P2 引导代理、P3 引导与驱动、P4 生产化）
 - [ ] 公安身份体系对接（计费服务承载：cashierd 实名记录表/接口已就绪，补真实设备读卡与上报 API）
 - [ ] 授权校验失败阻断启动（当前仅日志，不阻断本地服务）
 - [ ] 微信/支付宝真实支付回调（本地 cash/balance 通道已闭环，补签名/金额校验/退款）

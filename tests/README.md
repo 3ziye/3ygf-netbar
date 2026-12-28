@@ -60,10 +60,12 @@ bash tests/disklessd/vm-test.sh --check          # 预检：QEMU / OVMF / Go / �
 bash tests/disklessd/vm-test.sh                  # 探针模式：临时 disklessd + 512B 引导探针，双机位启动（QEMU 无 libiscsi 时自动 NBD 适配）
 bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware bios --timeout 180   # 真实母盘启动
 bash tests/disklessd/vm-test.sh --image openwrt-x86-64-efi --firmware uefi --timeout 90   # UEFI 母盘 + OVMF pflash
+bash tests/disklessd/vm-test.sh --image win11-x64 --firmware uefi --disk-bus sata --memory 4096 --boot-seconds 40 --timeout 180   # Windows 母盘
 ```
 
 - 默认生成最小引导探针镜像：QEMU 通过 `disklessd` 的 iSCSI target（`127.0.0.1:13270`）启动，校验 debugcon 标记、QEMU 退出码 33、机位会话自动挂载与秒级还原。
 - `--transport auto|iscsi|nbd` 选择 QEMU 连接方式：`auto` 在 QEMU 无 iSCSI 块驱动（Windows 官方 QEMU 无 libiscsi）时自动改用内置 NBD 适配（`cmd/nbdproxy`），`iscsi` 强制直连，`nbd` 强制适配；`--firmware uefi` 需 OVMF CODE+VARS 模板（或 `OVMF_CODE`/`OVMF_VARS`）。
+- Windows 母盘：`--disk-bus sata`（Windows 无 VirtIO 块驱动，用 ICH9 AHCI）、`--memory 4096`、`--boot-seconds 40`（Windows 无串口日志，按持续运行且无引导错误判定）；真实母盘 + `tcg` 时自动 `-cpu max`（Windows 11 需要 SSE4.2/POPCNT）。
 - `--image <name>` 使用 `y-server/disklessd/data/images/<name>.img` 启动真实系统，按串口日志匹配启动特征并校验会话；测试结束只清理本次新产生的会话。原始下载镜像保留在 `data/images/originals/`（见 `DISKLESS-IMAGE.md`）。
 - 未安装 QEMU 时记 `SKIP` 并退出 0；有 QEMU 时输出 `NB_RESULT name=disklessd/vm ...`。详细操作、完整 PXE 网络启动步骤与排查见 [docs/DISKLESS-VM-TEST.md](../docs/DISKLESS-VM-TEST.md)。
 

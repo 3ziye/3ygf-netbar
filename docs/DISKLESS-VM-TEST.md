@@ -107,6 +107,10 @@ bash tests/disklessd/vm-test.sh --image openwrt-x86-64-efi --firmware uefi --tim
 bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware bios --timeout 240 --machine-id VM-UB-01
 bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware uefi --timeout 240 --machine-id VM-UB-EFI-01
 
+# Windows 11 / 10 母盘（Windows 无串口日志；必须用 SATA 控制器 + 4GB 内存 + boot-seconds 判定）
+bash tests/disklessd/vm-test.sh --image win11-x64 --firmware uefi --disk-bus sata --memory 4096 --boot-seconds 40 --timeout 180 --machine-id VM-WIN11-01
+bash tests/disklessd/vm-test.sh --image win10-x64 --firmware uefi --disk-bus sata --memory 4096 --boot-seconds 40 --timeout 180 --machine-id VM-WIN10-01
+
 # Windows 上启用 WHPX 加速 / Linux 上 KVM
 bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --accel whpx --timeout 180
 bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware uefi --accel kvm --timeout 180
@@ -120,8 +124,10 @@ bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware uefi --accel kvm
 | `openwrt-x86-64-efi.img`（UEFI） | `uefi` | PASS 6 / FAIL 0 | ~13 s | OVMF pflash（CODE+VARS 模板副本） |
 | `ubuntu-24-04.img`（BIOS） | `bios` | PASS 6 / FAIL 0 | ~19 s | 串口出现 `Linux version 6.8.0-155-generic` |
 | `ubuntu-24-04.img`（UEFI） | `uefi` | PASS 6 / FAIL 0 | ~18 s | 同上，GPT + EFI 分区由 OVMF 引导 |
+| `win11-x64.img`（Windows 11 26H2 评估版，UEFI） | `uefi` | PASS 6 / FAIL 0 | ~67 s | `--disk-bus sata --memory 4096 --boot-seconds 40`；无串口，按存活且无引导错误判定 |
+| `win10-x64.img`（Windows 10 22H2 评估版，UEFI） | `uefi` | PASS 6 / FAIL 0 | ~110 s | 同上参数 |
 
-> Windows 10/11 母盘：需管理员权限 + 微软官方 ISO 用 `scripts/build-windows-image.ps1` 制作（见 `DISKLESS-IMAGE.md` §4）；本工作区当前为非管理员、无 ISO，`-CheckOnly` 报 `[MISSING] 管理员权限` / `[MISSING] Windows ISO 文件`，因此未制作 Windows 母盘，也未对 Windows 母盘运行本虚拟机测试。
+> Windows 10/11 母盘由 `scripts/build-windows-image.ps1` 从微软官方 ISO 离线制作（见 `DISKLESS-IMAGE.md` §4），原始 ISO 保留在 `data/images/originals/`。构建时 DISM 必须以 `SYSTEM` 身份运行（WIM 内 Defender `DLP` 目录 ACL 会拒绝管理员写入，详见 `DISKLESS-IMAGE.md` §4.1）。
 
 脚本行为与校验：
 
@@ -135,7 +141,12 @@ bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware uefi --accel kvm
 
 - Ubuntu 24.04 云镜像：GRUB 与内核默认带串口输出，直接可用；默认无登录密码（见 `DISKLESS-IMAGE.md` §5），测试只看启动日志，无需登录。
 - OpenWrt：已提供 `openwrt-x86-64`（BIOS，MBR）与 `openwrt-x86-64-efi`（UEFI，GRUB EFI）两个母盘，分别配 `--firmware bios` / `--firmware uefi`，默认 `--expect` 即可匹配（GRUB 菜单行含 `OpenWrt`）。
-- Windows 母盘：默认不向串口输出启动日志，**本脚本的串口判定不适用**；请按 §4.2 的手工 QEMU 命令加 `-display gtk`（或 VNC）观察启动画面，并确认会话语义正确。
+- Windows 母盘：默认不向串口输出启动日志，**串口 `--expect` 判定不适用**；需同时使用：
+  - `--disk-bus sata`：Windows 自带 AHCI 驱动（`storahci`），没有 VirtIO 块驱动；用默认 `virtio-blk-pci` 时 OVMF 能读出引导器但 Windows 内核阶段会退出（测试报 `状态=exited`）。
+  - `--memory 4096`：Windows 11 至少 4GB 内存（默认 1024 会在启动早期退出）。
+  - 默认 `--cpu max`：真实母盘 + `tcg` 时脚本自动加 `-cpu max`；QEMU 默认 `qemu64` 缺 SSE4.2/POPCNT，Windows 11 24H2+ 无法启动。
+  - `--boot-seconds 40`（或 30）：确认 QEMU 持续运行且串口/QEMU 日志无 `No bootable device` / `Boot Failed` / `INACCESSIBLE_BOOT_DEVICE`。
+  也可按 §4.2 的手工 QEMU 命令加 `-display gtk`（或 VNC）观察启动画面，并确认会话语义正确。
 
 ### 3.3 完整 PXE/iPXE 网络启动（方式 B，手工）
 
@@ -245,7 +256,7 @@ qemu-system-x86_64 -machine pc -accel kvm -m 2048 -display gtk \
   -device virtio-blk-pci,drive=vmdisk,bootindex=0 -boot order=c
 ```
 
-说明：`initiator-name` 的最后一段（`VM-PC-01`）就是 `disklessd` 解析出的机位 ID；两次不同 IQN 会创建两个独立会话。真实母盘需包含与 `virtio-blk` / iSCSI 相关的引导能力：BIOS 用 MBR 引导代码（grub BIOS 等），UEFI 用 EFI 系统分区；如需在操作系统内核接管后继续访问磁盘，还需内核/initramfs 带 iSCSI 发起端（详见 `DISKLESS-CONFIG.md` 与 `DISKLESS-IMAGE.md` §2 的条件说明；Ubuntu 云镜像的 BIOS/UEFI 本地启动测试用于验证母盘可引导与会话链路，不等同于真实 iPXE iSCSI 系统启动）。Windows 官方 QEMU 无 `driver=iscsi` 时，请先起 `nbdproxy` 并用 `driver=nbd` 的 blockdev（见 §4.1 末尾）。
+说明：`initiator-name` 的最后一段（`VM-PC-01`）就是 `disklessd` 解析出的机位 ID；两次不同 IQN 会创建两个独立会话。真实母盘需包含与磁盘控制器 / iSCSI 相关的引导能力：BIOS 用 MBR 引导代码（grub BIOS 等），UEFI 用 EFI 系统分区；如需在操作系统内核接管后继续访问磁盘，还需内核/initramfs 带 iSCSI 发起端（详见 `DISKLESS-CONFIG.md` 与 `DISKLESS-IMAGE.md` §2 的条件说明；Ubuntu 云镜像的 BIOS/UEFI 本地启动测试用于验证母盘可引导与会话链路，不等同于真实 iPXE iSCSI 系统启动）。Windows 官方 QEMU 无 `driver=iscsi` 时，请先起 `nbdproxy` 并用 `driver=nbd` 的 blockdev（见 §4.1 末尾）。**Windows 母盘手工启动**需把 `-m 2048` 改为 `-m 4096`、加 `-cpu max`，并把 `virtio-blk-pci` 换成 AHCI SATA 控制器（`-device ich9-ahci,id=sata -device ide-hd,drive=vmdisk,bus=sata.0,bootindex=0`），否则会出现固件能引导但内核阶段退出的现象。
 
 ## 5. 脚本参数
 
@@ -255,9 +266,13 @@ qemu-system-x86_64 -machine pc -accel kvm -m 2048 -display gtk \
 | `--firmware bios\|uefi` | `bios` | 虚拟机固件；`uefi` 用 OVMF 两段 pflash（自动探测常见 CODE+VARS 配对路径，或 `OVMF_CODE`/`OVMF_VARS`） |
 | `--transport auto\|iscsi\|nbd` | `auto` | QEMU 连接 disklessd 的方式：`auto` 探测 QEMU 是否支持 libiscsi（支持则 `driver=iscsi` 直连，否则走内置 NBD 适配 `nbdproxy`）；`iscsi` 强制直连（不支持的 QEMU 直接失败）；`nbd` 强制 NBD 适配 |
 | `--accel <值>` | `tcg` | QEMU `-accel`；Windows 可试 `whpx`，Linux `kvm` |
+| `--memory <MB>` | `1024` | 虚拟机内存（MB）；Windows 11 建议 `4096` |
+| `--cpu <模型>` | 空（真实母盘 + `tcg` 时自动 `max`） | QEMU `-cpu` 值；Windows 11 24H2+ 需要 SSE4.2/POPCNT，默认 `qemu64` 不满足 |
+| `--disk-bus virtio\|sata` | `virtio` | 真实母盘磁盘控制器：`virtio` 用 `virtio-blk-pci`；`sata` 用 ICH9 AHCI（`ide-hd`），Windows 母盘必须用 `sata` |
 | `--timeout <秒>` | `60` | 单次 QEMU 启动超时（探针/真实母盘共用） |
 | `--machine-id <id>` | `VM-PC-01` | 机位 ID（对应 `initiator-name` 后缀）；探针模式第二机位为 `<id>-B` |
 | `--expect <正则>` | 见 §3.2 | 真实母盘模式串口日志的 `grep -E` 匹配 |
+| `--boot-seconds <秒>` | `0` | 真实母盘无串口日志时（如 Windows）：改为确认 QEMU 持续运行 N 秒且串口/QEMU 日志无 `No bootable device` / `Boot Failed` / `INACCESSIBLE_BOOT_DEVICE`；`0` 表示按 `--expect` 匹配串口 |
 | `--data-dir <目录>` | `y-server/disklessd/data` | 母盘/会话数据目录（`--image` 模式复用） |
 | `--port-http <端口>` | `19125` | 临时 disklessd HTTP 端口（避开 `:9105`） |
 | `--port-iscsi <端口>` | `13270` | 临时 disklessd iSCSI 端口（避开 `:3260`） |
@@ -313,6 +328,7 @@ bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware bios --timeout 1
 | 探针模式有标记但提示退出码不等于 33 | 版本较旧的 QEMU 或 `isa-debug-exit` 不可用/语法不同 | 查看 `qemu-<机位>.log`；升级 QEMU；或按 §4.1 手工执行确认 `isa-debug-exit,iobase=0xf4,iosize=0x04` 是否被接受 |
 | 真实母盘 `未在 Ns 内匹配启动特征`，串口日志为空 | 母盘系统未启用串口输出（如 Windows）；或 `--expect` 不匹配 | Ubuntu 云镜像默认带串口；Windows 用 §4.2 `-display gtk` 观察；自定义 Linux 在 grub/内核加 `console=ttyS0` 后用 `--expect` 匹配 |
 | 真实母盘启动超时但 QEMU 仍在运行 | 默认 `tcg` 软件模拟较慢 | 使用 `--accel kvm`（Linux）或 `--accel whpx`（Windows，需开启 Hypervisor Platform），并增大 `--timeout` |
+| Windows 母盘 `状态=exited`，串口只有 OVMF `BdsDxe: starting Boot...` | 默认 `virtio-blk-pci`（Windows 无 VirtIO 块驱动）、`-m 1024` 内存不足、或 `qemu64` CPU 缺 SSE4.2/POPCNT | 加 `--disk-bus sata --memory 4096`；脚本在真实母盘+`tcg` 下会自动 `-cpu max`，也可显式 `--cpu max` |
 | `--image` 报 `母盘不存在` | `--data-dir`/默认数据目录下没有 `<name>.img` | 先运行 `bash scripts/fetch-base-image.sh --source ubuntu2404`（或 `--uefi` 生成 `openwrt-x86-64-efi`）或导入/复制母盘到 `y-server/disklessd/data/images/`；名称不能含点；原始下载文件保留在 `data/images/originals/`，可用 `--force` 重新生成同名母盘 |
 | 启动报 `No bootable device` / 卡在引导 | 母盘不是可引导 raw（空白盘/ISO），或固件模式（BIOS/UEFI）与母盘分区表不匹配 | 按 `DISKLESS-IMAGE.md` 重新制作；BIOS 母盘需 MBR，UEFI 母盘需 GPT+EFI 分区并用 `--firmware uefi` |
 | 虚拟机认出磁盘但系统内核接管后找不到根盘 | 真实 OS 的 initramfs 未包含 iSCSI 发起端（与本地启动不同） | 这是真实 iSCSI 无盘启动的系统侧条件，见 `DISKLESS-CONFIG.md` §6 与 `DISKLESS-IMAGE.md` §2；或先用本地系统 + `c-diskless` 本机虚拟盘方案 |

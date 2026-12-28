@@ -70,8 +70,10 @@ UBUNTU_IMAGE_BASE_URL=https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cloud-images/n
 | `ubuntu-24-04.img` | `noble-server-cloudimg-amd64.img`（qcow2，来源 Noble current，本次用清华镜像下载） | 607,831,552 字节 / `8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757`（以官方 `originals/SHA256SUMS` 为准） | 3,758,096,384 字节（3.50 GiB） | GPT 混合：BIOS boot 分区 + EFI System 分区 + `/boot` + ext4 根分区；BIOS/UEFI 均可引导 | `--firmware bios` PASS 6/6（~19s）；`--firmware uefi` PASS 6/6（~18s） |
 | `openwrt-x86-64.img` | `openwrt-24.10.0-x86-64-generic-ext4-combined.img.gz` | 13,614,829 字节 / `a873d9f2e6e667d03dd06f75ed1f1b580beb7ce4337d5a44b60911a266965fb5` | 126,353,408 字节（120.5 MiB） | MBR 引导盘（GRUB，BIOS） | `--firmware bios` PASS 6/6（~11s） |
 | `openwrt-x86-64-efi.img` | `openwrt-24.10.0-x86-64-generic-ext4-combined-efi.img.gz` | 13,809,666 字节 / `b0f3ba38bd9d6274fcf7868c02704eaa2c2caee62629b22828f6543dc27d6092` | 126,123,520 字节（120.3 MiB） | GPT + EFI 系统分区（GRUB，UEFI） | `--firmware uefi` PASS 6/6（~13s，OVMF pflash） |
+| `win11-x64.img` | `26300.9457.260913-1737.26h2_ge_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso`（Windows 11 Enterprise Evaluation 26H2 x64，微软评估中心） | 8,225,329,152 字节 / `bc3f24086ebadc94489066b5ad78089e2cf5c3491e90e790bb81a2b199c10e38` | 68,719,476,736 字节（64 GiB） | GPT（UEFI）：EFI 260MB FAT32 + MSR 16MB + NTFS Windows | `--firmware uefi --disk-bus sata --memory 4096 --boot-seconds 40` PASS 6/6（~67s；Windows 无串口，按存活且无引导错误判定） |
+| `win10-x64.img` | `Windows10_Enterprise_Eval_22H2_x64_en-us.iso`（Windows 10 Enterprise Evaluation 22H2 x64，微软评估中心） | 5,550,497,792 字节 / `ef7312733a9f5d7d51cfa04ac497671995674ca5e1058d5164d6028f0938d668` | 68,719,476,736 字节（64 GiB） | GPT（UEFI）：EFI 260MB FAT32 + MSR 16MB + NTFS Windows | `--firmware uefi --disk-bus sata --memory 4096 --boot-seconds 40` PASS 6/6（~110s） |
 
-> Windows 10/11 x64 母盘本次未生成：当前工作区环境为非管理员且未提供官方 ISO，`scripts/build-windows-image.ps1 -CheckOnly` 报 `[MISSING] 管理员权限` 与 `[MISSING] Windows ISO 文件`；管理员环境下按 §4 执行即可制作并保留 ISO。
+> Windows 10/11 x64 母盘已用微软官方评估版 ISO 制作并完成 QEMU 虚拟机测试。注意：Windows 11 24H2+ 的 `install.wim` 中 `ProgramData\Microsoft\Windows Defender Advanced Threat Protection\DLP` 目录带受限 ACL，管理员令牌下 `dism /Apply-Image` 会报 `0x80070005`，需以 `SYSTEM` 身份运行构建脚本（见 §4.1）。
 
 下载完成后，若 `disklessd` 正在运行且 `data` 目录就是仓库下的 `y-server/disklessd/data`，`GET /api/images` 会立即看到该母盘（列表每次扫描目录），无需重启：
 
@@ -96,6 +98,15 @@ curl --noproxy '*' http://127.0.0.1:9105/api/images
 前提：
 
 - **管理员权限**：挂载 ISO/VHDX、DISM 应用镜像、`bcdboot` 都需要管理员；请以「以管理员身份运行」的 PowerShell 执行。
+- **SYSTEM 身份（Windows 11 24H2+ 必须）**：Windows 11 24H2+ 的 `install.wim` 含 `ProgramData\Microsoft\Windows Defender Advanced Threat Protection\DLP\Archive` / `Classification` 等目录，其父目录 `DLP` 的 ACL 不授予管理员写权限；管理员令牌下 DISM 创建子目录会报 `错误: 5 拒绝访问`（`dism.log`：`WimCreateDirectory ... DLP\Archive (HRESULT=0x80070005)`）。Windows 安装程序本身以 SYSTEM 运行，因此请用 SYSTEM 计划任务执行构建（**不要**用 `schtasks /Create /RU SYSTEM` 后直接等，电池供电需允许电池启动；推荐下面 PowerShell 方式）：
+  ```powershell
+  $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -ExecutionPolicy Bypass -File D:\code\netbar\scripts\build-windows-image.ps1 -Iso D:\iso\win11.iso -Name win11-x64 -Firmware UEFI -SizeGB 64 -QemuImg "C:\Program Files\qemu\qemu-img.exe"'
+  $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+  $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+  Register-ScheduledTask -TaskName 'netbar-win11-build' -Action $action -Principal $principal -Settings $settings -Force
+  Start-ScheduledTask -TaskName 'netbar-win11-build'
+  ```
+  完成后用 `Get-ScheduledTaskInfo -TaskName 'netbar-win11-build'` 查看 `LastTaskResult`，或 `Unregister-ScheduledTask -TaskName 'netbar-win11-build'` 清理。
 - 微软官方 Windows 10/11 x64 ISO：自有授权镜像，或微软 Evaluation Center 的 Windows 11 Enterprise 评估版（90 天，仅评估/测试；Windows 10 已停止支持）。
 - `qemu-img`：`winget install SoftwareFreedomConservancy.QEMU`（安装后重开终端；或已装 QEMU/`qemu-utils`/Homebrew qemu）。
 - 空间：脚本在临时目录建 `SizeGB`（默认 64GB）VHDX，转 raw 时目标目录还需同等大小；建议至少 130GB 可用（或调小 `-SizeGB` / 用 `-KeepVhdx` 保留 VHDX 后再转）。
@@ -129,11 +140,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows-image.
 | `-KeepVhdx` | 关 | 保留中间 VHDX 到 `<Dest>\<Name>.vhdx` |
 | `-CheckOnly` | 关 | 只做环境预检并退出（缺项返回退出码 2） |
 
-脚本步骤：挂载 ISO → 自动查找 `sources\install.wim`（无则 `install.esd`）并选版本 → `diskpart` 创建动态 VHDX 并分区（自动挑空闲盘符）→ `dism /Apply-Image` →（可选）写入 `unattend.xml` → `bcdboot /f:UEFI|BIOS` → 卸载 VHDX → `qemu-img convert -f vhdx -O raw` 输出校验（512 字节对齐）→ 清理临时 VHDX。
+脚本步骤：挂载 ISO → 自动查找 `sources\install.wim`（无则 `install.esd`）并选版本 → `diskpart` 创建动态 VHDX 并分区（自动挑空闲盘符，避开 MountedDevices/WMI 残留占位）→ `dism /Apply-Image` →（可选）写入 `unattend.xml` → `bcdboot <Windows> /s <系统分区>: /f UEFI|BIOS`（镜像缺 `Boot\EFI_EX` 时自动加 `/offline`）→ 分离 VHDX（失败也强制清理）→ `qemu-img convert -f vhdx -O raw` 输出校验（512 字节对齐）→ 清理临时 VHDX。
 
 注意事项：
 
 - 本脚本不会注入第三方驱动；首次启动仍需完成 OOBE（账户、区域、隐私等），按需用 `-Unattend` 预配置。
+- `bcdboot` 与旧版镜像：Windows 10 22H2 等镜像内只有 `Windows\Boot\EFI\`、没有 `Windows\Boot\EFI_EX\bootmgfw_EX.efi`；宿主 UEFI 安全启动 db 含 2023 PCA 时，在线 `bcdboot` 会强制改用 `EFI_EX` 并以 `Error = 0xc1`（`尝试复制启动文件失败。`，退出码 193）失败。脚本检测到镜像缺少 `EFI_EX` 时自动追加 `/offline`（跳过宿主固件探测，改用镜像内 `EFI\` 引导文件）；在线方式失败也会回退用 `/offline` 重试。手工执行时同样加 `/offline`，或使用 `/bootex` 指定启动文件目录。
 - 若目标机没有 TPM/Secure Boot，Windows 11 评估版可能提示硬件不满足要求（见 §2 第 3 条）。
 - 当前环境若不是管理员或缺少 `-Iso` / `qemu-img`，脚本会在预检阶段明确指出缺项，不会修改系统。
 

@@ -56,7 +56,7 @@
 
 - `tests/disklessd/unit.sh`：`go test ./...`（`internal/boot` 覆盖 ProxyDHCP/TFTP/HTTP 引导脚本；`internal/server` 覆盖授权/挂载/读写/越界/重置/auth 与 iSCSI 目标读写；`internal/vmtest` 覆盖引导探针结构与 NBD 服务端协议；含 `TestISCSIProbeBootSector` 探针 iSCSI 启动读取）+ 起真实进程冒烟（health、iPXE 脚本、建母盘、挂载会话、差分块写读一致、reset 后脏块为 0）+ vmprobe/`vm-test.sh` 预检。
 - `tests/disklessd/e2e.sh`：`/health`（含 `iscsi`/`boot` 字段）、`/api/status`、`/api/images`、`/api/sessions`、`/boot/script`（`initiator-iqn` 与 `sanboot iscsi:` 目标）。
-- `tests/disklessd/vm-test.sh`：QEMU 虚拟机测试——默认用 512 字节引导探针镜像双机位从临时 `disklessd` iSCSI 启动（debugcon 标记 + 退出码 33 + 会话隔离/还原），`--image <name>` 用已有母盘启动真实系统并匹配串口启动日志；`--transport auto|iscsi|nbd` 在 QEMU 无 libiscsi（Windows 官方 QEMU）时自动改用内置 NBD 适配 `cmd/nbdproxy` + `internal/vmtest/nbd.go`，`--firmware uefi` 用 OVMF 两段 pflash（CODE 只读 + VARS 副本）；已实测 OpenWrt 24.10.0 与 Ubuntu 24.04 母盘 BIOS/UEFI 全部通过；无 QEMU 时 SKIP；操作见 [`DISKLESS-VM-TEST.md`](./DISKLESS-VM-TEST.md)。
+- `tests/disklessd/vm-test.sh`：QEMU 虚拟机测试——默认用 512 字节引导探针镜像双机位从临时 `disklessd` iSCSI 启动（debugcon 标记 + 退出码 33 + 会话隔离/还原），`--image <name>` 用已有母盘启动真实系统并匹配串口启动日志（Windows 用 `--boot-seconds` 存活判定 + `--disk-bus sata --memory 4096`）；`--transport auto|iscsi|nbd` 在 QEMU 无 libiscsi（Windows 官方 QEMU）时自动改用内置 NBD 适配 `cmd/nbdproxy` + `internal/vmtest/nbd.go`，`--firmware uefi` 用 OVMF 两段 pflash（CODE 只读 + VARS 副本）；已实测 OpenWrt 24.10.0、Ubuntu 24.04（BIOS/UEFI）与 Windows 11 26H2 / Windows 10 22H2（UEFI）母盘全部通过；无 QEMU 时 SKIP；操作见 [`DISKLESS-VM-TEST.md`](./DISKLESS-VM-TEST.md)。
 - `scripts/e2e.sh` 全链路包含 disklessd iSCSI 启用、iPXE 引导脚本、diskless 挂载/写读/还原与 `c-diskless` 代理链路。
 - 仓库内残留验证数据：`y-server/disklessd/data/e2e-diskless/`、`data/e2e-disklessd.json`、`data/images/e2e-img.img`、`data/sessions/45fda1205040240c/`。
 

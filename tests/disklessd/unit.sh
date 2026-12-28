@@ -74,6 +74,18 @@ fi
 # 2) vm-test.sh 语法、帮助与预检（有 QEMU 预检返回 0，无 QEMU 返回 2）
 bash -n "$ROOT/tests/disklessd/vm-test.sh" && nb_pass "vm-test.sh 语法检查" || nb_fail "vm-test.sh 语法检查"
 bash "$ROOT/tests/disklessd/vm-test.sh" --help 2>/dev/null | grep -q -- "--image" && nb_pass "vm-test.sh --help 可用" || nb_fail "vm-test.sh --help 可用"
+vm_help="$(bash "$ROOT/tests/disklessd/vm-test.sh" --help 2>/dev/null)"
+for opt in --boot-seconds --disk-bus --memory --cpu; do
+  if printf '%s\n' "$vm_help" | grep -q -- "$opt"; then
+    nb_pass "vm-test.sh --help 含 $opt"
+  else
+    nb_fail "vm-test.sh --help 含 $opt"
+  fi
+done
+bash "$ROOT/tests/disklessd/vm-test.sh" --disk-bus ide >/dev/null 2>&1
+if [ "$?" = "2" ]; then nb_pass "vm-test.sh --disk-bus 非法值返回 2"; else nb_fail "vm-test.sh --disk-bus 非法值返回 2"; fi
+bash "$ROOT/tests/disklessd/vm-test.sh" --memory abc >/dev/null 2>&1
+if [ "$?" = "2" ]; then nb_pass "vm-test.sh --memory 非法值返回 2"; else nb_fail "vm-test.sh --memory 非法值返回 2"; fi
 bash "$ROOT/tests/disklessd/vm-test.sh" --check >/tmp/disklessd-vm-check.log 2>&1
 vm_rc=$?
 if [ "$vm_rc" = "0" ] || [ "$vm_rc" = "2" ]; then

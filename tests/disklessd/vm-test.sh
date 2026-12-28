@@ -25,9 +25,15 @@
 #                        libiscsi 直连；Windows 官方 QEMU 无 iSCSI 驱动时自动改用
 #                        nbdproxy：以 iSCSI 发起端登录 disklessd，经内置 NBD 给 QEMU）
 #   --accel <加速器>     QEMU -accel 值（默认 tcg；Windows 可试 whpx，Linux kvm）
+#   --memory <MB>        虚拟机内存（默认 1024；Windows 11 建议 4096）
+#   --cpu <模型>         QEMU -cpu 值（默认空：真实母盘+Tcg 自动用 max，Windows 11 需要 SSE4.2/POPCNT）
 #   --timeout <秒>       单次虚拟机启动超时（默认 60）
 #   --machine-id <id>    探针模式首个机位（默认 VM-PC-01，第二机位追加 -B）
 #   --expect <正则>      真实母盘模式的串口启动日志匹配（grep -E）
+#   --boot-seconds <秒>  真实母盘无串口日志时（如 Windows）：改为确认 QEMU 持续运行 N 秒
+#                       且无引导错误（0=按 --expect 匹配串口）
+#   --disk-bus virtio|sata  真实母盘磁盘控制器（默认 virtio；Windows 母盘用 sata：
+#                       Windows 自带 AHCI 驱动，没有 VirtIO 块驱动，用 virtio 会在内核阶段退出）
 #   --data-dir <目录>    母盘所在数据目录（默认 y-server/disklessd/data）
 #   --port-http <端口>   临时 disklessd HTTP 端口（默认 19125）
 #   --port-iscsi <端口>  临时 disklessd iSCSI 端口（默认 13270）
@@ -49,15 +55,19 @@ ACCEL="${VM_TEST_ACCEL:-tcg}"
 TIMEOUT=60
 MACHINE_ID="${VM_TEST_MACHINE_ID:-VM-PC-01}"
 EXPECT='Linux version|Booting Linux|Welcome to GRUB|Welcome to|OpenWrt|iPXE'
+BOOT_SECONDS=0
 DATA_ROOT="${VM_TEST_DATA:-$ROOT/y-server/disklessd/data}"
 HTTP_PORT="${VM_TEST_PORT_HTTP:-19125}"
 ISCSI_PORT="${VM_TEST_PORT_ISCSI:-13270}"
 KEEP=0
 CHECK_ONLY=0
 TRANSPORT="auto"
+DISK_BUS="virtio"
+MEMORY=1024
+CPU_MODEL=""
 
 usage() {
-  sed -n '2,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '2,/^set -u/p' "${BASH_SOURCE[0]}" | sed '$d' | sed 's/^# \{0,1\}//'
 }
 
 while [ $# -gt 0 ]; do
@@ -69,6 +79,10 @@ while [ $# -gt 0 ]; do
     --timeout) [ $# -ge 2 ] || { echo "缺少 --timeout 参数" >&2; exit 2; }; TIMEOUT="$2"; shift 2 ;;
     --machine-id) [ $# -ge 2 ] || { echo "缺少 --machine-id 参数" >&2; exit 2; }; MACHINE_ID="$2"; shift 2 ;;
     --expect) [ $# -ge 2 ] || { echo "缺少 --expect 参数" >&2; exit 2; }; EXPECT="$2"; shift 2 ;;
+    --boot-seconds) [ $# -ge 2 ] || { echo "缺少 --boot-seconds 参数" >&2; exit 2; }; BOOT_SECONDS="$2"; shift 2 ;;
+    --disk-bus) [ $# -ge 2 ] || { echo "缺少 --disk-bus 参数" >&2; exit 2; }; DISK_BUS="$2"; shift 2 ;;
+    --memory) [ $# -ge 2 ] || { echo "缺少 --memory 参数" >&2; exit 2; }; MEMORY="$2"; shift 2 ;;
+    --cpu) [ $# -ge 2 ] || { echo "缺少 --cpu 参数" >&2; exit 2; }; CPU_MODEL="$2"; shift 2 ;;
     --data-dir) [ $# -ge 2 ] || { echo "缺少 --data-dir 参数" >&2; exit 2; }; DATA_ROOT="$2"; shift 2 ;;
     --port-http) [ $# -ge 2 ] || { echo "缺少 --port-http 参数" >&2; exit 2; }; HTTP_PORT="$2"; shift 2 ;;
     --port-iscsi) [ $# -ge 2 ] || { echo "缺少 --port-iscsi 参数" >&2; exit 2; }; ISCSI_PORT="$2"; shift 2 ;;
@@ -87,11 +101,25 @@ case "$TRANSPORT" in
   auto|iscsi|nbd) ;;
   *) echo "--transport 只支持 auto / iscsi / nbd：$TRANSPORT" >&2; exit 2 ;;
 esac
+case "$DISK_BUS" in
+  virtio|sata) ;;
+  *) echo "--disk-bus 只支持 virtio / sata：$DISK_BUS" >&2; exit 2 ;;
+esac
 PROBE_MODE=1
 [ -n "$IMAGE_NAME" ] && PROBE_MODE=0
 case "$TIMEOUT" in
   ''|*[!0-9]*) echo "--timeout 必须是正整数：$TIMEOUT" >&2; exit 2 ;;
 esac
+case "$BOOT_SECONDS" in
+  ''|*[!0-9]*) echo "--boot-seconds 必须是非负整数：$BOOT_SECONDS" >&2; exit 2 ;;
+esac
+case "$MEMORY" in
+  ''|*[!0-9]*) echo "--memory 必须是正整数（MB）：$MEMORY" >&2; exit 2 ;;
+esac
+# 真实母盘 + TCG 默认用 max CPU（qemu64 缺 SSE4.2/POPCNT，Windows 11 会引导失败）
+if [ -z "$CPU_MODEL" ] && [ "$PROBE_MODE" = "0" ] && [ "$ACCEL" = "tcg" ]; then
+  CPU_MODEL="max"
+fi
 case "$HTTP_PORT" in ''|*[!0-9]*) echo "--port-http 必须是数字：$HTTP_PORT" >&2; exit 2 ;; esac
 case "$ISCSI_PORT" in ''|*[!0-9]*) echo "--port-iscsi 必须是数字：$ISCSI_PORT" >&2; exit 2 ;; esac
 
@@ -461,7 +489,8 @@ run_vm() { # <machine_id> <probe|real>
     -name "netbar-vm-$mid"
     -machine pc
     -accel "$ACCEL"
-    -m 1024
+    -m "$MEMORY"
+    -smp 2
     -display none
     -no-reboot
     -chardev "file,id=dbg,path=$(native_path "$dbg")"
@@ -469,9 +498,17 @@ run_vm() { # <machine_id> <probe|real>
     -device isa-debug-exit,iobase=0xf4,iosize=0x04
     -serial "file:$(native_path "$ser")"
     -blockdev "$blockdev"
-    -device virtio-blk-pci,drive=vmdisk,bootindex=0
     -boot order=c
   )
+  if [ -n "$CPU_MODEL" ]; then
+    args+=( -cpu "$CPU_MODEL" )
+  fi
+  if [ "$DISK_BUS" = "sata" ]; then
+    # Windows 内置 AHCI 驱动（storahci），无 VirtIO 块驱动；用 ICH9 AHCI 控制器挂盘。
+    args+=( -device ich9-ahci,id=sata -device ide-hd,drive=vmdisk,bus=sata.0,bootindex=0 )
+  else
+    args+=( -device virtio-blk-pci,drive=vmdisk,bootindex=0 )
+  fi
   if [ "$FIRMWARE" = "uefi" ]; then
     local ovmf_vars_copy="$WORK/ovmf-vars-$mid.fd"
     if ! cp "$OVMF_VARS_FILE" "$ovmf_vars_copy" 2>"$qlog"; then
@@ -510,18 +547,35 @@ run_vm() { # <machine_id> <probe|real>
       LAST_QRC="$rc"
     fi
   else
-    while [ "$waited" -lt $((TIMEOUT * 10)) ]; do
-      if grep -Eq "$EXPECT" "$ser" 2>/dev/null; then break; fi
-      kill -0 "$qpid" 2>/dev/null || break
-      sleep 0.1
-      waited=$((waited + 1))
-    done
-    if grep -Eq "$EXPECT" "$ser" 2>/dev/null; then
-      LAST_QRC="matched"
-    elif kill -0 "$qpid" 2>/dev/null; then
-      LAST_QRC="timeout"
+    if [ "$BOOT_SECONDS" -gt 0 ]; then
+      while [ "$waited" -lt $((BOOT_SECONDS * 10)) ]; do
+        kill -0 "$qpid" 2>/dev/null || break
+        sleep 0.1
+        waited=$((waited + 1))
+      done
+      if kill -0 "$qpid" 2>/dev/null; then
+        if grep -Eiq "No bootable device|Boot Failed|INACCESSIBLE_BOOT_DEVICE" "$ser" "$qlog" 2>/dev/null; then
+          LAST_QRC="boot-error"
+        else
+          LAST_QRC="alive"
+        fi
+      else
+        LAST_QRC="exited"
+      fi
     else
-      LAST_QRC="exited"
+      while [ "$waited" -lt $((TIMEOUT * 10)) ]; do
+        if grep -Eq "$EXPECT" "$ser" 2>/dev/null; then break; fi
+        kill -0 "$qpid" 2>/dev/null || break
+        sleep 0.1
+        waited=$((waited + 1))
+      done
+      if grep -Eq "$EXPECT" "$ser" 2>/dev/null; then
+        LAST_QRC="matched"
+      elif kill -0 "$qpid" 2>/dev/null; then
+        LAST_QRC="timeout"
+      else
+        LAST_QRC="exited"
+      fi
     fi
     kill "$qpid" 2>/dev/null
     wait "$qpid" 2>/dev/null
@@ -583,11 +637,19 @@ else
   # ---- 真实母盘模式：从 disklessd iSCSI 启动真实系统 ----
   run_vm "$MACHINE_ID" real
   ser="$LOGS/serial-$MACHINE_ID.log"
-  if [ "$LAST_QRC" = "matched" ]; then
-    matched="$(grep -E -m1 "$EXPECT" "$ser" 2>/dev/null | tr -d '\r' | head -c 120)"
-    nb_pass "虚拟机从 disklessd iSCSI 启动 $IMAGE_NAME 并输出启动日志（$matched）"
+  if [ "$LAST_QRC" = "matched" ] || [ "$LAST_QRC" = "alive" ]; then
+    if [ "$LAST_QRC" = "alive" ]; then
+      nb_pass "虚拟机从 disklessd iSCSI 启动 $IMAGE_NAME 并稳定运行 ${BOOT_SECONDS}s（无串口日志，按存活且无引导错误判定）"
+    else
+      matched="$(grep -E -m1 "$EXPECT" "$ser" 2>/dev/null | tr -d '\r' | head -c 120)"
+      nb_pass "虚拟机从 disklessd iSCSI 启动 $IMAGE_NAME 并输出启动日志（$matched）"
+    fi
   else
-    nb_fail "虚拟机启动 $IMAGE_NAME 未在 ${TIMEOUT}s 内匹配启动特征（状态=$LAST_QRC，模式=$FIRMWARE，加速器=$ACCEL）"
+    if [ "$BOOT_SECONDS" -gt 0 ]; then
+      nb_fail "虚拟机启动 $IMAGE_NAME 未在 ${BOOT_SECONDS}s 内稳定运行（状态=$LAST_QRC，模式=$FIRMWARE，加速器=$ACCEL）"
+    else
+      nb_fail "虚拟机启动 $IMAGE_NAME 未在 ${TIMEOUT}s 内匹配启动特征（状态=$LAST_QRC，模式=$FIRMWARE，加速器=$ACCEL）"
+    fi
     echo "    serial 尾部：$(tail -c 400 "$ser" 2>/dev/null | tr '\r\n' ' ' | head -c 240)"
     echo "    qemu 日志：$(tail -n 2 "$LOGS/qemu-$MACHINE_ID.log" 2>/dev/null | tr '\n' ' ' | head -c 200)"
   fi

@@ -19,7 +19,7 @@ fi
 if [ -x "$BIN" ]; then
   CFG="$(mktemp -d)/disklessd-unit.json"
   DATA_WIN="$(cygpath -m "$DATA" 2>/dev/null || echo "$DATA")"
-  printf '{"addr":"127.0.0.1:%s","portal":"http://127.0.0.1:19001","data":"%s","chunk":4,"strict-auth":false,"iscsi-addr":"","pxe-addr":"","tftp-addr":""}\n' "$PORT" "$DATA_WIN" > "$CFG"
+  printf '{"addr":"127.0.0.1:%s","portal":"http://127.0.0.1:19001","data":"%s","chunk":4,"strict-auth":false,"iscsi-addr":"127.0.0.1:13299","pxe-addr":"","tftp-addr":""}\n' "$PORT" "$DATA_WIN" > "$CFG"
   "$BIN" -config "$CFG" > /tmp/disklessd-unit.log 2>&1 &
   DPID=$!
   trap 'kill $DPID 2>/dev/null' EXIT
@@ -49,6 +49,20 @@ if [ -x "$BIN" ]; then
   capic -X POST "http://127.0.0.1:$PORT/api/session/$SID/reset" >/dev/null
   dirty=$(capic http://127.0.0.1:$PORT/api/sessions | python -c "import json,sys;print(json.load(sys.stdin)['sessions'][0]['dirty_chunks'])" 2>/dev/null)
   [ "$dirty" = "0" ] && nb_pass "还原后脏块为 0" || nb_fail "还原后脏块为 0 (got $dirty)"
+
+  # 单配置多母盘：iscsi-image 为空时，iSCSI 登录应复用机位既有会话的母盘。
+  capic -X POST http://127.0.0.1:$PORT/api/images -d '{"name":"ut-img2","size_gb":2}' >/dev/null
+  capic -X POST http://127.0.0.1:$PORT/api/session -d '{"machine_id":"UT-MULTI","image":"ut-img2"}' >/dev/null
+  (cd "$ROOT/y-server/disklessd" && go build -o "$ROOT/y-server/disklessd/bin/nbdproxy.exe" ./cmd/nbdproxy) >/dev/null 2>&1
+  "$ROOT/y-server/disklessd/bin/nbdproxy.exe" -addr 127.0.0.1:10899 -portal 127.0.0.1:13299 \
+    -target iqn.2024-01.netbar:diskless -initiator iqn.2024-01.netbar:UT-MULTI >/tmp/nbdproxy-unit.log 2>&1 &
+  NPID=$!
+  trap 'kill $NPID $DPID 2>/dev/null' EXIT
+  for i in $(seq 1 20); do grep -q "NBD 监听" /tmp/nbdproxy-unit.log 2>/dev/null && break; sleep 0.1; done
+  multi=$(capic http://127.0.0.1:$PORT/api/sessions | python -c "import json,sys;print(' '.join(s['image'] for s in json.load(sys.stdin)['sessions'] if s['machine_id']=='UT-MULTI'))" 2>/dev/null)
+  [ "$multi" = "ut-img2" ] && nb_pass "单配置多母盘：iSCSI 登录复用机位既有会话母盘" || nb_fail "单配置多母盘：机位 UT-MULTI 会话母盘应为 ut-img2（实际 $multi）"
+  kill $NPID 2>/dev/null; wait $NPID 2>/dev/null; NPID=""
+  trap 'kill $DPID 2>/dev/null' EXIT
 else
   nb_skip "disklessd 未编译，跳过功能冒烟"
 fi

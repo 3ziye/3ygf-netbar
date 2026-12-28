@@ -213,6 +213,9 @@ func (a *Agent) Bootstrap(lang string) ([]byte, error) {
 			if m.Code == "" {
 				m.Code = g.Code
 			}
+			if m.Platform == "" {
+				m.Platform = g.Platform
+			}
 			if m.LaunchArgs == "" {
 				m.LaunchArgs = g.LaunchArgs
 			}

@@ -153,6 +153,11 @@ func main() {
 	mux.HandleFunc("POST /api/server/game-progress", handleGameProgressReport)
 	mux.HandleFunc("GET /api/server/game-progress", withAdmin(handleListGameProgress))
 	mux.HandleFunc("GET /api/game-progress/{serverID}", withAdmin(handleListGameProgress))
+	// ===== Server layer3 P2P relay (IDC is the relay server between store nodes) =====
+	mux.HandleFunc("POST /api/server/relay/announce", handleRelayAnnounce)
+	mux.HandleFunc("GET /api/server/relay/peers", handleRelayPeers)
+	mux.HandleFunc("GET /api/server/relay/piece/{gameID}/{idx}", handleRelayPiece)
+	mux.HandleFunc("GET /api/server/relay/status", handleRelayStatus)
 	// ===== Licensing (merged from the license service): whether a store may open, seat count, feature modules =====
 	mux.HandleFunc("GET /api/licenses", withAdmin(handleListLicenses))
 	mux.HandleFunc("POST /api/licenses", withAdmin(handleSaveLicense))
@@ -389,12 +394,13 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 		version = "1"
 	}
 	category := r.FormValue("category")
+	platform := protocol.NormalizePlatform(r.FormValue("platform"))
 	target := strings.TrimSpace(r.FormValue("target"))
 	launchType := protocol.LaunchType(r.FormValue("launch_type"))
 	meta := store.Meta{
 		Code:     r.FormValue("code"),
 		Source:   strings.TrimSpace(r.FormValue("source")),
-		Category: category, LaunchType: launchType, Target: target,
+		Category: category, Platform: string(platform), LaunchType: launchType, Target: target,
 		LaunchArgs:   strings.TrimSpace(r.FormValue("launch_args")),
 		Description:  strings.TrimSpace(r.FormValue("description")),
 		Icon:         strings.TrimSpace(r.FormValue("icon")),
@@ -464,6 +470,7 @@ func handleUpdateMeta(w http.ResponseWriter, r *http.Request) {
 		Code         string   `json:"code"`
 		Source       string   `json:"source"`
 		Category     string   `json:"category"`
+		Platform     string   `json:"platform"`
 		LaunchArgs   string   `json:"launch_args"`
 		Description  string   `json:"description"`
 		Icon         string   `json:"icon"`
@@ -484,7 +491,7 @@ func handleUpdateMeta(w http.ResponseWriter, r *http.Request) {
 	if err := st.UpdateMeta(id, store.Meta{
 		Code:     body.Code,
 		Source:   body.Source,
-		Category: body.Category, LaunchArgs: body.LaunchArgs, Description: body.Description,
+		Category: body.Category, Platform: body.Platform, LaunchArgs: body.LaunchArgs, Description: body.Description,
 		Icon: body.Icon, Developer: body.Developer,
 		Requirements: body.Requirements, Screenshots: body.Screenshots, Tags: body.Tags,
 		GameURL: body.GameURL, Hot: body.Hot, HotScore: body.HotScore, Sales: body.Sales,
@@ -1099,7 +1106,7 @@ func handleGamePackageConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		cfg.Packages = append(cfg.Packages, protocol.GamePackageItem{
 			ID: res.ID, Code: res.Code, Name: res.Name, Version: res.Version, Hash: res.Hash, Size: res.Size,
-			Category: res.Category, Description: res.Description, Developer: res.Developer,
+			Category: res.Category, Platform: res.Platform, Description: res.Description, Developer: res.Developer,
 			Icon: res.Icon, Hot: res.Hot, LaunchArgs: res.LaunchArgs,
 			Launch: protocol.LaunchConfig{Args: res.LaunchArgs},
 		})

@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS resources (
   origin    VARCHAR(255) NOT NULL,
   data      LONGBLOB     NOT NULL,
   category  VARCHAR(64)  NOT NULL DEFAULT '',
+  platform  VARCHAR(16)  NOT NULL DEFAULT '',
   launch_type VARCHAR(16) NOT NULL DEFAULT '',
   target    VARCHAR(512) NOT NULL DEFAULT '',
   launch_args VARCHAR(512) NOT NULL DEFAULT '',
@@ -71,6 +72,7 @@ CREATE TABLE IF NOT EXISTS resources (
   origin     TEXT NOT NULL,
   data       BLOB NOT NULL,
   category   TEXT NOT NULL DEFAULT '',
+  platform   TEXT NOT NULL DEFAULT '',
   launch_type TEXT NOT NULL DEFAULT '',
   target     TEXT NOT NULL DEFAULT '',
   launch_args TEXT NOT NULL DEFAULT '',
@@ -217,6 +219,7 @@ func Open(root, dbPath, dsn string) (*Store, error) {
 func ensureColumns(db *sql.DB, driver string) error {
 	defs := []struct{ name, typ string }{
 		{"code", "VARCHAR(64)"},
+		{"platform", "VARCHAR(16)"},
 		{"source", "VARCHAR(64)"},
 		{"launch_args", "VARCHAR(512)"},
 		{"description", "VARCHAR(1024)"},
@@ -375,6 +378,7 @@ type Meta struct {
 	Code        string
 	Source      string // upstream origin site of an imported entry (e.g. 17yoo/4399)
 	Category    string
+	Platform    string
 	LaunchType  protocol.LaunchType
 	Target      string
 	LaunchArgs  string
@@ -434,6 +438,10 @@ func (s *Store) Add(kind protocol.ResourceKind, name, lang, version, origin stri
 	if launchType == "" {
 		launchType = protocol.LaunchFile
 	}
+	platform := protocol.NormalizePlatform(meta.Platform)
+	if platform == "" && (kind == protocol.KindGame || kind == protocol.KindApp) {
+		platform = protocol.PlatformWindows
+	}
 	category := meta.Category
 	target := meta.Target
 	hot := 0
@@ -455,7 +463,7 @@ func (s *Store) Add(kind protocol.ResourceKind, name, lang, version, origin stri
 		r := &protocol.Resource{
 			ID: id, Code: code, Source: meta.Source, Kind: kind, Name: name, Lang: lang, Version: version,
 			Hash: hash, Size: int64(len(data)), Origin: origin,
-			Category: category, LaunchType: launchType, Target: target,
+			Category: category, Platform: platform, LaunchType: launchType, Target: target,
 			LaunchArgs: meta.LaunchArgs, Description: meta.Description,
 			Icon: meta.Icon, Developer: meta.Developer, Hot: meta.Hot, HotScore: meta.HotScore, Sales: meta.Sales,
 			Requirements: meta.Requirements, Screenshots: meta.Screenshots,
@@ -464,29 +472,29 @@ func (s *Store) Add(kind protocol.ResourceKind, name, lang, version, origin stri
 		var upsertErr error
 		if s.driver == "sqlite" {
 			_, upsertErr = s.db.Exec(`INSERT INTO resources
-				(id,code,source,kind,name,lang,version,hash,size,origin,data,category,launch_type,target,launch_args,description,icon,developer,requirements,screenshots,tags,game_url,hot,hot_score,sales)
-				VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+				(id,code,source,kind,name,lang,version,hash,size,origin,data,category,platform,launch_type,target,launch_args,description,icon,developer,requirements,screenshots,tags,game_url,hot,hot_score,sales)
+				VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 				ON CONFLICT(id) DO UPDATE SET name=excluded.name, lang=excluded.lang, version=excluded.version,
 				hash=excluded.hash, size=excluded.size, origin=excluded.origin, data=excluded.data, code=excluded.code, source=excluded.source,
-				category=excluded.category, launch_type=excluded.launch_type, target=excluded.target,
+				category=excluded.category, platform=excluded.platform, launch_type=excluded.launch_type, target=excluded.target,
 				launch_args=excluded.launch_args, description=excluded.description, icon=excluded.icon,
 				developer=excluded.developer, requirements=excluded.requirements, screenshots=excluded.screenshots,
 				tags=excluded.tags, game_url=excluded.game_url, hot=excluded.hot, hot_score=excluded.hot_score, sales=excluded.sales, created_at=datetime('now')`,
 				r.ID, r.Code, r.Source, string(r.Kind), r.Name, r.Lang, r.Version, r.Hash, r.Size, r.Origin, data,
-				r.Category, string(r.LaunchType), r.Target, r.LaunchArgs, r.Description, r.Icon, r.Developer,
+				r.Category, string(r.Platform), string(r.LaunchType), r.Target, r.LaunchArgs, r.Description, r.Icon, r.Developer,
 				r.Requirements, screenshotsJSON(r.Screenshots), screenshotsJSON(r.Tags), r.GameURL, hot, r.HotScore, r.Sales)
 		} else {
 			_, upsertErr = s.db.Exec(`INSERT INTO resources
-				(id,code,source,kind,name,lang,version,hash,size,origin,data,category,launch_type,target,launch_args,description,icon,developer,requirements,screenshots,tags,game_url,hot,hot_score,sales)
-				VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+				(id,code,source,kind,name,lang,version,hash,size,origin,data,category,platform,launch_type,target,launch_args,description,icon,developer,requirements,screenshots,tags,game_url,hot,hot_score,sales)
+				VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 				ON DUPLICATE KEY UPDATE name=VALUES(name), lang=VALUES(lang), version=VALUES(version),
 				hash=VALUES(hash), size=VALUES(size), origin=VALUES(origin), data=VALUES(data), code=VALUES(code), source=VALUES(source),
-				category=VALUES(category), launch_type=VALUES(launch_type), target=VALUES(target),
+				category=VALUES(category), platform=VALUES(platform), launch_type=VALUES(launch_type), target=VALUES(target),
 				launch_args=VALUES(launch_args), description=VALUES(description), icon=VALUES(icon),
 				developer=VALUES(developer), requirements=VALUES(requirements), screenshots=VALUES(screenshots),
 				tags=VALUES(tags), game_url=VALUES(game_url), hot=VALUES(hot), hot_score=VALUES(hot_score), sales=VALUES(sales), created_at=CURRENT_TIMESTAMP`,
 				r.ID, r.Code, r.Source, string(r.Kind), r.Name, r.Lang, r.Version, r.Hash, r.Size, r.Origin, data,
-				r.Category, string(r.LaunchType), r.Target, r.LaunchArgs, r.Description, r.Icon, r.Developer,
+				r.Category, string(r.Platform), string(r.LaunchType), r.Target, r.LaunchArgs, r.Description, r.Icon, r.Developer,
 				r.Requirements, screenshotsJSON(r.Screenshots), screenshotsJSON(r.Tags), r.GameURL, hot, r.HotScore, r.Sales)
 		}
 		if upsertErr != nil {
@@ -507,7 +515,7 @@ func (s *Store) Add(kind protocol.ResourceKind, name, lang, version, origin stri
 	r := &protocol.Resource{
 		ID: id, Code: code, Source: meta.Source, Kind: kind, Name: name, Lang: lang, Version: version,
 		Hash: hash, Size: int64(len(data)), Origin: origin,
-		Category: category, LaunchType: launchType, Target: target,
+		Category: category, Platform: platform, LaunchType: launchType, Target: target,
 		LaunchArgs: meta.LaunchArgs, Description: meta.Description,
 		Icon: meta.Icon, Developer: meta.Developer, Hot: meta.Hot, HotScore: meta.HotScore, Sales: meta.Sales,
 		Requirements: meta.Requirements, Screenshots: meta.Screenshots,
@@ -524,17 +532,18 @@ func (s *Store) Add(kind protocol.ResourceKind, name, lang, version, origin stri
 func (s *Store) Get(id string) (*protocol.Resource, []byte, error) {
 	if s.db != nil {
 		r := &protocol.Resource{}
-		var kind, launchType string
+		var kind, launchType, platform string
 		var hot int
 		var data []byte
-		err := s.db.QueryRow(`SELECT id,code,source,kind,name,lang,version,hash,size,origin,data,category,launch_type,target,launch_args,description,icon,developer,hot,hot_score,sales FROM resources WHERE id=?`, id).
+		err := s.db.QueryRow(`SELECT id,code,source,kind,name,lang,version,hash,size,origin,data,category,platform,launch_type,target,launch_args,description,icon,developer,hot,hot_score,sales FROM resources WHERE id=?`, id).
 			Scan(&r.ID, &r.Code, &r.Source, &kind, &r.Name, &r.Lang, &r.Version, &r.Hash, &r.Size, &r.Origin, &data,
-				&r.Category, &launchType, &r.Target, &r.LaunchArgs, &r.Description, &r.Icon, &r.Developer, &hot, &r.HotScore, &r.Sales)
+				&r.Category, &platform, &launchType, &r.Target, &r.LaunchArgs, &r.Description, &r.Icon, &r.Developer, &hot, &r.HotScore, &r.Sales)
 		if err != nil {
 			return nil, nil, err
 		}
 		r.Kind = protocol.ResourceKind(kind)
 		r.LaunchType = protocol.LaunchType(launchType)
+		r.Platform = protocol.Platform(platform)
 		r.Hot = hot != 0
 		return r, data, nil
 	}
@@ -556,19 +565,20 @@ func (s *Store) Get(id string) (*protocol.Resource, []byte, error) {
 func (s *Store) List() *protocol.Manifest {
 	if s.db != nil {
 		list := make([]protocol.Resource, 0)
-		rows, err := s.db.Query(`SELECT id,code,source,kind,name,lang,version,hash,size,origin,category,launch_type,target,launch_args,description,icon,developer,requirements,screenshots,tags,game_url,hot,hot_score,sales FROM resources ORDER BY id`)
+		rows, err := s.db.Query(`SELECT id,code,source,kind,name,lang,version,hash,size,origin,category,platform,launch_type,target,launch_args,description,icon,developer,requirements,screenshots,tags,game_url,hot,hot_score,sales FROM resources ORDER BY id`)
 		if err == nil {
 			defer rows.Close()
 			for rows.Next() {
 				r := protocol.Resource{}
-				var kind, launchType string
+				var kind, launchType, platform string
 				var hot int
 				var screenshots, tags string
 				if err := rows.Scan(&r.ID, &r.Code, &r.Source, &kind, &r.Name, &r.Lang, &r.Version, &r.Hash, &r.Size, &r.Origin,
-					&r.Category, &launchType, &r.Target, &r.LaunchArgs, &r.Description, &r.Icon, &r.Developer,
+					&r.Category, &platform, &launchType, &r.Target, &r.LaunchArgs, &r.Description, &r.Icon, &r.Developer,
 					&r.Requirements, &screenshots, &tags, &r.GameURL, &hot, &r.HotScore, &r.Sales); err == nil {
 					r.Kind = protocol.ResourceKind(kind)
 					r.LaunchType = protocol.LaunchType(launchType)
+					r.Platform = protocol.Platform(platform)
 					r.Screenshots = parseScreenshots(screenshots)
 					r.Tags = parseScreenshots(tags)
 					r.Hot = hot != 0
@@ -645,7 +655,7 @@ func (s *Store) AddURL(kind protocol.ResourceKind, name, target, version string,
 	r := &protocol.Resource{
 		ID: id, Code: code, Source: meta.Source, Kind: kind, Name: name, Lang: "", Version: version,
 		Hash: hash, Size: 0, Origin: target,
-		Category: meta.Category, LaunchType: protocol.LaunchURL, Target: target,
+		Category: meta.Category, Platform: protocol.NormalizePlatform(meta.Platform), LaunchType: protocol.LaunchURL, Target: target,
 		LaunchArgs: meta.LaunchArgs, Description: meta.Description,
 		Icon: meta.Icon, Developer: meta.Developer, Hot: meta.Hot, HotScore: meta.HotScore, Sales: meta.Sales,
 		Requirements: meta.Requirements, Screenshots: meta.Screenshots,
@@ -656,29 +666,29 @@ func (s *Store) AddURL(kind protocol.ResourceKind, name, target, version string,
 		var upsertErr error
 		if s.driver == "sqlite" {
 			_, upsertErr = s.db.Exec(`INSERT INTO resources
-				(id,code,source,kind,name,lang,version,hash,size,origin,data,category,launch_type,target,launch_args,description,icon,developer,requirements,screenshots,tags,game_url,hot,hot_score,sales)
-				VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+				(id,code,source,kind,name,lang,version,hash,size,origin,data,category,platform,launch_type,target,launch_args,description,icon,developer,requirements,screenshots,tags,game_url,hot,hot_score,sales)
+				VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 				ON CONFLICT(id) DO UPDATE SET name=excluded.name, version=excluded.version,
 				hash=excluded.hash, size=excluded.size, origin=excluded.origin, data=excluded.data, code=excluded.code, source=excluded.source,
-				category=excluded.category, launch_type=excluded.launch_type, target=excluded.target,
+				category=excluded.category, platform=excluded.platform, launch_type=excluded.launch_type, target=excluded.target,
 				launch_args=excluded.launch_args, description=excluded.description, icon=excluded.icon,
 				developer=excluded.developer, requirements=excluded.requirements, screenshots=excluded.screenshots,
 				tags=excluded.tags, game_url=excluded.game_url, hot=excluded.hot, hot_score=excluded.hot_score, sales=excluded.sales, created_at=datetime('now')`,
 				r.ID, r.Code, r.Source, string(r.Kind), r.Name, r.Lang, r.Version, r.Hash, r.Size, r.Origin, []byte{},
-				r.Category, string(r.LaunchType), r.Target, r.LaunchArgs, r.Description, r.Icon, r.Developer,
+				r.Category, string(r.Platform), string(r.LaunchType), r.Target, r.LaunchArgs, r.Description, r.Icon, r.Developer,
 				r.Requirements, screenshotsJSON(r.Screenshots), screenshotsJSON(r.Tags), r.GameURL, hot, r.HotScore, r.Sales)
 		} else {
 			_, upsertErr = s.db.Exec(`INSERT INTO resources
-				(id,code,source,kind,name,lang,version,hash,size,origin,data,category,launch_type,target,launch_args,description,icon,developer,requirements,screenshots,tags,game_url,hot,hot_score,sales)
-				VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+				(id,code,source,kind,name,lang,version,hash,size,origin,data,category,platform,launch_type,target,launch_args,description,icon,developer,requirements,screenshots,tags,game_url,hot,hot_score,sales)
+				VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
 				ON DUPLICATE KEY UPDATE name=VALUES(name), version=VALUES(version),
 				hash=VALUES(hash), size=VALUES(size), origin=VALUES(origin), data=VALUES(data), code=VALUES(code), source=VALUES(source),
-				category=VALUES(category), launch_type=VALUES(launch_type), target=VALUES(target),
+				category=VALUES(category), platform=VALUES(platform), launch_type=VALUES(launch_type), target=VALUES(target),
 				launch_args=VALUES(launch_args), description=VALUES(description), icon=VALUES(icon),
 				developer=VALUES(developer), requirements=VALUES(requirements), screenshots=VALUES(screenshots),
 				tags=VALUES(tags), game_url=VALUES(game_url), hot=VALUES(hot), hot_score=VALUES(hot_score), sales=VALUES(sales), created_at=CURRENT_TIMESTAMP`,
 				r.ID, r.Code, r.Source, string(r.Kind), r.Name, r.Lang, r.Version, r.Hash, r.Size, r.Origin, []byte{},
-				r.Category, string(r.LaunchType), r.Target, r.LaunchArgs, r.Description, r.Icon, r.Developer,
+				r.Category, string(r.Platform), string(r.LaunchType), r.Target, r.LaunchArgs, r.Description, r.Icon, r.Developer,
 				r.Requirements, screenshotsJSON(r.Screenshots), screenshotsJSON(r.Tags), r.GameURL, hot, r.HotScore, r.Sales)
 		}
 		if upsertErr != nil {
@@ -711,8 +721,9 @@ func (s *Store) UpdateMeta(id string, meta Meta, name string) error {
 		if code != "" && s.codeExists(code, id) {
 			return fmt.Errorf("资源编号 %s 已被其它资源使用", code)
 		}
-		_, err := s.db.Exec(`UPDATE resources SET code=?, source=CASE WHEN ?='' THEN source ELSE ? END, name=?,category=?,launch_args=?,description=?,icon=?,developer=?,requirements=?,screenshots=?,tags=?,game_url=?,hot=?,hot_score=?,sales=? WHERE id=?`,
-			code, meta.Source, meta.Source, name, meta.Category, meta.LaunchArgs, meta.Description, meta.Icon, meta.Developer,
+		platform := protocol.NormalizePlatform(meta.Platform)
+		_, err := s.db.Exec(`UPDATE resources SET code=?, source=CASE WHEN ?='' THEN source ELSE ? END, name=?,category=?,platform=CASE WHEN ?='' THEN platform ELSE ? END,launch_args=?,description=?,icon=?,developer=?,requirements=?,screenshots=?,tags=?,game_url=?,hot=?,hot_score=?,sales=? WHERE id=?`,
+			code, meta.Source, meta.Source, name, meta.Category, string(platform), string(platform), meta.LaunchArgs, meta.Description, meta.Icon, meta.Developer,
 			meta.Requirements, screenshotsJSON(meta.Screenshots), screenshotsJSON(meta.Tags), meta.GameURL, hot, meta.HotScore, meta.Sales, id)
 		return err
 	}
@@ -735,6 +746,9 @@ func (s *Store) UpdateMeta(id string, meta Meta, name string) error {
 		r.Source = meta.Source
 	}
 	r.Category = meta.Category
+	if p := protocol.NormalizePlatform(meta.Platform); p != "" {
+		r.Platform = p
+	}
 	r.LaunchArgs = meta.LaunchArgs
 	r.Description = meta.Description
 	r.Icon = meta.Icon

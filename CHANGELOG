@@ -5,7 +5,53 @@
 
 ---
 
-## v0.3.0（未发布）· 目录与命名最终重整
+## v0.4.0（2026-12-28）
+
+> 本版本全部工程版本统一为 **0.4.0**，包含下方 v0.3.0 的目录与命名最终重整，以及本版本新增的无盘虚拟机测试、扫雷桌面游戏、三层更新 IDC 中继 P2P、平台类型、收银端布局与端口/基准文档。
+
+### 本次修改的原因
+
+1. **无盘体系需要可验证的虚拟机回归与加速选择**：仅有母盘脚本不足以验证真实引导，补充 QEMU 虚拟机测试（UEFI pflash、NBD/iSCSI 适配）与 WHPX / TCG 加速对比，让 Windows 11 宿主机可直接验证无盘启动并按数据选择加速器。
+2. **桌面游戏需要从 IDC 上传、按平台下发到门店与顾客机**：此前游戏资料以网页游戏为主，没有桌面游戏（zip 整包）的明确上传入口与「所属平台」字段；新增 `windows` / `linux` / `mac` 平台类型并贯穿上传、同步、看板与客户端展示，实际完成扫雷游戏全链路验证。
+3. **门店间游戏更新需要不依赖直连的 P2P 传输**：门店网络常不互通，IDC 作为 P2P 中继 server 后，各门店只与 IDC 通信即可互传分块；补充基准脚本量化 IDC 直连、IDC 中继与直连对端的实际差异。
+4. **收银端内容区滚动与布局问题**：双指下拉/滚轮会带动整页滚动并出现滚动条，内容多的页面缺少按窗口高度适配的分页；改为整页固定视口、内容区独立滚动，并按内容区高度动态计算每页行数。
+5. **端口与验证数据分散**：默认端口、测试隔离端口、界面调试端口散落在脚本、配置与文档中，整理为统一的 `docs/PORTS.md`，并将三层更新基准独立到 `benchmarks/`。
+
+### 新增
+
+- **桌面游戏与平台类型（`platform`）**
+  - 新增 `games/minesweeper`（Go + Wails 扫雷，`games/minesweeper/dist/minesweeper.zip` 含 `minesweeper.exe` + `minesweeper.json`）与构建打包脚本 `games/minesweeper/package.sh`；`games/minesweeper/VERSION` 随本版本为 `0.4.0`。
+  - IDC 管理端「资源中心 → 游戏与菜单 → ＋ 上传游戏 / 资源」新增启动方式（桌面游戏上传本地 zip / 网页游戏填地址）与所属平台（Windows / Linux / macOS）选择；编辑资源可修改平台；`POST /api/resources` 与 `PATCH /api/resources/{id}` 支持 `platform=windows|linux|mac`（别名自动归一化，本地游戏包未填默认 `windows`，网页条目为空）。
+  - `platform` 贯穿 IDC `Resource` / `MenuEntry` / `GamePackageItem` / `GameProgress`、`resource-layer3d` 的 `sync_progress.platform`（旧库自动补列）、portal-ui「游戏分发」平台列、`c-guardian` 与 c-ui 卡片/详情平台标签；`resource-layer3d` 在已安装包的 IDC 元数据（名称/平台/版本/编码）变化时刷新进度记录。
+  - 实际将扫雷整包上传到 IDC 并完成门店同步：layer3d `/health` 显示 `扫雷 / windows / done / 100% / source=idc`，portal-ui `/api/overview` 显示 `progress_total=1, done=1`，c-ui「游戏大全 → 网吧游戏」显示扫雷卡片与 `Windows` 标签。
+- **三层更新与 IDC 中继 P2P**
+  - IDC 新增 P2P 中继接口：`POST /api/server/relay/announce`、`GET /api/server/relay/peers`、`GET /api/server/relay/piece/{gameID}/{idx}`（多节点回落，`X-Relay-Node` 标记来源）、`GET /api/server/relay/status`。
+  - `resource-layer3d` 接入中继：分块来源顺序为直连 `peers`（`source=peer`）→ IDC 中继（`source=relay`）→ IDC Range（`source=idc`），并在完成同步后向 IDC 登记 `id@hash`。
+  - 新增 `tests/resource-layer3d/p2p-e2e.sh`（隔离端口完整链路：扫雷上传 → 节点 A 从 IDC 下载 → 节点 B 经中继 P2P 下载 → portal-ui overview → c-diskless 虚拟盘映射，18 项检查）与 `docs/THREE-LAYER-P2P.md` 整体流程文档。
+  - 新增 `benchmarks/p2p/p2p-bench.sh` 与实测 README：本机回环 16MB/64MB 包下三种来源（`idc` / `relay` / `peer`）的端到端同步耗时与吞吐，输出 `BENCH_RESULT` 便于复现。
+- **无盘虚拟机测试与加速对比**
+  - 新增 QEMU 虚拟机测试 `tests/disklessd/vm-test.sh`（UEFI pflash、OVMF + virtio-blk、`iscsi`/`nbd`/`auto` 传输方式，`cmd/nbdproxy` NBD 适配）与 `benchmarks/disklessd/vm-accel.sh`；实测 Ubuntu 24.04 到 `login:` 耗时 TCG 55.4s vs WHPX 16.8s（快约 3.3 倍），并补充 Windows 10/11 母盘构建与测试流程（`docs/DISKLESS-VM-TEST.md`、`docs/DISKLESS-IMAGE.md`、`docs/DISKLESS-CONFIG.md`）。
+- **收银端界面布局**
+  - `cashier` 内嵌收银台页面改为整页固定视口（`body` `overflow:hidden`，整体无滚动条），侧栏与中间内容区各自独立滚动并 `overscroll-behavior:contain`、隐藏滚动条；双指/滚轮滚动内容区不再带动整页。
+  - 订单流水、现场服务（呼叫/押金）、交接班按内容区高度动态计算每页行数并翻页，窗口缩放后重算、翻页回到顶部；窄宽度隐藏次要列并收紧表格单行样式。
+- **文档与基准**
+  - 新增 `docs/PORTS.md` 统一整理默认端口、配置键、调用关系、桌面界面调试端口（`9231`–`9234`、`9238`）、测试/基准隔离端口（`19xxx` / `13xxx` / `197xx` / `132xx`）与冲突提示。
+  - 新增 `benchmarks/README.md` 汇总无盘与 P2P 基准；`docs/THREE-LAYER-P2P.md`、`docs/GAME-RESOURCE-FORMAT.md`、`docs/RUNNING.md` 及各模块 README 同步更新上传示例、`platform` 字段、平台列与收银端布局说明。
+
+### 修复与改进
+
+- IDC 上传中文表单值在 Windows Git Bash 下 `curl -F` 可能按本地编码发送导致乱码：文档注明可改用 GUI 上传或 Python `http.client` 构造 UTF-8 multipart。
+- `resource-layer3d` 对已安装但 IDC 元数据变化的包不再跳过进度刷新，`/health` 与看板可及时反映最新名称/平台/版本。
+- 收银端交接班页按实际固定卡片高度（560px）与行高校正分页参数，1024×680 与 1360×900 下六个页签均无页面滚动条且内容区不溢出（`main.scrollHeight == main.clientHeight`）。
+
+### 验证
+
+- `go test ./...`（y-IDC、resource-layer3d、portal-ui、cashier）与 `tests/y-IDC/unit.sh`、`tests/resource-layer3d/unit.sh` 通过；新增 `y-IDC/protocol/platform_test.go`、`y-IDC/cmd/y-IDC/platform_test.go` 与 layer3d `TestProgressPlatformRoundTrip`。
+- `tests/resource-layer3d/p2p-e2e.sh`：`PASS=18 FAIL=0`；`benchmarks/p2p/p2p-bench.sh`：16MB/64MB 三种来源全部 `ok=1`、`FAIL=0`。
+- 本机全链路（IDC `:19000`、layer3d `:19220`、portal-ui `:19001`、c-ui、cashier `:19300`）实测扫雷上传与分发、游戏分发平台列、c-ui 扫雷卡片/平台标签、收银端滚动隔离与动态分页均符合预期。
+- 发布产物由 `bash scripts/package.sh` 生成到 `dist/`（Windows amd64 规范化附件 7 个 + `SHA256SUMS.txt`，版本统一 `0.4.0`）。
+
+## v0.3.0（已并入 v0.4.0）· 目录与命名最终重整
 
 > 本节为当前最终命名约定；下方「发布架构归并」等小节记录本版本开发过程中的中间调整，涉及旧目录名/程序名的描述以本节为准。
 
@@ -23,7 +69,7 @@
    `scripts/start.sh` / `stop.sh` / `package.sh` / `version.sh` / `Makefile` / CI 工作流与全部文档同步更新；
    外层文档（README、CONTRIBUTING、SECURITY、TODO 及各目录 README）不再包含实现技术细节，仅在技术文档中体现。
 
-## v0.3.0（未发布）
+## v0.3.0（已并入 v0.4.0）
 
 ### 发布架构归并
 

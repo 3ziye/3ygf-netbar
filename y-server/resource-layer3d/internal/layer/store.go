@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS sync_progress (
   server_id TEXT NOT NULL DEFAULT '',
   game_code TEXT NOT NULL DEFAULT '',
   game_name TEXT NOT NULL DEFAULT '',
+  platform TEXT NOT NULL DEFAULT '',
   version TEXT NOT NULL DEFAULT '',
   hash TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'pending',
@@ -47,6 +48,7 @@ CREATE TABLE IF NOT EXISTS sync_progress (
   server_id VARCHAR(128) NOT NULL DEFAULT '',
   game_code VARCHAR(64) NOT NULL DEFAULT '',
   game_name VARCHAR(255) NOT NULL DEFAULT '',
+  platform VARCHAR(16) NOT NULL DEFAULT '',
   version VARCHAR(64) NOT NULL DEFAULT '',
   hash VARCHAR(64) NOT NULL DEFAULT '',
   status VARCHAR(32) NOT NULL DEFAULT 'pending',
@@ -94,11 +96,12 @@ func OpenStore(sqlitePath, dsn string) (*Store, error) {
 		database.Close()
 		return nil, err
 	}
-	gameCode := map[string]string{"game_code": "TEXT NOT NULL DEFAULT ''"}
+	newCols := map[string]string{"game_code": "TEXT NOT NULL DEFAULT ''", "platform": "TEXT NOT NULL DEFAULT ''"}
 	if driver == "mysql" {
-		gameCode["game_code"] = "VARCHAR(64) NOT NULL DEFAULT ''"
+		newCols["game_code"] = "VARCHAR(64) NOT NULL DEFAULT ''"
+		newCols["platform"] = "VARCHAR(16) NOT NULL DEFAULT ''"
 	}
-	if err := db.EnsureColumns(database, driver, "sync_progress", gameCode); err != nil {
+	if err := db.EnsureColumns(database, driver, "sync_progress", newCols); err != nil {
 		database.Close()
 		return nil, err
 	}
@@ -109,7 +112,7 @@ func (s *Store) Close() error { return s.db.Close() }
 
 // ProgressAll returns all game update progress (ordered by update time, descending).
 func (s *Store) ProgressAll() ([]Progress, error) {
-	rows, err := s.db.Query(`SELECT game_id,server_id,game_code,game_name,version,hash,status,bytes_done,bytes_total,percent,source,chunk_done,chunk_total,error,updated_at,install_dir FROM sync_progress ORDER BY updated_at DESC`)
+	rows, err := s.db.Query(`SELECT game_id,server_id,game_code,game_name,platform,version,hash,status,bytes_done,bytes_total,percent,source,chunk_done,chunk_total,error,updated_at,install_dir FROM sync_progress ORDER BY updated_at DESC`)
 	if err != nil {
 		return nil, err
 	}
@@ -117,7 +120,7 @@ func (s *Store) ProgressAll() ([]Progress, error) {
 	out := []Progress{}
 	for rows.Next() {
 		var p Progress
-		if err := rows.Scan(&p.GameID, &p.ServerID, &p.GameCode, &p.GameName, &p.Version, &p.Hash, &p.Status,
+		if err := rows.Scan(&p.GameID, &p.ServerID, &p.GameCode, &p.GameName, &p.Platform, &p.Version, &p.Hash, &p.Status,
 			&p.BytesDone, &p.BytesTotal, &p.Percent, &p.Source, &p.ChunkDone, &p.ChunkTotal,
 			&p.Error, &p.UpdatedAt, &p.InstallDir); err == nil {
 			out = append(out, p)
@@ -131,8 +134,8 @@ func (s *Store) ProgressAll() ([]Progress, error) {
 // GetProgress reads a single game's progress.
 func (s *Store) GetProgress(gameID string) (*Progress, error) {
 	var p Progress
-	err := s.db.QueryRow(`SELECT game_id,server_id,game_code,game_name,version,hash,status,bytes_done,bytes_total,percent,source,chunk_done,chunk_total,error,updated_at,install_dir FROM sync_progress WHERE game_id=?`, gameID).
-		Scan(&p.GameID, &p.ServerID, &p.GameCode, &p.GameName, &p.Version, &p.Hash, &p.Status,
+	err := s.db.QueryRow(`SELECT game_id,server_id,game_code,game_name,platform,version,hash,status,bytes_done,bytes_total,percent,source,chunk_done,chunk_total,error,updated_at,install_dir FROM sync_progress WHERE game_id=?`, gameID).
+		Scan(&p.GameID, &p.ServerID, &p.GameCode, &p.GameName, &p.Platform, &p.Version, &p.Hash, &p.Status,
 			&p.BytesDone, &p.BytesTotal, &p.Percent, &p.Source, &p.ChunkDone, &p.ChunkTotal,
 			&p.Error, &p.UpdatedAt, &p.InstallDir)
 	if err != nil {
@@ -147,9 +150,9 @@ func (s *Store) SaveProgress(p Progress) error {
 		p.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
 	}
 	return db.Upsert(s.db, s.driver, "sync_progress", "game_id", p.GameID,
-		[]string{"server_id", "game_code", "game_name", "version", "hash", "status", "bytes_done", "bytes_total",
+		[]string{"server_id", "game_code", "game_name", "platform", "version", "hash", "status", "bytes_done", "bytes_total",
 			"percent", "source", "chunk_done", "chunk_total", "error", "updated_at", "install_dir"},
-		[]any{p.ServerID, p.GameCode, p.GameName, p.Version, p.Hash, p.Status, p.BytesDone, p.BytesTotal,
+		[]any{p.ServerID, p.GameCode, p.GameName, p.Platform, p.Version, p.Hash, p.Status, p.BytesDone, p.BytesTotal,
 			p.Percent, p.Source, p.ChunkDone, p.ChunkTotal, p.Error, p.UpdatedAt, p.InstallDir})
 }
 

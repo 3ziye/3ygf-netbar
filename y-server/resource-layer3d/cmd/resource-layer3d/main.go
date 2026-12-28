@@ -24,6 +24,7 @@ type layer3Config struct {
 	Secret   string `json:"secret"`
 	Name     string `json:"name"`
 	Peers    string `json:"peers"`
+	PeerURL  string `json:"peer-url"`
 	Data     string `json:"data"`
 	DB       string `json:"db"`
 	DSN      string `json:"dsn"`
@@ -59,8 +60,8 @@ func main() {
 
 	svc, err := layer.New(layer.Config{
 		ServerID: cfg.ServerID, Secret: cfg.Secret, Name: cfg.Name, Version: layer3ver.Version,
-		IDCURL: cfg.IDC, PeerAddr: cfg.Addr, Peers: peerList, DataDir: cfg.Data,
-		ChunkSize: cfg.Chunk << 20, Poll: time.Duration(cfg.Poll) * time.Minute,
+		IDCURL: cfg.IDC, PeerAddr: cfg.Addr, PeerURL: cfg.PeerURL, Peers: peerList, DataDir: cfg.Data,
+		ChunkSize: cfg.Chunk << 20, Poll: time.Duration(cfg.Poll) * time.Second,
 		ReportInterval: time.Duration(cfg.Report) * time.Second, Store: store,
 	})
 	if err != nil {

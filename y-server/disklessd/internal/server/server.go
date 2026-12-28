@@ -13,6 +13,7 @@
 package server
 
 import (
+	"container/list"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -34,8 +35,9 @@ import (
 )
 
 const (
-	defaultChunk = int64(4) << 20 // 4MB
-	dirPerm      = 0o755
+	defaultChunk     = int64(4) << 20 // 4MB
+	dirPerm          = 0o755
+	chunkCacheBudget = int64(256) << 20 // 块缓存上限 256MB（热点块避免反复整块读盘）
 )
 
 var nameRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
@@ -72,12 +74,79 @@ type Server struct {
 	tftpAddr  string
 	bootHTTP  string
 
-	mu       sync.Mutex
-	sessions map[string]*Session
+	mu            sync.Mutex
+	sessions      map[string]*Session
+	machineImages map[string]string // 单配置下的机位→母盘映射（可选）
+
+	chunkCacheMu    sync.Mutex
+	chunkCache      map[string]*list.Element
+	chunkCacheOrder *list.List
+	chunkCacheBytes int64
+}
+
+// chunkCacheEntry 是缓存中的一个块（key 形如 "b:<image>:<idx>" / "o:<sid>:<idx>"）。
+type chunkCacheEntry struct {
+	key  string
+	data []byte
+}
+
+func (s *Server) chunkCacheGet(key string) ([]byte, bool) {
+	s.chunkCacheMu.Lock()
+	defer s.chunkCacheMu.Unlock()
+	if el, ok := s.chunkCache[key]; ok {
+		s.chunkCacheOrder.MoveToFront(el)
+		return el.Value.(*chunkCacheEntry).data, true
+	}
+	return nil, false
+}
+
+func (s *Server) chunkCachePut(key string, data []byte) {
+	s.chunkCacheMu.Lock()
+	defer s.chunkCacheMu.Unlock()
+	if s.chunkCache == nil {
+		return
+	}
+	if el, ok := s.chunkCache[key]; ok {
+		ent := el.Value.(*chunkCacheEntry)
+		s.chunkCacheBytes += int64(len(data)) - int64(len(ent.data))
+		ent.data = data
+		s.chunkCacheOrder.MoveToFront(el)
+	} else {
+		el := s.chunkCacheOrder.PushFront(&chunkCacheEntry{key: key, data: data})
+		s.chunkCache[key] = el
+		s.chunkCacheBytes += int64(len(data))
+	}
+	for s.chunkCacheBytes > chunkCacheBudget && s.chunkCacheOrder.Len() > 0 {
+		back := s.chunkCacheOrder.Back()
+		ent := back.Value.(*chunkCacheEntry)
+		s.chunkCacheOrder.Remove(back)
+		delete(s.chunkCache, ent.key)
+		s.chunkCacheBytes -= int64(len(ent.data))
+	}
+}
+
+// chunkCacheClear 清除指定前缀的缓存项（如 "o:<sid>:" 或 "b:<image>:"）。
+func (s *Server) chunkCacheClear(prefix string) {
+	s.chunkCacheMu.Lock()
+	defer s.chunkCacheMu.Unlock()
+	for key, el := range s.chunkCache {
+		if strings.HasPrefix(key, prefix) {
+			s.chunkCacheBytes -= int64(len(el.Value.(*chunkCacheEntry).data))
+			s.chunkCacheOrder.Remove(el)
+			delete(s.chunkCache, key)
+		}
+	}
 }
 
 func (s *Server) logf(format string, args ...any) {
 	log.Printf(format, args...)
+}
+
+// SetMachineImages 设置机位到母盘的默认映射（单配置文件内指定，避免多实例）。
+func (s *Server) SetMachineImages(m map[string]string) {
+	s.mu.Lock()
+	s.machineImages = m
+	s.mu.Unlock()
 }
 
 // SetProtocolInfo stores the iSCSI/boot endpoint summary reported by /health
@@ -95,13 +164,15 @@ func New(dataDir, portal string, strictAuth bool, chunkMB int64) (*Server, error
 		chunkMB = defaultChunk >> 20
 	}
 	s := &Server{
-		dataDir:    dataDir,
-		portal:     portal,
-		strictAuth: strictAuth,
-		chunk:      chunkMB << 20,
-		startedAt:  time.Now(),
-		client:     httpclient.NoProxy(5 * time.Second),
-		sessions:   map[string]*Session{},
+		dataDir:         dataDir,
+		portal:          portal,
+		strictAuth:      strictAuth,
+		chunk:           chunkMB << 20,
+		startedAt:       time.Now(),
+		client:          httpclient.NoProxy(5 * time.Second),
+		sessions:        map[string]*Session{},
+		chunkCache:      map[string]*list.Element{},
+		chunkCacheOrder: list.New(),
 	}
 	for _, dir := range []string{filepath.Join(dataDir, "images"), filepath.Join(dataDir, "sessions")} {
 		if err := os.MkdirAll(dir, dirPerm); err != nil {
@@ -241,6 +312,9 @@ func (s *Server) ImportImage(name, source string) error {
 	}
 	defer dst.Close()
 	_, err = io.Copy(dst, src)
+	if err == nil {
+		s.chunkCacheClear(fmt.Sprintf("b:%s:", name))
+	}
 	return err
 }
 
@@ -254,6 +328,7 @@ func (s *Server) DeleteImage(name string) error {
 		}
 	}
 	s.mu.Unlock()
+	s.chunkCacheClear(fmt.Sprintf("b:%s:", name))
 	return os.Remove(s.imagePath(name))
 }
 
@@ -303,8 +378,23 @@ func (s *Server) MountSession(machineID, image string) (*Session, error) {
 	if !auth.Authorized {
 		return nil, fmt.Errorf("机位 %s 未授权", machineID)
 	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if image == "" {
 		image = auth.DiskImage // 顾客机分组指定的镜像优先
+	}
+	if image == "" {
+		// 单配置：iSCSI 登录未带镜像时，按配置文件中的机位→母盘映射选择。
+		image = s.machineImages[machineID]
+	}
+	if image == "" {
+		// 单配置多机位：未指定默认母盘时，复用该机位已有会话绑定的母盘。
+		for _, sess := range s.sessions {
+			if sess.MachineID == machineID {
+				image = sess.Image
+				break
+			}
+		}
 	}
 	if image == "" {
 		imgs := s.ListImages()
@@ -321,8 +411,6 @@ func (s *Server) MountSession(machineID, image string) (*Session, error) {
 		return nil, fmt.Errorf("母盘 %s 不存在", image)
 	}
 
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	// 同一机位复用既有会话。
 	for _, sess := range s.sessions {
 		if sess.MachineID == machineID && sess.Image == image {
@@ -412,8 +500,13 @@ func (s *Server) ReadChunk(sid string, idx int64, overlay bool) ([]byte, error) 
 	dirty := sess.dirty[idx]
 	sess.mu.Unlock()
 	if overlay && dirty {
+		key := fmt.Sprintf("o:%s:%d", sid, idx)
+		if b, hit := s.chunkCacheGet(key); hit {
+			return b, nil
+		}
 		b, err := os.ReadFile(filepath.Join(s.sessionPath(sid), fmt.Sprintf("%d.bin", idx)))
 		if err == nil {
+			s.chunkCachePut(key, b)
 			return b, nil
 		}
 	}
@@ -422,6 +515,10 @@ func (s *Server) ReadChunk(sid string, idx int64, overlay bool) ([]byte, error) 
 
 // readBaseChunk 从母盘读块（越界补零到整块长度）。
 func (s *Server) readBaseChunk(image string, idx int64) ([]byte, error) {
+	key := fmt.Sprintf("b:%s:%d", image, idx)
+	if b, hit := s.chunkCacheGet(key); hit {
+		return b, nil
+	}
 	f, err := os.Open(s.imagePath(image))
 	if err != nil {
 		return nil, err
@@ -432,7 +529,9 @@ func (s *Server) readBaseChunk(image string, idx int64) ([]byte, error) {
 	if err != nil && err != io.EOF {
 		return nil, err
 	}
-	return buf[:n], nil
+	out := buf[:n]
+	s.chunkCachePut(key, out)
+	return out, nil
 }
 
 // WriteChunk 把顾客机写回的块落为差分块。
@@ -449,12 +548,18 @@ func (s *Server) WriteChunk(sid string, idx int64, data []byte) error {
 	if err := os.WriteFile(filepath.Join(s.sessionPath(sid), fmt.Sprintf("%d.bin", idx)), data, 0o644); err != nil {
 		return err
 	}
+	s.chunkCachePut(fmt.Sprintf("o:%s:%d", sid, idx), data)
 	sess.mu.Lock()
-	if !sess.dirty[idx] {
+	added := !sess.dirty[idx]
+	if added {
 		sess.dirty[idx] = true
 		sess.DirtyBytes += int64(len(data))
 	}
 	sess.mu.Unlock()
+	// 仅当脏块清单变化时才重写 meta.json；同块反复写不重复落盘，避免写放大。
+	if !added {
+		return nil
+	}
 	return s.writeMeta(sess)
 }
 
@@ -478,6 +583,7 @@ func (s *Server) ResetSession(sid string) error {
 	sess.dirty = map[int64]bool{}
 	sess.DirtyBytes = 0
 	sess.mu.Unlock()
+	s.chunkCacheClear(fmt.Sprintf("o:%s:", sid))
 	return s.writeMeta(sess)
 }
 
@@ -490,6 +596,7 @@ func (s *Server) DropSession(sid string) error {
 	if !ok {
 		return fmt.Errorf("会话不存在")
 	}
+	s.chunkCacheClear(fmt.Sprintf("o:%s:", sid))
 	return os.RemoveAll(s.sessionPath(sid))
 }
 

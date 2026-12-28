@@ -2,7 +2,7 @@
 
 本文规定 GitHub Release 最终附件的命名、格式、内容和校验要求。Release 附件在页面上以扁平列表呈现；构建时的 `dist/` 可以保留中间目录，但 Release 只上传本规范列出的最终文件和 `SHA256SUMS.txt`。
 
-> 0.3.0 起打包组件归并：`client + cashier` 合并为 `y-client`（顾客侧），`dashboard + server + layer3 + diskless` 合并为 `y-server`（门店侧）；顶层只保留与源码架构目录同名的 `y-IDC`、`y-client`、`y-server`、`y-wxapp` 四个组件，安装/部署时再按端区分。
+> 0.4.0 起打包组件归并：`client + cashier` 合并为 `y-client`（顾客侧），`dashboard + server + layer3 + diskless` 合并为 `y-server`（门店侧）；顶层只保留与源码架构目录同名的 `y-IDC`、`y-client`、`y-server`、`y-wxapp` 四个组件，安装/部署时再按端区分。
 
 ## 命名规则
 
@@ -53,22 +53,22 @@ y-wxapp-<version>.zip
 | `cashier-ui`（收银台界面） | `y-client` | `.deb` | `-setup.exe` | `.dmg` |
 | `portal-ui`（门户中心 + 服务端看板） | `y-server` | `.deb` | `-setup.exe` | `.dmg` |
 
-例如，版本为 `0.3.0` 时，附件包括：
+例如，版本为 `0.4.0` 时，附件包括：
 
 ```text
-y-IDC-0.3.0-linux-amd64.tar.gz
-y-IDC-0.3.0-windows-amd64.zip
-y-IDC-0.3.0-darwin-arm64.zip
-y-client-0.3.0-linux-amd64.tar.gz
-y-client-0.3.0-windows-amd64.zip
-y-client-0.3.0-darwin-arm64.zip
-y-server-0.3.0-linux-amd64.tar.gz
-y-server-0.3.0-windows-amd64.zip
-y-server-0.3.0-darwin-arm64.zip
-y-wxapp-0.3.0.zip
-c-ui-0.3.0-windows-amd64-setup.exe
-cashier-ui-0.3.0-windows-amd64-setup.exe
-portal-ui-0.3.0-windows-amd64-setup.exe
+y-IDC-0.4.0-linux-amd64.tar.gz
+y-IDC-0.4.0-windows-amd64.zip
+y-IDC-0.4.0-darwin-arm64.zip
+y-client-0.4.0-linux-amd64.tar.gz
+y-client-0.4.0-windows-amd64.zip
+y-client-0.4.0-darwin-arm64.zip
+y-server-0.4.0-linux-amd64.tar.gz
+y-server-0.4.0-windows-amd64.zip
+y-server-0.4.0-darwin-arm64.zip
+y-wxapp-0.4.0.zip
+c-ui-0.4.0-windows-amd64-setup.exe
+cashier-ui-0.4.0-windows-amd64-setup.exe
+portal-ui-0.4.0-windows-amd64-setup.exe
 ```
 
 每个平台的组件归档为 3 份（`y-IDC` / `y-client` / `y-server`），加上平台无关的 `y-wxapp` 与该平台的 3 份分端安装包；此外只发布一份 `SHA256SUMS.txt`。

@@ -1,0 +1,9 @@
+{
+  "title": "扫雷 · Minesweeper",
+  "rows": 9,
+  "cols": 9,
+  "mines": 10,
+  "width": 520,
+  "height": 660,
+  "addr": "127.0.0.1:19888"
+}

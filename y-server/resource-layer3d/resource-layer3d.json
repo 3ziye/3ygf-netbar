@@ -5,6 +5,7 @@
   "secret": "netbar-secret",
   "name": "",
   "peers": "",
+  "peer-url": "http://127.0.0.1:19220",
   "data": "data",
   "db": "data/layer3d.db",
   "dsn": "",

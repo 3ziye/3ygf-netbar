@@ -34,9 +34,10 @@
       <button class="tab active" data-view="0">连接拓扑</button>
       <button class="tab" data-view="1">客户机列表</button>
       <button class="tab" data-view="2">游戏分发</button>
-      <button class="tab" data-view="3">服务状态</button>
-      <button class="tab" data-view="4">客户机分组</button>
-      <button class="tab" data-view="5">业务汇总</button>
+      <button class="tab" data-view="3">无盘系统</button>
+      <button class="tab" data-view="4">服务状态</button>
+      <button class="tab" data-view="5">客户机分组</button>
+      <button class="tab" data-view="6">业务汇总</button>
       <button class="refresh-btn" id="refreshBtn" title="立即刷新">↻ 刷新</button>
     </nav>
 
@@ -80,14 +81,48 @@
         </div>
         <div class="table-wrap">
           <table class="data-table" id="layerTable">
-            <thead><tr><th>游戏</th><th>版本</th><th>状态</th><th>进度</th><th>来源</th><th>分块</th><th>操作</th></tr></thead>
+            <thead><tr><th>游戏</th><th>平台</th><th>版本</th><th>状态</th><th>进度</th><th>来源</th><th>分块</th><th>操作</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 无盘系统（disklessd） -->
+      <section class="view" id="view3">
+        <div class="topo-toolbar service-toolbar">
+          <span class="topo-toolbar-title">无盘系统 · Diskless Server</span>
+        </div>
+        <div class="cards" id="disklessCards"></div>
+        <div class="topo-toolbar layer-toolbar">
+          <span class="topo-toolbar-title">无盘服务器配置</span>
+          <div class="layer-actions">
+            <span class="layer-msg" id="disklessCfgMsg"></span>
+            <input id="disklessAddrInput" class="grp-input" placeholder="http://127.0.0.1:9105" />
+            <button class="btn-primary" id="disklessSaveBtn">保存地址</button>
+          </div>
+        </div>
+        <div class="topo-toolbar layer-toolbar">
+          <span class="topo-toolbar-title">已启动的操作系统 · 机位会话</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="disklessBootTable">
+            <thead><tr><th>机位</th><th>操作系统 / 无盘镜像</th><th>写入脏块</th><th>写入量</th><th>会话创建时间</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="topo-toolbar layer-toolbar">
+          <span class="topo-toolbar-title">无盘母盘 · 镜像</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" id="disklessImageTable">
+            <thead><tr><th>镜像</th><th>容量</th><th>块数</th><th>块大小</th></tr></thead>
             <tbody></tbody>
           </table>
         </div>
       </section>
 
       <!-- Service status -->
-      <section class="view" id="view3">
+      <section class="view" id="view4">
         <div class="topo-toolbar service-toolbar">
           <span class="topo-toolbar-title">服务状态 · Service Status</span>
           <button class="lang-btn" id="serviceLangBtn" title="切换程序显示语言（仅显示名称）">中 / EN</button>
@@ -101,7 +136,7 @@
       </section>
 
       <!-- Client groups -->
-      <section class="view" id="view4">
+      <section class="view" id="view5">
         <div class="grp-toast" id="grpToast" hidden></div>
         <div class="grp-layout">
           <aside class="grp-clients">
@@ -124,7 +159,7 @@
             </div>
             <form id="grpCreateForm" class="grp-inline-form" hidden>
               <input id="newGroupName" class="grp-input" placeholder="分组名称" required />
-              <input id="newGroupImage" class="grp-input" placeholder="无盘系统镜像" />
+              <select id="newGroupImage" class="grp-input"><option value="">无</option></select>
               <input id="newGroupDesc" class="grp-input" placeholder="描述" />
               <div class="grp-form-actions">
                 <button type="submit" class="btn-primary">创建</button>
@@ -140,7 +175,7 @@
       </section>
 
       <!-- 四块核心业务汇总（补丁服务 plugind 不在其中） -->
-      <section class="view" id="view5">
+      <section class="view" id="view6">
         <div class="topo-toolbar service-toolbar">
           <span class="topo-toolbar-title">业务汇总 · 四块核心模块（补丁服务单独由 IDC 营销模块汇总）</span>
         </div>

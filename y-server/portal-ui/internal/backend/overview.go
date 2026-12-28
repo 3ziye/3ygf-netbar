@@ -8,12 +8,28 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"netbar-common/httpclient"
 )
+
+// disklessImageNames 从 disklessd /api/status 响应提取真实母盘名（排序）。
+func disklessImageNames(data map[string]any) []string {
+	names := []string{}
+	images, _ := data["images"].([]any)
+	for _, item := range images {
+		if m, ok := item.(map[string]any); ok {
+			if name, _ := m["name"].(string); name != "" {
+				names = append(names, name)
+			}
+		}
+	}
+	sort.Strings(names)
+	return names
+}
 
 type overviewBlock struct {
 	Module  string         `json:"module"`
@@ -140,13 +156,45 @@ func collectOverview(cfg portalConfig) overviewReport {
 			b.Error = err.Error()
 		} else {
 			b.Online = true
-			if images, ok := data["images"].([]any); ok {
-				b.Metrics["images"] = len(images)
-			} else {
-				b.Metrics["images"] = 0
-			}
+			imageNames := disklessImageNames(data)
+			b.Metrics["images"] = len(imageNames)
+			b.Metrics["image_names"] = imageNames
 			b.Metrics["sessions"] = num(data["session_count"])
 			b.Metrics["uptime_s"] = num(data["uptime_s"])
+			// 从无盘会话中提取正在运行的操作系统（去重）与机位→镜像明细。
+			booted := []map[string]any{}
+			osNames := []string{}
+			seen := map[string]bool{}
+			if list, ok := data["sessions"].([]any); ok {
+				for _, item := range list {
+					m, ok := item.(map[string]any)
+					if !ok {
+						continue
+					}
+					img, _ := m["image"].(string)
+					if img == "" {
+						continue
+					}
+					mid, _ := m["machine_id"].(string)
+					booted = append(booted, map[string]any{"machine_id": mid, "image": img})
+					if !seen[img] {
+						seen[img] = true
+						osNames = append(osNames, img)
+					}
+				}
+			}
+			sort.Strings(osNames)
+			b.Metrics["booted_os"] = osNames
+			b.Metrics["booted"] = booted
+			b.Metrics["diskless_addr"] = cfg.Diskless
+			b.Metrics["images_detail"] = data["images"]
+			b.Metrics["sessions_detail"] = data["sessions"]
+			if v, ok := data["iscsi"]; ok {
+				b.Metrics["iscsi"] = v
+			}
+			if v, ok := data["boot"]; ok {
+				b.Metrics["boot"] = v
+			}
 		}
 		blocks[2] = b
 	}()

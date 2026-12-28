@@ -18,6 +18,7 @@ type GameItem struct {
 	ID          string `json:"id"`
 	Code        string `json:"code,omitempty"`
 	Name        string `json:"name"`
+	Platform    string `json:"platform,omitempty"`
 	Version     string `json:"version"`
 	Hash        string `json:"hash"`
 	Size        int64  `json:"size"`
@@ -37,6 +38,7 @@ type MenuEntry struct {
 	Name       string `json:"name"`
 	Version    string `json:"version,omitempty"`
 	Category   string `json:"category,omitempty"`
+	Platform   string `json:"platform,omitempty"`
 	LaunchType string `json:"launch_type"`
 	Target     string `json:"target,omitempty"`
 	Hash       string `json:"hash,omitempty"`

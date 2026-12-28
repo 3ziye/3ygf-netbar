@@ -147,3 +147,29 @@ func TestChunkAndInstalledState(t *testing.T) {
 		t.Fatal("MarkInstalled overwrite failed")
 	}
 }
+
+// TestProgressPlatformRoundTrip verifies the platform column is persisted and refreshed on upsert.
+func TestProgressPlatformRoundTrip(t *testing.T) {
+	s := openTestStore(t)
+	p := Progress{GameID: "g1", GameName: "扫雷", Platform: "windows", Status: "pending"}
+	if err := s.SaveProgress(p); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetProgress("g1")
+	if err != nil || got.Platform != "windows" {
+		t.Fatalf("platform round-trip: %+v err=%v", got, err)
+	}
+	p.Platform = "linux"
+	p.Status = "done"
+	if err := s.SaveProgress(p); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.GetProgress("g1")
+	if err != nil || got.Platform != "linux" || got.Status != "done" {
+		t.Fatalf("platform upsert: %+v err=%v", got, err)
+	}
+	all, err := s.ProgressAll()
+	if err != nil || len(all) != 1 || all[0].Platform != "linux" {
+		t.Fatalf("ProgressAll platform: %+v err=%v", all, err)
+	}
+}

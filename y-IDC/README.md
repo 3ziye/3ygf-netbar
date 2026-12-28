@@ -54,6 +54,17 @@ Go + MySQL（SQLite 过渡 / 文件模式兜底）+ Node.js 前端；授权结�
 - 告警规则：服务端超过 15 分钟无心跳（严重）、组件 down（严重）、磁盘剩余 <20GB（警告）、授权 7 天内到期（警告）、授权已过期（严重）。
 - 约定：只管理服务端与基础设施，绝不远程操控顾客机；配置下发的灰度/回滚、通知渠道与审计留痕是后续待办。
 
+## 游戏三层更新 P2P 中继（已实现）
+
+IDC 作为门店节点间 P2P 传输的**中继 server**：门店 `resource-layer3d` 只与 IDC 通信即可互传游戏整包分块，不要求门店之间直连。
+
+- `POST /api/server/relay/announce`（`X-Server-Token`）：门店节点上报 `server_id`、可达地址 `addr` 与已缓存整包 `packages: ["<gameID>@<hash>"]`（内存目录，重复上报覆盖）。
+- `GET /api/server/relay/peers?exclude=<server_id>&game=<id|id@hash>`：查询持有整包的其他节点。
+- `GET /api/server/relay/piece/{gameID}/{idx}?chunk=N&hash=<hash>&exclude=<server_id>`：IDC 挑选持有该整包的节点（最多尝试 3 个）并代理其 `/api/piece` 分块，响应头 `X-Relay-Node` 标记实际来源；无候选返回 `503`，全部失败返回 `502`。
+- `GET /api/server/relay/status`：返回节点目录、`relayed_total`、`by_node` 计数与 `last_relay_at`。
+- 配合既有接口：`POST /api/resources` 上传游戏整包（桌面游戏 `launch_type=file`，可带 `platform=windows|linux|mac`；管理端「资源中心 → 游戏与菜单 → ＋ 上传游戏 / 资源」可选启动方式与所属平台）、`GET /api/game-packages/config` 下发 manifest（含 `platform`）、`GET /api/files/{id}` 支持 Range、`POST /api/server/game-progress` 接收进度（含 `platform`）。
+- 完整流程、图示与 e2e 见 [docs/THREE-LAYER-P2P.md](../docs/THREE-LAYER-P2P.md)；单元测试见 `cmd/y-IDC/relay_test.go`。
+
 ## 端到端验证（2026-12-07）
 
 - 授权：签发 → 服务端登录 → 校验通过；过期 + 7 天宽限 → 放行并提示；过期无宽限 → 拒绝；未授权门店 → 拒绝。

@@ -36,6 +36,8 @@ ONLY=y-IDC bash tests/run-all.sh
 
 `unit.sh` 在端的 Go 模块里执行 `go test ./...`；界面端还会对各自 renderer JavaScript 执行 `node --check`。
 
+`resource-layer3d/e2e.sh` 除健康检查外，会在 IDC 可达时上传一个多分块测试游戏 zip，等待运行的 layer3d 同步完成并校验解压/`launch.json`/IDC 中继登记。
+
 `e2e.sh` 先做前置检查，然后用 `check_http` 验证 `/health` 与 1-3 个关键 HTTP 接口。
 `portal-ui/e2e.sh` 额外覆盖分组接口（`GET/POST /api/groups`、`/api/groups/games?query=`、
 `/api/groups/machine?machine_id=A01`）、`GET /api/bootstrap?lang=zh-CN&machine_id=A01`
@@ -68,6 +70,17 @@ bash tests/disklessd/vm-test.sh --image win11-x64 --firmware uefi --disk-bus sat
 - Windows 母盘：`--disk-bus sata`（Windows 无 VirtIO 块驱动，用 ICH9 AHCI）、`--memory 4096`、`--boot-seconds 40`（Windows 无串口日志，按持续运行且无引导错误判定）；真实母盘 + `tcg` 时自动 `-cpu max`（Windows 11 需要 SSE4.2/POPCNT）。
 - `--image <name>` 使用 `y-server/disklessd/data/images/<name>.img` 启动真实系统，按串口日志匹配启动特征并校验会话；测试结束只清理本次新产生的会话。原始下载镜像保留在 `data/images/originals/`（见 `DISKLESS-IMAGE.md`）。
 - 未安装 QEMU 时记 `SKIP` 并退出 0；有 QEMU 时输出 `NB_RESULT name=disklessd/vm ...`。详细操作、完整 PXE 网络启动步骤与排查见 [docs/DISKLESS-VM-TEST.md](../docs/DISKLESS-VM-TEST.md)。
+
+## 三层更新 P2P 全流程 e2e（独立临时栈，可选）
+
+`tests/resource-layer3d/p2p-e2e.sh` 不依赖已运行的服务：它在隔离端口临时启动 IDC + 两个门店节点（`portal-ui` + `resource-layer3d`）+ `disklessd` + `c-diskless`，验证「扫雷 zip 上传 IDC → 节点 A 从 IDC 下载 → 节点 B 经 **IDC 中继** P2P → 两个 `portal-ui /api/overview` 展示 → 客户端虚拟盘映射」完整链路，退出自动清理临时进程与 `.run/p2p-e2e-*` 目录：
+
+```bash
+bash tests/resource-layer3d/p2p-e2e.sh
+KEEP_P2P=1 bash tests/resource-layer3d/p2p-e2e.sh   # 调试时保留临时栈
+```
+
+详细说明与实测记录见 [docs/THREE-LAYER-P2P.md](../docs/THREE-LAYER-P2P.md)；性能基准（非功能测试）见 `bash benchmarks/p2p/p2p-bench.sh`（[benchmarks/p2p/README.md](../benchmarks/p2p/README.md)）。测试与基准使用的隔离端口（`196xx` / `197xx` / `136xx` / `132xx` 等）集中整理在 [docs/PORTS.md](../docs/PORTS.md)。
 
 ## CI 中全量运行
 

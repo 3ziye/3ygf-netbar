@@ -52,8 +52,13 @@ try { var t = localStorage.getItem('netbar.cashier.theme'); if (t === 'light' ||
     --shadow-modal:0 18px 50px rgba(0,0,0,.6);
   }
   * { box-sizing:border-box; }
-  body { margin:0; min-height:100vh; display:flex; flex-direction:column; font-family:system-ui,"Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
+  html { height:100%; }
+  body { margin:0; height:100%; overflow:hidden; display:flex; flex-direction:column; font-family:system-ui,"Microsoft YaHei",sans-serif; background:var(--bg); color:var(--text); font-size:14px; }
   body.modal-open { overflow:hidden; }
+  /* 整体窗口不滚动：中间内容区与左侧导航各自独立滚动，overscroll 不穿透到整体界面 */
+  .layout > main, aside, .table-wrap, .drawer, .modal { overscroll-behavior:contain; scrollbar-width:none; -ms-overflow-style:none; }
+  .layout > main::-webkit-scrollbar, aside::-webkit-scrollbar, .table-wrap::-webkit-scrollbar,
+  .drawer::-webkit-scrollbar, .modal::-webkit-scrollbar { display:none; }
   header { background:linear-gradient(180deg, var(--header-a), var(--header-b)); color:var(--text); border-bottom:1px solid var(--line); padding:0 18px; height:54px; flex:0 0 auto; display:flex; justify-content:space-between; align-items:center; gap:12px; position:sticky; top:0; z-index:30; }
   header h1 { font-size:17px; margin:0; white-space:nowrap; }
   .hdr-left, .hdr-right { display:flex; align-items:center; gap:12px; min-width:0; }
@@ -75,8 +80,8 @@ try { var t = localStorage.getItem('netbar.cashier.theme'); if (t === 'light' ||
   .theme-option:hover { background:rgba(var(--accent-rgb),.12); color:var(--accent-ink); }
   .theme-option.active { background:rgba(var(--accent-rgb),.12); color:var(--accent-ink); font-weight:700; }
   .theme-option.active::after { content:"✓"; margin-left:auto; font-weight:700; }
-  .layout { display:grid; grid-template-columns:206px minmax(0,1fr); flex:1 0 auto; width:100%; max-width:1500px; margin:0 auto; }
-  aside { padding:14px 10px 20px 14px; }
+  .layout { display:grid; grid-template-columns:206px minmax(0,1fr); flex:1 1 auto; min-height:0; overflow:hidden; width:100%; max-width:1500px; margin:0 auto; }
+  aside { padding:14px 10px 20px 14px; min-height:0; overflow-y:auto; }
   .nav-group { margin-bottom:14px; }
   .nav-group-title { font-size:11px; color:var(--muted); padding:0 10px 5px; letter-spacing:.06em; }
   .nav-group button { display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; border:0; background:none; padding:9px 11px; border-radius:8px; cursor:pointer; font-size:14px; color:var(--text); margin-bottom:2px; }
@@ -84,7 +89,7 @@ try { var t = localStorage.getItem('netbar.cashier.theme'); if (t === 'light' ||
   .nav-group button.active { background:rgba(var(--accent-rgb),.12); color:var(--accent-ink); font-weight:600; }
   .nav-badge { display:none; background:#dc2626; color:#fff; border-radius:999px; min-width:18px; text-align:center; font-size:11px; padding:1px 5px; }
   .nav-badge.has-calls { display:inline-block; }
-  main { padding:14px 18px 26px 12px; min-width:0; }
+  main { padding:14px 18px 26px 12px; min-width:0; min-height:0; overflow-y:auto; overflow-x:hidden; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin-bottom:14px; }
   .card-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; }
   .card-head h2 { margin:0; font-size:16px; }
@@ -145,7 +150,7 @@ try { var t = localStorage.getItem('netbar.cashier.theme'); if (t === 'light' ||
   table { width:100%; border-collapse:collapse; font-size:13px; }
   th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
   th { color:var(--muted); font-weight:600; font-size:12px; background:var(--th-bg); white-space:nowrap; }
-  .table-wrap { overflow:auto; border:1px solid var(--line); border-radius:9px; }
+  .table-wrap { overflow:auto; border:1px solid var(--line); border-radius:9px; max-width:100%; }
   .pager { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; padding-top:10px; border-top:1px solid var(--line); flex-wrap:wrap; }
   .pager[hidden] { display:none; }
   .pager-info { color:var(--muted); font-size:12px; white-space:nowrap; }
@@ -156,6 +161,8 @@ try { var t = localStorage.getItem('netbar.cashier.theme'); if (t === 'light' ||
   .pager-btn:disabled { opacity:.45; cursor:default; }
   .pager-ellipsis { color:var(--muted); padding:0 2px; font-size:12px; }
   .table-wrap table th:first-child, .table-wrap table td:first-child { padding-left:12px; }
+  /* 表格统一紧凑单行布局：行高稳定，翻页按窗口高度计算即可完整展示；超宽列在表格区域内滚动 */
+  main .table-wrap th, main .table-wrap td { padding:6px 8px; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; }
   .tag { display:inline-block; padding:1px 7px; border-radius:999px; font-size:11px; font-weight:600; background:var(--gray-bg); color:var(--gray); }
   .tag.paid, .tag.idle, .tag.handled { background:var(--green-bg); color:var(--green); }
   .tag.credit, .tag.pending, .tag.partial { background:var(--warn-bg); color:var(--warn-text); }
@@ -186,6 +193,14 @@ try { var t = localStorage.getItem('netbar.cashier.theme'); if (t === 'light' ||
   .statusbar-right { display:flex; align-items:center; gap:8px; flex:0 0 auto; }
   .status-chip { padding:2px 9px; border:1px solid var(--line); border-radius:10px; background:rgba(var(--accent-rgb),.12); color:var(--accent-ink); font-size:11px; }
   .status-dot { opacity:.5; }
+  @media (max-width: 1150px) {
+    /* 窄窗口隐藏订单流水的次要列，避免宽表挤占内容区 */
+    #orders-view th:nth-child(6), #orders-view td:nth-child(6),
+    #orders-view th:nth-child(7), #orders-view td:nth-child(7),
+    #orders-view th:nth-child(12), #orders-view td:nth-child(12),
+    #orders-view th:nth-child(13), #orders-view td:nth-child(13) { display:none; }
+    #shifts-view th:nth-child(10), #shifts-view td:nth-child(10) { display:none; }
+  }
   @media (max-width: 860px) {
     .layout { grid-template-columns:1fr; }
     aside { display:flex; flex-wrap:wrap; gap:6px; padding:10px; }
@@ -309,6 +324,7 @@ try { var t = localStorage.getItem('netbar.cashier.theme'); if (t === 'light' ||
         <div class="card-head"><h2>呼叫网管</h2><div class="btn-row"><span class="muted" id="calls-updated"></span><button class="submit small ghost" id="calls-refresh">刷新</button></div></div>
         <p class="hint">顾客在客户机点击「呼叫网管」后实时上报，每 5 秒自动刷新，待处理呼叫在多处高亮提醒。</p>
         <div class="table-wrap" id="calls-view"></div>
+        <div class="pager" id="calls-pager" hidden></div>
       </div>
       <div class="card">
         <div class="card-head"><h2>远程控制</h2></div>
@@ -319,6 +335,7 @@ try { var t = localStorage.getItem('netbar.cashier.theme'); if (t === 'light' ||
       <div class="card">
         <div class="card-head"><h2>押金管理</h2><div class="btn-row"><button class="submit small" id="btn-new-deposit">收取押金</button><button class="submit small ghost" id="deposits-refresh">刷新</button></div></div>
         <div class="table-wrap" id="deposits-view"></div>
+        <div class="pager" id="deposits-pager" hidden></div>
       </div>
     </section>
 
@@ -849,10 +866,15 @@ function renderCallIndicators() {
   renderDeskChips();
   if ($('machine-grid')) renderDesk();
 }
+let callsPage = 1;
 function renderCalls() {
   const view = $('calls-view');
-  if (!calls.length) { view.innerHTML = '<div class="empty">暂无呼叫记录。</div>'; return; }
-  const rows = calls.map(c => {
+  const pager = $('calls-pager');
+  if (!calls.length) { if (pager) { pager.hidden = true; pager.innerHTML = ''; } view.innerHTML = '<div class="empty">暂无呼叫记录。</div>'; return; }
+  const pageSize = fitRows(330, 5, 40, 34);
+  callsPage = renderPager(pager, callsPage, calls.length, pageSize, p => { callsPage = p; renderCalls(); });
+  const start = (callsPage - 1) * pageSize;
+  const rows = calls.slice(start, start + pageSize).map(c => {
     const st = c.status || 'pending';
     return '<tr><td>' + esc(fmtTime(c.created_at)) + '</td><td>' + esc(c.machine_id) + '</td><td>' + esc(c.message || '—') + '</td>' +
       '<td><span class="tag ' + st + '">' + statusLabel(st) + '</span></td></tr>';
@@ -926,6 +948,14 @@ $('btn-member').onclick = async () => {
 };
 
 /* ---------------- pagination ---------------- */
+// 按中间内容区实际高度计算每页行数，配合翻页让页面在窗口内完整展示，不撑出整体滚动条。
+function fitRows(overhead, minRows, maxRows, rowH) {
+  const box = document.querySelector('.layout > main');
+  const h = (box && box.clientHeight) || window.innerHeight;
+  const rows = Math.floor((h - overhead) / (rowH || 34));
+  return Math.max(minRows || 5, Math.min(maxRows || 50, rows));
+}
+function resetScrollTop() { const box = document.querySelector('.layout > main'); if (box) box.scrollTop = 0; }
 function pagerNumbers(page, pages) {
   if (pages <= 7) {
     const all = [];
@@ -960,13 +990,14 @@ function renderPager(el, page, total, pageSize, onChange) {
       const next = Number(btn.dataset.pagerPage);
       if (!next || next === current) return;
       onChange(next);
+      resetScrollTop();
     };
   });
   return current;
 }
 
 /* ---------------- orders ---------------- */
-const ORDERS_PAGE_SIZE = 20;
+const ORDERS_PAGE_OVERHEAD = 340;
 let ordersCache = [];
 let ordersPage = 1;
 async function loadOrders(resetPage) {
@@ -991,9 +1022,10 @@ function renderOrders() {
     $('orders-view').innerHTML = '<div class="empty">暂无订单记录。</div>';
     return;
   }
-  ordersPage = renderPager($('orders-pager'), ordersPage, ordersCache.length, ORDERS_PAGE_SIZE, p => { ordersPage = p; renderOrders(); });
-  const start = (ordersPage - 1) * ORDERS_PAGE_SIZE;
-  const rows = ordersCache.slice(start, start + ORDERS_PAGE_SIZE).map(o => {
+  const pageSize = fitRows(ORDERS_PAGE_OVERHEAD, 5, 40, 34);
+  ordersPage = renderPager($('orders-pager'), ordersPage, ordersCache.length, pageSize, p => { ordersPage = p; renderOrders(); });
+  const start = (ordersPage - 1) * pageSize;
+  const rows = ordersCache.slice(start, start + pageSize).map(o => {
     const st = o.status || 'paid';
     let acts = '';
     if (Number(o.credit || 0) > 0.0001) acts += '<button class="link-btn" onclick="openSettleOrderModal(\'' + esc(o.id) + '\')">收款</button>';
@@ -1053,15 +1085,29 @@ function openRefundModal(orderId) {
 }
 
 /* ---------------- service / deposits ---------------- */
+let depositsCache = [], depositsPage = 1;
+function renderDeposits() {
+  const view = $('deposits-view');
+  const pager = $('deposits-pager');
+  const list = depositsCache;
+  if (!list.length) { if (pager) { pager.hidden = true; pager.innerHTML = ''; } view.innerHTML = '<div class="empty">暂无未退押金。</div>'; return; }
+  const pageSize = fitRows(340, 5, 40, 34);
+  depositsPage = renderPager(pager, depositsPage, list.length, pageSize, p => { depositsPage = p; renderDeposits(); });
+  const start = (depositsPage - 1) * pageSize;
+  view.innerHTML = '<table><thead><tr><th>机位</th><th>账号</th><th>金额</th><th>已退</th><th>支付方式</th><th>收取时间</th><th>备注</th><th>操作</th></tr></thead><tbody>' +
+    list.slice(start, start + pageSize).map(x => '<tr><td>' + esc(x.machine_id) + '</td><td>' + esc(x.account || '散客') + '</td><td>' + money(x.amount) + '</td><td>' + money(x.refunded) + '</td><td>' + esc(pmLabel(x.payment_method)) + '</td><td>' + esc(fmtTime(x.created_at)) + '</td><td>' + esc(x.memo || '—') + '</td><td><button class="link-btn" onclick="refundDeposit(\'' + esc(x.id) + '\')">退还</button></td></tr>').join('') +
+    '</tbody></table>';
+}
 async function loadDeposits() {
   try {
     const d = await api('GET', '/api/deposits?status=open');
-    const list = d.deposits || [];
-    if (!list.length) { $('deposits-view').innerHTML = '<div class="empty">暂无未退押金。</div>'; return; }
-    $('deposits-view').innerHTML = '<table><thead><tr><th>机位</th><th>账号</th><th>金额</th><th>已退</th><th>支付方式</th><th>收取时间</th><th>备注</th><th>操作</th></tr></thead><tbody>' +
-      list.map(x => '<tr><td>' + esc(x.machine_id) + '</td><td>' + esc(x.account || '散客') + '</td><td>' + money(x.amount) + '</td><td>' + money(x.refunded) + '</td><td>' + esc(pmLabel(x.payment_method)) + '</td><td>' + esc(fmtTime(x.created_at)) + '</td><td>' + esc(x.memo || '—') + '</td><td><button class="link-btn" onclick="refundDeposit(\'' + esc(x.id) + '\')">退还</button></td></tr>').join('') +
-      '</tbody></table>';
-  } catch (err) { $('deposits-view').innerHTML = '<div class="empty">加载失败：' + esc(err.message) + '</div>'; }
+    depositsCache = d.deposits || [];
+    renderDeposits();
+  } catch (err) {
+    depositsCache = [];
+    if ($('deposits-pager')) { $('deposits-pager').hidden = true; $('deposits-pager').innerHTML = ''; }
+    $('deposits-view').innerHTML = '<div class="empty">加载失败：' + esc(err.message) + '</div>';
+  }
 }
 async function refundDeposit(id) {
   try {
@@ -1092,7 +1138,7 @@ $('deposits-refresh').onclick = loadDeposits;
 $('calls-refresh').onclick = () => refreshCalls(false);
 
 /* ---------------- shift page ---------------- */
-const SHIFTS_PAGE_SIZE = 10;
+const SHIFTS_PAGE_OVERHEAD = 560;
 let shiftsCache = [];
 let shiftsPage = 1;
 function renderSummaryCards(s) {
@@ -1177,9 +1223,10 @@ function renderShifts() {
     $('shifts-view').innerHTML = '<div class="empty">暂无历史班次。</div>';
     return;
   }
-  shiftsPage = renderPager($('shifts-pager'), shiftsPage, shiftsCache.length, SHIFTS_PAGE_SIZE, p => { shiftsPage = p; renderShifts(); });
-  const start = (shiftsPage - 1) * SHIFTS_PAGE_SIZE;
-  const rows = shiftsCache.slice(start, start + SHIFTS_PAGE_SIZE).map(x => {
+  const pageSize = fitRows(SHIFTS_PAGE_OVERHEAD, 1, 40, 30);
+  shiftsPage = renderPager($('shifts-pager'), shiftsPage, shiftsCache.length, pageSize, p => { shiftsPage = p; renderShifts(); });
+  const start = (shiftsPage - 1) * pageSize;
+  const rows = shiftsCache.slice(start, start + pageSize).map(x => {
     const sm = x.summary || {};
     return '<tr><td title="' + esc(x.id) + '">' + esc(x.id.slice(-12)) + '</td><td>' + esc(x.operator) + '</td><td>' + esc(fmtTime(x.opened_at)) + '</td><td>' + (x.closed_at ? esc(fmtTime(x.closed_at)) : '—') + '</td><td>' + money(x.opening_cash) + '</td><td>' + money(sm.cash_expected) + '</td><td>' + (x.status === 'closed' ? money(x.closing_cash) : '—') + '</td><td>' + (x.status === 'closed' ? money(sm.cash_diff) : '—') + '</td><td><span class="tag ' + (x.status === 'open' ? 'pending' : 'paid') + '">' + (x.status === 'open' ? '进行中' : '已交班') + '</span></td><td>' + esc(x.note || '—') + '</td></tr>';
   }).join('');
@@ -1288,6 +1335,15 @@ document.addEventListener('keydown', e => {
 });
 
 /* ---------------- init & polling ---------------- */
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if ($('page-orders').classList.contains('active')) renderOrders();
+    if ($('page-service').classList.contains('active')) { renderCalls(); renderDeposits(); }
+    if ($('page-shift').classList.contains('active')) renderShifts();
+  }, 120);
+});
 updateStatusClock();
 setInterval(updateStatusClock, 1000);
 refreshShiftBadge();

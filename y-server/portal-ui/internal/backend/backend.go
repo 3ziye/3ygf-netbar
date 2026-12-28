@@ -13,7 +13,10 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"y-IDC/protocol"
@@ -131,6 +134,47 @@ func Start(ver string) error {
 	flag.Parse()
 	if err := config.Load(*configPath, "portal-ui.json", &cfg); err != nil {
 		return fmt.Errorf("加载配置失败: %w", err)
+	}
+	cfgFile := config.Resolve(*configPath, "portal-ui.json")
+	var disklessMu sync.RWMutex
+	getDiskless := func() string {
+		disklessMu.RLock()
+		defer disklessMu.RUnlock()
+		return cfg.Diskless
+	}
+	setDiskless := func(u string) {
+		disklessMu.Lock()
+		cfg.Diskless = u
+		disklessMu.Unlock()
+	}
+	configSnapshot := func() portalConfig {
+		disklessMu.RLock()
+		defer disklessMu.RUnlock()
+		return cfg
+	}
+	persistDiskless := func(u string) error {
+		p := cfgFile
+		if p == "" {
+			if exe, err := os.Executable(); err == nil {
+				p = filepath.Join(filepath.Dir(exe), "portal-ui.json")
+			} else {
+				p = "portal-ui.json"
+			}
+		}
+		raw := map[string]any{}
+		if data, err := os.ReadFile(p); err == nil {
+			if err := json.Unmarshal(data, &raw); err != nil {
+				return fmt.Errorf("解析 %s 失败: %w", p, err)
+			}
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		raw["diskless"] = u
+		out, err := json.MarshalIndent(raw, "", "  ")
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(p, append(out, '\n'), 0o644)
 	}
 
 	p, err := portal.New(cfg.IDC, cfg.Cache)
@@ -428,7 +472,32 @@ func Start(ver string) error {
 	})
 	// 四块核心业务汇总（补丁服务 plugind 不在其中，供 IDC 营销模块单独汇总）。
 	mux.HandleFunc("GET /api/overview", func(w http.ResponseWriter, r *http.Request) {
-		httpx.WriteJSON(w, 200, collectOverview(cfg))
+		httpx.WriteJSON(w, 200, collectOverview(configSnapshot()))
+	})
+	// 无盘服务器地址查询/配置（持久化到 portal-ui.json 的 diskless 字段）。
+	mux.HandleFunc("GET /api/diskless/config", func(w http.ResponseWriter, r *http.Request) {
+		httpx.WriteJSON(w, 200, map[string]any{"diskless": getDiskless(), "config_file": cfgFile})
+	})
+	mux.HandleFunc("PUT /api/diskless/config", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Diskless string `json:"diskless"`
+		}
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&req); err != nil {
+			httpx.WriteJSON(w, 400, map[string]any{"error": "请求体格式错误"})
+			return
+		}
+		u := strings.TrimRight(strings.TrimSpace(req.Diskless), "/")
+		pu, err := url.Parse(u)
+		if err != nil || (pu.Scheme != "http" && pu.Scheme != "https") || pu.Host == "" {
+			httpx.WriteJSON(w, 400, map[string]any{"error": "无盘服务器地址需为 http(s)://host:port"})
+			return
+		}
+		if err := persistDiskless(u); err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"error": "保存配置失败: " + err.Error()})
+			return
+		}
+		setDiskless(u)
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "diskless": u})
 	})
 	// Patch config proxy: client patchers fetch IDC patch config through this program (clients do not connect to IDC directly).
 	mux.HandleFunc("GET /api/patches/config", func(w http.ResponseWriter, r *http.Request) {

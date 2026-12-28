@@ -18,6 +18,8 @@ go build -o bin/cashier.exe ./cmd/cashier
 
 打开 `http://127.0.0.1:19300/` 使用收银台页面。配置全部在 `cashier.json`（`-config` 可指定其他文件）。版本见 `VERSION`（编译内嵌，`/health` 与收银台「关于」展示）。
 
+页面布局：`body` 固定为视口高度并 `overflow:hidden`，整体界面不出现滚动条；侧栏与中间内容区各自独立滚动（`overscroll-behavior:contain`，滚动条隐藏），双指/滚轮在内容区滚动不会带动整页。订单流水、现场服务（呼叫/押金）、交接班按内容区高度动态计算每页行数并翻页，翻页与窗口缩放后重算并回到顶部。
+
 ## Wails 收银台（`ui/`）
 
 ```bash

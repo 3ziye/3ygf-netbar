@@ -34,7 +34,7 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 | 服务端 | `y-server/clientmgrd` | `clientmgrd` / `clientmgrd.json` | 客户机列表、心跳、远程指令 |
 | 服务端 | `y-server/plugind` | `plugind` / `plugind.json` | 补丁配置代理与网吧客户端广告位/营销汇总 |
 | 公共 | `common/go` | — | 跨端公共 Go 包（公共模块：SQLite/MySQL 打开逻辑等；后续可扩展 `common/js` 等其他语言） |
-| 游戏软件同步 | `y-server/resource-layer3d` | `resource-layer3d` / `resource-layer3d.json` | 三层更新下载、分块续传、节点 P2P |
+| 游戏软件同步 | `y-server/resource-layer3d` | `resource-layer3d` / `resource-layer3d.json` | 三层更新下载、分块续传、节点 P2P（可经 IDC 中继） |
 | 无盘 | `y-server/disklessd` | `disklessd` / `disklessd.json` | 只读基础镜像共享、差分回写、还原、机位授权；iSCSI target 与 PXE/iPXE 引导（ProxyDHCP/TFTP/HTTP 脚本） |
 | 顾客机 | `y-client/nbclient/c-ui` | `c-ui` / `c-ui.json` | Wails 游戏菜单（锁屏、游戏列表、皮肤、多语言、扫码登录） |
 | 顾客机 | `y-client/nbclient/c-guardian` | `c-guardian` / `c-guardian.json` | 本地 API、心跳、防逃单、远程指令、上报 |
@@ -52,7 +52,7 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 
 ### 三层更新与游戏软件同步
 
-`tools/idcspider` 从 4399 与 17yoo.cn 抓取游戏资源到 `tools/spider/`，`./scripts/spider.sh crawl|import|sync`（默认 `sync`）抓取并导入 IDC（按 `code` 幂等）；`resource-layer3d` 负责 IDC → 门店缓存 → 客户端补丁通道的三层分发、分块续传与 P2P 共享。资源格式与抓取用法见 [docs/GAME-RESOURCE-FORMAT.md](GAME-RESOURCE-FORMAT.md)。
+`tools/idcspider` 从 4399 与 17yoo.cn 抓取游戏资源到 `tools/spider/`，`./scripts/spider.sh crawl|import|sync`（默认 `sync`）抓取并导入 IDC（按 `code` 幂等）；`resource-layer3d` 负责 IDC → 门店缓存 → 客户端补丁通道的三层分发、分块续传与 P2P 共享；门店节点之间可由 **IDC 作为 P2P 中继 server** 互传分块（`/api/server/relay/*`，无需门店直连）。桌面游戏整包示例见 `games/minesweeper`，资源格式与抓取用法见 [docs/GAME-RESOURCE-FORMAT.md](GAME-RESOURCE-FORMAT.md)，三层更新与中继 P2P 整体流程见 [docs/THREE-LAYER-P2P.md](THREE-LAYER-P2P.md)。
 
 ### 客户机分组
 
@@ -71,6 +71,7 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 | 文档 | 内容 |
 | --- | --- |
 | [docs/RUNNING.md](RUNNING.md) | 本机运行、配置、端口与各程序说明 |
+| [docs/PORTS.md](PORTS.md) | 端口与监听地址总览（默认端口、调用关系、调试端口、测试/基准隔离端口） |
 | [docs/REPORTING.md](REPORTING.md) | 客户端版本与机器上报体系 |
 | [docs/PORTAL-AUTH.md](PORTAL-AUTH.md) | 登录认证与门户中心↔IDC 签名通道设计 |
 | [docs/PATCH-SERVICE.md](PATCH-SERVICE.md) | 客户端补丁服务 `c-patcher` 设计 |
@@ -78,5 +79,8 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 | [docs/DISKLESS-CONFIG.md](DISKLESS-CONFIG.md) | 无盘配置实践（服务端/引导代理/平台支持） |
 | [docs/DISKLESS-IMAGE.md](DISKLESS-IMAGE.md) | 无盘母盘镜像制作流程（Windows/Ubuntu 24.04 母盘脚本、macOS 不支持说明） |
 | [docs/DISKLESS-VM-TEST.md](DISKLESS-VM-TEST.md) | 无盘虚拟机测试（QEMU 启动无盘系统、探针/真实母盘/PXE 操作与排查） |
+| [docs/THREE-LAYER-P2P.md](THREE-LAYER-P2P.md) | 三层更新与 IDC 中继 P2P 整体流程、图示、e2e 与实测 |
+| [benchmarks/README.md](../benchmarks/README.md) | 性能基准（无盘 QEMU 加速对比、三层更新 P2P 分发） |
+| [docs/THREE-LAYER-P2P.md](THREE-LAYER-P2P.md) | 三层更新与 IDC 中继 P2P 整体流程（扫雷整包、测试/e2e、虚拟盘映射） |
 | [docs/PACKAGING.md](PACKAGING.md) | 打包、产物结构、跨平台与 CI |
 | [docs/RELEASE_PACKAGING.md](RELEASE_PACKAGING.md) | 发布打包规范（四大发布目录与分端安装包） |

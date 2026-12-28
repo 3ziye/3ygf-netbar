@@ -42,6 +42,7 @@
 | 母盘（仅 `--image` 模式） | 已放在 `y-server/disklessd/data/images/<name>.img`（`bash scripts/fetch-base-image.sh`，见 `DISKLESS-IMAGE.md`；原始下载文件保留在 `data/images/originals/`） |
 | OVMF（仅 `--firmware uefi`） | UEFI 固件 **CODE + 配套 VARS 变量模板** 两个文件；脚本按常见路径自动探测（系统 `ovmf` 包、`%LOCALAPPDATA%\netbar\ovmf\OVMF_CODE_4M.fd` 等），也可用环境变量 `OVMF_CODE` / `OVMF_VARS` 显式指定。缺失时脚本 `SKIP` |
 | iPXE 固件（仅方式 B） | `bash scripts/fetch-ipxe.sh` 下载到 `boot-dir` |
+| Windows 硬件加速（推荐） | 开启 `VirtualMachinePlatform` + `HypervisorPlatform` 并重启宿主机，QEMU 用 `-accel whpx`（见 §4.3）；否则只能 `-accel tcg` 软件模拟，Windows 10/11 启动明显偏慢 |
 
 安装 QEMU：
 
@@ -258,6 +259,36 @@ qemu-system-x86_64 -machine pc -accel kvm -m 2048 -display gtk \
 
 说明：`initiator-name` 的最后一段（`VM-PC-01`）就是 `disklessd` 解析出的机位 ID；两次不同 IQN 会创建两个独立会话。真实母盘需包含与磁盘控制器 / iSCSI 相关的引导能力：BIOS 用 MBR 引导代码（grub BIOS 等），UEFI 用 EFI 系统分区；如需在操作系统内核接管后继续访问磁盘，还需内核/initramfs 带 iSCSI 发起端（详见 `DISKLESS-CONFIG.md` 与 `DISKLESS-IMAGE.md` §2 的条件说明；Ubuntu 云镜像的 BIOS/UEFI 本地启动测试用于验证母盘可引导与会话链路，不等同于真实 iPXE iSCSI 系统启动）。Windows 官方 QEMU 无 `driver=iscsi` 时，请先起 `nbdproxy` 并用 `driver=nbd` 的 blockdev（见 §4.1 末尾）。**Windows 母盘手工启动**需把 `-m 2048` 改为 `-m 4096`、加 `-cpu max`，并把 `virtio-blk-pci` 换成 AHCI SATA 控制器（`-device ich9-ahci,id=sata -device ide-hd,drive=vmdisk,bus=sata.0,bootindex=0`），否则会出现固件能引导但内核阶段退出的现象。
 
+### 4.3 Windows WHPX 硬件加速与速度对比
+
+> 可复现基准脚本与实测记录见 [`benchmarks/disklessd/`](../benchmarks/disklessd/README.md)（`bash benchmarks/disklessd/vm-accel.sh`）。
+
+Windows 上若未开启硬件虚拟化，QEMU 只能 `-accel tcg`（逐条软件翻译 x86 指令），Windows 10/11 启动和桌面响应会明显偏慢，多机并发时更突出。以管理员 PowerShell 开启以下两项并重启宿主机，即可改用 `-accel whpx`：
+
+```powershell
+Enable-WindowsOptionalFeature -Online -FeatureName VirtualMachinePlatform -All
+Enable-WindowsOptionalFeature -Online -FeatureName HypervisorPlatform -All
+```
+
+可用性探测（能进入 QEMU monitor 即已启用；`WHPX: Failed to set register 00002095` 是可忽略的 MSR 警告）：
+
+```bash
+printf 'quit\n' | qemu-system-x86_64 -accel whpx -machine pc -display none -S -monitor stdio
+```
+
+脚本加 `--accel whpx`；手工命令把 `-accel tcg` 换成 `-accel whpx`，Windows 仍保留 `-cpu max -m 4096` + SATA/OVMF（Linux 有 KVM 时优先 `-accel kvm`）。
+
+本机实测（Windows 11 + QEMU 11.2.0，同一 `ubuntu-24-04.img` 母盘、同一 `VM-UBUNTU-GUI` 会话、OVMF + virtio-blk + 2 vCPU + 2048MB，终点为串口出现 `login:`）：
+
+| 加速器 | 到 `login:` 耗时 | 期间 QEMU 宿主 CPU 时间 |
+|---|---|---|
+| `-accel tcg -cpu max` | 55.4 s | 95.0 s（约 1.7 核持续满载） |
+| `-accel whpx -cpu max` | 16.8 s | 18.0 s |
+
+即 WHPX 启动快约 **3.3 倍**、宿主 CPU 消耗减少约 **5.3 倍**。用 `tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware uefi --memory 2048 --cpu max --expect 'login:'` 跑全流程（含 Go 构建与会话还原）：TCG 222 s、WHPX 145 s，两者均 `PASS=6 FAIL=0`。Windows 10 用 `--accel whpx --disk-bus sata --memory 4096 --boot-seconds 40` 跑 `vm-test.sh` 同样 `PASS=6 FAIL=0`（全流程 97 s，含 40 s 固定观测与 Go 构建）。Windows 10/11 在 WHPX 下同样显著加快；Win11 相对 Win10 更慢主要来自系统自身更重（TPM/Secure Boot 检查、VBS、更多后台服务与页面文件写入），而非无盘链路。
+
+注意：开启 HypervisorPlatform 会重启宿主机并清空本机后台 `disklessd` / `nbdproxy` / QEMU 进程，重启后需重新按单一 `disklessd.json` 启动服务与顾客机。
+
 ## 5. 脚本参数
 
 | 参数 | 默认 | 说明 |
@@ -327,7 +358,7 @@ bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware bios --timeout 1
 | 探针模式 `未输出探针标记` 且 QEMU 退出码非 33 | QEMU 参数/固件/端口错误；临时 disklessd 未监听 iSCSI | 加 `--keep` 看 `qemu-<机位>.log`（缺固件、设备名不支持等）与 `disklessd.log`；确认端口 13270/19125 未被占用（`--port-iscsi`/`--port-http` 改端口） |
 | 探针模式有标记但提示退出码不等于 33 | 版本较旧的 QEMU 或 `isa-debug-exit` 不可用/语法不同 | 查看 `qemu-<机位>.log`；升级 QEMU；或按 §4.1 手工执行确认 `isa-debug-exit,iobase=0xf4,iosize=0x04` 是否被接受 |
 | 真实母盘 `未在 Ns 内匹配启动特征`，串口日志为空 | 母盘系统未启用串口输出（如 Windows）；或 `--expect` 不匹配 | Ubuntu 云镜像默认带串口；Windows 用 §4.2 `-display gtk` 观察；自定义 Linux 在 grub/内核加 `console=ttyS0` 后用 `--expect` 匹配 |
-| 真实母盘启动超时但 QEMU 仍在运行 | 默认 `tcg` 软件模拟较慢 | 使用 `--accel kvm`（Linux）或 `--accel whpx`（Windows，需开启 Hypervisor Platform），并增大 `--timeout` |
+| 真实母盘启动超时但 QEMU 仍在运行 | 默认 `tcg` 软件模拟较慢 | 按 §4.3 开启 `VirtualMachinePlatform` + `HypervisorPlatform` 并重启，使用 `--accel kvm`（Linux）或 `--accel whpx`（Windows，见 §4.3 实测对比），必要时增大 `--timeout` |
 | Windows 母盘 `状态=exited`，串口只有 OVMF `BdsDxe: starting Boot...` | 默认 `virtio-blk-pci`（Windows 无 VirtIO 块驱动）、`-m 1024` 内存不足、或 `qemu64` CPU 缺 SSE4.2/POPCNT | 加 `--disk-bus sata --memory 4096`；脚本在真实母盘+`tcg` 下会自动 `-cpu max`，也可显式 `--cpu max` |
 | `--image` 报 `母盘不存在` | `--data-dir`/默认数据目录下没有 `<name>.img` | 先运行 `bash scripts/fetch-base-image.sh --source ubuntu2404`（或 `--uefi` 生成 `openwrt-x86-64-efi`）或导入/复制母盘到 `y-server/disklessd/data/images/`；名称不能含点；原始下载文件保留在 `data/images/originals/`，可用 `--force` 重新生成同名母盘 |
 | 启动报 `No bootable device` / 卡在引导 | 母盘不是可引导 raw（空白盘/ISO），或固件模式（BIOS/UEFI）与母盘分区表不匹配 | 按 `DISKLESS-IMAGE.md` 重新制作；BIOS 母盘需 MBR，UEFI 母盘需 GPT+EFI 分区并用 `--firmware uefi` |

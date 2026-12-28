@@ -25,7 +25,9 @@ const ICONS = {
 }
 const ICON_NAMES = ['home', 'history', 'fire', 'rank', 'game', 'globe', 'tool', 'star', 'office', 'media', 'grid']
 const TYPE_LABEL = { group: '分组（含二级菜单）', list: '游戏列表', web: '网页' }
-const EMPTY_RESOURCE = { kind: 'game', code: '', name: '', version: '1.0.0', lang: '', category: '网吧游戏', target: '', launch_args: '', description: '', icon: '', developer: '', hot: false, file: null }
+const PLATFORM_LABEL = { windows: 'Windows', linux: 'Linux', mac: 'macOS' }
+const PLATFORM_NAMES = ['windows', 'linux', 'mac']
+const EMPTY_RESOURCE = { kind: 'game', code: '', name: '', version: '1.0.0', lang: '', category: '网吧游戏', platform: 'windows', launch_mode: 'file', target: '', launch_args: '', description: '', icon: '', developer: '', hot: false, file: null }
 const PAGE = 60
 
 function sortNodes(list) { return [...(list || [])].sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0)) }
@@ -114,8 +116,8 @@ function GameCard({ r, onClick }) {
       <span className="gm-card-info">
         <span className="gm-card-name">{r.name || '（未命名）'}</span>
         <span className="gm-card-meta">
-          <span className="gm-card-cat">{r.category || '网吧游戏'}</span>
-          <span className="gm-card-dev">{r.developer || kindName}</span>
+          <span className="gm-card-cat">{[r.category || '网吧游戏', PLATFORM_LABEL[r.platform] || ''].filter(Boolean).join(' · ')}</span>
+          <span className="gm-card-dev">{r.developer || (r.launch_type === 'url' ? '网页' : kindName)}</span>
         </span>
       </span>
     </button>
@@ -130,16 +132,18 @@ function AddResourceModal({ cats, onClose, onDone }) {
 
   async function upload(event) {
     event.preventDefault()
-    const isURL = form.target.trim() !== ''
+    const isURL = form.launch_mode === 'url'
     if (!form.name.trim()) { setErr('请填写名称'); return }
-    if (!isURL && !form.file) { setErr('请选择安装文件，或填写网页地址'); return }
+    if (isURL && !form.target.trim()) { setErr('请填写网页地址'); return }
+    if (!isURL && !form.file) { setErr('请选择游戏包文件（zip），或把启动方式改为网页游戏'); return }
     setBusy(true); setErr('')
     try {
       const fields = {
         kind: form.kind, code: form.code, name: form.name, lang: form.lang, version: form.version,
-        category: form.category, target: form.target, launch_args: form.launch_args,
+        category: form.category, platform: isURL ? '' : form.platform,
+        target: isURL ? form.target.trim() : '', launch_args: form.launch_args,
         description: form.description, icon: form.icon, developer: form.developer,
-        hot: form.hot ? '1' : '', launch_type: isURL ? 'url' : '',
+        hot: form.hot ? '1' : '', launch_type: isURL ? 'url' : 'file',
       }
       const res = await uploadResource(fields, isURL ? null : form.file)
       onDone(res)
@@ -148,9 +152,9 @@ function AddResourceModal({ cats, onClose, onDone }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card gm-modal" role="dialog" aria-modal="true" aria-label="新增资源" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-card gm-modal" role="dialog" aria-modal="true" aria-label="上传游戏 / 资源" onClick={(e) => e.stopPropagation()}>
         <button className="about-close" onClick={onClose} aria-label="关闭">&times;</button>
-        <h2>新增资源</h2>
+        <h2>上传游戏 / 资源</h2>
         <form onSubmit={upload}>
           <div className="grid">
             <label>类型
@@ -158,25 +162,42 @@ function AddResourceModal({ cats, onClose, onDone }) {
                 <option value="game">网吧游戏</option><option value="app">常用软件</option><option value="movie">影视资源</option>
               </select>
             </label>
+            <label>启动方式
+              <select value={form.launch_mode} onChange={(e) => set('launch_mode', e.target.value)}>
+                <option value="file">桌面游戏（上传本地游戏包）</option>
+                <option value="url">网页游戏（填写网址，无需文件）</option>
+              </select>
+            </label>
+            {form.launch_mode !== 'url' && (
+              <label>所属平台
+                <select value={form.platform} onChange={(e) => set('platform', e.target.value)}>
+                  {PLATFORM_NAMES.map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p]}</option>)}
+                </select>
+              </label>
+            )}
             <label>资源编号（留空自动生成）<input value={form.code} onChange={(e) => set('code', e.target.value)} placeholder="如 GAME-LOL01 / WEB-ACT01" /></label>
-            <label>名称<input autoFocus value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="如：英雄联盟" /></label>
+            <label>名称<input autoFocus value={form.name} onChange={(e) => set('name', e.target.value)} placeholder="如：英雄联盟 / 扫雷" /></label>
             <label>版本<input value={form.version} onChange={(e) => set('version', e.target.value)} /></label>
             <label>菜单分类
               <select value={form.category} onChange={(e) => set('category', e.target.value)}>
                 {cats.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
-            <label>启动参数（file 类型）<input value={form.launch_args} onChange={(e) => set('launch_args', e.target.value)} placeholder="-windowed -noborder" /></label>
+            <label>启动参数（桌面游戏）<input value={form.launch_args} onChange={(e) => set('launch_args', e.target.value)} placeholder="-windowed -noborder" /></label>
             <label>开发商<input value={form.developer} onChange={(e) => set('developer', e.target.value)} /></label>
             <label>图标资源 ID / URL（可选）<input value={form.icon} onChange={(e) => set('icon', e.target.value)} /></label>
             <label className="check"><input type="checkbox" checked={form.hot} onChange={(e) => set('hot', e.target.checked)} /> 显示「热」角标</label>
             <label className="full">游戏详情 / 简介<input value={form.description} onChange={(e) => set('description', e.target.value)} /></label>
-            <label className="full">网页地址（填了即网页条目，无需文件）<input value={form.target} onChange={(e) => set('target', e.target.value)} placeholder="https://example.com" /></label>
-            <label className="full">安装文件<input type="file" onChange={(e) => set('file', e.target.files?.[0] || null)} /></label>
+            {form.launch_mode === 'url' && (
+              <label className="full">网页地址<input value={form.target} onChange={(e) => set('target', e.target.value)} placeholder="https://example.com" /></label>
+            )}
+            {form.launch_mode !== 'url' && (
+              <label className="full">游戏包文件（zip：桌面游戏执行程序 + 配置文件）<input type="file" accept=".zip,.7z,.rar" onChange={(e) => set('file', e.target.files?.[0] || null)} /></label>
+            )}
           </div>
           {err && <div className="gm-err">{err}</div>}
           <div className="row gm-form-actions">
-            <button type="submit" disabled={busy}>{busy ? '上传中…' : '上传资源'}</button>
+            <button type="submit" disabled={busy}>{busy ? '上传中…' : '上传到 IDC'}</button>
             <button type="button" className="gm-ghost" onClick={onClose}>取消</button>
           </div>
         </form>
@@ -199,6 +220,7 @@ export default function GamesMenu() {
   const [q, setQ] = useState('')
   const [kind, setKind] = useState('')
   const [cat, setCat] = useState('')
+  const [plat, setPlat] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -265,10 +287,11 @@ export default function GamesMenu() {
     return resources.filter((r) => {
       if (kind && r.kind !== kind) return false
       if (cat && (r.category || '网吧游戏') !== cat) return false
-      return !needle || `${r.name || ''} ${r.code || ''} ${r.category || ''} ${r.developer || ''}`.toLowerCase().includes(needle)
+      if (plat && (r.platform || '') !== plat) return false
+      return !needle || `${r.name || ''} ${r.code || ''} ${r.category || ''} ${r.platform || ''} ${r.developer || ''}`.toLowerCase().includes(needle)
     })
-  }, [resources, q, kind, cat])
-  useEffect(() => { setLimit(PAGE) }, [q, kind, cat])
+  }, [resources, q, kind, cat, plat])
+  useEffect(() => { setLimit(PAGE) }, [q, kind, cat, plat])
   const shownGames = filtered.slice(0, limit)
 
   function set(k, v) { setEditing((e) => ({ ...e, [k]: v })) }
@@ -331,10 +354,10 @@ export default function GamesMenu() {
 
   async function saveGame() {
     if (!gameEdit) return
-    const { id, code, name, category, launch_args, description, icon, developer, hot } = gameEdit
+    const { id, code, name, category, platform, launch_args, description, icon, developer, hot } = gameEdit
     setBusy(true); setMessage('')
     try {
-      await updateResourceMeta(id, { code, name, category, launch_args, description, icon, developer, hot: !!hot })
+      await updateResourceMeta(id, { code, name, category, platform, launch_args, description, icon, developer, hot: !!hot })
       setResources((list) => list.map((r) => (r.id === id ? { ...r, ...gameEdit } : r)))
       setMessage(`已更新资源：${name}`)
       setGameEdit(null)
@@ -591,6 +614,12 @@ export default function GamesMenu() {
                 {catOptions(gameEdit.category).map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
+            <label>所属平台
+              <select value={gameEdit.platform || ''} onChange={(e) => setGame({ platform: e.target.value })}>
+                <option value="">网页 / 不限</option>
+                {PLATFORM_NAMES.map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p]}</option>)}
+              </select>
+            </label>
             <label>启动参数<input value={gameEdit.launch_args || ''} onChange={(e) => setGame({ launch_args: e.target.value })} placeholder="-windowed" /></label>
             <label>开发商<input value={gameEdit.developer || ''} onChange={(e) => setGame({ developer: e.target.value })} /></label>
             <label>图标 ID / URL<input value={gameEdit.icon || ''} onChange={(e) => setGame({ icon: e.target.value })} /></label>
@@ -619,13 +648,19 @@ export default function GamesMenu() {
               {catStats.map(([c, n]) => <option key={c} value={c}>{c}（{n}）</option>)}
             </select>
           </label>
+          <label className="filter">平台
+            <select value={plat} onChange={(e) => setPlat(e.target.value)}>
+              <option value="">全部</option>
+              {PLATFORM_NAMES.map((p) => <option key={p} value={p}>{PLATFORM_LABEL[p]}</option>)}
+            </select>
+          </label>
         </div>
         {shownGames.length > 0 ? (
           <div className="gm-cards">
             {shownGames.map((r) => <GameCard key={r.id} r={r} onClick={() => setGameEdit({ ...r, category: r.category || '网吧游戏' })} />)}
           </div>
         ) : (
-          <p className="gm-empty">{resources.length === 0 ? '暂无资源，点击右上角「＋ 新增资源」上传。' : '没有匹配的资源，调整搜索或筛选条件。'}</p>
+          <p className="gm-empty">{resources.length === 0 ? '暂无资源，点击右上角「＋ 上传游戏 / 资源」上传。' : '没有匹配的资源，调整搜索或筛选条件。'}</p>
         )}
         {filtered.length > limit && (
           <div className="row gm-more-row">
@@ -645,7 +680,7 @@ export default function GamesMenu() {
         </div>
         <span className="gm-spacer" />
         <button type="button" onClick={syncNow} disabled={syncing} title="把当前菜单与资源配置推送到在线服务端，客户端约 30 秒内刷新">{syncing ? '同步中…' : '同步到客户端'}</button>
-        <button type="button" onClick={() => setAddOpen(true)}>＋ 新增资源</button>
+        <button type="button" onClick={() => setAddOpen(true)} title="上传桌面游戏（Windows/Linux/macOS 本地游戏包）或网页游戏">＋ 上传游戏 / 资源</button>
         <button type="button" className="gm-ghost" onClick={() => { loadResources(); reloadMenu().catch((e) => setMessage('加载菜单失败：' + e.message)) }}>刷新</button>
       </div>
       {message && <div className="message" role="status">{message}</div>}

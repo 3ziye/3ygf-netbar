@@ -4,7 +4,7 @@
 const DASH = window.dash;
 const $ = (id) => document.getElementById(id);
 
-const VIEW_NAMES = ['连接拓扑', '客户机列表', '游戏分发', '服务状态', '客户机分组', '业务汇总'];
+const VIEW_NAMES = ['连接拓扑', '客户机列表', '游戏分发', '无盘系统', '服务状态', '客户机分组', '业务汇总'];
 const state = {
   view: 0, snap: null, cfg: null, bigScreen: false,
   lang: 'zh', translations: {},
@@ -441,8 +441,8 @@ function renderBigScreen() {
     bsPanel('bs-topo', '连接拓扑', 0, (s.online || 0) + ' / ' + (s.total || 0), topoBody) +
     bsPanel('bs-clients', '客户机列表', 1, online + ' / ' + machines.length, clientBody) +
     bsPanel('bs-update', '游戏分发', 2, st.done + ' / ' + st.progress.length, updateBody) +
-    bsPanel('bs-service', '服务状态', 3, bad.length ? bad.length + ' 异常' : '全部正常', serviceBody) +
-    bsPanel('bs-groups', '客户机分组', 4, groups.length + ' 组', groupBody);
+    bsPanel('bs-service', '服务状态', 4, bad.length ? bad.length + ' 异常' : '全部正常', serviceBody) +
+    bsPanel('bs-groups', '客户机分组', 5, groups.length + ' 组', groupBody);
   $('bsTime').textContent = '数据更新于 ' + fmtTime(snap.updated_at);
   $('bsFoot').innerHTML = '<span>' + esc(errs.length ? ('数据源异常 — ' + errs.join(' | ')) : '全部数据源正常 · portald / clientmgrd / layer3d') + '</span>' +
     '<span>点击任意模块返回对应页面 · 三叶芽</span>';
@@ -479,6 +479,11 @@ function renderMachines(snap) {
 }
 
 // ---------- 游戏分发（layer3d P2P） ----------
+const PLATFORM_LABELS = { windows: 'Windows', linux: 'Linux', mac: 'macOS' };
+function platformLabel(p) {
+  p = String(p || '').toLowerCase();
+  return PLATFORM_LABELS[p] || (p ? p : '-');
+}
 function renderLayer(snap) {
   const l = snap.layer || {};
   const progress = l.progress || [];
@@ -494,7 +499,7 @@ function renderLayer(snap) {
   if (retryBtn) retryBtn.textContent = failed ? ('重试失败任务 (' + failed + ')') : '重试失败任务';
   const tbody = $('layerTable').querySelector('tbody');
   if (!progress.length) {
-    tbody.innerHTML = '<tr class="empty-row"><td colspan="7">' + esc(snap.layer_err || '当前无更新任务') + '</td></tr>';
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="8">' + esc(snap.layer_err || '当前无更新任务') + '</td></tr>';
     return;
   }
   tbody.innerHTML = progress.map((p) => {
@@ -502,6 +507,7 @@ function renderLayer(snap) {
     const isFailed = p.status === 'failed';
     const gname = p.game_name || p.game_code || p.game_id;
     return '<tr><td>' + esc(gname) + '</td>' +
+      '<td>' + esc(platformLabel(p.platform)) + '</td>' +
       '<td>' + esc(p.version || '-') + '</td>' +
       '<td><span class="badge ' + esc(p.status) + '"' + (p.error ? ' title="' + esc(p.error) + '"' : '') + '>' + esc(p.status) + '</span>' +
         (p.error ? '<div class="row-err" title="' + esc(p.error) + '">' + esc(p.error) + '</div>' : '') + '</td>' +
@@ -621,8 +627,11 @@ function overviewMetricText(b) {
     }
     case 'clientmgrd':
       return '客户机 ' + (m.total || 0) + ' · 在线 ' + (m.online || 0) + ' · 离线 ' + (m.offline || 0);
-    case 'disklessd':
-      return '镜像 ' + (m.images || 0) + ' · 无盘会话 ' + (m.sessions || 0);
+    case 'disklessd': {
+      const os = Array.isArray(m.booted_os) ? m.booted_os : [];
+      return '镜像 ' + (m.images || 0) + ' · 无盘会话 ' + (m.sessions || 0) +
+        (os.length ? ' · 已启动 OS: ' + os.join('、') : ' · 暂无已启动 OS');
+    }
     case 'layer3d':
       return '分发任务 ' + (m.progress_total || 0) + ' · 完成 ' + (m.done || 0) + ' · 失败 ' + (m.failed || 0) +
         ' · 节点 ' + (m.node_id || '-');
@@ -650,6 +659,70 @@ function renderOverview(snap) {
     '</tr>').join('');
 }
 
+// ---------- 无盘系统（disklessd） ----------
+function disklessBlock(snap) {
+  const blocks = (snap && snap.overview && snap.overview.blocks) || [];
+  return blocks.find((b) => b.module === 'disklessd') || null;
+}
+
+function renderDiskless(snap) {
+  const cards = $('disklessCards');
+  const bootBody = $('disklessBootTable').querySelector('tbody');
+  const imgBody = $('disklessImageTable').querySelector('tbody');
+  const input = $('disklessAddrInput');
+  const b = disklessBlock(snap);
+  if (!b) {
+    cards.innerHTML = '';
+    bootBody.innerHTML = '<tr class="empty-row"><td colspan="5">暂无无盘数据</td></tr>';
+    imgBody.innerHTML = '<tr class="empty-row"><td colspan="4">暂无无盘母盘数据</td></tr>';
+    return;
+  }
+  const m = b.metrics || {};
+  const sessions = Array.isArray(m.sessions_detail) ? m.sessions_detail : [];
+  const images = Array.isArray(m.images_detail) ? m.images_detail : [];
+  const osNames = Array.isArray(m.booted_os) ? m.booted_os : [];
+  if (input && document.activeElement !== input && m.diskless_addr) input.value = m.diskless_addr;
+  renderCards('disklessCards', [
+    ['无盘服务', b.online ? '在线' : '离线', b.online ? 'good' : 'bad', { sub: m.diskless_addr || '' }],
+    ['无盘母盘', String(m.images || 0), 'neutral', { sub: '可用镜像' }],
+    ['运行会话', String(m.sessions || 0), 'neutral', { sub: '机位挂载中' }],
+    ['已启动 OS', osNames.length ? String(osNames.length) : '无', osNames.length ? 'good' : 'neutral', { sub: osNames.join('、') || '无' }],
+  ]);
+  bootBody.innerHTML = sessions.length
+    ? sessions.map((s) => '<tr>' +
+        '<td>' + esc(s.machine_id || '-') + '</td>' +
+        '<td><b>' + esc(s.image || '-') + '</b></td>' +
+        '<td>' + esc(s.dirty_chunks != null ? s.dirty_chunks : '-') + '</td>' +
+        '<td>' + esc(fmtBytes(s.written_bytes || 0)) + '</td>' +
+        '<td>' + esc(fmtTime(s.created_at)) + '</td></tr>').join('')
+    : '<tr class="empty-row"><td colspan="5">暂无已启动的无盘系统</td></tr>';
+  imgBody.innerHTML = images.length
+    ? images.map((im) => '<tr>' +
+        '<td><b>' + esc(im.name || '-') + '</b></td>' +
+        '<td>' + esc(fmtBytes(im.size || 0)) + '</td>' +
+        '<td>' + esc(im.chunks != null ? im.chunks : '-') + '</td>' +
+        '<td>' + esc(fmtBytes(im.chunk_size || 0)) + '</td></tr>').join('')
+    : '<tr class="empty-row"><td colspan="4">暂无无盘母盘</td></tr>';
+}
+
+async function saveDisklessAddr() {
+  const input = $('disklessAddrInput');
+  const msg = $('disklessCfgMsg');
+  if (!input || !msg) return;
+  const val = (input.value || '').trim().replace(/\/+$/, '');
+  if (!/^https?:\/\/[^\s/]+/i.test(val)) {
+    msg.textContent = '地址需为 http(s)://host:port';
+    return;
+  }
+  msg.textContent = '保存中…';
+  const r = await DASH.api('PUT', '/api/diskless/config', { diskless: val });
+  if (!r || !r.ok) { msg.textContent = '保存失败：' + apiError(r); return; }
+  input.value = (r.data && r.data.diskless) || val;
+  const s = await DASH.refresh();
+  if (s) renderSnapshot(s);
+  msg.textContent = '无盘服务器已保存';
+}
+
 function renderSnapshot(snap) {
   state.snap = snap;
   $('updatedAt').textContent = '数据更新于 ' + fmtTime(snap.updated_at);
@@ -668,6 +741,7 @@ function renderSnapshot(snap) {
   renderMachines(snap);
   renderLayer(snap);
   renderServices(snap);
+  renderDiskless(snap);
   renderOverview(snap);
   renderClientPool();
   renderBigScreen();
@@ -677,7 +751,7 @@ function setView(v) {
   state.view = v;
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', Number(t.dataset.view) === v));
   document.querySelectorAll('.view').forEach((el, i) => el.classList.toggle('active', i === v));
-  if (v === 4 && !state.groupsLoaded) loadGroups();
+  if (v === 5 && !state.groupsLoaded) loadGroups();
 }
 
 // ---------- Client groups ----------
@@ -760,6 +834,26 @@ async function loadGameTree() {
   if (state.gameListShowAll) renderGameList();
 }
 
+// 客户机分组的镜像只能来自真实的无盘母盘；无有效镜像时显示「无」。
+function disklessImageNames() {
+  const blocks = (state.snap && state.snap.overview && state.snap.overview.blocks) || [];
+  const b = blocks.find((x) => x.module === 'disklessd');
+  const names = b && b.metrics && b.metrics.image_names;
+  return Array.isArray(names) ? names : [];
+}
+
+function groupImageOf(g) {
+  const names = disklessImageNames();
+  const cur = (g && g.disk_image) || '';
+  return names.length && names.includes(cur) ? cur : '';
+}
+
+function imageOptionsHtml(selected) {
+  const names = disklessImageNames();
+  return '<option value=""' + (selected ? '' : ' selected') + '>无</option>' +
+    names.map((n) => '<option value="' + esc(n) + '"' + (n === selected ? ' selected' : '') + '>' + esc(n) + '</option>').join('');
+}
+
 function renderGroupList() {
   const q = ($('grpSearch').value || '').trim().toLowerCase();
   const list = state.groups.filter((g) => String(g.name || '').toLowerCase().includes(q));
@@ -769,11 +863,13 @@ function renderGroupList() {
         return '<div class="group-item' + (g.id === state.selectedGroupId ? ' selected' : '') + (isDefault ? ' default-group' : '') + '" data-id="' + esc(g.id) + '"' +
           (isDefault ? ' title="默认分组：包含全量游戏，不可删除"' : ' title="拖入客户机可加入该分组"') + '>' +
           '<div class="group-item-name">' + esc(g.name) + (isDefault ? ' <span class="tag-default">默认分组</span>' : '') + '</div>' +
-          '<div class="group-item-meta">镜像 ' + esc(g.disk_image || 'default') + '</div>' +
+          '<div class="group-item-meta">镜像 ' + esc(groupImageOf(g) || '无') + '</div>' +
           '<div class="group-item-meta">' + (g.member_count || 0) + ' 成员 · ' + (g.game_count || 0) + ' 游戏</div>' +
           '</div>';
       }).join('')
     : '<div class="empty-hint">' + (q ? '没有匹配的分组' : '暂无分组，点击「新建分组」开始') + '</div>';
+  const newImg = $('newGroupImage');
+  if (newImg) newImg.innerHTML = imageOptionsHtml(newImg.value);
 }
 
 async function refreshGroup() {
@@ -824,8 +920,8 @@ function renderGroupDetail() {
     '<div class="join-row"><input id="joinMachineId" class="grp-input" placeholder="输入客户机机器名" />' +
       '<button id="joinBtn" class="btn-primary">加入分组</button></div>' +
     '<div class="section-head">无盘系统镜像</div>' +
-    '<div class="detail-row"><label for="grpImageInput">镜像文件</label>' +
-      '<input id="grpImageInput" class="grp-input" value="' + esc(g.disk_image || 'default') + '" placeholder="例如 win10-x64.vhd" />' +
+    '<div class="detail-row"><label for="grpImageInput">无盘系统</label>' +
+      '<select id="grpImageInput" class="grp-input">' + imageOptionsHtml(groupImageOf(g)) + '</select>' +
       '<button id="grpImageSave" class="btn-primary">保存</button></div>' +
     '<div class="section-head">游戏 <span class="hint" id="gameListHint">' +
       (state.gameListShowAll ? '全部游戏去重 · 搜索 / 分页 · 点击加入' : '仅显示从左侧游戏树拖入的游戏') + '</span></div>' +
@@ -1095,7 +1191,7 @@ function bindGroupDetailEvents() {
   if (save) save.addEventListener('click', async () => {
     const g = state.groupDetail;
     const r = await DASH.api('PUT', '/api/groups/' + encodeURIComponent(state.selectedGroupId), {
-      name: g.name, disk_image: $('grpImageInput').value || 'default', description: g.description || '',
+      name: g.name, disk_image: $('grpImageInput').value || '', description: g.description || '',
     });
     if (!r || !r.ok) { flash('保存失败：' + apiError(r), true); return; }
     await refreshGroup();
@@ -1162,7 +1258,11 @@ function bindGroupDetailEvents() {
 function bindGroupList() {
   $('grpSearch').addEventListener('input', renderGroupList);
   $('grpSearchBtn').addEventListener('click', renderGroupList);
-  $('grpNewBtn').addEventListener('click', () => { $('grpCreateForm').hidden = false; $('newGroupName').focus(); });
+  $('grpNewBtn').addEventListener('click', () => {
+    $('newGroupImage').innerHTML = imageOptionsHtml($('newGroupImage').value);
+    $('grpCreateForm').hidden = false;
+    $('newGroupName').focus();
+  });
   $('newGroupCancel').addEventListener('click', () => { $('grpCreateForm').hidden = true; $('grpCreateForm').reset(); });
   $('grpCreateForm').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1352,7 +1452,7 @@ function openConnsModal() {
     body: detailTable(['名称', '状态', '延迟', '请求数'], rows),
     note: '数据来源：portald /api/connections',
     actions: [
-      { label: '查看服务状态', kind: 'primary', onClick: () => setView(3) },
+      { label: '查看服务状态', kind: 'primary', onClick: () => setView(4) },
       { label: '关闭', onClick: () => {} },
     ],
   });
@@ -1534,6 +1634,10 @@ function bindEvents() {
 
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => setView(Number(t.dataset.view))));
   $('refreshBtn').addEventListener('click', async () => { const s = await DASH.refresh(); if (s) renderSnapshot(s); });
+  if ($('disklessSaveBtn')) $('disklessSaveBtn').addEventListener('click', saveDisklessAddr);
+  if ($('disklessAddrInput')) $('disklessAddrInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); saveDisklessAddr(); }
+  });
   const qrModal = $('qrModal');
   const qrFrame = $('qrFrame');
   const closeQr = () => { qrModal.hidden = true; qrFrame.src = 'about:blank'; };
@@ -1545,7 +1649,7 @@ function bindEvents() {
     qrModal.hidden = false;
   });
   document.addEventListener('keydown', (e) => {
-    if (['1', '2', '3', '4', '5'].includes(e.key)) setView(Number(e.key) - 1);
+    if (['1', '2', '3', '4', '5', '6'].includes(e.key)) setView(Number(e.key) - 1);
   });
 }
 

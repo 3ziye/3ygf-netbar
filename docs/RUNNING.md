@@ -12,7 +12,7 @@ bash scripts/snapshot.sh         # 截取界面 PNG（验证渲染）
 bash scripts/package.sh          # 打包各端产物到 dist/（绿色目录 + 签名安装包 + 更新包 zip，见 docs/PACKAGING.md）
 ```
 
-脚本日志统一写入 `/tmp/netbar/`（可用 `NETBAR_LOG` 环境变量覆盖）。各程序的源码与编译产物都在各自模块目录中，脚本按目录启动。
+脚本日志统一写入 `/tmp/netbar/`（可用 `NETBAR_LOG` 环境变量覆盖）。各程序的源码与编译产物都在各自模块目录中，脚本按目录启动。默认端口、配置键、调用关系与测试/基准隔离端口的完整清单见 **[docs/PORTS.md](PORTS.md)**。
 
 ## 1. 编译后端
 
@@ -58,7 +58,7 @@ cd y-IDC && ./bin/y-IDC.exe                 # 读取 ./y-IDC.json
 ./bin/y-IDC.exe -config /path/to/y-IDC.json    # 或显式指定文件
 ```
 
-建表脚本为 `schema.sql`，`y-IDC` 启动时也会自动建表。编译 y-IDC 前先构建管理后台，运行时直接由内嵌的 `web/dist` 提供服务。打开 `http://127.0.0.1:19000/` 进入 IDC 管理后台。v0.2.0 按运营动线组织为**五大一级菜单**，明细模块保留在分组中，不重复建设：
+建表脚本为 `schema.sql`，`y-IDC` 启动时也会自动建表。编译 y-IDC 前先构建管理后台，运行时直接由内嵌的 `web/dist` 提供服务。打开 `http://127.0.0.1:19000/` 进入 IDC 管理后台。管理后台按运营动线组织为**五大一级菜单**，明细模块保留在分组中，不重复建设：
 
 | 一级菜单 | 功能 |
 | --- | --- |
@@ -75,7 +75,7 @@ cd y-IDC && ./bin/y-IDC.exe                 # 读取 ./y-IDC.json
 - `GET /health`（返回 `store: mysql|sqlite|file`）、`GET /api/manifest`
 - `POST /api/login` 管理员登录（返回令牌；管理接口需 `X-Admin-Token`）
 - `GET/PUT/POST /api/config/{name}`：区域配置单例读写，`name ∈ {layout,oem,marketing,menu,i18n}`；`GET /api/config` 列出已配置项
-- `POST /api/resources`（multipart：`code`、`kind`、`name`、`version`、`lang`、`category`、`target`、`launch_type`、`launch_args`、`description`、`icon`、`developer`、`hot`、文件）
+- `POST /api/resources`（multipart：`code`、`kind`、`name`、`version`、`lang`、`category`、`platform`、`target`、`launch_type`、`launch_args`、`description`、`icon`、`developer`、`hot`、文件；桌面游戏用 `launch_type=file` 并可选 `platform=windows|linux|mac`，网页游戏用 `launch_type=url` + `target`；管理端「资源中心 → 游戏与菜单 → ＋ 上传游戏 / 资源」提供同样的表单入口）
 - `GET /api/resources?kind=`、`PATCH /api/resources/{id}`（改编码/元数据而不重传文件）、`DELETE /api/resources/{id}`、`GET /api/files/{id}`（支持 Range/206）
 - `GET /api/patches` / `POST /api/patches` / `DELETE /api/patches/{id}` / `GET /api/patches/config`：补丁库与客户端配置（仍由 `c-patcher` 消费）
 - `GET /api/packages` / `POST /api/packages`（管理员，multipart：`id`、`name`、`target`∈{idc,server,layer3,diskless,client,cashier}、`version`、`description`、`enabled`、`code`、`file`）/ `DELETE /api/packages/{id}`：特殊资源更新包，启用的包会以 `packages` 出现在 manifest 中
@@ -164,12 +164,12 @@ curl -X PATCH -H "Content-Type: application/json" \
 cd y-server/cashierd          && ./bin/cashierd.exe     # 9101，读 cashierd.json (addr, db, dsn, portal)
 cd ../clientmgrd              && ./bin/clientmgrd.exe   # 9103，读 clientmgrd.json
 cd ../plugind                 && ./bin/plugind.exe      # 9106，读 plugind.json (addr, portal, ad_slots)
-cd ../resource-layer3d        && ./bin/resource-layer3d.exe # 19220，读 resource-layer3d.json (idc, server-id, secret, peers, chunk, poll, data, db)
+cd ../resource-layer3d        && ./bin/resource-layer3d.exe # 19220，读 resource-layer3d.json (idc, server-id, secret, peers, peer-url, chunk, poll, data, db)
 cd ../disklessd               && ./bin/disklessd.exe    # 9105，读 disklessd.json (portal, data, chunk, strict-auth, iscsi-*, pxe/tftp/boot-*)
 cd ../portal-ui               && ./bin/portal-ui.exe    # 19001，门户中心 + 服务端看板，读 portal-ui.json
 ```
 
-随仓库提供的 `portal-ui.json` 使用 `server-id` `portal-01`（与 `y-IDC.json` 的 `server-secrets` 匹配）；e2e 测试会自行写入 `data/e2e-*.json` 并通过 `-config` 指定。多门店/多节点时，用各自的 JSON 启动额外的 `resource-layer3d`（`server-id`、`addr`、`data`、`db`、`peers: ["http://其它节点:19220"]`）；节点优先从 P2P 对等节点拉取分块，失败时回退 IDC。
+随仓库提供的 `portal-ui.json` 使用 `server-id` `portal-01`（与 `y-IDC.json` 的 `server-secrets` 匹配）；e2e 测试会自行写入 `data/e2e-*.json` 并通过 `-config` 指定。多门店/多节点时，用各自的 JSON 启动额外的 `resource-layer3d`（`server-id`、`addr`、`peer-url`、`data`、`db`，可选直连 `peers`）；节点优先从直连对等节点拉取分块，其次经 **IDC 中继**（`/api/server/relay/*`，IDC 作为 P2P 中继 server），失败时回退 IDC Range。详见 [THREE-LAYER-P2P.md](THREE-LAYER-P2P.md)；三种来源的耗时对比可用 `bash benchmarks/p2p/p2p-bench.sh` 复现（见 [benchmarks/p2p/README.md](../benchmarks/p2p/README.md)）。
 
 **门户中心四块业务汇总**：`portal-ui` 提供 `GET /api/overview`，并发汇总 `cashierd`（收银日报与在线会话）、`clientmgrd`（客户机在线/离线数）、`disklessd`（镜像与无盘会话数）、`resource-layer3d`（分发进度与节点）四块核心数据；补丁服务 `plugind` 独立，不参与该汇总，由 IDC「营销」模块按补丁与广告位消费。`portal-ui.json` 中的 `diskless`、`layer3` 分别默认指向 `http://127.0.0.1:9105` 与 `http://127.0.0.1:19220`。
 

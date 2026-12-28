@@ -152,7 +152,7 @@ flowchart LR
 | `cashier` / `cashier.json` | 收银机 | 收银端端口与上游服务端地址 |
 | `cashier-ui` / `cashier-ui.json` | 收银机 | 收银台窗口的连接地址 |
 
-默认开箱即用，无需额外数据库服务；需要集中部署时可在配置中切换数据库。版本源为各工程根目录 `VERSION`（当前统一 `0.2.0`），`bash scripts/version.sh` 查看/修改；各 Go 程序的版本资源与版权信息在各自工程 `rc/info.json` 中维护，`bash scripts/set-version.sh <x.y.z>` 可批量设置除工具外全部程序版本。
+默认开箱即用，无需额外数据库服务；需要集中部署时可在配置中切换数据库。版本源为各工程根目录 `VERSION`（当前统一 `0.4.0`），`bash scripts/version.sh` 查看/修改；各 Go 程序的版本资源与版权信息在各自工程 `rc/info.json` 中维护，`bash scripts/set-version.sh <x.y.z>` 可批量设置除工具外全部程序版本。
 
 完整配置项、端口清单、鉴权与运行细节见 **[docs/RUNNING.md](docs/RUNNING.md)**；安全相关配置见 [SECURITY.md](SECURITY.md) 与 [docs/PORTAL-AUTH.md](docs/PORTAL-AUTH.md)。
 
@@ -184,6 +184,7 @@ flowchart LR
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 技术架构：模块划分、通信链路与技术约定 |
 | [docs/RUNNING.md](docs/RUNNING.md) | 本机运行、配置、端口与各程序说明 |
+| [docs/PORTS.md](docs/PORTS.md) | 端口与监听地址总览：默认端口、配置键、调用关系、调试端口、测试/基准隔离端口与冲突提示 |
 | [docs/PACKAGING.md](docs/PACKAGING.md) | 打包、产物结构、桌面界面打包与签名、跨平台与 CI（技术） |
 | [docs/RELEASE_PACKAGING.md](docs/RELEASE_PACKAGING.md) | 发布打包规范（技术） |
 | [docs/REPORTING.md](docs/REPORTING.md) | 客户端版本与机器上报体系 |
@@ -194,7 +195,9 @@ flowchart LR
 | [docs/DISKLESS-IMAGE.md](docs/DISKLESS-IMAGE.md) | 无盘母盘镜像制作流程（Windows/Ubuntu 24.04 母盘脚本、macOS 不支持说明） |
 | [docs/DISKLESS-VM-TEST.md](docs/DISKLESS-VM-TEST.md) | 无盘虚拟机测试（QEMU 启动无盘系统、探针/真实母盘/PXE 操作与排查） |
 | [docs/SPECIAL-RESOURCES.md](docs/SPECIAL-RESOURCES.md) | 特殊资源、更新包上传与服务端自动更新 |
-| [docs/GAME-RESOURCE-FORMAT.md](docs/GAME-RESOURCE-FORMAT.md) | 游戏资源数据格式 |
+| [docs/GAME-RESOURCE-FORMAT.md](docs/GAME-RESOURCE-FORMAT.md) | 游戏资源数据格式（含桌面游戏 `platform` 字段） |
+| [docs/THREE-LAYER-P2P.md](docs/THREE-LAYER-P2P.md) | 三层更新与 IDC 中继 P2P 整体流程、图示、e2e 与实测记录 |
+| [benchmarks/README.md](benchmarks/README.md) | 性能基准脚本与实测结果（无盘虚拟机加速、三层更新 P2P 分发） |
 | [docs/CASHIER-CONSOLE.md](docs/CASHIER-CONSOLE.md) | 收银台控制台 |
 | [docs/MENU-FORMAT.md](docs/MENU-FORMAT.md) | 菜单/布局格式 |
 | [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md) / [docs/translations.json](docs/translations.json) | 程序名中英文对照 |

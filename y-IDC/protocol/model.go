@@ -1,6 +1,8 @@
 // Package model defines the resource protocol shared between IDC and y-server.
 package protocol
 
+import "strings"
+
 // ResourceKind enumerates resource types: game packages, app packages, skins, language packs, OEM configs, theme icons.
 type ResourceKind string
 
@@ -26,6 +28,29 @@ const (
 	LaunchURL LaunchType = "url"
 )
 
+// Platform is the operating-system platform a game/app package runs on.
+// Web-only URL entries leave Platform empty.
+type Platform string
+
+const (
+	PlatformWindows Platform = "windows"
+	PlatformLinux   Platform = "linux"
+	PlatformMac     Platform = "mac"
+)
+
+// NormalizePlatform canonicalizes a platform name; unknown/empty values return "".
+func NormalizePlatform(p string) Platform {
+	switch strings.ToLower(strings.TrimSpace(p)) {
+	case "windows", "win", "win32", "win64":
+		return PlatformWindows
+	case "linux":
+		return PlatformLinux
+	case "mac", "macos", "darwin", "osx":
+		return PlatformMac
+	}
+	return ""
+}
+
 // Resource is one resource record. ID is server-generated; Hash is the file's SHA-256.
 // Code is the human-shareable resource code (e.g. GAME-8F3K2Q7M): stable, readable, and manually enterable.
 type Resource struct {
@@ -42,6 +67,8 @@ type Resource struct {
 	Origin  string       `json:"origin"` // Original upload filename
 	// Category is the menu group (e.g. "Popular Games", "Office Tools"); empty falls into the default group.
 	Category string `json:"category,omitempty"`
+	// Platform is the target OS for local game/app packages (windows/linux/mac); empty for web-only entries.
+	Platform Platform `json:"platform,omitempty"`
 	// LaunchType decides what a menu click does: file launches a local program, url opens a web page.
 	LaunchType LaunchType `json:"launch_type,omitempty"`
 	// Target is the URL for url entries; empty for file entries, which use local path rules.
@@ -79,6 +106,8 @@ type MenuEntry struct {
 	Version string `json:"version,omitempty"`
 	// Category is the group name used by the client for sectioned display.
 	Category string `json:"category,omitempty"`
+	// Platform is the target OS for local game/app packages (windows/linux/mac); empty for web entries.
+	Platform Platform `json:"platform,omitempty"`
 	// LaunchType: file = launch a local program, url = open a web page.
 	LaunchType LaunchType `json:"launch_type"`
 	// Target is the address for url entries.
@@ -302,7 +331,7 @@ type MachineState struct {
 	MachineID string  `json:"machine_id"`
 	Name      string  `json:"name,omitempty"`
 	IP        string  `json:"ip,omitempty"`
-	Version   string  `json:"version,omitempty"` // Client (c-guardian) version reported by the machine
+	Version   string  `json:"version,omitempty"`   // Client (c-guardian) version reported by the machine
 	Status    string  `json:"status"`              // online/offline/active/locked/ended
 	Account   string  `json:"account,omitempty"`   // Currently logged-in account
 	Balance   float64 `json:"balance,omitempty"`   // Current balance
@@ -436,6 +465,7 @@ type GamePackageItem struct {
 	Hash        string       `json:"hash"`
 	Size        int64        `json:"size"`
 	Category    string       `json:"category,omitempty"`
+	Platform    Platform     `json:"platform,omitempty"`
 	Description string       `json:"description,omitempty"`
 	Developer   string       `json:"developer,omitempty"`
 	Icon        string       `json:"icon,omitempty"`
@@ -450,6 +480,7 @@ type GameProgress struct {
 	GameID     string  `json:"game_id"`
 	GameCode   string  `json:"game_code,omitempty"` // Game resource code, for cross-team communication
 	GameName   string  `json:"game_name"`
+	Platform   string  `json:"platform,omitempty"` // windows/linux/mac
 	Version    string  `json:"version"`
 	Hash       string  `json:"hash"`
 	Status     string  `json:"status"` // pending/syncing/done/failed

@@ -41,8 +41,9 @@ type disklessConfig struct {
 	IscsiIQN             string `json:"iscsi-iqn"`
 	IscsiInitiatorPrefix string `json:"iscsi-initiator-prefix"`
 	IscsiImage           string `json:"iscsi-image"`
-	IscsiCHAPUser        string `json:"iscsi-chap-user"`
-	IscsiCHAPSecret      string `json:"iscsi-chap-secret"`
+	IscsiCHAPUser        string            `json:"iscsi-chap-user"`
+	IscsiCHAPSecret      string            `json:"iscsi-chap-secret"`
+	MachineImages        map[string]string `json:"machine-images"`
 
 	PXEAddr           string `json:"pxe-addr"`
 	TFTPAddr          string `json:"tftp-addr"`
@@ -109,6 +110,7 @@ func main() {
 	}
 	bootSrv.Register(mux)
 	srv.SetProtocolInfo(cfg.IscsiAddr, cfg.IscsiIQN, cfg.PXEAddr, cfg.TFTPAddr, bootSrv.HTTPBase())
+	srv.SetMachineImages(cfg.MachineImages)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

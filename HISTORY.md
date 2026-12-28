@@ -2,6 +2,16 @@
 
 三叶芽（三叶工坊软件套件）的关键里程碑（更细的历史提交记录见 `git log`，提交信息均为中文）。
 
+## 0.4.0（2026-12-28）
+
+全部工程版本统一为 **0.4.0**（含 0.3.0 目录与命名重整，未单独发布）。
+
+- **无盘虚拟机测试与加速**：新增 `tests/disklessd/vm-test.sh`（QEMU + UEFI pflash + virtio-blk，`iscsi`/`nbd`/`auto` 传输）、`benchmarks/disklessd/vm-accel.sh` 与 Windows 10/11 母盘构建/测试文档；Ubuntu 24.04 实测 WHPX 启动 16.8s vs TCG 55.4s。
+- **扫雷桌面游戏与平台类型**：新增 `games/minesweeper`（Go + Wails 扫雷）并打包 `minesweeper.zip`；新增 `platform`（`windows`/`linux`/`mac`）贯穿 IDC 上传入口（桌面游戏 zip / 网页游戏）、`/api/game-packages/config`、layer3d `sync_progress`、portal-ui 游戏分发平台列、c-guardian 与 c-ui 卡片/详情标签；实测扫雷上传到 IDC 并完成门店同步与客户端展示。
+- **三层更新 IDC 中继 P2P**：IDC 新增 `/api/server/relay/*` 中继，`resource-layer3d` 分块来源直连 peers → IDC 中继 → IDC Range；新增 `tests/resource-layer3d/p2p-e2e.sh`（18 项 PASS）、`docs/THREE-LAYER-P2P.md` 与 `benchmarks/p2p/p2p-bench.sh`（16MB/64MB 实测 `idc`/`relay`/`peer`）。
+- **收银端布局**：收银台页面整页固定视口无滚动条、内容区独立滚动（`overscroll-behavior:contain`），订单/现场服务/交接班按窗口高度动态分页。
+- **文档与发布**：新增 `docs/PORTS.md` 端口总览；更新 CHANGELOG / HISTORY / PACKAGING / RELEASE_PACKAGING / RUNNING / ARCHITECTURE / THREE-LAYER-P2P / GAME-RESOURCE-FORMAT 等文档；`scripts/package.sh` 生成 0.4.0 Windows amd64 发布产物。
+
 ## 0.1.0（2026-12-22）
 
 首个公开版本号（项目当前处于早期阶段，全部工程版本统一为 **0.1.0**）。

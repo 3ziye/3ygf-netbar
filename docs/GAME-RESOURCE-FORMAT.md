@@ -84,6 +84,7 @@
 | `developer` | `developer` | — |
 | `requirements` | `requirements` | — |
 | `size` | （无对应字段） | 仅本地记录，可在 y-IDC 后台查看不到该字段。 |
+| `platform`（网页游戏为空） | `platform` | 可选，所属平台：`windows` / `linux` / `mac`（别名自动归一化）。网页游戏留空；桌面游戏（`kind=game/app` 且 `launch_type=file`）未填时默认 `windows`。 |
 | `source` / `source_url` | （无对应字段） | 仅本地追溯用。 |
 
 此外上传时固定附带 `kind=game`。
@@ -184,3 +185,14 @@ GET /assets/spider-assets/17yoo/assets/休闲/3681.gif
 该请求对应 y-IDC 工作目录下的 `output/spider-assets/17yoo/assets/休闲/3681.gif`（URL 中开头的 `spider-assets/` 前缀会被去掉后再拼到 `output/spider-assets/` 下）。路由会清理路径并禁止 `..` 目录穿越，按文件真实扩展名返回正确的 `Content-Type`（`mime.TypeByExtension`），因此 gif/png/jpg/webp 都能被浏览器正确识别。未找到文件返回 404。
 
 注意：只有图片走 `/assets/*`；`target` / `launch_args` / `source_url` 等启动相关字段仍是外链，由客户端直接打开网页游戏。
+
+
+## 桌面游戏整包（`launch_type=file`）
+
+除网页游戏（`launch_type=url`）外，桌面游戏以 zip 整包上传，IDC 仅在 `kind=game && launch_type != url` 时纳入 `GET /api/game-packages/config` 下发清单：
+
+- 上传：`POST /api/resources`（`multipart/form-data`）字段 `kind=game`、`name`、`version`、`category`、`platform=windows|linux|mac`、`launch_type=file`、`file=@<游戏>.zip`；IDC 记录整包 SHA-256、大小并分配资源 `id`/`code`。也可在 y-IDC 管理端「资源中心 → 游戏与菜单 → ＋ 上传游戏 / 资源」选择「桌面游戏（上传本地游戏包）」与所属平台后上传。
+- 所属平台 `platform` 由 IDC `/api/game-packages/config` 下发到 layer3d，经 portal-ui「游戏分发」平台列与 c-ui 卡片/详情平台标签展示（全链路见 `docs/THREE-LAYER-P2P.md`）。
+- 整包内容：可执行程序 + 游戏配置（根目录），例如扫雷 `games/minesweeper/dist/minesweeper.zip` 内为 `minesweeper.exe` 与 `minesweeper.json`（构建见 `games/minesweeper/README.md`）。
+- 门店 `resource-layer3d` 按 4MB 分块下载（直连对端 → IDC 中继 → IDC Range）、整包 SHA-256 校验、解压到 `games/<safeID>/`，自动定位 exe 并生成 `launch.json`（`exe`/`args`/`work_dir`）；`sync_progress` 记录 `platform` 并在 IDC 元数据变化时刷新已安装包的进度行。
+- 三层更新与 IDC 中继 P2P 的完整链路、图示与 e2e 见 [docs/THREE-LAYER-P2P.md](THREE-LAYER-P2P.md)。

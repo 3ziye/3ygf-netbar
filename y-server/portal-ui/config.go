@@ -93,8 +93,8 @@ func loadDashboardConfig(args []string, executable, workingDir string) (dashboar
 	if cfg.Interval < 1 || cfg.Timeout < 1 || cfg.Width < 1 || cfg.Height < 1 {
 		return dashboardConfig{}, fmt.Errorf("interval, timeout, width, and height must be positive")
 	}
-	if cfg.View < 0 || cfg.View > 5 {
-		return dashboardConfig{}, fmt.Errorf("view must be between 0 and 5")
+	if cfg.View < 0 || cfg.View > 6 {
+		return dashboardConfig{}, fmt.Errorf("view must be between 0 and 6")
 	}
 	return cfg, nil
 }

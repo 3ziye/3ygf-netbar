@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"netbar-common/archive"
 	"netbar-common/httpclient"
 	"netbar-common/httpx"
@@ -28,6 +29,7 @@ type Config struct {
 	Version        string
 	IDCURL         string
 	PeerAddr       string
+	PeerURL        string // advertised base URL used by the IDC P2P relay (empty = derived from PeerAddr)
 	Peers          []string
 	DataDir        string
 	ChunkSize      int64
@@ -60,6 +62,7 @@ func New(cfg Config) (*Service, error) {
 	if cfg.PeerAddr == "" {
 		cfg.PeerAddr = ":19220"
 	}
+	cfg.PeerURL = derivePeerURL(cfg.PeerURL, cfg.PeerAddr)
 	if cfg.ChunkSize <= 0 {
 		cfg.ChunkSize = 4 << 20 // 4MB
 	}
@@ -74,6 +77,9 @@ func New(cfg Config) (*Service, error) {
 	}
 	if cfg.Secret == "" {
 		cfg.Secret = "netbar-secret"
+	}
+	if abs, err := filepath.Abs(cfg.DataDir); err == nil {
+		cfg.DataDir = abs
 	}
 	cacheDir := filepath.Join(cfg.DataDir, "cache")
 	partDir := filepath.Join(cfg.DataDir, "parts")
@@ -92,6 +98,7 @@ func New(cfg Config) (*Service, error) {
 	s.status = Status{
 		OK: true, ServerID: cfg.ServerID, Version: cfg.Version, NodeID: cfg.ServerID,
 		PeerAddr: cfg.PeerAddr, Peers: cfg.Peers, IDCURL: cfg.IDCURL,
+		RelayServer: cfg.IDCURL, RelayAnnounced: []string{},
 		ChunkSize: cfg.ChunkSize, DownloadsFrom: map[string]int{},
 	}
 	return s, nil
@@ -219,6 +226,9 @@ func (s *Service) Run() error {
 			if err := s.ReportOnce(); err != nil {
 				log.Printf("[layer3d] 上报进度失败: %v", err)
 			}
+			if err := s.announceRelay(); err != nil {
+				log.Printf("[layer3d] 向 IDC 中继注册失败（忽略）: %v", err)
+			}
 		}
 	}
 }
@@ -272,15 +282,29 @@ func (s *Service) PollOnce() error {
 	s.mu.Unlock()
 
 	peerCache := s.discoverPeers(cfg.Packages)
+	relayCache := s.discoverRelayPeers()
+	// Publish our own cached packages to the IDC relay directory so other stores can relay chunks from us.
+	if err := s.announceRelay(); err != nil {
+		log.Printf("[layer3d] 向 IDC 中继注册失败（忽略）: %v", err)
+	}
 	for _, p := range cfg.Packages {
 		if s.store.Installed(p.ID, p.Hash) {
+			// Metadata (name/platform/version/code) may change on IDC without changing the file hash;
+			// refresh the stored progress so /health and portal-ui show the latest catalog info.
+			if prev, err := s.store.GetProgress(p.ID); err == nil {
+				if prev.GameName != p.Name || prev.Platform != p.Platform || prev.Version != p.Version || prev.GameCode != p.Code {
+					prev.GameName, prev.Platform, prev.Version, prev.GameCode = p.Name, p.Platform, p.Version, p.Code
+					prev.UpdatedAt = time.Now().UTC().Format(time.RFC3339)
+					_ = s.store.SaveProgress(*prev)
+				}
+			}
 			continue
 		}
-		if err := s.syncPackage(p, peerCache); err != nil {
+		if err := s.syncPackage(p, peerCache, relayCache); err != nil {
 			s.setErr(fmt.Sprintf("游戏 %s 同步失败: %v", p.ID, err))
 			log.Printf("[layer3d] 游戏 %s 同步失败: %v", p.ID, err)
 			_ = s.store.SaveProgress(Progress{
-				ServerID: s.cfg.ServerID, GameID: p.ID, GameCode: p.Code, GameName: p.Name, Version: p.Version,
+				ServerID: s.cfg.ServerID, GameID: p.ID, GameCode: p.Code, GameName: p.Name, Platform: p.Platform, Version: p.Version,
 				Hash: p.Hash, Status: "failed", BytesTotal: p.Size,
 				ChunkTotal: int((p.Size + s.cfg.ChunkSize - 1) / s.cfg.ChunkSize),
 				Error:      err.Error(), UpdatedAt: time.Now().UTC().Format(time.RFC3339),
@@ -288,6 +312,9 @@ func (s *Service) PollOnce() error {
 			continue
 		}
 		log.Printf("[layer3d] 游戏 %s v%s 同步完成", p.Name, p.Version)
+		if err := s.announceRelay(); err != nil {
+			log.Printf("[layer3d] 同步后向 IDC 中继注册失败（忽略）: %v", err)
+		}
 	}
 	return nil
 }
@@ -338,6 +365,109 @@ func (s *Service) fetchConfig() (*PackageConfig, error) {
 	return &cfg, nil
 }
 
+// ensureToken returns the IDC server token, logging in when none is cached yet.
+func (s *Service) ensureToken() (string, error) {
+	s.mu.RLock()
+	token := s.token
+	s.mu.RUnlock()
+	if token != "" {
+		return token, nil
+	}
+	if err := s.login(); err != nil {
+		return "", err
+	}
+	s.mu.RLock()
+	token = s.token
+	s.mu.RUnlock()
+	return token, nil
+}
+
+// announceRelay registers this node's own cached packages (id@hash) with the IDC relay server.
+func (s *Service) announceRelay() error {
+	token, err := s.ensureToken()
+	if err != nil {
+		return err
+	}
+	tags := []string{}
+	for _, p := range s.cachedPackages() {
+		tag := p.GameID
+		if p.Hash != "" {
+			tag += "@" + p.Hash
+		}
+		tags = append(tags, tag)
+	}
+	s.mu.Lock()
+	s.status.RelayAnnounced = tags
+	s.mu.Unlock()
+	body := map[string]any{"server_id": s.cfg.ServerID, "addr": s.cfg.PeerURL, "packages": tags}
+	data, _ := json.Marshal(body)
+	req, err := http.NewRequest("POST", s.cfg.IDCURL+"/api/server/relay/announce", bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Server-Token", token)
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(resp.Body)
+		return fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(b))
+	}
+	return nil
+}
+
+// discoverRelayPeers asks IDC (the P2P relay server) which other stores own packages.
+func (s *Service) discoverRelayPeers() map[string]RelayNode {
+	index := map[string]RelayNode{}
+	q := url.Values{}
+	q.Set("exclude", s.cfg.ServerID)
+	resp, err := s.client.Get(s.cfg.IDCURL + "/api/server/relay/peers?" + q.Encode())
+	if err != nil {
+		log.Printf("[layer3d] 查询 IDC 中继节点失败（降级为仅 IDC 下载）: %v", err)
+		return index
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return index
+	}
+	var out struct {
+		Peers []RelayNode `json:"peers"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return index
+	}
+	for _, node := range out.Peers {
+		if node.ServerID == "" || node.ServerID == s.cfg.ServerID || node.Addr == "" {
+			continue
+		}
+		for _, tag := range node.Packages {
+			if _, exists := index[tag]; !exists {
+				index[tag] = node
+			}
+		}
+	}
+	s.mu.Lock()
+	s.status.RelayPeers = len(out.Peers)
+	s.mu.Unlock()
+	return index
+}
+
+func relayHasPackage(index map[string]RelayNode, p GamePackage) bool {
+	if p.Hash != "" {
+		_, ok := index[p.ID+"@"+p.Hash]
+		return ok
+	}
+	for tag := range index {
+		if tag == p.ID || strings.HasPrefix(tag, p.ID+"@") {
+			return true
+		}
+	}
+	return false
+}
+
 // discoverPeers pings all peers concurrently and builds a gameID@hash -> peerURL index.
 func (s *Service) discoverPeers(pkgs []GamePackage) map[string]string {
 	index := map[string]string{}
@@ -380,7 +510,7 @@ func (s *Service) discoverPeers(pkgs []GamePackage) map[string]string {
 }
 
 // syncPackage syncs one game package: chunked download with resume + P2P first + verify + extract + launch config.
-func (s *Service) syncPackage(p GamePackage, peerCache map[string]string) error {
+func (s *Service) syncPackage(p GamePackage, peerCache map[string]string, relayCache map[string]RelayNode) error {
 	if p.Size <= 0 {
 		return fmt.Errorf("包大小无效")
 	}
@@ -404,19 +534,22 @@ func (s *Service) syncPackage(p GamePackage, peerCache map[string]string) error 
 		return err
 	}
 
-	// Choose source: prefer a P2P peer, otherwise IDC.
+	// Choose source: direct P2P peer > IDC relay (P2P through IDC) > IDC Range.
 	peer := ""
 	if p.Hash != "" {
 		peer = peerCache[p.ID+"@"+p.Hash]
 	}
+	relayOK := relayHasPackage(relayCache, p)
 	source := "idc"
 	if peer != "" {
 		source = "peer"
+	} else if relayOK {
+		source = "relay"
 	}
 
 	done := s.store.DoneChunkCount(p.ID)
 	pb := Progress{
-		ServerID: s.cfg.ServerID, GameID: p.ID, GameCode: p.Code, GameName: p.Name, Version: p.Version,
+		ServerID: s.cfg.ServerID, GameID: p.ID, GameCode: p.Code, GameName: p.Name, Platform: p.Platform, Version: p.Version,
 		Hash: p.Hash, Status: "syncing", BytesTotal: p.Size, Source: source,
 		ChunkDone: done, ChunkTotal: total, UpdatedAt: time.Now().UTC().Format(time.RFC3339),
 	}
@@ -436,7 +569,7 @@ func (s *Service) syncPackage(p GamePackage, peerCache map[string]string) error 
 		if end > p.Size {
 			end = p.Size
 		}
-		block, err := s.fetchChunk(p, peer, start, end-1, chunk)
+		block, used, err := s.fetchChunk(p, peer, relayOK, start, end-1, chunk)
 		if err != nil {
 			return fmt.Errorf("分块 %d/%d 下载失败: %w", i+1, total, err)
 		}
@@ -449,7 +582,9 @@ func (s *Service) syncPackage(p GamePackage, peerCache map[string]string) error 
 		if err := s.store.MarkChunk(p.ID, i); err != nil {
 			return err
 		}
-		s.incDownload(source)
+		source = used
+		pb.Source = used
+		s.incDownload(used)
 		pb.BytesDone += int64(len(block))
 		pb.ChunkDone++
 		pb.Percent = float64(pb.BytesDone) / float64(p.Size) * 100
@@ -506,45 +641,56 @@ func (s *Service) syncPackage(p GamePackage, peerCache map[string]string) error 
 	return s.store.SaveProgress(pb)
 }
 
-// fetchChunk tries a P2P peer first and falls back to IDC on failure (HTTP Range).
-func (s *Service) fetchChunk(p GamePackage, peer string, start, end, chunk int64) ([]byte, error) {
+// fetchChunk tries a direct P2P peer, then the IDC relay (P2P through IDC), then IDC Range.
+// It returns the chunk bytes and the source actually used (peer/relay/idc).
+func (s *Service) fetchChunk(p GamePackage, peer string, relayOK bool, start, end, chunk int64) ([]byte, string, error) {
 	if peer != "" {
-		url := fmt.Sprintf("%s/api/piece/%s/%d?chunk=%d", peer, p.ID, start/chunk, chunk)
-		if b, err := s.downloadBytes(url); err == nil && int64(len(b)) == end-start+1 {
-			return b, nil
+		u := fmt.Sprintf("%s/api/piece/%s/%d?chunk=%d", peer, p.ID, start/chunk, chunk)
+		if b, err := s.downloadBytes(u); err == nil && int64(len(b)) == end-start+1 {
+			return b, "peer", nil
+		}
+	}
+	if relayOK {
+		q := url.Values{}
+		q.Set("chunk", strconv.FormatInt(chunk, 10))
+		q.Set("hash", p.Hash)
+		q.Set("exclude", s.cfg.ServerID)
+		u := fmt.Sprintf("%s/api/server/relay/piece/%s/%d?%s", s.cfg.IDCURL, url.PathEscape(p.ID), start/chunk, q.Encode())
+		if b, err := s.downloadBytes(u); err == nil && int64(len(b)) == end-start+1 {
+			return b, "relay", nil
 		}
 	}
 	// Fall back to IDC: Range request to the file endpoint, with resume support.
-	url := fmt.Sprintf("%s/api/files/%s", s.cfg.IDCURL, p.ID)
-	req, err := http.NewRequest("GET", url, nil)
+	fileURL := fmt.Sprintf("%s/api/files/%s", s.cfg.IDCURL, p.ID)
+	req, err := http.NewRequest("GET", fileURL, nil)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", start, end))
 	resp, err := s.client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusPartialContent && resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("IDC Range HTTP %d", resp.StatusCode)
+		return nil, "", fmt.Errorf("IDC Range HTTP %d", resp.StatusCode)
 	}
 	b, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if resp.StatusCode == http.StatusOK && int64(len(b)) > end-start+1 {
 		// When IDC does not support Range it returns the whole package: slice it locally.
 		if start >= int64(len(b)) {
-			return nil, fmt.Errorf("Range 起点越界")
+			return nil, "", fmt.Errorf("Range 起点越界")
 		}
 		stop := end + 1
 		if stop > int64(len(b)) {
 			stop = int64(len(b))
 		}
-		return b[start:stop], nil
+		return b[start:stop], "idc", nil
 	}
-	return b, nil
+	return b, "idc", nil
 }
 
 // ReportOnce reports all local game update progress to IDC.
@@ -669,6 +815,26 @@ func safeName(s string) string {
 		}
 		return '_'
 	}, s)
+}
+
+func derivePeerURL(peerURL, peerAddr string) string {
+	if strings.TrimSpace(peerURL) != "" {
+		return trimSlash(strings.TrimSpace(peerURL))
+	}
+	peerAddr = strings.TrimSpace(peerAddr)
+	if peerAddr == "" {
+		return "http://127.0.0.1:19220"
+	}
+	if strings.Contains(peerAddr, "://") {
+		return trimSlash(peerAddr)
+	}
+	if strings.HasPrefix(peerAddr, ":") {
+		return "http://127.0.0.1" + peerAddr
+	}
+	if strings.HasPrefix(peerAddr, "0.0.0.0:") {
+		return "http://127.0.0.1:" + strings.TrimPrefix(peerAddr, "0.0.0.0:")
+	}
+	return "http://" + peerAddr
 }
 
 func trimSlash(s string) string {

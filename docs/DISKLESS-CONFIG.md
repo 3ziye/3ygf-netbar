@@ -1,6 +1,6 @@
 # 无盘配置实践（disklessd）
 
-> 适用范围：`y-server/disklessd`（当前 `0.2.0`，默认 `:9105`）与 `y-server/portal-ui` 的 `/api/diskless/auth` 对接。实现盘点与后续路线见 [`DISKLESS.md`](./DISKLESS.md)。
+> 适用范围：`y-server/disklessd`（当前 `0.4.0`，默认 `:9105`）与 `y-server/portal-ui` 的 `/api/diskless/auth` 对接。实现盘点与后续路线见 [`DISKLESS.md`](./DISKLESS.md)。
 >
 > 说明：当前版本已实现**完整无盘链路**：服务端 HTTP 分块协议（母盘只读共享、每机位差分回写、秒级还原、挂载前授权）、**iSCSI target**（iPXE sanboot / 系统 iSCSI 发起端）、**PXE/iPXE 引导**（ProxyDHCP + TFTP + HTTP 引导脚本）以及**顾客机引导代理** `y-client/nbclient/c-diskless`（HTTP 块协议代理 + 本机 iSCSI 虚拟盘）。本文指导如何配置服务端、引导链路、引导代理与发起端，并给出验证步骤。
 
@@ -90,7 +90,8 @@ curl --noproxy '*' -X POST "http://127.0.0.1:19001/api/diskless/auth?machine_id=
 | `iscsi-addr` | `:3260` | iSCSI target 监听地址（TCP）；空字符串关闭。与 `c-diskless` 同机联调时改其一端口 |
 | `iscsi-iqn` | `iqn.2024-01.netbar:diskless` | iSCSI 目标 IQN（iPXE SAN URI / 发起端连接的目标名） |
 | `iscsi-initiator-prefix` | `iqn.2024-01.netbar:` | 从发起端 IQN 解析机位的前缀：前缀后的部分即机位 ID；不匹配时取最后一个 `:` 后的部分 |
-| `iscsi-image` | 空 | iSCSI 挂载指定母盘；空则按分组 `disk_image` 或首个母盘选择 |
+| `iscsi-image` | 空 | iSCSI 挂载指定母盘；空则按授权分组 `disk_image`、`machine-images`、机位已有会话母盘、首个母盘的顺序选择 |
+| `machine-images` | 空 | 单配置文件内的机位→母盘映射，如 `{"VM-WIN10-GUI": "win10-x64", "VM-WIN11-GUI": "win11-x64"}`；`iscsi-image` 为空时优先于会话复用，避免多机位多镜像需要多个配置/服务实例 |
 | `iscsi-chap-user` / `iscsi-chap-secret` | 空 | 配置 `iscsi-chap-secret` 后强制 CHAP/MD5；用户名留空接受任意 CHAP 名；引导脚本同步下发 `set username/password` |
 | `pxe-addr` | `:67` | ProxyDHCP UDP 监听地址（需可绑定低端口权限）；空字符串关闭 |
 | `tftp-addr` | `:69` | TFTP UDP 监听地址；空字符串关闭 |
@@ -139,7 +140,7 @@ sudo ufw allow 69/udp
 sudo firewall-cmd --add-port=9105/tcp --add-port=3260/tcp --add-port=67/udp --add-port=69/udp --permanent && sudo firewall-cmd --reload
 ```
 
-启动日志示例：`disklessd 0.2.0 监听 :9105（portal=http://127.0.0.1:19001 data=D://...//data chunk=4MB strict-auth=true iSCSI=:3260 iqn=iqn.2024-01.netbar:diskless ProxyDHCP=:67 TFTP=:69 boot-http=http://... boot-dir=data/boot）`；端口绑定失败（如 Linux 非 root 绑定 67/69 或 `c-diskless` 已占用 3260）会记录日志并跳过该服务，HTTP/iSCSI 仍可用。
+启动日志示例：`disklessd 0.4.0 监听 :9105（portal=http://127.0.0.1:19001 data=D://...//data chunk=4MB strict-auth=true iSCSI=:3260 iqn=iqn.2024-01.netbar:diskless ProxyDHCP=:67 TFTP=:69 boot-http=http://... boot-dir=data/boot）`；端口绑定失败（如 Linux 非 root 绑定 67/69 或 `c-diskless` 已占用 3260）会记录日志并跳过该服务，HTTP/iSCSI 仍可用。
 
 ### 3.3 常驻运行（Linux systemd / macOS launchd）
 

@@ -77,6 +77,11 @@ function isImageURL(s) {
 }
 
 // 渲染前统一游戏字段：图标保留原值，封面取图片图标或 screenshots[0]，其余字段规整后原样保留。
+const PLATFORM_LABELS = { windows: 'Windows', linux: 'Linux', mac: 'macOS' };
+function platformLabel(p) {
+  p = String(p || '').toLowerCase();
+  return PLATFORM_LABELS[p] || '';
+}
 function normalizeGame(item) {
   const g = item || {};
   const out = Object.assign({}, g);
@@ -87,6 +92,7 @@ function normalizeGame(item) {
   out.screenshots = shots;
   out.name = val(g, 'name', '');
   out.category = val(g, 'category', '网吧游戏');
+  out.platform = val(g, 'platform', '');
   out.tags = arr(g.tags);
   out.description = val(g, 'description', '');
   out.launch_args = val(g, 'launch_args', '');
@@ -550,6 +556,7 @@ function renderGrid() {
       '<div class="game-info">' +
       '<div class="game-name" title="' + escapeHtml(item.name) + '">' + escapeHtml(item.name) + '</div>' +
       '<div class="game-meta"><span class="game-cat">' + escapeHtml(item.category || '网吧游戏') + '</span>' +
+      (platformLabel(item.platform) ? '<span class="game-tag">' + escapeHtml(platformLabel(item.platform)) + '</span>' : '') +
       '<span class="game-tag">' + escapeHtml(item.developer || (item.source === 'app' ? '软件' : '游戏')) + '</span></div>' +
       (tags ? '<div class="game-tags">' + tags + '</div>' : '') +
       '</div>';
@@ -932,7 +939,7 @@ function openDetail(item) {
   $('detailReq').textContent = val(item, 'requirements', '暂无配置要求');
   $('detailUrl').textContent = val(item, 'game_url', val(item, 'target', '暂无游戏地址'));
 
-  const badges = [item.category, item.developer, item.version ? 'v' + item.version : '']
+  const badges = [platformLabel(item.platform), item.category, item.developer, item.version ? 'v' + item.version : '']
     .filter(Boolean).map((b) => '<span class="detail-badge">' + escapeHtml(b) + '</span>').join('');
   $('detailBadges').innerHTML = badges;
 

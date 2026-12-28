@@ -266,7 +266,7 @@ func toEntry(res protocol.Resource) MenuEntry {
 	}
 	return MenuEntry{
 		ID: res.ID, Code: res.Code, Name: res.Name, Version: res.Version,
-		Category: category, LaunchType: launchType, Target: res.Target,
+		Category: category, Platform: res.Platform, LaunchType: launchType, Target: res.Target,
 		Hash: res.Hash, Size: res.Size, URL: "/api/files/" + res.ID,
 		Source:     res.Kind,
 		LaunchArgs: res.LaunchArgs, Description: res.Description,
@@ -282,6 +282,7 @@ type GameRef struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Category string `json:"category"`
+	Platform string `json:"platform,omitempty"`
 }
 
 // GameCatalog returns all game packages delivered by IDC (the source of the group game pool).
@@ -296,7 +297,7 @@ func (p *Portal) GameCatalog() []GameRef {
 		if res.Kind != protocol.KindGame {
 			continue
 		}
-		out = append(out, GameRef{ID: res.ID, Name: res.Name, Category: toEntry(res).Category})
+		out = append(out, GameRef{ID: res.ID, Name: res.Name, Category: toEntry(res).Category, Platform: string(res.Platform)})
 	}
 	return out
 }

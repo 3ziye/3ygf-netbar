@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>扫雷 · Minesweeper</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div class="brand">
+        <span class="logo">💣</span>
+        <div>
+          <h1 id="gameTitle">扫雷</h1>
+          <p class="sub">Go + Wails · 左键翻开 · 右键插旗</p>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="stat-label">剩余雷</span><b id="mineCount">--</b></div>
+        <div class="stat"><span class="stat-label">用时</span><b id="timer">00:00</b></div>
+      </div>
+    </header>
+
+    <section class="toolbar">
+      <div class="presets">
+        <button type="button" class="preset" data-rows="9" data-cols="9" data-mines="10">初级</button>
+        <button type="button" class="preset" data-rows="16" data-cols="16" data-mines="40">中级</button>
+        <button type="button" class="preset" data-rows="16" data-cols="30" data-mines="99">高级</button>
+      </div>
+      <button type="button" id="newBtn" class="primary">新游戏</button>
+    </section>
+
+    <section class="board-wrap">
+      <div id="board" class="board" role="grid" aria-label="扫雷棋盘"></div>
+      <div id="overlay" class="overlay" hidden>
+        <div class="overlay-card">
+          <div id="overlayIcon" class="overlay-icon">🎉</div>
+          <div id="overlayText" class="overlay-text">胜利！</div>
+          <button type="button" id="overlayBtn" class="primary">再来一局</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span id="statusText">点击任意格子开始</span>
+      <span id="versionText" class="ver"></span>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

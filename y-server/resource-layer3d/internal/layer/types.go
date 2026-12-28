@@ -11,6 +11,7 @@ type GamePackage struct {
 	Hash        string       `json:"hash"` // SHA-256 of the full zip
 	Size        int64        `json:"size"`
 	Category    string       `json:"category,omitempty"`
+	Platform    string       `json:"platform,omitempty"` // windows/linux/mac
 	Description string       `json:"description,omitempty"`
 	Developer   string       `json:"developer,omitempty"`
 	Icon        string       `json:"icon,omitempty"`
@@ -41,19 +42,28 @@ type PeerInfo struct {
 	UpTimeS  int64    `json:"uptime_s"`
 }
 
+// RelayNode is a store node registered on the IDC P2P relay directory.
+type RelayNode struct {
+	ServerID  string   `json:"server_id"`
+	Addr      string   `json:"addr"`
+	Packages  []string `json:"packages"`
+	UpdatedAt string   `json:"updated_at"`
+}
+
 // Progress is one game resource's update progress, stored locally and reported to IDC.
 type Progress struct {
 	ServerID   string  `json:"server_id"`
 	GameID     string  `json:"game_id"`
 	GameCode   string  `json:"game_code,omitempty"`
 	GameName   string  `json:"game_name"`
+	Platform   string  `json:"platform,omitempty"` // windows/linux/mac
 	Version    string  `json:"version"`
 	Hash       string  `json:"hash"`
 	Status     string  `json:"status"` // pending/syncing/done/failed
 	BytesDone  int64   `json:"bytes_done"`
 	BytesTotal int64   `json:"bytes_total"`
 	Percent    float64 `json:"percent"`
-	Source     string  `json:"source"` // idc/peer
+	Source     string  `json:"source"` // idc/peer/relay
 	ChunkDone  int     `json:"chunk_done"`
 	ChunkTotal int     `json:"chunk_total"`
 	Error      string  `json:"error,omitempty"`
@@ -71,17 +81,20 @@ type ReportBatch struct {
 
 // Status is this node's running status (/health).
 type Status struct {
-	OK            bool           `json:"ok"`
-	ServerID      string         `json:"server_id"`
-	Version       string         `json:"version"`
-	NodeID        string         `json:"node_id"`
-	PeerAddr      string         `json:"peer_addr"`
-	Peers         []string       `json:"peers"`
-	IDCURL        string         `json:"idc_url"`
-	ChunkSize     int64          `json:"chunk_size"`
-	LastPoll      string         `json:"last_poll,omitempty"`
-	LastReport    string         `json:"last_report,omitempty"`
-	LastError     string         `json:"last_error,omitempty"`
-	DownloadsFrom map[string]int `json:"downloads_from"` // idc/peer -> chunk count
-	Progress      []Progress     `json:"progress"`
+	OK             bool           `json:"ok"`
+	ServerID       string         `json:"server_id"`
+	Version        string         `json:"version"`
+	NodeID         string         `json:"node_id"`
+	PeerAddr       string         `json:"peer_addr"`
+	Peers          []string       `json:"peers"`
+	IDCURL         string         `json:"idc_url"`
+	RelayServer    string         `json:"relay_server"`
+	RelayPeers     int            `json:"relay_peers"`
+	RelayAnnounced []string       `json:"relay_announced,omitempty"`
+	ChunkSize      int64          `json:"chunk_size"`
+	LastPoll       string         `json:"last_poll,omitempty"`
+	LastReport     string         `json:"last_report,omitempty"`
+	LastError      string         `json:"last_error,omitempty"`
+	DownloadsFrom  map[string]int `json:"downloads_from"` // idc/peer/relay -> chunk count
+	Progress       []Progress     `json:"progress"`
 }

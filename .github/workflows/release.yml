@@ -29,7 +29,8 @@ jobs:
         include:
           - { name: windows-amd64, runner: windows-latest, target: windows, arch: amd64 }
           - { name: linux-amd64, runner: ubuntu-latest, target: linux, arch: amd64 }
-          - { name: darwin-arm64, runner: macos-15, target: darwin, arch: arm64 }
+          # macOS 改用 Intel 托管池交叉编译 darwin/arm64：arm64 托管 runner 容量紧张，经常排队后被取消（未分配到 runner）
+          - { name: darwin-arm64, runner: macos-15-intel, target: darwin, arch: arm64 }
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-env

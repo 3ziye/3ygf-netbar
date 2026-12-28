@@ -66,8 +66,14 @@ esac
 export GOOS="$TARGET_OS" GOARCH="$ARCH" CGO_ENABLED=0
 cd "$ROOT"
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
-  if [ "$TARGET_OS" != "$HOST_OS" ] || [ "$ARCH" != "$HOST_ARCH" ]; then
+  if [ "$TARGET_OS" != "$HOST_OS" ]; then
     echo "错误：桌面界面只能在目标系统本机打包（本机 ${HOST_OS}/${HOST_ARCH}，目标 ${TARGET_OS}/${ARCH}）；交叉打包 Go 程序请设 SKIP_INSTALLERS=1" >&2
+    exit 1
+  fi
+  # macOS 允许 Intel/ARM 主机间交叉编译（Wake 纯 Go 后端，dmg 与架构无关），
+  # 这样 arm64 托管 runner 容量不足时可改用 macos-15-intel 构建 darwin/arm64。
+  if [ "$ARCH" != "$HOST_ARCH" ] && [ "$TARGET_OS" != "darwin" ]; then
+    echo "错误：桌面界面只能在目标架构本机打包（本机 ${HOST_OS}/${HOST_ARCH}，目标 ${TARGET_OS}/${ARCH}）；交叉打包 Go 程序请设 SKIP_INSTALLERS=1" >&2
     exit 1
   fi
 fi

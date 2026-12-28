@@ -130,4 +130,6 @@ Release 附件必须满足以下条件：
 
 Release workflow 从每个平台构建产生的 `dist/` 根目录收集规范化文件：每个平台收集 3 份组件归档和 3 份分端安装包；平台无关的 wxapp 源码包只收集一次。合并后共有 19 个规范附件（9 份组件归档、9 份安装包、1 份 wxapp），再生成唯一的 `SHA256SUMS.txt`，检查附件数量及重复内容后上传。更新已有 Release 时会覆盖同名规范附件并移除不符合本规范命名的附件。
 
+macOS 作业使用 `macos-15-intel`（Intel 托管池）交叉编译 `darwin/arm64`：macOS arm64 托管 runner 容量紧张，经常排队后被取消（`The job was not acquired by Runner of type hosted`）；`scripts/package.sh` 对 macOS 放开了同系统跨架构打包。资源允许时也可临时改回 `macos-15` 做原生 arm64 构建。
+
 Deploy workflow 只选择 `idc`、`server`、`client` 三类更新目标，不会将分端安装包或 `wxapp` 当作更新包上传；Linux 归档在提交给 IDC 前转换为 ZIP。

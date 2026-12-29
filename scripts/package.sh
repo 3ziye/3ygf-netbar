@@ -114,7 +114,7 @@ CASHIER_VERSION="$(ver_of y-client/cashier)"
 WXAPP_VERSION="$(ver_of y-wxapp)"
 
 echo "==> 配置一致性校验（spec / JSON / Go 默认值 / docs/PORTS.md）"
-(cd "$ROOT" && $GO run ./common/go/cmd/configcheck) || exit 1
+(cd "$ROOT" && GOOS= GOARCH= CGO_ENABLED=0 $GO run ./common/go/cmd/configcheck) || exit 1
 
 echo "==> 清理 dist（${DIST}；TARGET_OS=${TARGET_OS} GOARCH=${ARCH}，本机 ${HOST_OS}/${HOST_ARCH}）"
 rm -rf "$DIST"

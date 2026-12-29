@@ -5,6 +5,47 @@
 
 ---
 
+## v0.5.0（2026-12-29）
+
+> 本版本全部工程版本统一为 **0.5.0**。最不兼容的变更是默认端口按端重新分段规划（`21` IDC、`22` 门店服务端、`23` 顾客机、`24` 收银端、`27` 测试/基准/调试），不保留旧端口兼容；同时补齐按角色部署指南、修复 macOS 发布打包与 CI 内嵌前端校验、无盘默认配置改用相对路径。
+
+### 本次修改的原因
+
+1. **端口好记忆、少冲突**：旧端口散乱且与常见软件端口接近，按端分段后一眼可看出所属端；标准软件/协议默认端口（MySQL `3306`、iSCSI `3260`、ProxyDHCP `67`、TFTP `69`、Vite `5173`/`4173`）保持不变。
+2. **缺少选包与部署指引**：Release 附件按组件归并后，用户不知道不同角色该拿哪个包、改哪些配置、先后如何启动；新增 `docs/DEPLOYMENT.md` 覆盖角色选包表、平台对应、部署步骤与 Release 附件边界。
+3. **macOS 发布打包失败**：GitHub 托管 arm64 runner 容量紧张导致任务取消，改用 `macos-15-intel` 交叉编译 `darwin/arm64`，并放开 `package.sh` 的 macOS 同系统跨架构构建。
+4. **CI 校验内嵌前端失败**：提交的 `y-IDC/web/dist` 由旧版本 Vite 构建，与 lockfile 不一致；同时 `index.html` 被以 CRLF 提交导致 Linux 构建出现差异，用锁定依赖重建并固定 HTML/CSS 为 LF。
+
+### 不兼容变更：默认端口重新规划
+
+- **不再保留任何旧端口**，升级后必须同步更新各端 JSON 配置、反向代理/防火墙与测试脚本中的地址。
+- 默认端口：
+  - IDC：`y-IDC :21000`
+  - 门店服务端：`portal-ui :22000`、`cashierd :22001`、`clientmgrd :22002`、`plugind :22003`、`resource-layer3d :22004`、`disklessd :22005`
+  - 顾客机：`c-guardian :23000`、`c-patcher :23001`、`c-diskless :23002`、`minesweeper :23003`
+  - 收银端：`cashier :24000`
+  - 保持不变：MySQL `3306`、iSCSI `3260`、ProxyDHCP `67`、TFTP `69`、Vite `5173`/`4173`
+- 测试/基准/调试端口统一到 `270xx`–`275xx` 隔离段（P2P e2e `27000`–`27069`、基准 `27100`–`27122`、无盘测试 `272xx`/`273xx`、全链路 e2e `27460`–`27469`、CDP 调试 `27500`–`27505`）。
+- `docs/PORTS.md` 按新规则重写，代码、配置、脚本、测试与全部文档共 109 个文件完成全局替换；旧端口无残留。
+
+### 新增
+
+- 新增 `docs/DEPLOYMENT.md`：部署总览与先后顺序、角色 → Release 附件 → 目标机器 → 必改配置、平台架构对应、各角色详细部署步骤、Release 附件合理性评估、配置速查、常见问题与升级流程。
+- `README.md`、`docs/RUNNING.md`、`docs/PACKAGING.md`、`docs/RELEASE_PACKAGING.md` 增加部署指南入口与索引。
+
+### 修复与改进
+
+- **macOS 发布打包**：`.github/workflows/release.yml` 的 `darwin-arm64` 打包改用 `macos-15-intel` 交叉编译；`scripts/package.sh` 允许同一操作系统内跨架构（macOS Intel/ARM 互编）构建桌面界面。
+- **CI 修复**：用 `npm ci && npm run build` 按锁定依赖重建 `y-IDC/web/dist`；`.gitattributes` 固定 `*.html`、`*.css` 为 LF，`y-IDC/web/index.html` 与构建产物统一为 LF。
+- **无盘默认配置本地化**：`y-server/disklessd/disklessd.json` 的 `data` / `boot-dir` 改为相对路径，`boot-http` 留空自动推导，避免写死开发机绝对路径。
+- **测试修正**：`tests/cashier/e2e.sh` 的页面断言同步为动态分页后的 `ORDERS_PAGE_OVERHEAD = 340`、`SHIFTS_PAGE_OVERHEAD = 560`。
+
+### 验证
+
+- 全部 Go 模块 `go test ./...` 通过；`y-IDC/web` 构建后 `git diff -- dist` 为空。
+- `scripts/e2e.sh` 全链路通过；`tests/run-all.sh`（`SKIP_UNREACHABLE=0`）14 个端点全部通过；`tests/resource-layer3d/p2p-e2e.sh` 18 项全部通过。
+- GitHub CI 与 Security 工作流通过；v0.5.0 Release 由发布工作流打包三平台附件并发布。
+
 ## v0.4.0（2026-12-28）
 
 > 本版本全部工程版本统一为 **0.4.0**，包含下方 v0.3.0 的目录与命名最终重整，以及本版本新增的无盘虚拟机测试、扫雷桌面游戏、三层更新 IDC 中继 P2P、平台类型、收银端布局与端口/基准文档。

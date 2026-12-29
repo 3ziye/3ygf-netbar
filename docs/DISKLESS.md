@@ -8,7 +8,7 @@
 
 - 入口：`y-server/disklessd/cmd/disklessd/main.go`，读取同目录 `disklessd.json`（或 `-config <文件>`），`net/http` 标准库起服务。
 - 配置项：`addr`（默认 `:22005`）、`portal`（portal-ui 地址，默认 `http://127.0.0.1:22000`）、`data`（数据目录，默认 `data`）、`chunk`（分块 MB，默认 4）、`strict-auth`（默认 `true`）；iSCSI 与引导扩展键：`iscsi-addr`（默认 `:3260`）、`iscsi-iqn`、`iscsi-initiator-prefix`、`iscsi-image`、`iscsi-chap-user`/`iscsi-chap-secret`、`pxe-addr`（默认 `:67`）、`tftp-addr`（默认 `:69`）、`boot-dir`（默认 `data/boot`）、`boot-http`、`boot-bios-file`、`boot-efi-file`、`boot-machine-prefix`。
-- 版本：`VERSION` = `0.4.0`；`/health` 返回 `version`、`uptime_s`、`images`、`sessions`、`chunk_size`。
+- 版本：`VERSION` = `0.5.0`；`/health` 返回 `version`、`uptime_s`、`images`、`sessions`、`chunk_size`。
 - 依赖：仅 `netbar-common`（`config`、`httpclient`、`httpx`），无数据库。
 
 ### 1.2 存储模型（已实现）

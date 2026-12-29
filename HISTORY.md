@@ -2,6 +2,15 @@
 
 三叶芽（三叶工坊软件套件）的关键里程碑（更细的历史提交记录见 `git log`，提交信息均为中文）。
 
+## 0.5.0（2026-12-29）
+
+全部工程版本统一为 **0.5.0**，不保留旧端口兼容。
+
+- **默认端口按端分段重规划**：IDC `21000`；门店服务端 `22000`–`22005`；顾客机 `23000`–`23003`；收银端 `24000`；测试/基准/调试隔离到 `270xx`–`275xx`；标准协议端口（MySQL `3306`、iSCSI `3260`、ProxyDHCP `67`、TFTP `69`、Vite `5173`/`4173`）不变。代码、配置、脚本、测试与文档共 109 个文件全局替换，`docs/PORTS.md` 重写。
+- **按角色部署指南**：新增 `docs/DEPLOYMENT.md`（部署顺序与总览图、角色选包与必改配置、平台架构对应、详细步骤、Release 附件边界、升级流程），并在 README / RUNNING / PACKAGING / RELEASE_PACKAGING 建立索引。
+- **发布与 CI 修复**：macOS 发布打包改用 `macos-15-intel` 交叉编译 `darwin/arm64`，`scripts/package.sh` 允许 macOS 同系统跨架构构建；用锁定依赖重建 `y-IDC/web/dist`、统一 HTML/CSS 行尾为 LF 修复 CI 内嵌前端校验；`disklessd.json` 默认数据路径改为相对路径并自动推导 `boot-http`。
+- **验证**：全部 Go 模块单元测试通过；`scripts/e2e.sh`、`tests/run-all.sh`（14 端）、`tests/resource-layer3d/p2p-e2e.sh`（18 项）全部通过；GitHub CI / Security 通过，v0.5.0 Release 发布三平台附件。
+
 ## 0.4.0（2026-12-28）
 
 全部工程版本统一为 **0.4.0**（含 0.3.0 目录与命名重整，未单独发布）。

@@ -1,6 +1,6 @@
 # 无盘配置实践（disklessd）
 
-> 适用范围：`y-server/disklessd`（当前 `0.4.0`，默认 `:22005`）与 `y-server/portal-ui` 的 `/api/diskless/auth` 对接。实现盘点与后续路线见 [`DISKLESS.md`](./DISKLESS.md)。
+> 适用范围：`y-server/disklessd`（当前 `0.5.0`，默认 `:22005`）与 `y-server/portal-ui` 的 `/api/diskless/auth` 对接。实现盘点与后续路线见 [`DISKLESS.md`](./DISKLESS.md)。
 >
 > 说明：当前版本已实现**完整无盘链路**：服务端 HTTP 分块协议（母盘只读共享、每机位差分回写、秒级还原、挂载前授权）、**iSCSI target**（iPXE sanboot / 系统 iSCSI 发起端）、**PXE/iPXE 引导**（ProxyDHCP + TFTP + HTTP 引导脚本）以及**顾客机引导代理** `y-client/nbclient/c-diskless`（HTTP 块协议代理 + 本机 iSCSI 虚拟盘）。本文指导如何配置服务端、引导链路、引导代理与发起端，并给出验证步骤。
 
@@ -140,7 +140,7 @@ sudo ufw allow 69/udp
 sudo firewall-cmd --add-port=22005/tcp --add-port=3260/tcp --add-port=67/udp --add-port=69/udp --permanent && sudo firewall-cmd --reload
 ```
 
-启动日志示例：`disklessd 0.4.0 监听 :22005（portal=http://127.0.0.1:22000 data=D://...//data chunk=4MB strict-auth=true iSCSI=:3260 iqn=iqn.2024-01.netbar:diskless ProxyDHCP=:67 TFTP=:69 boot-http=http://... boot-dir=data/boot）`；端口绑定失败（如 Linux 非 root 绑定 67/69 或 `c-diskless` 已占用 3260）会记录日志并跳过该服务，HTTP/iSCSI 仍可用。
+启动日志示例：`disklessd 0.5.0 监听 :22005（portal=http://127.0.0.1:22000 data=D://...//data chunk=4MB strict-auth=true iSCSI=:3260 iqn=iqn.2024-01.netbar:diskless ProxyDHCP=:67 TFTP=:69 boot-http=http://... boot-dir=data/boot）`；端口绑定失败（如 Linux 非 root 绑定 67/69 或 `c-diskless` 已占用 3260）会记录日志并跳过该服务，HTTP/iSCSI 仍可用。
 
 ### 3.3 常驻运行（Linux systemd / macOS launchd）
 

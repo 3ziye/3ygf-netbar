@@ -1,7 +1,7 @@
 {
   "addr": "127.0.0.1:9105",
   "portal": "http://127.0.0.1:19001",
-  "data": "D:/code/netbar/y-server/disklessd/data",
+  "data": "data",
   "chunk": 4,
   "strict-auth": false,
   "iscsi-addr": "127.0.0.1:3260",
@@ -19,8 +19,8 @@
   },
   "pxe-addr": ":67",
   "tftp-addr": ":69",
-  "boot-dir": "D:/code/netbar/y-server/disklessd/data/boot",
-  "boot-http": "http://127.0.0.1:9105",
+  "boot-dir": "data/boot",
+  "boot-http": "",
   "boot-bios-file": "undionly.kpxe",
   "boot-efi-file": "ipxe.efi",
   "boot-machine-prefix": "PXE-"

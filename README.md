@@ -2,10 +2,8 @@
 
 [![CI](https://github.com/3ziye/3ygf-netbar/actions/workflows/ci.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/ci.yml)
 [![Release](https://github.com/3ziye/3ygf-netbar/actions/workflows/release.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/release.yml)
-[![Deploy](https://github.com/3ziye/3ygf-netbar/actions/workflows/deploy.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/deploy.yml)
 [![Security](https://github.com/3ziye/3ygf-netbar/actions/workflows/security.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/security.yml)
 ![Repo Size](https://img.shields.io/github/repo-size/3ziye/3ygf-netbar?logo=github&label=Repo%20Size)
-![Top Language](https://img.shields.io/github/languages/top/3ziye/3ygf-netbar?logo=github&label=Top%20Language)
 ![Languages](https://img.shields.io/github/languages-count/3ziye/3ygf-netbar?logo=github&label=Languages)
 ![Latest Release](https://img.shields.io/github/v/release/3ziye/3ygf-netbar?label=Latest%20Release)
 ![License](https://img.shields.io/github/license/3ziye/3ygf-netbar?logo=github&label=License)
@@ -36,6 +34,18 @@
 ## 简介
 
 **三叶芽**（三叶工坊软件套件）是面向网咖、网吧与电竞场馆的一体化软件套件，覆盖 **总部机房、门店服务端、顾客机与收银台** 全链路。
+
+### 项目优点
+
+1. **全链路一体化**：覆盖总部 IDC、门店服务端、顾客机、收银台与微信小程序，资源、授权、计费、分发、无盘与经营看板在同一体系内协同运转，无需拼接多套独立系统。
+2. **三级接力与 P2P 分发**：游戏与更新按「总部 → 门店 → 顾客机」逐级分发，支持断点续传与门店间 P2P（含 IDC 中继），跨网络门店亦可高效同步，显著降低总部带宽压力。
+3. **断网可用的计费安全**：顾客机常驻守护程序独立计时与心跳上报，网络中断时仍按本机策略锁定到期机器；身份核验与收银操作集中在收银台完成，关闭界面不会影响计费与防逃单。
+4. **开箱即用的绿色部署**：程序与同名 JSON 配置同目录，默认 SQLite 免部署数据库服务，可按需切换 MySQL；提供 Windows / Linux / macOS 原生组件归档、桌面安装包与 SHA-256 校验清单。
+5. **清晰统一的端口体系**：按端分段规划默认端口（`21` IDC、`22` 门店服务端、`23` 顾客机、`24` 收银端），标准协议端口保持不变，测试与调试端口独立隔离，降低部署冲突并便于网络策略配置。
+6. **完整的无盘解决方案**：集成 ProxyDHCP / TFTP / iPXE 引导、iSCSI 与 HTTP 块协议、机位差分盘与秒级还原，配套母盘制作及 QEMU 虚拟机回归测试能力。
+7. **专业的收银与经营能力**：覆盖开卡充值、上下机、结算减免与挂账、退款、押金、交接班与日报，配合呼叫网管与实时连接拓扑，门店经营状态清晰可查。
+8. **一致的多端界面体验**：IDC 管理后台、服务端看板、顾客机游戏菜单与收银台采用统一品牌视觉与主题，桌面端基于系统 WebView 构建，轻量且跨端一致。
+9. **开放透明的工程体系**：MIT 许可开源，Go 工作区多模块组织，配套单元测试、分端与全链路端到端测试、性能基准及三平台自动化发布流程，便于审计、定制与持续演进。
 
 ### 架构图
 

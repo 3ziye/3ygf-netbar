@@ -1,6 +1,6 @@
 # IDC 端 Docker 部署（Docker Compose）
 
-本文说明如何用 Docker 部署 **IDC 中心机房（`y-IDC`）**：持久化存储与监听端口通过卷和端口映射保留，镜像由 GitHub Actions 自动构建并发布到 GitHub Packages（GHCR）。门店服务端、顾客机与收银端仍按 [DEPLOYMENT.md](DEPLOYMENT.md) 使用绿色归档或安装包部署。
+本文说明如何用 Docker 部署 **IDC 中心机房（`y-IDC`）**：持久化存储与监听端口通过卷和端口映射保留，镜像由 GitHub Actions 自动构建并发布到 GitHub Packages（GHCR）。门店服务端、顾客机与收银端仍按 [DEPLOYMENT.md](../docs/DEPLOYMENT.md) 使用绿色归档或安装包部署。
 
 ## 1. 镜像与发布方式
 
@@ -9,8 +9,8 @@
 | 镜像仓库 | `ghcr.io/3ziye/3ygf-netbar/idc` |
 | 版本标签 | `0.5.0`、`latest`（main 分支最新） |
 | 支持架构 | `linux/amd64`、`linux/arm64` |
-| 构建文件 | 仓库根目录 `Dockerfile.idc`（构建上下文为仓库根目录） |
-| 发布工作流 | `.github/workflows/docker.yml` |
+| 构建文件 | `docker/Dockerfile.idc`（构建上下文为仓库根目录） |
+| 发布工作流 | `../.github/workflows/docker.yml` |
 
 工作流在推送 `main`、`v*` 标签或手动触发时，构建多架构镜像并推送到 GHCR；推送 `v*` 标签时会同时打上版本号与标签名（如 `0.5.0`、`v0.5.0`）。镜像内已内嵌与锁定依赖一致构建的 IDC 管理后台前端，无需运行时安装 Node.js。
 
@@ -22,17 +22,20 @@ echo "$GITHUB_TOKEN" | docker login ghcr.io -u <GitHub用户名> --password-stdi
 
 ## 2. 快速启动（docker compose）
 
-在仓库根目录执行：
+在 `docker/` 目录下执行：
 
 ```bash
+cd docker
 docker compose up -d
 docker compose ps
 docker compose logs -f idc
 ```
 
+也可在仓库根目录用 `docker compose -f docker/docker-compose.yml up -d` 启动；`build.context` 指向仓库根目录，`.dockerignore` 必须保留在仓库根目录（Docker 只读取构建上下文根目录的忽略文件）。
+
 启动后访问 `http://127.0.0.1:21000/`（默认账号 `admin / admin123`，**生产必须修改**）；健康检查地址为 `http://127.0.0.1:21000/health`。
 
-`docker-compose.yml` 的关键配置：
+`docker/docker-compose.yml` 的关键配置：
 
 - **存储挂载**：命名卷 `idc-data:/data`，容器内 `/data` 保存 `files/`（上传的游戏与更新包）、`idcd.db`（SQLite 数据库）、`kv.json` 等全部运行数据；容器重建或镜像升级不会丢失数据。
 - **监听端口**：`${NETBAR_IDC_PORT:-21000}:21000`，默认把宿主机 `21000` 映射到容器 `21000`；改宿主机端口只需在 `.env` 中设置 `NETBAR_IDC_PORT`（例如 `21000` 被占用时设为 `22100`）。
@@ -74,7 +77,7 @@ NETBAR_IDC_PORT=22100
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:22100/health"]
 ```
 
-默认端口与端口规划规则见 [PORTS.md](PORTS.md)。
+默认端口与端口规划规则见 [PORTS.md](../docs/PORTS.md)。
 
 ## 4. 环境变量与配置文件
 
@@ -103,19 +106,19 @@ NETBAR_SERVER_SECRETS=portal-01:改成强密钥,layer3-01:改成强密钥
 
 ## 5. 从源码构建
 
-使用仓库自带的 `Dockerfile.idc`（前端 `npm ci && npm run build` → Go 编译 → Alpine 运行时）：
+使用仓库自带的 `docker/Dockerfile.idc`（前端 `npm ci && npm run build` → Go 编译 → Alpine 运行时）：
 
 ```bash
 docker compose up -d --build
 # 或仅构建镜像
-docker build -f Dockerfile.idc -t netbar/idc:local .
+docker build -f docker/Dockerfile.idc -t netbar/idc:local .
 ```
 
 构建需要联网安装 npm 与 Go 依赖；在工作流中通过 `FROM --platform=$BUILDPLATFORM` 与 `GOOS`/`GOARCH` 原生交叉编译 `linux/amd64`、`linux/arm64`，无需 QEMU 模拟。
 
 ## 6. 与门店端对接
 
-Docker 中的 IDC 与绿色安装的 IDC 行为一致：门店 `portal-ui.json` 与 `resource-layer3d.json` 的 `idc` 填 `http://<Docker宿主机IP>:<NETBAR_IDC_PORT>`，并在 IDC 后台为对应 `server-id` 签发授权。详细步骤见 [DEPLOYMENT.md](DEPLOYMENT.md) 与 [RUNNING.md](RUNNING.md)。若 IDC 使用外部 MySQL，需保证容器网络可访问数据库地址（`3306`）。
+Docker 中的 IDC 与绿色安装的 IDC 行为一致：门店 `portal-ui.json` 与 `resource-layer3d.json` 的 `idc` 填 `http://<Docker宿主机IP>:<NETBAR_IDC_PORT>`，并在 IDC 后台为对应 `server-id` 签发授权。详细步骤见 [DEPLOYMENT.md](../docs/DEPLOYMENT.md) 与 [RUNNING.md](../docs/RUNNING.md)。若 IDC 使用外部 MySQL，需保证容器网络可访问数据库地址（`3306`）。
 
 ## 7. 升级、备份与回滚
 

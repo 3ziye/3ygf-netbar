@@ -12,7 +12,7 @@ bash scripts/snapshot.sh         # 截取界面 PNG（验证渲染）
 bash scripts/package.sh          # 打包各端产物到 dist/（绿色目录 + 签名安装包 + 更新包 zip，见 docs/PACKAGING.md）
 ```
 
-脚本日志统一写入 `/tmp/netbar/`（可用 `NETBAR_LOG` 环境变量覆盖）。各程序的源码与编译产物都在各自模块目录中，脚本按目录启动。默认端口、配置键、调用关系与测试/基准隔离端口的完整清单见 **[docs/PORTS.md](PORTS.md)**。从 GitHub Release 产物部署到不同机器（选包、角色、配置与安装顺序）见 **[docs/DEPLOYMENT.md](DEPLOYMENT.md)**；IDC 端容器化启动（`docker compose up -d`、存储卷与端口映射）见 **[docs/DOCKER.md](DOCKER.md)**。
+脚本日志统一写入 `/tmp/netbar/`（可用 `NETBAR_LOG` 环境变量覆盖）。各程序的源码与编译产物都在各自模块目录中，脚本按目录启动。默认端口、配置键、调用关系与测试/基准隔离端口的完整清单见 **[docs/PORTS.md](PORTS.md)**。从 GitHub Release 产物部署到不同机器（选包、角色、配置与安装顺序）见 **[docs/DEPLOYMENT.md](DEPLOYMENT.md)**；IDC 端容器化启动（`docker compose up -d`、存储卷与端口映射）见 **[docker/README.md](../docker/README.md)**。
 
 ## 1. 编译后端
 

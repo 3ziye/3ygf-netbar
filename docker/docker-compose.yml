@@ -1,13 +1,13 @@
-# IDC 中心机房 Docker Compose 部署。
+# IDC 中心机房 Docker Compose 部署（在 docker/ 目录下执行）。
 # 启动：docker compose up -d     （拉取 GitHub Packages 已发布镜像）
 # 源码构建：docker compose up -d --build
-# 完整说明见 docs/DOCKER.md。
+# 完整说明见 docker/README.md。
 services:
   idc:
     image: ghcr.io/3ziye/3ygf-netbar/idc:${NETBAR_VERSION:-0.5.0}
     build:
-      context: .
-      dockerfile: Dockerfile.idc
+      context: ..
+      dockerfile: docker/Dockerfile.idc
     container_name: netbar-idc
     restart: unless-stopped
     ports:
@@ -25,7 +25,7 @@ services:
     volumes:
       - idc-data:/data
       # 需要完整自定义配置时，取消下行注释并挂载自己的 y-IDC.json（JSON 键会覆盖同名环境变量）
-      # - ./y-IDC.json:/app/y-IDC.json:ro
+      # - ../y-IDC.json:/app/y-IDC.json:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:21000/health"]
       interval: 30s

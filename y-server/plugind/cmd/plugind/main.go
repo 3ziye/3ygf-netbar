@@ -127,9 +127,19 @@ func (s *server) routes() http.Handler {
 }
 
 func main() {
-	cfg := pluginConfig{Addr: ":22003", Portal: "http://127.0.0.1:22000"}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 plugind.json）")
+	checkConfig := flag.Bool("check-config", false, "仅校验配置并退出，不启动服务")
 	flag.Parse()
+	var cfg pluginConfig
+	if err := config.Defaults("plugind", &cfg); err != nil {
+		panic(fmt.Sprintf("加载默认配置失败: %v", err))
+	}
+	if *checkConfig {
+		if err := config.Check("plugind", *configPath, "plugind.json", &cfg); err != nil {
+			log.Fatalf("%v", err)
+		}
+		return
+	}
 	if err := config.Load(*configPath, "plugind.json", &cfg); err != nil {
 		panic(fmt.Sprintf("加载配置失败: %v", err))
 	}

@@ -23,9 +23,19 @@ type clientmgrConfig struct {
 }
 
 func main() {
-	cfg := clientmgrConfig{Addr: ":22002", DB: "data/clientmgrd.db"}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 clientmgrd.json）")
+	checkConfig := flag.Bool("check-config", false, "仅校验配置并退出，不启动服务")
 	flag.Parse()
+	var cfg clientmgrConfig
+	if err := config.Defaults("clientmgrd", &cfg); err != nil {
+		log.Fatalf("加载默认配置失败: %v", err)
+	}
+	if *checkConfig {
+		if err := config.Check("clientmgrd", *configPath, "clientmgrd.json", &cfg); err != nil {
+			log.Fatalf("%v", err)
+		}
+		return
+	}
 	if err := config.Load(*configPath, "clientmgrd.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}

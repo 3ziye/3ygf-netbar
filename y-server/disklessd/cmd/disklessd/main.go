@@ -67,16 +67,19 @@ func portOf(addr string, def int) int {
 }
 
 func main() {
-	cfg := disklessConfig{
-		Addr: ":22005", Portal: "http://127.0.0.1:22000", Data: "data", Chunk: 4, StrictAuth: true,
-		IscsiAddr: ":3260", IscsiIQN: "iqn.2024-01.netbar:diskless",
-		IscsiInitiatorPrefix: "iqn.2024-01.netbar:",
-		PXEAddr:              ":67", TFTPAddr: ":69",
-		BootDir: "data/boot", BootBIOSFile: "undionly.kpxe", BootEFIFile: "ipxe.efi",
-		BootMachinePrefix: "PXE-",
-	}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 disklessd.json）")
+	checkConfig := flag.Bool("check-config", false, "仅校验配置并退出，不启动服务")
 	flag.Parse()
+	var cfg disklessConfig
+	if err := config.Defaults("disklessd", &cfg); err != nil {
+		log.Fatalf("加载默认配置失败: %v", err)
+	}
+	if *checkConfig {
+		if err := config.Check("disklessd", *configPath, "disklessd.json", &cfg); err != nil {
+			log.Fatalf("%v", err)
+		}
+		return
+	}
 	if err := config.Load(*configPath, "disklessd.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}

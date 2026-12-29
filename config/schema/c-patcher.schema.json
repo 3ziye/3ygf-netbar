@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "data": {
+      "default": "data",
+      "type": "string"
+    },
+    "db": {
+      "default": "data/c-patcher.db",
+      "type": "string"
+    },
+    "dsn": {
+      "default": "",
+      "type": "string"
+    },
+    "node-id": {
+      "default": "",
+      "type": "string"
+    },
+    "peer-addr": {
+      "default": ":23001",
+      "type": "string"
+    },
+    "peers": {
+      "default": "",
+      "type": "string"
+    },
+    "poll": {
+      "default": "1h",
+      "type": "string"
+    },
+    "portal": {
+      "default": "http://127.0.0.1:22000",
+      "type": "string"
+    }
+  },
+  "required": [
+    "data",
+    "db",
+    "dsn",
+    "node-id",
+    "peer-addr",
+    "peers",
+    "poll",
+    "portal"
+  ],
+  "title": "c-patcher 配置",
+  "type": "object"
+}

@@ -1,0 +1,150 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addr": {
+      "default": ":22000",
+      "type": "string"
+    },
+    "auth-mode": {
+      "default": "compat",
+      "type": "string"
+    },
+    "bigscreen": {
+      "default": false,
+      "type": "boolean"
+    },
+    "cache": {
+      "default": "cache",
+      "type": "string"
+    },
+    "cashier": {
+      "default": "http://127.0.0.1:22001",
+      "type": "string"
+    },
+    "cashier-secret": {
+      "default": "netbar-cashier",
+      "type": "string"
+    },
+    "clientmgr": {
+      "default": "http://127.0.0.1:22002",
+      "type": "string"
+    },
+    "db": {
+      "default": "data/portal-ui.db",
+      "type": "string"
+    },
+    "debug": {
+      "default": false,
+      "type": "boolean"
+    },
+    "diskless": {
+      "default": "http://127.0.0.1:22005",
+      "type": "string"
+    },
+    "dsn": {
+      "default": "",
+      "type": "string"
+    },
+    "gamesAll": {
+      "default": false,
+      "type": "boolean"
+    },
+    "height": {
+      "default": 760,
+      "type": "integer"
+    },
+    "idc": {
+      "default": "http://127.0.0.1:21000",
+      "type": "string"
+    },
+    "interval": {
+      "default": 2000,
+      "type": "integer"
+    },
+    "lang": {
+      "default": "zh-CN",
+      "type": "string"
+    },
+    "layer3": {
+      "default": "http://127.0.0.1:22004",
+      "type": "string"
+    },
+    "layer3d": {
+      "default": "http://127.0.0.1:22004",
+      "type": "string"
+    },
+    "portal-ui": {
+      "default": "http://127.0.0.1:22000",
+      "type": "string"
+    },
+    "qr-base": {
+      "default": "",
+      "type": "string"
+    },
+    "report-interval": {
+      "default": "30s",
+      "type": "string"
+    },
+    "server-id": {
+      "default": "portal-01",
+      "type": "string"
+    },
+    "server-name": {
+      "default": "",
+      "type": "string"
+    },
+    "server-secret": {
+      "default": "netbar-secret",
+      "type": "string"
+    },
+    "timeout": {
+      "default": 2000,
+      "type": "integer"
+    },
+    "updates-dir": {
+      "default": "",
+      "type": "string"
+    },
+    "view": {
+      "default": 0,
+      "type": "integer"
+    },
+    "width": {
+      "default": 1200,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "addr",
+    "auth-mode",
+    "bigscreen",
+    "cache",
+    "cashier",
+    "cashier-secret",
+    "clientmgr",
+    "db",
+    "debug",
+    "diskless",
+    "dsn",
+    "gamesAll",
+    "height",
+    "idc",
+    "interval",
+    "lang",
+    "layer3",
+    "layer3d",
+    "portal-ui",
+    "qr-base",
+    "report-interval",
+    "server-id",
+    "server-name",
+    "server-secret",
+    "timeout",
+    "updates-dir",
+    "view",
+    "width"
+  ],
+  "title": "portal-ui 配置",
+  "type": "object"
+}

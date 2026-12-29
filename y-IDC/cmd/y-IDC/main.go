@@ -63,20 +63,24 @@ type idcConfig struct {
 }
 
 func main() {
-	dataDir := envOr("NETBAR_DATA_DIR", "data")
-	cfg := idcConfig{
-		Addr: envOr("NETBAR_IDC_ADDR", ":21000"), Data: dataDir,
-		DB: envOr("NETBAR_DB_PATH", filepath.Join(dataDir, "idcd.db")),
-		DSN: os.Getenv("NETBAR_MYSQL_DSN"),
-		AdminUser: envOr("NETBAR_ADMIN_USER", "admin"), AdminPass: envOr("NETBAR_ADMIN_PASS", "admin123"),
-		ServerSecrets: os.Getenv("NETBAR_SERVER_SECRETS"),
-		WechatAppID:   os.Getenv("NETBAR_WECHAT_APPID"), WechatSecret: os.Getenv("NETBAR_WECHAT_SECRET"),
-		MobileDemo: true,
-	}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 y-IDC.json）")
+	checkConfig := flag.Bool("check-config", false, "仅校验配置并退出，不启动服务")
 	flag.Parse()
+	var cfg idcConfig
+	if err := config.Defaults("y-IDC", &cfg); err != nil {
+		log.Fatalf("加载默认配置失败: %v", err)
+	}
+	if *checkConfig {
+		if err := config.Check("y-IDC", *configPath, "y-IDC.json", &cfg); err != nil {
+			log.Fatalf("%v", err)
+		}
+		return
+	}
 	if err := config.Load(*configPath, "y-IDC.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
+	}
+	if os.Getenv("NETBAR_DATA_DIR") != "" && os.Getenv("NETBAR_DB_PATH") == "" {
+		cfg.DB = filepath.Join(cfg.Data, "idcd.db")
 	}
 	adminUser, adminPass, demoMode = cfg.AdminUser, cfg.AdminPass, cfg.Demo
 	if adminPass == "admin123" {
@@ -204,13 +208,6 @@ func main() {
 
 	log.Printf("IDC %s 服务已启动 %s，存储=%s，数据目录=%s，管理账号=%s", idcver.Version, cfg.Addr, st.Mode(), cfg.Data, adminUser)
 	log.Fatal(http.ListenAndServe(cfg.Addr, withCORS(mux)))
-}
-
-func envOr(key, def string) string {
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-		return v
-	}
-	return def
 }
 
 // withAdmin validates the admin session token from the X-Admin-Token header or the token query param.

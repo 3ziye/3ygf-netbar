@@ -20,6 +20,7 @@
 ```bash
 make build             # 编译全部模块
 make test              # 运行全部单元测试（CI 同款）
+make check-config      # 校验配置单一事实源（spec / JSON / Go 默认值 / 端口文档）
 bash scripts/e2e.sh    # 全链路端到端自检（约 2 分钟）
 bash tests/run-all.sh  # 分端单元与接口测试（13 个端）
 bash scripts/version.sh     # 查看各工程版本

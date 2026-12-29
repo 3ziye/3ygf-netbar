@@ -89,9 +89,19 @@ type cashierConfig struct {
 }
 
 func main() {
-	cfg := cashierConfig{Addr: ":24000", Cashierd: "http://127.0.0.1:22001"}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 cashier.json）")
+	checkConfig := flag.Bool("check-config", false, "仅校验配置并退出，不启动服务")
 	flag.Parse()
+	var cfg cashierConfig
+	if err := config.Defaults("cashier", &cfg); err != nil {
+		log.Fatalf("加载默认配置失败: %v", err)
+	}
+	if *checkConfig {
+		if err := config.Check("cashier", *configPath, "cashier.json", &cfg); err != nil {
+			log.Fatalf("%v", err)
+		}
+		return
+	}
 	if err := config.Load(*configPath, "cashier.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}

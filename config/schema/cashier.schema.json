@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addr": {
+      "default": ":24000",
+      "type": "string"
+    },
+    "cashierd": {
+      "default": "http://127.0.0.1:22001",
+      "type": "string"
+    }
+  },
+  "required": [
+    "addr",
+    "cashierd"
+  ],
+  "title": "cashier 配置",
+  "type": "object"
+}

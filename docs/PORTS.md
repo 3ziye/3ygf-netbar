@@ -1,6 +1,6 @@
 # 端口与监听地址总览（PORTS）
 
-本文件集中整理各程序的默认监听端口、配置项、调用关系、测试/基准隔离端口与界面调试端口，作为端口相关排障的唯一入口。配置项与完整运行说明见 [RUNNING.md](RUNNING.md)；所有监听地址都在各程序同名 `.json` 配置中，不使用命令行参数。
+本文件集中整理各程序的默认监听端口、配置项、调用关系、测试/基准隔离端口与界面调试端口，作为端口相关排障的唯一入口。默认端口与配置值的机器可读权威来源是 [`common/go/config/spec.json`](../common/go/config/spec.json)，由 `make check-config` 校验本表与各端配置一致（见 [CONFIG-SPEC.md](CONFIG-SPEC.md)）。配置项与完整运行说明见 [RUNNING.md](RUNNING.md)；所有监听地址都在各程序同名 `.json` 配置中，不使用命令行参数。
 
 ## 1. 默认端口（生产/本机默认配置）
 
@@ -20,6 +20,7 @@
 | `23002` | `c-diskless` | `y-client/nbclient/c-diskless/c-diskless.json` → `addr`（`127.0.0.1:23002`） | HTTP | 顾客机无盘引导代理：本机块协议代理、挂载/写合并/回写/读缓存 |
 | `3260` | `c-diskless` | `c-diskless.json` → `iscsi-addr`（`127.0.0.1:3260`） | iSCSI/TCP | 顾客机本机 iSCSI target（`iqn.2024-01.netbar:c-diskless`），把虚拟盘暴露给系统发起端 |
 | `23001` | `c-patcher` | `y-client/nbclient/c-patcher/c-patcher.json` → `peer-addr`（`:23001`） | HTTP | 补丁通道与同子网 P2P 补丁分块共享（`/health` 等） |
+| `23003` | `minesweeper` | `games/minesweeper/minesweeper.json` → `addr`（`127.0.0.1:23003`） | HTTP | 扫雷桌面游戏无界面调试入口（Wails 桌面版不使用该地址） |
 | `24000` | `cashier` | `y-client/cashier/cashier.json` → `addr`（`:24000`） | HTTP | 收银端页面（内嵌 HTML/JS）与业务代理 API：核验/开卡/充值/上机/结算/订单/班次/呼叫/押金 |
 | `3306` | MySQL（可选） | 各程序 `*.json` → `dsn`（或 IDC `NETBAR_MYSQL_DSN`） | MySQL/TCP | 默认使用 SQLite（`db` 文件），仅生产集中部署时切换 MySQL |
 | `5173` | `y-IDC/web` 开发服务器 | `vite.config.js`（默认端口） | HTTP | 仅开发：`npm run dev`，`/api` 代理到 `http://127.0.0.1:21000`；生产由 `y-IDC` 内嵌提供 |

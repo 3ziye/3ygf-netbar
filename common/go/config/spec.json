@@ -1,0 +1,260 @@
+{
+  "version": 1,
+  "description": "三叶芽配置单一事实源：Go 默认值、各模块 JSON、环境变量、端口规划与文档示例均以此为准。",
+  "ports": {
+    "production_range": [21000, 24099],
+    "test_range": [27000, 27599],
+    "protocol_defaults": [67, 69, 3260, 3306, 4173, 5173],
+    "example_ports": [22100, 3261],
+    "exclusive_listeners": [21000, 22000, 22001, 22002, 22003, 22004, 22005, 23000, 23001, 23002, 23003, 24000, 67, 69]
+  },
+  "modules": [
+    {
+      "name": "y-IDC",
+      "config": "y-IDC/y-IDC.json",
+      "go_defaults": "y-IDC/cmd/y-IDC/main.go",
+      "keys": {
+        "addr": {"type": "addr", "default": ":21000", "env": "NETBAR_IDC_ADDR", "port": 21000, "role": "listener"},
+        "data": {"type": "path", "default": "data", "env": "NETBAR_DATA_DIR"},
+        "db": {"type": "path", "default": "data/idcd.db", "env": "NETBAR_DB_PATH"},
+        "dsn": {"type": "string", "default": "", "env": "NETBAR_MYSQL_DSN"},
+        "admin-user": {"type": "string", "default": "admin", "env": "NETBAR_ADMIN_USER"},
+        "admin-pass": {"type": "string", "default": "admin123", "env": "NETBAR_ADMIN_PASS"},
+        "server-secrets": {"type": "string", "default": "layer3-01:netbar-secret,portal-01:netbar-secret", "env": "NETBAR_SERVER_SECRETS"},
+        "demo": {"type": "bool", "default": false},
+        "wechat-appid": {"type": "string", "default": "", "env": "NETBAR_WECHAT_APPID"},
+        "wechat-secret": {"type": "string", "default": "", "env": "NETBAR_WECHAT_SECRET"},
+        "mobile-demo": {"type": "bool", "default": true}
+      }
+    },
+    {
+      "name": "portal-ui",
+      "config": "y-server/portal-ui/portal-ui.json",
+      "go_defaults": "y-server/portal-ui/internal/backend/backend.go",
+      "keys": {
+        "addr": {"type": "addr", "default": ":22000", "port": 22000, "role": "listener"},
+        "auth-mode": {"type": "string", "default": "compat"},
+        "bigscreen": {"type": "bool", "default": false},
+        "cache": {"type": "path", "default": "cache"},
+        "cashier": {"type": "url", "default": "http://127.0.0.1:22001", "port": 22001},
+        "cashier-secret": {"type": "string", "default": "netbar-cashier"},
+        "clientmgr": {"type": "url", "default": "http://127.0.0.1:22002", "port": 22002},
+        "db": {"type": "path", "default": "data/portal-ui.db"},
+        "debug": {"type": "bool", "default": false},
+        "diskless": {"type": "url", "default": "http://127.0.0.1:22005", "port": 22005, "env": "NETBAR_DISKLESSD_URL"},
+        "dsn": {"type": "string", "default": ""},
+        "gamesAll": {"type": "bool", "default": false},
+        "height": {"type": "int", "default": 760},
+        "idc": {"type": "url", "default": "http://127.0.0.1:21000", "port": 21000},
+        "interval": {"type": "int", "default": 2000},
+        "lang": {"type": "string", "default": "zh-CN"},
+        "layer3": {"type": "url", "default": "http://127.0.0.1:22004", "port": 22004},
+        "layer3d": {"type": "url", "default": "http://127.0.0.1:22004", "port": 22004},
+        "portal-ui": {"type": "url", "default": "http://127.0.0.1:22000", "port": 22000},
+        "qr-base": {"type": "string", "default": ""},
+        "report-interval": {"type": "duration", "default": "30s"},
+        "server-id": {"type": "string", "default": "portal-01"},
+        "server-name": {"type": "string", "default": ""},
+        "server-secret": {"type": "string", "default": "netbar-secret"},
+        "timeout": {"type": "int", "default": 2000},
+        "updates-dir": {"type": "path", "default": ""},
+        "view": {"type": "int", "default": 0},
+        "width": {"type": "int", "default": 1200}
+      }
+    },
+    {
+      "name": "cashierd",
+      "config": "y-server/cashierd/cashierd.json",
+      "go_defaults": "y-server/cashierd/cmd/cashierd/main.go",
+      "keys": {
+        "addr": {"type": "addr", "default": ":22001", "port": 22001, "role": "listener"},
+        "db": {"type": "path", "default": "data/cashierd.db"},
+        "dsn": {"type": "string", "default": ""},
+        "portal": {"type": "url", "default": "http://127.0.0.1:22000", "port": 22000}
+      }
+    },
+    {
+      "name": "clientmgrd",
+      "config": "y-server/clientmgrd/clientmgrd.json",
+      "go_defaults": "y-server/clientmgrd/cmd/clientmgrd/main.go",
+      "keys": {
+        "addr": {"type": "addr", "default": ":22002", "port": 22002, "role": "listener"},
+        "db": {"type": "path", "default": "data/clientmgrd.db"},
+        "dsn": {"type": "string", "default": ""}
+      }
+    },
+    {
+      "name": "plugind",
+      "config": "y-server/plugind/plugind.json",
+      "go_defaults": "y-server/plugind/cmd/plugind/main.go",
+      "keys": {
+        "addr": {"type": "addr", "default": ":22003", "port": 22003, "role": "listener"},
+        "portal": {"type": "url", "default": "http://127.0.0.1:22000", "port": 22000},
+        "ad_slots": {
+          "type": "array",
+          "default": [
+            {"id": "desktop-wallpaper", "name": "桌面壁纸", "placement": "client_desktop", "content": "", "status": "idle"},
+            {"id": "popup-banner", "name": "弹窗横幅", "placement": "client_login", "content": "", "status": "idle"},
+            {"id": "menu-banner", "name": "游戏菜单横幅", "placement": "game_menu", "content": "", "status": "idle"}
+          ]
+        }
+      }
+    },
+    {
+      "name": "resource-layer3d",
+      "config": "y-server/resource-layer3d/resource-layer3d.json",
+      "go_defaults": "y-server/resource-layer3d/cmd/resource-layer3d/main.go",
+      "keys": {
+        "addr": {"type": "addr", "default": ":22004", "port": 22004, "role": "listener"},
+        "idc": {"type": "url", "default": "http://127.0.0.1:21000", "port": 21000},
+        "server-id": {"type": "string", "default": "layer3-01"},
+        "secret": {"type": "string", "default": "netbar-secret"},
+        "name": {"type": "string", "default": ""},
+        "peers": {"type": "string", "default": ""},
+        "peer-url": {"type": "url", "default": "http://127.0.0.1:22004", "port": 22004},
+        "data": {"type": "path", "default": "data"},
+        "db": {"type": "path", "default": "data/layer3d.db"},
+        "dsn": {"type": "string", "default": "", "env": "NETBAR_MYSQL_DSN"},
+        "chunk": {"type": "int", "default": 4},
+        "poll": {"type": "int", "default": 10},
+        "report": {"type": "int", "default": 30}
+      }
+    },
+    {
+      "name": "disklessd",
+      "config": "y-server/disklessd/disklessd.json",
+      "go_defaults": "y-server/disklessd/cmd/disklessd/main.go",
+      "keys": {
+        "addr": {"type": "addr", "default": "127.0.0.1:22005", "port": 22005, "role": "listener"},
+        "portal": {"type": "url", "default": "http://127.0.0.1:22000", "port": 22000},
+        "data": {"type": "path", "default": "data"},
+        "chunk": {"type": "int", "default": 4},
+        "strict-auth": {"type": "bool", "default": false},
+        "iscsi-addr": {"type": "addr", "default": "127.0.0.1:3260", "port": 3260, "role": "protocol_default"},
+        "iscsi-iqn": {"type": "string", "default": "iqn.2024-01.netbar:diskless"},
+        "iscsi-initiator-prefix": {"type": "string", "default": "iqn.2024-01.netbar:"},
+        "iscsi-image": {"type": "string", "default": ""},
+        "iscsi-chap-user": {"type": "string", "default": ""},
+        "iscsi-chap-secret": {"type": "string", "default": ""},
+        "machine-images": {"type": "object", "default": {
+          "VM-WIN10-GUI": "win10-x64",
+          "VM-WIN11-GUI": "win11-x64",
+          "VM-UBUNTU-GUI": "ubuntu-24-04",
+          "VM-OWRT-GUI": "openwrt-x86-64",
+          "VM-OWRT-EFI-GUI": "openwrt-x86-64-efi"
+        }},
+        "pxe-addr": {"type": "addr", "default": ":67", "port": 67, "role": "protocol_default"},
+        "tftp-addr": {"type": "addr", "default": ":69", "port": 69, "role": "protocol_default"},
+        "boot-dir": {"type": "path", "default": "data/boot"},
+        "boot-http": {"type": "string", "default": ""},
+        "boot-bios-file": {"type": "string", "default": "undionly.kpxe"},
+        "boot-efi-file": {"type": "string", "default": "ipxe.efi"},
+        "boot-machine-prefix": {"type": "string", "default": "PXE-"}
+      }
+    },
+    {
+      "name": "c-guardian",
+      "config": "y-client/nbclient/c-guardian/c-guardian.json",
+      "go_defaults": "y-client/nbclient/c-guardian/cmd/c-guardian/main.go",
+      "keys": {
+        "addr": {"type": "addr", "default": "127.0.0.1:23000", "port": 23000, "role": "listener"},
+        "portal": {"type": "url", "default": "http://127.0.0.1:22000", "port": 22000},
+        "machine-id": {"type": "string", "default": ""},
+        "token-file": {"type": "path", "default": ""},
+        "data": {"type": "path", "default": "data"},
+        "games-root": {"type": "path", "default": "games"},
+        "apps-root": {"type": "path", "default": "apps"},
+        "watchdog": {"type": "bool", "default": true},
+        "watch-interval": {"type": "duration", "default": "5s"},
+        "watch-max-restarts": {"type": "int", "default": 5},
+        "watch-window": {"type": "duration", "default": "10m"},
+        "watch-ui": {"type": "string", "default": ""},
+        "watch-ui-dir": {"type": "path", "default": ""},
+        "watch-patcher": {"type": "string", "default": ""}
+      }
+    },
+    {
+      "name": "c-patcher",
+      "config": "y-client/nbclient/c-patcher/c-patcher.json",
+      "go_defaults": "y-client/nbclient/c-patcher/cmd/c-patcher/main.go",
+      "keys": {
+        "peer-addr": {"type": "addr", "default": ":23001", "port": 23001, "role": "listener"},
+        "portal": {"type": "url", "default": "http://127.0.0.1:22000", "port": 22000},
+        "peers": {"type": "string", "default": ""},
+        "poll": {"type": "duration", "default": "1h"},
+        "data": {"type": "path", "default": "data"},
+        "db": {"type": "path", "default": "data/c-patcher.db"},
+        "dsn": {"type": "string", "default": ""},
+        "node-id": {"type": "string", "default": ""}
+      }
+    },
+    {
+      "name": "c-diskless",
+      "config": "y-client/nbclient/c-diskless/c-diskless.json",
+      "go_defaults": "y-client/nbclient/c-diskless/cmd/c-diskless/main.go",
+      "keys": {
+        "addr": {"type": "addr", "default": "127.0.0.1:23002", "port": 23002, "role": "listener"},
+        "diskless": {"type": "url", "default": "http://127.0.0.1:22005", "port": 22005, "env": "NETBAR_DISKLESSD_URL"},
+        "machine-id": {"type": "string", "default": ""},
+        "image": {"type": "string", "default": ""},
+        "cache-mb": {"type": "int", "default": 64},
+        "flush-interval": {"type": "duration", "default": "1s"},
+        "retry-count": {"type": "int", "default": 3},
+        "retry-interval": {"type": "duration", "default": "1s"},
+        "request-timeout": {"type": "duration", "default": "15s"},
+        "auto-mount": {"type": "bool", "default": true},
+        "unmount-on-exit": {"type": "bool", "default": true},
+        "iscsi-addr": {"type": "addr", "default": "127.0.0.1:3260", "port": 3260, "role": "protocol_default"},
+        "iscsi-iqn": {"type": "string", "default": "iqn.2024-01.netbar:c-diskless"},
+        "iscsi-chap-user": {"type": "string", "default": ""},
+        "iscsi-chap-secret": {"type": "string", "default": ""}
+      }
+    },
+    {
+      "name": "c-ui",
+      "config": "y-client/nbclient/c-ui/c-ui.json",
+      "go_defaults": "y-client/nbclient/c-ui/config.go",
+      "keys": {
+        "base": {"type": "url", "default": "http://127.0.0.1:23000", "port": 23000},
+        "portal": {"type": "url", "default": "http://127.0.0.1:22000", "port": 22000},
+        "token-file": {"type": "path", "default": ""},
+        "log-file": {"type": "path", "default": ""},
+        "width": {"type": "int", "default": 1280},
+        "height": {"type": "int", "default": 760},
+        "lang": {"type": "string", "default": "zh-CN"},
+        "debug": {"type": "bool", "default": false}
+      }
+    },
+    {
+      "name": "cashier",
+      "config": "y-client/cashier/cashier.json",
+      "go_defaults": "y-client/cashier/cmd/cashier/main.go",
+      "keys": {
+        "addr": {"type": "addr", "default": ":24000", "port": 24000, "role": "listener"},
+        "cashierd": {"type": "url", "default": "http://127.0.0.1:22001", "port": 22001}
+      }
+    },
+    {
+      "name": "cashier-ui",
+      "config": "y-client/cashier/ui/cashier-ui.json",
+      "go_defaults": "y-client/cashier/ui/config.go",
+      "keys": {
+        "base": {"type": "url", "default": "http://127.0.0.1:24000", "port": 24000}
+      }
+    },
+    {
+      "name": "minesweeper",
+      "config": "games/minesweeper/minesweeper.json",
+      "go_defaults": "games/minesweeper/config.go",
+      "keys": {
+        "title": {"type": "string", "default": "扫雷 · Minesweeper"},
+        "rows": {"type": "int", "default": 9},
+        "cols": {"type": "int", "default": 9},
+        "mines": {"type": "int", "default": 10},
+        "width": {"type": "int", "default": 520},
+        "height": {"type": "int", "default": 660},
+        "addr": {"type": "addr", "default": "127.0.0.1:23003", "port": 23003, "role": "listener"}
+      }
+    }
+  ]
+}

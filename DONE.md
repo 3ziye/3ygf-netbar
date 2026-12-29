@@ -2,6 +2,10 @@
 
 本文件记录已经完成并落地的事项，与 [TODO.md](TODO.md) 配套使用：**TODO.md 中的条目完成后，从待办移除并追加到本清单对应版本分组**（勾选 `- [x]`、写明版本/日期与简要交付物）；历史完成事项已按版本归档，便于按版本追溯交付内容与回归范围。更细的提交记录见 `git log`，版本说明见 [CHANGELOG](CHANGELOG) 与 [HISTORY.md](HISTORY.md)。
 
+## v0.6.0（进行中，已落地）
+
+- [x] **配置单一事实源**：建立 `common/go/config/spec.json`（14 个模块的配置键、类型、默认值、环境变量与端口规则），`config.Defaults` 内嵌 spec 作为 Go 默认配置入口并统一环境变量覆盖；11 个 Go 服务程序接入 `--check-config`；生成 `config/schema/*.schema.json`（14 份 JSON Schema）；新增 `common/go/cmd/configcheck` 与 `make check-config`，校验各端 JSON、Go 默认值、`docs/PORTS.md` 默认端口表及文档/脚本示例端口；CI（`test.yml`）与 `scripts/package.sh` 接入门禁；新增 `docs/CONFIG-SPEC.md`。验证：`make check-config` 等价命令、全部 Go 单元测试、`scripts/e2e.sh` 120 项全部通过。
+
 ## v0.5.0 及之后（2026-12-29）
 
 - [x] **默认端口按端分段重规划**：IDC `21000`；门店服务端 `22000`–`22005`；顾客机 `23000`–`23003`；收银端 `24000`；测试/基准/调试隔离到 `270xx`–`275xx`；标准协议端口（MySQL `3306`、iSCSI `3260`、ProxyDHCP `67`、TFTP `69`、Vite `5173`/`4173`）保持不变；109 个文件全局替换、旧端口零残留，`docs/PORTS.md` 重写。

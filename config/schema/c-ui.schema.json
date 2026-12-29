@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "base": {
+      "default": "http://127.0.0.1:23000",
+      "type": "string"
+    },
+    "debug": {
+      "default": false,
+      "type": "boolean"
+    },
+    "height": {
+      "default": 760,
+      "type": "integer"
+    },
+    "lang": {
+      "default": "zh-CN",
+      "type": "string"
+    },
+    "log-file": {
+      "default": "",
+      "type": "string"
+    },
+    "portal": {
+      "default": "http://127.0.0.1:22000",
+      "type": "string"
+    },
+    "token-file": {
+      "default": "",
+      "type": "string"
+    },
+    "width": {
+      "default": 1280,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "base",
+    "debug",
+    "height",
+    "lang",
+    "log-file",
+    "portal",
+    "token-file",
+    "width"
+  ],
+  "title": "c-ui 配置",
+  "type": "object"
+}

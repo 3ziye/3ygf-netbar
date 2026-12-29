@@ -59,9 +59,19 @@ func proxyPortal(path string) http.HandlerFunc {
 }
 
 func main() {
-	cfg := billingConfig{Addr: ":22001", DB: "data/cashierd.db", Portal: "http://127.0.0.1:22000"}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 cashierd.json）")
+	checkConfig := flag.Bool("check-config", false, "仅校验配置并退出，不启动服务")
 	flag.Parse()
+	var cfg billingConfig
+	if err := config.Defaults("cashierd", &cfg); err != nil {
+		log.Fatalf("加载默认配置失败: %v", err)
+	}
+	if *checkConfig {
+		if err := config.Check("cashierd", *configPath, "cashierd.json", &cfg); err != nil {
+			log.Fatalf("%v", err)
+		}
+		return
+	}
 	if err := config.Load(*configPath, "cashierd.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}

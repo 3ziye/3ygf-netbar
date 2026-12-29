@@ -8,7 +8,6 @@ import (
 	"flag"
 	"log"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -34,13 +33,19 @@ type layer3Config struct {
 }
 
 func main() {
-	cfg := layer3Config{
-		Addr: ":22004", IDC: "http://127.0.0.1:21000", ServerID: "server-01", Secret: "netbar-secret",
-		Data: "data", DB: "data/layer3d.db", DSN: os.Getenv("NETBAR_MYSQL_DSN"),
-		Chunk: 4, Poll: 10, Report: 30,
-	}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 resource-layer3d.json）")
+	checkConfig := flag.Bool("check-config", false, "仅校验配置并退出，不启动服务")
 	flag.Parse()
+	var cfg layer3Config
+	if err := config.Defaults("resource-layer3d", &cfg); err != nil {
+		log.Fatalf("加载默认配置失败: %v", err)
+	}
+	if *checkConfig {
+		if err := config.Check("resource-layer3d", *configPath, "resource-layer3d.json", &cfg); err != nil {
+			log.Fatalf("%v", err)
+		}
+		return
+	}
 	if err := config.Load(*configPath, "resource-layer3d.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}

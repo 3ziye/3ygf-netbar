@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addr": {
+      "default": "127.0.0.1:22005",
+      "type": "string"
+    },
+    "boot-bios-file": {
+      "default": "undionly.kpxe",
+      "type": "string"
+    },
+    "boot-dir": {
+      "default": "data/boot",
+      "type": "string"
+    },
+    "boot-efi-file": {
+      "default": "ipxe.efi",
+      "type": "string"
+    },
+    "boot-http": {
+      "default": "",
+      "type": "string"
+    },
+    "boot-machine-prefix": {
+      "default": "PXE-",
+      "type": "string"
+    },
+    "chunk": {
+      "default": 4,
+      "type": "integer"
+    },
+    "data": {
+      "default": "data",
+      "type": "string"
+    },
+    "iscsi-addr": {
+      "default": "127.0.0.1:3260",
+      "type": "string"
+    },
+    "iscsi-chap-secret": {
+      "default": "",
+      "type": "string"
+    },
+    "iscsi-chap-user": {
+      "default": "",
+      "type": "string"
+    },
+    "iscsi-image": {
+      "default": "",
+      "type": "string"
+    },
+    "iscsi-initiator-prefix": {
+      "default": "iqn.2024-01.netbar:",
+      "type": "string"
+    },
+    "iscsi-iqn": {
+      "default": "iqn.2024-01.netbar:diskless",
+      "type": "string"
+    },
+    "machine-images": {
+      "default": {
+        "VM-WIN10-GUI": "win10-x64",
+        "VM-WIN11-GUI": "win11-x64",
+        "VM-UBUNTU-GUI": "ubuntu-24-04",
+        "VM-OWRT-GUI": "openwrt-x86-64",
+        "VM-OWRT-EFI-GUI": "openwrt-x86-64-efi"
+      },
+      "type": "object"
+    },
+    "portal": {
+      "default": "http://127.0.0.1:22000",
+      "type": "string"
+    },
+    "pxe-addr": {
+      "default": ":67",
+      "type": "string"
+    },
+    "strict-auth": {
+      "default": false,
+      "type": "boolean"
+    },
+    "tftp-addr": {
+      "default": ":69",
+      "type": "string"
+    }
+  },
+  "required": [
+    "addr",
+    "boot-bios-file",
+    "boot-dir",
+    "boot-efi-file",
+    "boot-http",
+    "boot-machine-prefix",
+    "chunk",
+    "data",
+    "iscsi-addr",
+    "iscsi-chap-secret",
+    "iscsi-chap-user",
+    "iscsi-image",
+    "iscsi-initiator-prefix",
+    "iscsi-iqn",
+    "machine-images",
+    "portal",
+    "pxe-addr",
+    "strict-auth",
+    "tftp-addr"
+  ],
+  "title": "disklessd 配置",
+  "type": "object"
+}

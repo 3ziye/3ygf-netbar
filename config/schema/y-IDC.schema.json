@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addr": {
+      "default": ":21000",
+      "type": "string"
+    },
+    "admin-pass": {
+      "default": "admin123",
+      "type": "string"
+    },
+    "admin-user": {
+      "default": "admin",
+      "type": "string"
+    },
+    "data": {
+      "default": "data",
+      "type": "string"
+    },
+    "db": {
+      "default": "data/idcd.db",
+      "type": "string"
+    },
+    "demo": {
+      "default": false,
+      "type": "boolean"
+    },
+    "dsn": {
+      "default": "",
+      "type": "string"
+    },
+    "mobile-demo": {
+      "default": true,
+      "type": "boolean"
+    },
+    "server-secrets": {
+      "default": "layer3-01:netbar-secret,portal-01:netbar-secret",
+      "type": "string"
+    },
+    "wechat-appid": {
+      "default": "",
+      "type": "string"
+    },
+    "wechat-secret": {
+      "default": "",
+      "type": "string"
+    }
+  },
+  "required": [
+    "addr",
+    "admin-pass",
+    "admin-user",
+    "data",
+    "db",
+    "demo",
+    "dsn",
+    "mobile-demo",
+    "server-secrets",
+    "wechat-appid",
+    "wechat-secret"
+  ],
+  "title": "y-IDC 配置",
+  "type": "object"
+}

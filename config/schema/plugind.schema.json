@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "ad_slots": {
+      "default": [
+        {
+          "id": "desktop-wallpaper",
+          "name": "桌面壁纸",
+          "placement": "client_desktop",
+          "content": "",
+          "status": "idle"
+        },
+        {
+          "id": "popup-banner",
+          "name": "弹窗横幅",
+          "placement": "client_login",
+          "content": "",
+          "status": "idle"
+        },
+        {
+          "id": "menu-banner",
+          "name": "游戏菜单横幅",
+          "placement": "game_menu",
+          "content": "",
+          "status": "idle"
+        }
+      ],
+      "type": "array"
+    },
+    "addr": {
+      "default": ":22003",
+      "type": "string"
+    },
+    "portal": {
+      "default": "http://127.0.0.1:22000",
+      "type": "string"
+    }
+  },
+  "required": [
+    "ad_slots",
+    "addr",
+    "portal"
+  ],
+  "title": "plugind 配置",
+  "type": "object"
+}

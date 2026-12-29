@@ -43,16 +43,19 @@ type disklessAgentConfig struct {
 }
 
 func main() {
-	cfg := disklessAgentConfig{
-		Addr: "127.0.0.1:23002", Diskless: "http://127.0.0.1:22005",
-		CacheMB: 64, FlushInterval: config.Duration(time.Second),
-		RetryCount: 3, RetryInterval: config.Duration(time.Second),
-		RequestTimeout: config.Duration(15 * time.Second),
-		AutoMount:      true, UnmountOnExit: true,
-		IscsiAddr: "127.0.0.1:3260", IscsiIQN: "iqn.2024-01.netbar:c-diskless",
-	}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 c-diskless.json）")
+	checkConfig := flag.Bool("check-config", false, "仅校验配置并退出，不启动服务")
 	flag.Parse()
+	var cfg disklessAgentConfig
+	if err := config.Defaults("c-diskless", &cfg); err != nil {
+		log.Fatalf("加载默认配置失败: %v", err)
+	}
+	if *checkConfig {
+		if err := config.Check("c-diskless", *configPath, "c-diskless.json", &cfg); err != nil {
+			log.Fatalf("%v", err)
+		}
+		return
+	}
 	if err := config.Load(*configPath, "c-diskless.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}

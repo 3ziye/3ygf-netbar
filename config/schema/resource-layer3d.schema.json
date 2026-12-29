@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addr": {
+      "default": ":22004",
+      "type": "string"
+    },
+    "chunk": {
+      "default": 4,
+      "type": "integer"
+    },
+    "data": {
+      "default": "data",
+      "type": "string"
+    },
+    "db": {
+      "default": "data/layer3d.db",
+      "type": "string"
+    },
+    "dsn": {
+      "default": "",
+      "type": "string"
+    },
+    "idc": {
+      "default": "http://127.0.0.1:21000",
+      "type": "string"
+    },
+    "name": {
+      "default": "",
+      "type": "string"
+    },
+    "peer-url": {
+      "default": "http://127.0.0.1:22004",
+      "type": "string"
+    },
+    "peers": {
+      "default": "",
+      "type": "string"
+    },
+    "poll": {
+      "default": 10,
+      "type": "integer"
+    },
+    "report": {
+      "default": 30,
+      "type": "integer"
+    },
+    "secret": {
+      "default": "netbar-secret",
+      "type": "string"
+    },
+    "server-id": {
+      "default": "layer3-01",
+      "type": "string"
+    }
+  },
+  "required": [
+    "addr",
+    "chunk",
+    "data",
+    "db",
+    "dsn",
+    "idc",
+    "name",
+    "peer-url",
+    "peers",
+    "poll",
+    "report",
+    "secret",
+    "server-id"
+  ],
+  "title": "resource-layer3d 配置",
+  "type": "object"
+}

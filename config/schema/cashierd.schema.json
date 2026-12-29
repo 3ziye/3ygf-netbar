@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addr": {
+      "default": ":22001",
+      "type": "string"
+    },
+    "db": {
+      "default": "data/cashierd.db",
+      "type": "string"
+    },
+    "dsn": {
+      "default": "",
+      "type": "string"
+    },
+    "portal": {
+      "default": "http://127.0.0.1:22000",
+      "type": "string"
+    }
+  },
+  "required": [
+    "addr",
+    "db",
+    "dsn",
+    "portal"
+  ],
+  "title": "cashierd 配置",
+  "type": "object"
+}

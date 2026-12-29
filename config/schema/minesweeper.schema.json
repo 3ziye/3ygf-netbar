@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addr": {
+      "default": "127.0.0.1:23003",
+      "type": "string"
+    },
+    "cols": {
+      "default": 9,
+      "type": "integer"
+    },
+    "height": {
+      "default": 660,
+      "type": "integer"
+    },
+    "mines": {
+      "default": 10,
+      "type": "integer"
+    },
+    "rows": {
+      "default": 9,
+      "type": "integer"
+    },
+    "title": {
+      "default": "扫雷 · Minesweeper",
+      "type": "string"
+    },
+    "width": {
+      "default": 520,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "addr",
+    "cols",
+    "height",
+    "mines",
+    "rows",
+    "title",
+    "width"
+  ],
+  "title": "minesweeper 配置",
+  "type": "object"
+}

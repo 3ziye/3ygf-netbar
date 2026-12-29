@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addr": {
+      "default": ":22002",
+      "type": "string"
+    },
+    "db": {
+      "default": "data/clientmgrd.db",
+      "type": "string"
+    },
+    "dsn": {
+      "default": "",
+      "type": "string"
+    }
+  },
+  "required": [
+    "addr",
+    "db",
+    "dsn"
+  ],
+  "title": "clientmgrd 配置",
+  "type": "object"
+}

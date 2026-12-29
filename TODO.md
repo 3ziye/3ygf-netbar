@@ -31,7 +31,6 @@
 - [ ] 清理遗留目录与产物：移除旧目录 `IDC/output/spider-assets`、根目录 `dist/` 中的 0.4.0 旧产物与孤立 `favicon.png`；将开发自签名证书 `certs/netbar-codesign.pfx` 移出版本库并改为构建时生成
 - [ ] 源码目录与运行产物分离：统一忽略各模块 `node_modules/`、`bin/`、`data/`、`cache/`、`updates/`、`*.db` 等，避免与源码混放
 - [ ] 前端技术栈收敛：新增 `common/js/` 沉淀跨界面共享的格式化、多语言与展示逻辑；统一 Wails renderer 与 IDC React 前端的组件/构建规范
-- [ ] 配置单一事实源：提供配置 schema 与校验命令（`--check-config`），保证各模块 JSON、Go 默认值、`docs/PORTS.md` 与文档示例一致
 - [ ] 公共启动样板收敛：将日志初始化、健康检查、store 抽象上提到 `common/go`
 
 ### 安全与生产可用性（P0）

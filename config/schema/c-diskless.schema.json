@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addr": {
+      "default": "127.0.0.1:23002",
+      "type": "string"
+    },
+    "auto-mount": {
+      "default": true,
+      "type": "boolean"
+    },
+    "cache-mb": {
+      "default": 64,
+      "type": "integer"
+    },
+    "diskless": {
+      "default": "http://127.0.0.1:22005",
+      "type": "string"
+    },
+    "flush-interval": {
+      "default": "1s",
+      "type": "string"
+    },
+    "image": {
+      "default": "",
+      "type": "string"
+    },
+    "iscsi-addr": {
+      "default": "127.0.0.1:3260",
+      "type": "string"
+    },
+    "iscsi-chap-secret": {
+      "default": "",
+      "type": "string"
+    },
+    "iscsi-chap-user": {
+      "default": "",
+      "type": "string"
+    },
+    "iscsi-iqn": {
+      "default": "iqn.2024-01.netbar:c-diskless",
+      "type": "string"
+    },
+    "machine-id": {
+      "default": "",
+      "type": "string"
+    },
+    "request-timeout": {
+      "default": "15s",
+      "type": "string"
+    },
+    "retry-count": {
+      "default": 3,
+      "type": "integer"
+    },
+    "retry-interval": {
+      "default": "1s",
+      "type": "string"
+    },
+    "unmount-on-exit": {
+      "default": true,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "addr",
+    "auto-mount",
+    "cache-mb",
+    "diskless",
+    "flush-interval",
+    "image",
+    "iscsi-addr",
+    "iscsi-chap-secret",
+    "iscsi-chap-user",
+    "iscsi-iqn",
+    "machine-id",
+    "request-timeout",
+    "retry-count",
+    "retry-interval",
+    "unmount-on-exit"
+  ],
+  "title": "c-diskless 配置",
+  "type": "object"
+}

@@ -24,6 +24,9 @@ jobs:
             bash -n "$f"
           done
 
+      - name: 配置单一事实源校验
+        run: make check-config
+
       - name: Go 单元测试（全部模块）
         run: make test
 

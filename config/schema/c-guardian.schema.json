@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "addr": {
+      "default": "127.0.0.1:23000",
+      "type": "string"
+    },
+    "apps-root": {
+      "default": "apps",
+      "type": "string"
+    },
+    "data": {
+      "default": "data",
+      "type": "string"
+    },
+    "games-root": {
+      "default": "games",
+      "type": "string"
+    },
+    "machine-id": {
+      "default": "",
+      "type": "string"
+    },
+    "portal": {
+      "default": "http://127.0.0.1:22000",
+      "type": "string"
+    },
+    "token-file": {
+      "default": "",
+      "type": "string"
+    },
+    "watch-interval": {
+      "default": "5s",
+      "type": "string"
+    },
+    "watch-max-restarts": {
+      "default": 5,
+      "type": "integer"
+    },
+    "watch-patcher": {
+      "default": "",
+      "type": "string"
+    },
+    "watch-ui": {
+      "default": "",
+      "type": "string"
+    },
+    "watch-ui-dir": {
+      "default": "",
+      "type": "string"
+    },
+    "watch-window": {
+      "default": "10m",
+      "type": "string"
+    },
+    "watchdog": {
+      "default": true,
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "addr",
+    "apps-root",
+    "data",
+    "games-root",
+    "machine-id",
+    "portal",
+    "token-file",
+    "watch-interval",
+    "watch-max-restarts",
+    "watch-patcher",
+    "watch-ui",
+    "watch-ui-dir",
+    "watch-window",
+    "watchdog"
+  ],
+  "title": "c-guardian 配置",
+  "type": "object"
+}

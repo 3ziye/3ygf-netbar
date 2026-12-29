@@ -124,14 +124,16 @@ type portalConfig struct {
 }
 
 func Start(ver string) error {
-	cfg := portalConfig{
-		Addr: ":22000", IDC: "http://127.0.0.1:21000", Cache: "cache", Lang: "zh-CN",
-		DB: "data/portald.db", Cashier: "http://127.0.0.1:22001", Clientmgr: "http://127.0.0.1:22002",
-		Diskless: "http://127.0.0.1:22005", Layer3: "http://127.0.0.1:22004",
-		ServerSecret: "netbar", ReportInterval: config.Duration(30 * time.Second), AuthMode: "compat",
-	}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 portal-ui.json）")
+	checkConfig := flag.Bool("check-config", false, "仅校验配置并退出，不启动服务")
 	flag.Parse()
+	var cfg portalConfig
+	if err := config.Defaults("portal-ui", &cfg); err != nil {
+		return fmt.Errorf("加载默认配置失败: %w", err)
+	}
+	if *checkConfig {
+		return config.Check("portal-ui", *configPath, "portal-ui.json", &cfg)
+	}
 	if err := config.Load(*configPath, "portal-ui.json", &cfg); err != nil {
 		return fmt.Errorf("加载配置失败: %w", err)
 	}

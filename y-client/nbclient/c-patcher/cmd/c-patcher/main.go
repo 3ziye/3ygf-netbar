@@ -32,12 +32,19 @@ type patchConfig struct {
 }
 
 func main() {
-	cfg := patchConfig{
-		PeerAddr: ":23001", Portal: "http://127.0.0.1:22000", Poll: config.Duration(time.Hour),
-		Data: "data", DB: "data/c-patcher.db",
-	}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 c-patcher.json）")
+	checkConfig := flag.Bool("check-config", false, "仅校验配置并退出，不启动服务")
 	flag.Parse()
+	var cfg patchConfig
+	if err := config.Defaults("c-patcher", &cfg); err != nil {
+		log.Fatalf("加载默认配置失败: %v", err)
+	}
+	if *checkConfig {
+		if err := config.Check("c-patcher", *configPath, "c-patcher.json", &cfg); err != nil {
+			log.Fatalf("%v", err)
+		}
+		return
+	}
 	if err := config.Load(*configPath, "c-patcher.json", &cfg); err != nil {
 		log.Fatalf("加载配置失败: %v", err)
 	}

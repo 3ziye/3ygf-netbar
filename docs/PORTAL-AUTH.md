@@ -1,6 +1,6 @@
 # Portal 登录与 IDC 连接认证设计
 
-> 状态：核心已实现（2026-12-19），四端扫码出码界面已接线并实测，部分能力待外部资质/下游接线（见 §9 与 y-wxapp/README.md）
+> 状态：核心已实现（2026-12-19），四端扫码出码界面已接线并实测，部分能力待外部资质/下游接线（见 §9 与 y-wxapp/README.md）；v0.6.0 机器级鉴权、IDC 操作审计、收银端操作员权限、启动授权阻断与离线回退已落地（见 §10）
 > 扫码落地细节（QR 在哪、各端入口、e2e）：见 `docs/QR-LOGIN.md`
 > 适用：`portal-ui`（门店服务端）、`c-guardian` + 顾客机 UI、`cashier`、服务端看板、移动端 H5、微信小程序、`y-IDC`（IDC）
 > 已落地：`y-server/portal-ui/internal/auth`（令牌/授权/QR/端点/分发）、`y-IDC/internal/auth`（手机身份/enroll/HMAC 登录/签名通道）、`y-wxapp/`（微信小程序，导入微信开发者工具即可跑）
@@ -553,3 +553,67 @@ GET /api/server/channel (Bearer)  ← 签名消息（license.update / mobile.cal
 POST /api/server/channel/reply {id, ok, data}
 到期前 5 分钟静默重登
 ```
+
+---
+
+## 10. v0.6.0 已落地安全加固（机器级签名与生产可用性）
+
+> 落地范围：`TODO.md`「安全与生产可用性（P0）」前五项。下述接口与完整 `auth_grants`/扫码设计并存，是当前已实际运行的机器级鉴权兜底方案（`-auth-mode=compat|strict`）。
+
+### 10.1 机器级 HMAC 签名（公共库）
+
+`common/go/authkit/machine.go`：
+
+```go
+const MachineSigMaxSkew = 300 // 秒，±5 分钟防重放
+
+func MachineSign(secret, action, machineID string, ts int64) string
+func VerifyMachineSign(secret, action, machineID, ts, sig string) bool
+```
+
+签名消息为 `"nb-machine\n" + action + "\n" + machineID + "\n" + ts`，`HMAC-SHA256(secret, msg)` 转 hex，比较用常量时间；`ts` 为 Unix 秒，超出 ±300s 拒绝。`action` 绑定具体端点与资源，例如 `bootstrap`、`file:A01`、`assets:images/foo.png`、`machine-token`，防止签名跨接口/跨资源重放。
+
+### 10.2 portal-ui 客户端 API 鉴权
+
+| 端点 | 保护方式 |
+| --- | --- |
+| `POST /api/auth/machine/token` | 验 `machine-token` 签名后签发 24h `nbp_e_`（`kind=machine`） |
+| `GET /api/bootstrap` | `MachineGuard(..., "bootstrap")` |
+| `GET /api/assets/` | `MachineGuard(..., "assets:"+rel)`，转发 IDC 时附加签名参数 |
+| `GET /api/files/{id}` | `MachineGuard(..., "file:"+id)` |
+
+`y-server/portal-ui/internal/auth/machine.go` 的 `MachineGuard` 接受三种凭据：
+
+1. `Authorization: Bearer nbp_e_`（必须 `kind=machine`，且 `X-NB-Machine-ID` 与令牌主体一致）；
+2. 签名头 `X-NB-Machine-ID` / `X-NB-Timestamp` / `X-NB-Signature`（query 参数 `machine_id` / `ts` / `sig` 等价，供 `<img>` 等无法带 Header 的场景）；
+3. `compat` 模式放行匿名旧调用；`strict` 模式拒绝匿名；**已提供但无效的凭据始终拒绝**。
+
+`portal.SignBootAssetURLs` 给 bootstrap 中 `/api/assets/` 的图片 URL 附加 `ts` / `machine_id=portal-assets` / `sig`，使浏览器图片请求可无 Header 完成签名校验。
+
+`c-guardian` 通过 `c-guardian.json` 的 `machine-secret`（默认 `netbar-secret`，须与 portal-ui `server-secret` 一致）在 `signedGet` 中自动签名 bootstrap 与文件下载请求。
+
+### 10.3 IDC 上传、`/assets/*` 鉴权与操作审计
+
+- `POST /api/resources`、`DELETE/PATCH /api/resources/{id}`、`POST /api/rank`、`GET /api/ops/audit` 均挂 `withAdmin`（`X-Admin-Token`）。
+- `GET /assets/{path...}` 挂 `withAdminOrSigned`：管理员令牌或遍历已配置门店 `server-secret` 校验机器签名；拒绝时写审计并返回 401。
+- `auditOp` 以 JSONL 追加写 `<data>/ops-audit.jsonl`，字段 `ts / actor / action / target / status / ip`，覆盖登录、资源上传/修改/删除、拒绝访问等；`GET /api/ops/audit` 返回最近 200 条（倒序）。
+- 配套调用方已补齐管理员登录令牌：`tools/idcspider`（`-admin-user` / `-admin-pass` / `NETBAR_ADMIN_PASS`）、`scripts/e2e.sh`、`tests/resource-layer3d/e2e.sh`。
+
+### 10.4 收银端操作员账号与权限分级
+
+`y-client/cashier` 的 `operators.json`（`operator-file`，默认 `data/operators.json`，0600）持久化 `username / salt / hash / role`，口令为 `authkit.Hash(salt + ":" + password)`（salted SHA-256，不存明文）；令牌存内存、12h 有效。
+
+| 角色 | 能力 |
+| --- | --- |
+| `viewer` | `GET /api/*` 只读 |
+| `cashier` | 非 GET 业务操作（收银、班次、订单等） |
+| `admin` | `/api/auth/operators` 操作员管理与班次关闭 |
+
+新增 `POST /api/auth/login`、`GET /api/auth/me`、`POST /api/auth/logout`、`GET /api/auth/operators`，Web 收银台通过 `X-Operator-Token` 调用并在 401 时弹出登录窗。
+
+**默认口令阻断**：`cashier.json` 的 `auth-enabled` 默认 `true`，`admin-pass` 默认 `admin123`；启用鉴权时若仍为 `admin123` 且未设 `NETBAR_ALLOW_DEFAULT_PASS=1`，进程直接 `log.Fatal` 拒绝启动，生产环境必须设置 `admin-pass` 或 `NETBAR_OPERATOR_PASS`。
+
+### 10.5 启动授权阻断与 portal-ui 离线回退
+
+- **启动授权阻断**：`portal-ui` 启用 IDC 上报时同步调用 `reporter.CheckLicense()`，授权无效或校验失败直接阻断启动（`startupLicenseError`），不再仅记日志继续运行。
+- **离线回退**：`portal.Portal` 将每次成功同步的清单快照落盘到 `cache/manifest.json`；IDC 不可达时 `Sync()` 置 `offline=true` 并基于本地缓存菜单与资源继续服务，`Status()` 增加 `offline` 字段；`LocalFile(id)` 增加路径穿越防护（拒绝空值、斜杠、反斜杠与 `..`）。

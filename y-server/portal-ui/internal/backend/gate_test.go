@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -44,5 +45,22 @@ func TestLicenseGate(t *testing.T) {
 				t.Fatalf("status = %d, want %d (%s)", rr.Code, tc.want, rr.Body.String())
 			}
 		})
+	}
+}
+
+// TestStartupLicenseError: startup must block on check errors or an invalid license,
+// while standalone mode (nil license, nil error) continues.
+func TestStartupLicenseError(t *testing.T) {
+	if err := startupLicenseError(nil, nil); err != nil {
+		t.Fatalf("standalone should start: %v", err)
+	}
+	if err := startupLicenseError(&protocol.LicenseCheckResult{Allowed: true}, nil); err != nil {
+		t.Fatalf("valid license should start: %v", err)
+	}
+	if err := startupLicenseError(&protocol.LicenseCheckResult{Allowed: false, Reason: "已过期"}, nil); err == nil {
+		t.Fatal("invalid license must block startup")
+	}
+	if err := startupLicenseError(nil, errors.New("idc unreachable")); err == nil {
+		t.Fatal("check error must block startup")
 	}
 }

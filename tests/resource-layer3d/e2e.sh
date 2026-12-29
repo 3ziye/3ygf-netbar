@@ -65,8 +65,12 @@ if [ ! -f "$ZIP" ]; then
   exit $?
 fi
 
+ADMIN_PASS="${NETBAR_ADMIN_PASS:-admin123}"
+ADMIN_TOKEN="$(curlx -X POST -H 'Content-Type: application/json' \
+  -d "{\"username\":\"admin\",\"password\":\"$ADMIN_PASS\"}" "$IDC/api/login" | json_get "d.get('token','')")"
+
 CODE="E2E-L3-$(date +%s)-$$"
-RES="$(curlx -X POST -F kind=game -F "name=$CODE" -F "category=e2e" -F version=1.0 -F launch_type=file \
+RES="$(curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -F kind=game -F "name=$CODE" -F "category=e2e" -F version=1.0 -F launch_type=file \
   -F "file=@$ZIP" "$IDC/api/resources" 2>/dev/null)"
 GID="$(echo "$RES" | json_get "d.get('id','')")"
 if [ -z "$GID" ]; then
@@ -142,7 +146,7 @@ else
 fi
 
 # Cleanup the temporary resource on IDC (the install stays in the layer3d e2e data dir).
-curlx -X DELETE "$IDC/api/resources/$GID" > /dev/null 2>&1 || true
+curlx -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/resources/$GID" > /dev/null 2>&1 || true
 
 nb_summary
 exit $?

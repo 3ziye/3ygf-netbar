@@ -410,6 +410,15 @@ try { var t = localStorage.getItem('netbar.cashier.theme'); if (t === 'light' ||
   </div>
 </div>
 <div class="toast-box" id="toast-box"></div>
+<div id="operator-login-mask" hidden style="position:fixed;inset:0;z-index:120;background:rgba(10,18,30,.62);display:flex;align-items:center;justify-content:center">
+  <form id="operator-login-form" class="card" style="width:340px;padding:22px;display:flex;flex-direction:column;gap:12px">
+    <h2 style="margin:0">收银操作员登录</h2>
+    <label>账号 <input id="op-user" class="input" value="admin" autocomplete="username" required></label>
+    <label>口令 <input id="op-pass" class="input" type="password" autocomplete="current-password" required></label>
+    <div id="op-login-err" style="color:var(--danger,#e11d48);font-size:13px"></div>
+    <button class="btn primary" type="submit">登录</button>
+  </form>
+</div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -485,15 +494,44 @@ function toast(msg, type) {
   setStatus(msg, type === 'err');
   setTimeout(() => { el.remove(); }, 3600);
 }
+let operatorToken = sessionStorage.getItem('nb_operator_token') || '';
+function showOperatorLogin(msg) {
+  $('operator-login-mask').hidden = false;
+  $('op-login-err').textContent = msg || '';
+  setTimeout(() => $('op-pass').focus(), 0);
+}
+$('operator-login-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  try {
+    const r = await fetch('/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: $('op-user').value, password: $('op-pass').value }),
+    });
+    const d = await r.json();
+    if (!r.ok) { showOperatorLogin(d.error || '登录失败'); return; }
+    operatorToken = d.token;
+    sessionStorage.setItem('nb_operator_token', operatorToken);
+    $('operator-login-mask').hidden = true;
+    $('op-pass').value = '';
+    location.reload();
+  } catch (err) { showOperatorLogin(err.message); }
+});
 async function api(method, path, body, opts) {
   opts = opts || {};
   const init = { method, headers: {} };
   if (body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(body); }
   if (opts.operator) init.headers['X-Operator'] = opts.operator;
+  if (operatorToken && !path.startsWith('/api/auth/login')) init.headers['X-Operator-Token'] = operatorToken;
   let resp;
   try { resp = await fetch(path, init); } catch (err) { throw new Error('网络请求失败: ' + err.message); }
   let data = {};
   try { data = await resp.json(); } catch (_) { data = {}; }
+  if (resp.status === 401 && !path.startsWith('/api/auth/login')) {
+    operatorToken = '';
+    sessionStorage.removeItem('nb_operator_token');
+    showOperatorLogin(data.error || '会话已过期，请重新登录');
+    throw new Error(data.error || '需要登录');
+  }
   if (!resp.ok) throw new Error(data.error || ('HTTP ' + resp.status));
   return data;
 }
@@ -1323,6 +1361,8 @@ fetch('/health').then(r => r.json()).then(d => {
   $('status').textContent = '服务正常 · portal=' + (d.portal || portalBase);
   setStatus('服务正常 · portal=' + (d.portal || portalBase));
 }).catch(() => { $('status').textContent = '服务不可用'; setStatus('服务不可用', true); });
+// 启用操作员鉴权时，首次进入页面主动触发登录（未启用则接口不存在、不弹窗）
+api('GET', '/api/auth/me').catch(() => {});
 $('qr-btn').onclick = () => { $('qr-frame').src = portalBase.replace(/\/$/, '') + '/qrshow?scene=staff_login&embed=1'; $('qr-modal').classList.add('show'); };
 function closeQr() { $('qr-modal').classList.remove('show'); $('qr-frame').src = 'about:blank'; }
 $('qr-close').onclick = closeQr;

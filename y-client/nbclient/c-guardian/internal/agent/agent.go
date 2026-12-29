@@ -15,10 +15,12 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"netbar-common/authkit"
 	"netbar-common/httpclient"
 	"c-guardian/internal/protocol"
 )
@@ -66,6 +68,7 @@ type Agent struct {
 	startedAt time.Time
 	lastAlert string // most recent billing alert (shown as a red banner in the UI)
 	version   string // daemon version shown on /health
+	machineSecret string // shared secret used to sign machine-scoped portal requests
 }
 
 // New creates the daemon state machine; a non-empty dataDir restores the persisted session and event queue.
@@ -91,6 +94,26 @@ func New(portal, machineID, dataDir, gamesRoot, appsRoot string) *Agent {
 		a.loadState()
 	}
 	return a
+}
+
+// SetMachineSecret configures HMAC signing of machine-scoped portal requests.
+func (a *Agent) SetMachineSecret(secret string) {
+	a.machineSecret = secret
+}
+
+// signedGet sends a GET to portal-ui with machine-level HMAC headers.
+func (a *Agent) signedGet(target, action string) (*http.Response, error) {
+	req, err := http.NewRequest(http.MethodGet, target, nil)
+	if err != nil {
+		return nil, err
+	}
+	if a.machineSecret != "" {
+		ts := time.Now().Unix()
+		req.Header.Set("X-NB-Machine-ID", a.machineID)
+		req.Header.Set("X-NB-Timestamp", strconv.FormatInt(ts, 10))
+		req.Header.Set("X-NB-Signature", authkit.MachineSign(a.machineSecret, action, a.machineID, ts))
+	}
+	return a.client.Do(req)
 }
 
 // statePath returns the persistence file path; an empty dataDir means no persistence.
@@ -175,7 +198,7 @@ func (a *Agent) Bootstrap(lang string) ([]byte, error) {
 	// in both the request and the cache identity.
 	target := fmt.Sprintf("%s/api/bootstrap?lang=%s&machine_id=%s",
 		a.portal, url.QueryEscape(lang), url.QueryEscape(a.machineID))
-	resp, err := a.client.Get(target)
+	resp, err := a.signedGet(target, "bootstrap")
 	if err != nil {
 		a.setPortalOK(false)
 		return nil, fmt.Errorf("连接portal失败: %w", err)
@@ -289,7 +312,7 @@ func (a *Agent) Menu() []protocol.MenuEntry {
 // File proxies resource file downloads from the portal.
 func (a *Agent) File(id string) ([]byte, string, error) {
 	target := fmt.Sprintf("%s/api/files/%s", a.portal, url.PathEscape(id))
-	resp, err := a.client.Get(target)
+	resp, err := a.signedGet(target, "file:"+id)
 	if err != nil {
 		return nil, "", err
 	}

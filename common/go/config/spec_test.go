@@ -25,6 +25,7 @@ type sampleGuardian struct {
 	Addr          string   `json:"addr"`
 	Portal        string   `json:"portal"`
 	MachineID     string   `json:"machine-id"`
+	MachineSecret string   `json:"machine-secret"`
 	TokenFile     string   `json:"token-file"`
 	Data          string   `json:"data"`
 	GamesRoot     string   `json:"games-root"`

@@ -1,6 +1,7 @@
 package portal
 
 import (
+	"net/url"
 	"testing"
 )
 
@@ -112,5 +113,23 @@ func TestRewriteAssetURL(t *testing.T) {
 		if got := rewriteAssetURL(c.in, base); got != c.want {
 			t.Errorf("rewriteAssetURL(%q) = %q, want %q", c.in, got, c.want)
 		}
+	}
+}
+
+func TestSignBootAssetURLs(t *testing.T) {
+	resp := &BootResponse{
+		Games: []MenuEntry{{Icon: "http://" + testHost + "/api/assets/spider-assets/17yoo/a.jpg", Screenshots: []string{"fire"}}},
+	}
+	SignBootAssetURLs(resp, "test-secret")
+	u, err := url.Parse(resp.Games[0].Icon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := u.Query()
+	if q.Get("sig") == "" || q.Get("ts") == "" || q.Get("machine_id") != "portal-assets" {
+		t.Fatalf("asset URL not signed: %s", resp.Games[0].Icon)
+	}
+	if resp.Games[0].Screenshots[0] != "fire" {
+		t.Fatal("non-asset value must be left untouched")
 	}
 }

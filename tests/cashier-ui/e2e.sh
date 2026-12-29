@@ -13,6 +13,7 @@ if [ "$rc" -ne 0 ]; then
   exit $?
 fi
 
+nb_cashier_token >/dev/null
 check_http GET "$URL/health" 200
 check_http GET "$URL/api/calls" 200
 check_http GET "$URL/api/shifts/current" 200

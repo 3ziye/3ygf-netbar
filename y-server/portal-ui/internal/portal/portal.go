@@ -30,6 +30,7 @@ type Portal struct {
 	skins      []protocol.Skin
 	layout     *protocol.LayoutConfig // UI layout config delivered by IDC
 	lastSync   time.Time
+	offline    bool // last IDC sync failed; serving from local cache
 	httpClient *http.Client
 	modules    *clients.Hub
 	updatesDir string                           // special-resource update packages root
@@ -56,16 +57,58 @@ func New(idcURL, cacheDir string) (*Portal, error) {
 		AppName: "NetBar", IconFile: "", DefaultLang: "zh-CN",
 		DefaultSkin: "neon", SplashText: "欢迎光临", SupportEmail: "",
 	}
+	// 离线回退：启动时先加载上次成功同步的清单快照，IDC 不可达时仍可服务菜单与资源。
+	if m, ts, err := p.loadCachedManifest(); err == nil {
+		p.rebuild(m)
+		p.mu.Lock()
+		p.lastSync = ts
+		p.mu.Unlock()
+	}
 	return p, nil
+}
+
+const manifestCacheFile = "manifest.json"
+
+func (p *Portal) loadCachedManifest() (*protocol.Manifest, time.Time, error) {
+	data, err := os.ReadFile(filepath.Join(p.cacheDir, manifestCacheFile))
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	var m protocol.Manifest
+	if err := json.Unmarshal(data, &m); err != nil {
+		return nil, time.Time{}, err
+	}
+	info, err := os.Stat(filepath.Join(p.cacheDir, manifestCacheFile))
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	return &m, info.ModTime(), nil
+}
+
+func (p *Portal) saveCachedManifest(m *protocol.Manifest) {
+	data, err := json.Marshal(m)
+	if err != nil {
+		return
+	}
+	tmp := filepath.Join(p.cacheDir, manifestCacheFile+".tmp")
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return
+	}
+	_ = os.Rename(tmp, filepath.Join(p.cacheDir, manifestCacheFile))
 }
 
 // Sync fetches the manifest from IDC and downloads changed resources (via the layer3 middle layer).
 func (p *Portal) Sync() (int, error) {
 	resp, err := p.httpClient.Get(p.idcURL + "/api/manifest")
 	if err != nil {
+		p.setOffline(true)
 		return 0, fmt.Errorf("拉取 IDC 清单失败: %w", err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		p.setOffline(true)
+		return 0, fmt.Errorf("拉取 IDC 清单失败: HTTP %d", resp.StatusCode)
+	}
 	var m protocol.Manifest
 	if err := json.NewDecoder(resp.Body).Decode(&m); err != nil {
 		return 0, err
@@ -83,10 +126,12 @@ func (p *Portal) Sync() (int, error) {
 		}
 		data, err := p.download(res.ID)
 		if err != nil {
+			p.setOffline(true)
 			return downloaded, fmt.Errorf("下载 %s 失败: %w", res.ID, err)
 		}
 		sum := sha256.Sum256(data)
 		if hex.EncodeToString(sum[:]) != res.Hash {
+			p.setOffline(true)
 			return downloaded, fmt.Errorf("资源 %s 校验失败", res.ID)
 		}
 		if err := os.WriteFile(local, data, 0o644); err != nil {
@@ -97,10 +142,25 @@ func (p *Portal) Sync() (int, error) {
 
 	p.applyPackages(&m)
 	p.rebuild(&m)
+	p.saveCachedManifest(&m)
 	p.mu.Lock()
 	p.lastSync = time.Now()
+	p.offline = false
 	p.mu.Unlock()
 	return downloaded, nil
+}
+
+func (p *Portal) setOffline(v bool) {
+	p.mu.Lock()
+	p.offline = v
+	p.mu.Unlock()
+}
+
+// Offline reports whether the last IDC sync failed and cached data is being served.
+func (p *Portal) Offline() bool {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.offline
 }
 
 // SetVersion sets the portal version shown on /health.
@@ -420,7 +480,11 @@ func (p *Portal) ClientCount() int {
 }
 
 // LocalFile returns the bytes of a locally cached resource.
+// Only bare resource IDs are accepted to prevent path traversal outside cacheDir.
 func (p *Portal) LocalFile(id string) ([]byte, bool) {
+	if id == "" || id == "." || id == ".." || strings.ContainsAny(id, `/\`) || strings.Contains(id, "..") {
+		return nil, false
+	}
 	data, err := os.ReadFile(filepath.Join(p.cacheDir, id))
 	if err != nil {
 		return nil, false
@@ -443,7 +507,7 @@ func (p *Portal) Status() map[string]any {
 	return map[string]any{
 		"ok": true, "role": "server", "version": p.version, "resource_count": count,
 		"last_sync": p.lastSync.Format(time.RFC3339), "languages": len(p.i18n),
-		"updates": updates,
+		"offline": p.offline, "updates": updates,
 	}
 }
 

@@ -104,9 +104,22 @@ nb_summary() {
 # HTTP helpers. No dependency on the `timeout` command (Windows Git Bash
 # friendly): only curl -m plus loops with sleep are used.
 # ---------------------------------------------------------------------------
+# Optional per-endpoint auth headers. When NB_CASHIER_TOKEN is set, requests
+# to CASHIER_URL carry X-Operator-Token so cashier operator auth is exercised.
+nb_auth_args() {
+  local url="$1"
+  NB_AUTH_ARGS=()
+  if [ -n "${NB_CASHIER_TOKEN:-}" ]; then
+    case "$url" in
+      "$CASHIER_URL"*) NB_AUTH_ARGS=(-H "X-Operator-Token: $NB_CASHIER_TOKEN") ;;
+    esac
+  fi
+}
+
 nb_http_code() {
   local url="$1" limit="${2:-$HTTP_TIMEOUT}" code
-  code="$(curl -s -m "$limit" --noproxy '*' -o /dev/null -w '%{http_code}' "$url" 2>/dev/null)"
+  nb_auth_args "$url"
+  code="$(curl -s -m "$limit" --noproxy '*' "${NB_AUTH_ARGS[@]}" -o /dev/null -w '%{http_code}' "$url" 2>/dev/null)"
   case "$code" in ''|*[!0-9]*) code=000 ;; esac
   printf '%s' "$code"
 }
@@ -153,15 +166,16 @@ wait_health() {
 check_http() {
   local method="$1" url="$2" expected="${3:-200}" body="${4:-}"
   local out rc code resp ok=0 c oldifs nl=$'\n'
+  nb_auth_args "$url"
   # curl appends the status after a newline; on transport failure it is 000.
   # No temp file is used, so this also works with Git Bash TMPDIR drive paths.
   if [ -n "$body" ]; then
     out="$(curl -s -m "$HTTP_TIMEOUT" --noproxy '*' -X "$method" \
-      -H 'Content-Type: application/json' -d "$body" -w '\n%{http_code}' "$url" 2>/dev/null)"
+      -H 'Content-Type: application/json' "${NB_AUTH_ARGS[@]}" -d "$body" -w '\n%{http_code}' "$url" 2>/dev/null)"
     rc=$?
   else
     out="$(curl -s -m "$HTTP_TIMEOUT" --noproxy '*' -X "$method" \
-      -w '\n%{http_code}' "$url" 2>/dev/null)"
+      "${NB_AUTH_ARGS[@]}" -w '\n%{http_code}' "$url" 2>/dev/null)"
     rc=$?
   fi
   code="${out##*$nl}"
@@ -194,6 +208,22 @@ check_http() {
   fi
   nb_fail "$method $url (expected $expected, got $code; body: $resp)"
   return 1
+}
+
+# Cashier operator token: logs in as admin with NETBAR_OPERATOR_PASS (default admin123)
+# and caches NB_CASHIER_TOKEN for subsequent check_http / nb_http_code calls.
+nb_cashier_token() {
+  if [ -n "${NB_CASHIER_TOKEN:-}" ]; then
+    printf '%s' "$NB_CASHIER_TOKEN"
+    return 0
+  fi
+  local tok
+  tok="$(curl -s -m "$HTTP_TIMEOUT" --noproxy '*' -X POST -H 'Content-Type: application/json' \
+    -d "{\"username\":\"admin\",\"password\":\"${NETBAR_OPERATOR_PASS:-admin123}\"}" \
+    "$CASHIER_URL/api/auth/login" 2>/dev/null | \
+    python -c "import sys,json; print(json.load(sys.stdin).get('token',''))" 2>/dev/null)"
+  [ -n "$tok" ] && export NB_CASHIER_TOKEN="$tok"
+  printf '%s' "$tok"
 }
 
 # Guardian local API token: c-guardian writes it to %APPDATA%/netbar/c-guardian.token

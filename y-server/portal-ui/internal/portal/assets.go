@@ -3,7 +3,11 @@ package portal
 import (
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
+
+	"netbar-common/authkit"
 )
 
 // assetPrefix marks relative asset paths stored by idcd (e.g.
@@ -42,6 +46,57 @@ func RewriteBootAssets(resp *BootResponse, host string) {
 	for _, list := range resp.Categories {
 		// The slice header is a copy, but its elements share the backing array
 		// with resp.Categories' entry, so editing list[i] updates the map value.
+		for i := range list {
+			fix(&list[i])
+		}
+	}
+	for i := range resp.UpdateList {
+		fix(&resp.UpdateList[i])
+	}
+}
+
+// SignBootAssetURLs appends short-lived HMAC signatures to rewritten /api/assets/
+// URLs so browsers (<img> cannot send headers) can fetch images through the
+// protected proxy. Unsigned URLs are left untouched.
+func SignBootAssetURLs(resp *BootResponse, secret string) {
+	if resp == nil || secret == "" {
+		return
+	}
+	ts := time.Now().Unix()
+	tsStr := strconv.FormatInt(ts, 10)
+	const actor = "portal-assets"
+	sign := func(s string) string {
+		u, err := url.Parse(s)
+		if err != nil {
+			return s
+		}
+		const marker = "/api/assets/"
+		escaped := u.EscapedPath()
+		i := strings.Index(escaped, marker)
+		if i < 0 {
+			return s
+		}
+		rel := escaped[i+len(marker):]
+		q := u.Query()
+		q.Set("ts", tsStr)
+		q.Set("machine_id", actor)
+		q.Set("sig", authkit.MachineSign(secret, "assets:"+rel, actor, ts))
+		u.RawQuery = q.Encode()
+		return u.String()
+	}
+	fix := func(e *MenuEntry) {
+		e.Icon = sign(e.Icon)
+		for i := range e.Screenshots {
+			e.Screenshots[i] = sign(e.Screenshots[i])
+		}
+	}
+	for i := range resp.Games {
+		fix(&resp.Games[i])
+	}
+	for i := range resp.Menu {
+		fix(&resp.Menu[i])
+	}
+	for _, list := range resp.Categories {
 		for i := range list {
 			fix(&list[i])
 		}

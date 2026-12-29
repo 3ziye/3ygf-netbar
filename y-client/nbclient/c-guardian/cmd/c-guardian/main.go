@@ -32,6 +32,7 @@ type guardianConfig struct {
 	Addr             string          `json:"addr"`
 	Portal           string          `json:"portal"`
 	MachineID        string          `json:"machine-id"`
+	MachineSecret    string          `json:"machine-secret"`
 	TokenFile        string          `json:"token-file"`
 	Data             string          `json:"data"`
 	GamesRoot        string          `json:"games-root"`
@@ -78,7 +79,7 @@ func main() {
 	}
 
 	o := options{
-		addr: cfg.Addr, portal: cfg.Portal, machineID: mid, tokenFile: cfg.TokenFile,
+		addr: cfg.Addr, portal: cfg.Portal, machineID: mid, machineSecret: cfg.MachineSecret, tokenFile: cfg.TokenFile,
 		dataDir: cfg.Data, gamesRoot: cfg.GamesRoot, appsRoot: cfg.AppsRoot, version: guardianver.Version,
 		watchdogOn: cfg.Watchdog, watchInterval: time.Duration(cfg.WatchInterval),
 		watchMaxRestarts: cfg.WatchMaxRestarts, watchWindow: time.Duration(cfg.WatchWindow),
@@ -139,7 +140,7 @@ func main() {
 
 // options holds startup parameters resolved from CLI flags and the config file.
 type options struct {
-	addr, portal, machineID, tokenFile string
+	addr, portal, machineID, machineSecret, tokenFile string
 	dataDir, gamesRoot, appsRoot       string
 	watchdogOn                         bool
 	watchInterval                      time.Duration
@@ -162,6 +163,7 @@ func runServer(ctx context.Context, o options, inService bool) error {
 		return fmt.Errorf("读取本地 token 失败: %w", err)
 	}
 	a := agent.New(o.portal, o.machineID, o.dataDir, o.gamesRoot, o.appsRoot)
+	a.SetMachineSecret(o.machineSecret)
 	a.SetVersion(o.version)
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()

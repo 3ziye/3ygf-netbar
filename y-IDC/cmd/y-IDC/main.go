@@ -30,6 +30,7 @@ import (
 )
 
 var st *store.Store
+var dataDir string
 
 var (
 	adminUser     string
@@ -82,7 +83,7 @@ func main() {
 	if os.Getenv("NETBAR_DATA_DIR") != "" && os.Getenv("NETBAR_DB_PATH") == "" {
 		cfg.DB = filepath.Join(cfg.Data, "idcd.db")
 	}
-	adminUser, adminPass, demoMode = cfg.AdminUser, cfg.AdminPass, cfg.Demo
+	dataDir, adminUser, adminPass, demoMode = cfg.Data, cfg.AdminUser, cfg.AdminPass, cfg.Demo
 	if adminPass == "admin123" {
 		log.Printf("[警告] 管理后台仍在使用默认口令 admin123，生产环境请修改 y-IDC.json 的 admin-pass（或 NETBAR_ADMIN_PASS）")
 	}
@@ -117,14 +118,14 @@ func main() {
 		"role": "idc", "store": st.Mode(),
 	}))
 	mux.HandleFunc("GET /api/manifest", handleManifest)
-	mux.HandleFunc("POST /api/resources", handleUpload)
+	mux.HandleFunc("POST /api/resources", withAdmin(handleUpload))
 	mux.HandleFunc("GET /api/resources", handleList)
 	mux.HandleFunc("GET /api/resources/by-code", handleResourcesByCode)
 	mux.HandleFunc("GET /api/resources/code-audits", withAdmin(handleCodeAudits))
 	mux.HandleFunc("POST /api/resources/bulk-import", withAdmin(handleBulkImport))
-	mux.HandleFunc("DELETE /api/resources/{id}", handleDelete)
-	mux.HandleFunc("PATCH /api/resources/{id}", handleUpdateMeta)
-	mux.HandleFunc("POST /api/rank", handleSyncRank) // Leaderboard sync: bulk-update hot score/sales by code
+	mux.HandleFunc("DELETE /api/resources/{id}", withAdmin(handleDelete))
+	mux.HandleFunc("PATCH /api/resources/{id}", withAdmin(handleUpdateMeta))
+	mux.HandleFunc("POST /api/rank", withAdmin(handleSyncRank)) // Leaderboard sync: bulk-update hot score/sales by code
 	mux.HandleFunc("GET /api/files/{id}", handleFile)
 	mux.HandleFunc("GET /api/config/{name}", handleGetConfig)
 	mux.HandleFunc("PUT /api/config/{name}", handleSetConfig)
@@ -203,7 +204,10 @@ func main() {
 
 	// Locally downloaded spider images. Must be registered before the SPA
 	// fallback ("GET /") or it would swallow every /assets/... request.
-	mux.HandleFunc("GET /assets/{path...}", handleSpiderAsset)
+	mux.HandleFunc("GET /assets/{path...}", withAdminOrSigned(func(r *http.Request) string {
+		return "assets:" + strings.TrimPrefix(r.URL.EscapedPath(), "/assets/")
+	}, handleSpiderAsset))
+	mux.HandleFunc("GET /api/ops/audit", withAdmin(handleOpsAudit))
 
 	// The Node.js frontend build is served by this process; a hint page is shown when it is not built.
 	mux.HandleFunc("GET /", handleWeb)
@@ -457,6 +461,7 @@ func handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	recordCodeAudit(res, "upload", r.Header.Get("X-Operator"))
+	auditOp("admin", "resource.upload", res.ID, "ok", r.RemoteAddr)
 	httpx.WriteJSON(w, http.StatusCreated, res)
 }
 
@@ -503,6 +508,7 @@ func handleUpdateMeta(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
+	auditOp("admin", "resource.update", id, "ok", r.RemoteAddr)
 	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -558,10 +564,13 @@ func handleSyncRank(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleDelete(w http.ResponseWriter, r *http.Request) {
-	if err := st.Delete(r.PathValue("id")); err != nil {
+	id := r.PathValue("id")
+	if err := st.Delete(id); err != nil {
+		auditOp("admin", "resource.delete", id, "fail", r.RemoteAddr)
 		httpx.WriteJSON(w, http.StatusNotFound, map[string]string{"error": err.Error()})
 		return
 	}
+	auditOp("admin", "resource.delete", id, "ok", r.RemoteAddr)
 	httpx.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
@@ -677,6 +686,7 @@ func handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Username != adminUser || req.Password != adminPass {
+		auditOp(req.Username, "admin.login", "/api/login", "fail", r.RemoteAddr)
 		httpx.WriteJSON(w, http.StatusUnauthorized, map[string]string{"error": "账号或密码错误"})
 		return
 	}
@@ -686,6 +696,7 @@ func handleLogin(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
+	auditOp(req.Username, "admin.login", "/api/login", "ok", r.RemoteAddr)
 	httpx.WriteJSON(w, http.StatusOK, protocol.LoginResponse{
 		OK: true, Token: token, Username: req.Username, Role: "admin", ExpiresAt: exp,
 	})

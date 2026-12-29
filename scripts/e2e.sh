@@ -7,7 +7,13 @@ set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # 用函数而非变量：变量展开时 '*' 的引号会失效，无 NO_PROXY 环境下所有请求都会走代理并逐个超时（表现为脚本长时间无输出）。
-curlx() { curl -s -m 10 --noproxy '*' "$@"; }
+curlx() {
+  if [ -n "${OPERATOR_TOKEN:-}" ] && [[ "$*" == *"$CASHIER/api"* ]]; then
+    curl -s -m 10 --noproxy '*' -H "X-Operator-Token: $OPERATOR_TOKEN" "$@"
+  else
+    curl -s -m 10 --noproxy '*' "$@"
+  fi
+}
 LOG="${NETBAR_LOG:-/tmp/netbar}"
 FAIL=0
 SECRET="e2e-cashier-secret"
@@ -132,10 +138,13 @@ mkdir -p "$ROOT/y-client/nbclient/c-diskless/data"
 (cd "$ROOT/y-client/nbclient/c-diskless" && ./bin/c-diskless.exe -config data/e2e-c-diskless.json > "$LOG/c-diskless.log" 2>&1 &)
 (cd "$ROOT/y-client/nbclient/c-guardian" && ./bin/c-guardian.exe -config data/e2e-c-guardian.json > "$LOG/c-guardian.log" 2>&1 &)
 mkdir -p "$ROOT/y-client/cashier/bin/data"
-(cd "$ROOT/y-client/cashier" && ./bin/cashier.exe -config data/e2e-cashier.json > "$LOG/cashier.log" 2>&1 &)
+(cd "$ROOT/y-client/cashier" && NETBAR_ALLOW_DEFAULT_PASS=1 NETBAR_OPERATOR_PASS=admin123 ./bin/cashier.exe -config data/e2e-cashier.json > "$LOG/cashier.log" 2>&1 &)
 mkdir -p "$ROOT/y-client/nbclient/c-patcher/data"
 (cd "$ROOT/y-client/nbclient/c-patcher" && ./bin/c-patcher.exe -config data/e2e-c-patcher.json > "$LOG/c-patcher.log" 2>&1 &)
 sleep 2
+OPERATOR_TOKEN=$(curlx -X POST -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin123"}' "$CASHIER/api/auth/login" | json_get "d.get('token','')")
+[ -n "$OPERATOR_TOKEN" ] || { echo "收银操作员登录失败，无法继续 e2e"; exit 1; }
 # 受限环境会拒绝执行新构建的 c-patcher.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
 if ! curlx -m 2 -o /dev/null http://127.0.0.1:23001/health; then
   cp "$ROOT/y-client/nbclient/c-patcher/bin/c-patcher.exe" "$LOG/pnode.exe"
@@ -251,7 +260,7 @@ printf '%s' "{\"id\":\"$TMP_NODE\",\"parent_id\":\"all\",\"type\":\"list\",\"lab
 check "菜单修改：重新保存后标签更新" "$(curlx "$IDC/api/menu" | json_get "(lambda ns: 1 if any(n.get('id')=='$TMP_NODE' and n.get('label')=='$TMP_CAT-改' for n in ns) else 0)(d.get('nodes') or [])")"
 
 # 资源 增：网页条目（launch_type=url，无需文件；名称先用 ASCII，随后 PATCH 成中文）
-RES=$(curlx -X POST -F kind=game -F "code=$TMP_CODE" -F "name=E2E-Sync-$TAG" -F "category=e2e-sync" \
+RES=$(curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -F kind=game -F "code=$TMP_CODE" -F "name=E2E-Sync-$TAG" -F "category=e2e-sync" \
   -F version=1.0 -F launch_type=url -F target=https://example.com/e2e-sync "$IDC/api/resources")
 RES_ID=$(echo "$RES" | json_get "d.get('id','')")
 check "资源新增 POST /api/resources" "$([ -n "$RES_ID" ] && echo 1 || echo 0)"
@@ -259,7 +268,7 @@ check "资源新增 POST /api/resources" "$([ -n "$RES_ID" ] && echo 1 || echo 0
 check "资源查询：按编号可见新资源" "$(curlx "$IDC/api/resources/by-code?code=$TMP_CODE" | json_get "1 if d.get('count')==1 and d['resources'][0].get('name')=='E2E-Sync-$TAG' else 0")"
 # 资源 改
 RES_PATCH=$(printf '%s' "{\"code\":\"$TMP_CODE\",\"name\":\"$TMP_NAME\",\"category\":\"休闲\",\"hot\":true}" | \
-  curlx -X PATCH -H 'Content-Type: application/json' --data-binary @- "$IDC/api/resources/$RES_ID")
+  curlx -X PATCH -H "X-Admin-Token: $ADMIN_TOKEN" -H 'Content-Type: application/json' --data-binary @- "$IDC/api/resources/$RES_ID")
 check "资源修改 PATCH /api/resources/{id}" "$(echo "$RES_PATCH" | json_get "1 if d.get('ok') else 0")"
 check "资源修改后中文名称、分类与热标生效" "$(curlx "$IDC/api/resources/by-code?code=$TMP_CODE" | json_get "1 if d.get('count')==1 and d['resources'][0].get('name')=='$TMP_NAME' and d['resources'][0].get('category')=='休闲' and d['resources'][0].get('hot') else 0")"
 
@@ -276,7 +285,7 @@ check "同步后 bootstrap 菜单树含新子类及新标签" "$(echo "$BOOT1" |
 check "同步后 bootstrap 资源列表含改名资源" "$(echo "$BOOT1" | json_get "1 if any(m.get('id')=='$RES_ID' and m.get('name')=='$TMP_NAME' for m in (d.get('menu') or [])) else 0")"
 
 # 资源 删 / 菜单 删 → 再同步 → bootstrap 不再包含
-check "资源删除 DELETE /api/resources/{id}" "$(curlx -X DELETE "$IDC/api/resources/$RES_ID" | json_get "1 if d.get('ok') else 0")"
+check "资源删除 DELETE /api/resources/{id}" "$(curlx -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/resources/$RES_ID" | json_get "1 if d.get('ok') else 0")"
 check "菜单删除 DELETE /api/menu/{id}" "$(curlx -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/menu/$TMP_NODE" | json_get "1 if d.get('ok') else 0")"
 check "资源删除后按编号查不到" "$(curlx "$IDC/api/resources/by-code?code=$TMP_CODE" | json_get "1 if d.get('count')==0 else 0")"
 check "菜单删除后 /api/menu 不再包含" "$(curlx "$IDC/api/menu" | json_get "1 if not any(n.get('id')=='$TMP_NODE' for n in (d.get('nodes') or [])) else 0")"
@@ -287,7 +296,7 @@ check "再次同步后 bootstrap 不再含已删子类" "$(echo "$BOOT2" | json_
 
 # 清理 [3] 导入的 WEB-E2E01，避免临时资源残留（历史上残留后产生过乱码分类）
 E2E01_ID=$(curlx "$IDC/api/resources/by-code?code=WEB-E2E01" | json_get "next((r.get('id') for r in d.get('resources',[])),'')")
-[ -n "$E2E01_ID" ] && curlx -X DELETE "$IDC/api/resources/$E2E01_ID" > /dev/null
+[ -n "$E2E01_ID" ] && curlx -X DELETE -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/resources/$E2E01_ID" > /dev/null
 
 echo
 echo "==> [4] portal-ui 聚合与指令统计"

@@ -160,6 +160,7 @@
         "addr": {"type": "addr", "default": "127.0.0.1:23000", "port": 23000, "role": "listener"},
         "portal": {"type": "url", "default": "http://127.0.0.1:22000", "port": 22000},
         "machine-id": {"type": "string", "default": ""},
+        "machine-secret": {"type": "string", "default": "netbar-secret"},
         "token-file": {"type": "path", "default": ""},
         "data": {"type": "path", "default": "data"},
         "games-root": {"type": "path", "default": "games"},
@@ -231,7 +232,10 @@
       "go_defaults": "y-client/cashier/cmd/cashier/main.go",
       "keys": {
         "addr": {"type": "addr", "default": ":24000", "port": 24000, "role": "listener"},
-        "cashierd": {"type": "url", "default": "http://127.0.0.1:22001", "port": 22001}
+        "cashierd": {"type": "url", "default": "http://127.0.0.1:22001", "port": 22001},
+        "auth-enabled": {"type": "bool", "default": true},
+        "admin-pass": {"type": "string", "default": "admin123"},
+        "operator-file": {"type": "path", "default": "data/operators.json"}
       }
     },
     {

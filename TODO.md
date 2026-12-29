@@ -28,11 +28,6 @@
 
 ### 安全与生产可用性（P0）
 
-- [ ] portal-ui 客户端 API 鉴权：bootstrap、session/login、文件下载补机器级 token 或签名
-- [ ] IDC 上传与 `/assets/*` 路由鉴权补齐，并补操作日志
-- [ ] 收银端操作员账号与权限分级；生产环境强制替换默认口令 `admin123`（启动校验或强制变更）
-- [ ] 授权校验失败阻断启动（当前仅记录日志，不阻断本地服务）
-- [ ] portal-ui 离线回退：IDC 不可用时用本地缓存继续服务菜单与资源
 - [ ] SQLite WAL 定时快照备份策略与 SQLite → MySQL 生产切换演练（`common/go/cmd/dbmigrate` 已备）
 
 ### 可观测性与运维（P1）

@@ -15,12 +15,14 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"y-IDC/protocol"
 
+	"netbar-common/authkit"
 	"netbar-common/config"
 	"netbar-common/httpclient"
 	"netbar-common/httpx"
@@ -232,6 +234,16 @@ func Start(ver string) error {
 		})
 	}
 
+	// 启动前强制校验授权：启用 IDC 上报的门店在授权无效或无法校验时直接阻断启动，
+	// 不再仅记录日志后继续提供本地服务。单机模式（未配置 server-id）不校验。
+	if reporter.Enabled() {
+		lic, err := reporter.CheckLicense()
+		if err := startupLicenseError(lic, err); err != nil {
+			return fmt.Errorf("授权校验失败，阻断启动: %w", err)
+		}
+		log.Printf("[auth] 启动授权校验通过：机位 %d，有效期至 %s", lic.Seats, lic.ValidUntil)
+	}
+
 	// 授权闸门：授权无效时拒绝收银与会员充值（未启用 IDC 上报的单机模式不拦）。
 	licGate := func(h http.HandlerFunc) http.HandlerFunc { return licenseGate(reporter.License, h) }
 
@@ -267,6 +279,8 @@ func Start(ver string) error {
 	mux := http.NewServeMux()
 	// Auth endpoints (login, QR tickets, grants, end provisioning).
 	am.Register(mux)
+	// 机器级令牌签发：HMAC 签名换取短期 nbp_e_ machine 令牌。
+	mux.HandleFunc("POST /api/auth/machine/token", am.HandleMachineToken(cfg.ServerSecret))
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		stt := p.Status()
 		stt["idc_report"] = reporter.Status()
@@ -276,7 +290,9 @@ func Start(ver string) error {
 	mux.HandleFunc("GET /api/license", func(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 200, map[string]any{"license": reporter.License(), "report": reporter.Status()})
 	})
-	mux.HandleFunc("GET /api/bootstrap", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/bootstrap", am.MachineGuard(cfg.ServerSecret, func(r *http.Request) string {
+		return "bootstrap"
+	}, func(w http.ResponseWriter, r *http.Request) {
 		l := r.URL.Query().Get("lang")
 		if l == "" {
 			l = cfg.Lang
@@ -286,6 +302,7 @@ func Start(ver string) error {
 		// GameURL) and the group filter logic are untouched.
 		writeBoot := func(resp portal.BootResponse) {
 			portal.RewriteBootAssets(&resp, r.Host)
+			portal.SignBootAssetURLs(&resp, cfg.ServerSecret)
 			httpx.WriteJSON(w, 200, resp)
 		}
 		machineID := r.URL.Query().Get("machine_id")
@@ -315,13 +332,15 @@ func Start(ver string) error {
 			"id": g["id"], "name": g["name"], "disk_image": g["disk_image"],
 		}
 		writeBoot(p.BootForGroup(l, gameIDs, group))
-	})
+	}))
 	// Image proxy: /api/assets/<path> -> <idc>/assets/<path>. The browser cannot
 	// reach idcd directly, and <img> cannot carry auth headers, so portal-ui fetches
 	// the image with the shared HTTP client and streams it back with the original
 	// Content-Type. A short Cache-Control keeps repeated icons cheap without a
 	// bounded in-memory cache.
-	mux.HandleFunc("GET /api/assets/", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/assets/", am.MachineGuard(cfg.ServerSecret, func(r *http.Request) string {
+		return "assets:" + strings.TrimPrefix(r.URL.EscapedPath(), "/api/assets/")
+	}, func(w http.ResponseWriter, r *http.Request) {
 		// EscapedPath preserves the browser's %XX encoding (e.g. Chinese dirs),
 		// so the upstream idcd request keeps the exact same escaped path.
 		rel := strings.TrimPrefix(r.URL.EscapedPath(), "/api/assets/")
@@ -329,7 +348,11 @@ func Start(ver string) error {
 			http.NotFound(w, r)
 			return
 		}
-		upstream := strings.TrimRight(cfg.IDC, "/") + "/assets/" + rel
+		ts := time.Now().Unix()
+		const actor = "portal-assets"
+		upstream := strings.TrimRight(cfg.IDC, "/") + "/assets/" + rel +
+			"?ts=" + strconv.FormatInt(ts, 10) + "&machine_id=" + actor +
+			"&sig=" + authkit.MachineSign(cfg.ServerSecret, "assets:"+rel, actor, ts)
 		req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, upstream, nil)
 		if err != nil {
 			httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"error": err.Error()})
@@ -347,7 +370,7 @@ func Start(ver string) error {
 		w.Header().Set("Cache-Control", "public, max-age=300")
 		w.WriteHeader(resp.StatusCode)
 		_, _ = io.Copy(w, resp.Body)
-	})
+	}))
 	// Client-machine groups: one machine belongs to at most one group; the group
 	// decides which games are shown and which diskless image is booted.
 	mux.HandleFunc("GET /api/groups", func(w http.ResponseWriter, r *http.Request) {
@@ -890,7 +913,9 @@ func Start(ver string) error {
 	mux.HandleFunc("GET /api/cashier/shifts", proxy(cfg.Cashier+"/api/shifts"))
 	mux.HandleFunc("GET /api/cashier/reports/daily", proxy(cfg.Cashier+"/api/reports/daily"))
 
-	mux.HandleFunc("GET /api/files/{id}", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("GET /api/files/{id}", am.MachineGuard(cfg.ServerSecret, func(r *http.Request) string {
+		return "file:" + r.PathValue("id")
+	}, func(w http.ResponseWriter, r *http.Request) {
 		data, ok := p.LocalFile(r.PathValue("id"))
 		if !ok {
 			httpx.WriteJSON(w, 404, map[string]string{"error": "not found"})
@@ -898,7 +923,7 @@ func Start(ver string) error {
 		}
 		w.Header().Set("Content-Type", "application/octet-stream")
 		_, _ = w.Write(data)
-	})
+	}))
 
 	log.Printf("portal %s 已启动 %s，IDC=%s，事件库=%s，收银台=%s", ver, cfg.Addr, cfg.IDC, st.Mode(), cfg.Cashier)
 	return http.ListenAndServe(cfg.Addr, mux)
@@ -1146,6 +1171,18 @@ func cashierGate(secret string, next http.HandlerFunc) http.HandlerFunc {
 		}
 		next(w, r)
 	}
+}
+
+// startupLicenseError converts a startup license check result into a blocking error.
+// A nil result with nil error means standalone mode (IDC reporting disabled).
+func startupLicenseError(lic *protocol.LicenseCheckResult, err error) error {
+	if err != nil {
+		return fmt.Errorf("无法连接 IDC 或校验失败: %w", err)
+	}
+	if lic != nil && !lic.Allowed {
+		return fmt.Errorf("门店授权无效: %s", lic.Reason)
+	}
+	return nil
 }
 
 // licenseGate blocks money-moving endpoints when the store license is invalid.

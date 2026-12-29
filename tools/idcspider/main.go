@@ -101,10 +101,44 @@ type catPair struct {
 }
 
 type spider struct {
-	idcBase string
-	sleep   time.Duration
-	client  *http.Client
-	workers int // concurrent detail/asset workers; 0 = runtime.NumCPU()
+	idcBase    string
+	adminUser  string
+	adminPass  string
+	adminToken string
+	sleep      time.Duration
+	client     *http.Client
+	workers    int // concurrent detail/asset workers; 0 = runtime.NumCPU()
+}
+
+// loginIDC obtains an admin session token for /api/resources upload.
+func (s *spider) loginIDC() error {
+	if s.adminToken != "" {
+		return nil
+	}
+	body, _ := json.Marshal(map[string]string{"username": s.adminUser, "password": s.adminPass})
+	req, err := http.NewRequest(http.MethodPost, s.idcBase+"/api/login", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	var out struct {
+		OK    bool   `json:"ok"`
+		Token string `json:"token"`
+		Error string `json:"error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return err
+	}
+	if resp.StatusCode != http.StatusOK || !out.OK || out.Token == "" {
+		return fmt.Errorf("IDC 登录失败: %s", out.Error)
+	}
+	s.adminToken = out.Token
+	return nil
 }
 
 // ---------- regexes: 4399 (kept from the original crawler) ----------
@@ -160,6 +194,8 @@ const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 
 
 func main() {
 	idc := flag.String("idc", "http://127.0.0.1:21000", "idcd 服务地址（仅 -import 使用）")
+	adminUser := flag.String("admin-user", "admin", "IDC 管理员账号（仅 -import / -import-csv 使用）")
+	adminPass := flag.String("admin-pass", "admin123", "IDC 管理员口令（可用 NETBAR_ADMIN_PASS 覆盖）")
 	cats := flag.String("cats", "auto", "4399 分类：auto=自动发现全部分类；或 catID:中文名，逗号分隔")
 	pages := flag.Int("pages", 0, "每个数据源的列表页上限；0=全部（4399 自动翻到无新内容；17yoo 每个分类全部页）")
 	limit := flag.Int("limit", 0, "每个数据源（4399 为每个分类）最多入库条数；0=不限")
@@ -193,11 +229,23 @@ func main() {
 		*workers = runtime.NumCPU()
 	}
 
+	pass := *adminPass
+	if env := os.Getenv("NETBAR_ADMIN_PASS"); env != "" {
+		pass = env
+	}
 	s := &spider{
-		idcBase: strings.TrimRight(*idc, "/"),
-		sleep:   time.Duration(*sleepMs) * time.Millisecond,
-		client:  &http.Client{Timeout: time.Duration(*timeout) * time.Second},
-		workers: *workers,
+		idcBase:   strings.TrimRight(*idc, "/"),
+		adminUser: *adminUser,
+		adminPass: pass,
+		sleep:     time.Duration(*sleepMs) * time.Millisecond,
+		client:    &http.Client{Timeout: time.Duration(*timeout) * time.Second},
+		workers:   *workers,
+	}
+
+	if *importCSV != "" || *doImport {
+		if err := s.loginIDC(); err != nil {
+			log.Fatalf("[idcspider] %v", err)
+		}
 	}
 
 	if *importCSV != "" {
@@ -1794,6 +1842,7 @@ func (s *spider) uploadResource(g *GameResource) error {
 		return err
 	}
 	req.Header.Set("Content-Type", w.FormDataContentType())
+	req.Header.Set("X-Admin-Token", s.adminToken)
 	resp, err := s.client.Do(req)
 	if err != nil {
 		return err

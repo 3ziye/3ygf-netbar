@@ -6,14 +6,29 @@
       "default": ":24000",
       "type": "string"
     },
+    "admin-pass": {
+      "default": "admin123",
+      "type": "string"
+    },
+    "auth-enabled": {
+      "default": true,
+      "type": "boolean"
+    },
     "cashierd": {
       "default": "http://127.0.0.1:22001",
+      "type": "string"
+    },
+    "operator-file": {
+      "default": "data/operators.json",
       "type": "string"
     }
   },
   "required": [
     "addr",
-    "cashierd"
+    "admin-pass",
+    "auth-enabled",
+    "cashierd",
+    "operator-file"
   ],
   "title": "cashier 配置",
   "type": "object"

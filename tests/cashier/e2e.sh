@@ -18,15 +18,15 @@ if ! wait_health "$URL" "$HEALTH_WAIT"; then
   echo "  WARN: $URL/health not ready within ${HEALTH_WAIT}s; running checks anyway"
 fi
 
-nb_json() {
-  python -c "import sys,json; d=json.load(sys.stdin); print($1)" 2>/dev/null
-}
-
+nb_cashier_token >/dev/null
+OP_TOKEN="$NB_CASHIER_TOKEN"
 check_http GET "$URL/health" 200
-check_http GET "$URL/api/state" 200
-check_http GET "$URL/api/operations" 200
-check_http GET "$URL/api/calls" 200
 check_http GET "$URL/" 200
+for p in /api/state /api/operations /api/calls; do
+  code="$(curl -s -m "$HTTP_TIMEOUT" --noproxy '*' -o /dev/null -w '%{http_code}' \
+    -H "X-Operator-Token: $OP_TOKEN" "$URL$p" 2>/dev/null)"
+  if [ "$code" = "200" ]; then nb_pass "GET $p"; else nb_fail "GET $p ($code)"; fi
+done
 
 # Console page serves the redesigned workbench (machine map + grouped nav + theme switch + status bar).
 PAGE="$(curl -s -m "$HTTP_TIMEOUT" --noproxy '*' "$URL/" 2>/dev/null)"

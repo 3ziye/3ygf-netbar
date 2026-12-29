@@ -17,6 +17,8 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -33,8 +35,9 @@ var webFiles embed.FS
 var (
 	cashierdURL string
 	client      = httpclient.NoProxy(5 * time.Second)
-	verifier    = newVerificationStore(10 * time.Minute)
-	appVersion  = cashierver.Version // shown on /health and the web about panel
+	verifier     = newVerificationStore(10 * time.Minute)
+	appVersion   = cashierver.Version // shown on /health and the web about panel
+	operatorAuth *operatorStore
 )
 
 type verifiedSession struct {
@@ -84,8 +87,11 @@ func (v *verificationStore) consume(token, account string) (verifiedSession, boo
 }
 
 type cashierConfig struct {
-	Addr     string `json:"addr"`
-	Cashierd string `json:"cashierd"`
+	Addr        string `json:"addr"`
+	Cashierd    string `json:"cashierd"`
+	AuthEnabled bool   `json:"auth-enabled"`
+	AdminPass   string `json:"admin-pass"`
+	OperatorFile string `json:"operator-file"`
 }
 
 func main() {
@@ -106,14 +112,59 @@ func main() {
 		log.Fatalf("加载配置失败: %v", err)
 	}
 	cashierdURL = strings.TrimRight(cfg.Cashierd, "/")
-	log.Printf("cashier %s 已启动 %s，cashierd=%s", appVersion, cfg.Addr, cashierdURL)
-	log.Fatal(http.ListenAndServe(cfg.Addr, newMux()))
+	if cfg.AuthEnabled {
+		adminPass := cfg.AdminPass
+		if env := os.Getenv("NETBAR_OPERATOR_PASS"); env != "" {
+			adminPass = env
+		}
+		if adminPass == "admin123" && os.Getenv("NETBAR_ALLOW_DEFAULT_PASS") != "1" {
+			log.Fatal("生产环境必须替换收银端默认口令 admin123：设置 cashier.json 的 admin-pass 或 NETBAR_OPERATOR_PASS")
+		}
+		opFile := cfg.OperatorFile
+		if opFile == "" {
+			opFile = filepath.Join("data", "operators.json")
+		}
+		var err error
+		operatorAuth, err = newOperatorStore(opFile, adminPass)
+		if err != nil {
+			log.Fatalf("初始化操作员账号失败: %v", err)
+		}
+	}
+	log.Printf("cashier %s 已启动 %s，cashierd=%s，鉴权=%t", appVersion, cfg.Addr, cashierdURL, operatorAuth != nil)
+	log.Fatal(http.ListenAndServe(cfg.Addr, withOperatorAuth(newMux(), operatorAuth)))
+}
+
+// withOperatorAuth enforces role-based access on /api/* when operator auth is enabled.
+func withOperatorAuth(next http.Handler, s *operatorStore) http.Handler {
+	if s == nil {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/api/auth/login" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		minRole := roleViewer
+		if r.Method != http.MethodGet {
+			minRole = roleCashier
+		}
+		if r.URL.Path == "/api/auth/operators" ||
+			(r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/close")) {
+			minRole = roleAdmin
+		}
+		s.WithRole(minRole, func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r)
+		})(w, r)
+	})
 }
 
 // newMux is exported to tests through the package's internal test package.
 func newMux() http.Handler {
 	mux := http.NewServeMux()
 	httpx.RegisterHealth(mux, "cashier", appVersion, map[string]any{"cashierd": cashierdURL})
+	if operatorAuth != nil {
+		operatorAuth.Register(mux)
+	}
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		data, err := webFiles.ReadFile("web/index.html")
 		if err != nil {

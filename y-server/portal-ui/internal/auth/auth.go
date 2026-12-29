@@ -299,6 +299,10 @@ func (m *Manager) EndLogin(endID, ts, sig string) (string, time.Time, error) {
 	return m.IssueEnd(e.EndID, e.Kind, m.storeID, 24*time.Hour)
 }
 
+func contextWithIdentity(r *http.Request, id *Identity) context.Context {
+	return context.WithValue(r.Context(), ctxKey{}, id)
+}
+
 func deny(w http.ResponseWriter, code int, msg string) {
 	httpx.WriteJSON(w, code, map[string]any{"error": msg})
 }

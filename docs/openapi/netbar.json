@@ -1,0 +1,784 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "三叶芽 · 软件分发与管控体系 REST API",
+    "version": "1.0.0",
+    "description": "跨 8 个 HTTP 服务的统一 REST 契约。主版本通过响应头 X-NB-API-Version 声明；客户端可发送同名请求头锁定版本（当前支持 1），不支持的版本返回 400。默认端口见 docs/PORTS.md，各 operation 的 servers 标注所属服务。鉴权方案见 docs/PORTAL-AUTH.md §10 与 docs/OPENAPI.md。"
+  },
+  "servers": [
+    { "url": "http://127.0.0.1:21000", "description": "IDC 管理后台" },
+    { "url": "http://127.0.0.1:22000", "description": "portal-ui 门户中心" },
+    { "url": "http://127.0.0.1:22001", "description": "cashierd 计费服务" },
+    { "url": "http://127.0.0.1:22002", "description": "clientmgrd 客户机管理" },
+    { "url": "http://127.0.0.1:22003", "description": "plugind 补丁服务" },
+    { "url": "http://127.0.0.1:22004", "description": "resource-layer3d 三层分发" },
+    { "url": "http://127.0.0.1:22005", "description": "disklessd 无盘服务" },
+    { "url": "http://127.0.0.1:24000", "description": "cashier 收银台" }
+  ],
+  "tags": [
+    { "name": "common", "description": "所有 HTTP 服务通用的健康检查与指标" },
+    { "name": "idc", "description": "IDC 资源、菜单、授权与运维审计" },
+    { "name": "portal-ui", "description": "门店门户中心与看板" },
+    { "name": "cashierd", "description": "计费、订单与会员钱包" },
+    { "name": "clientmgrd", "description": "客户机心跳与指令" },
+    { "name": "plugind", "description": "补丁分发与广告位" },
+    { "name": "resource-layer3d", "description": "三层更新与 P2P 分块" },
+    { "name": "disklessd", "description": "无盘母盘与挂载会话" },
+    { "name": "cashier", "description": "收银台操作与现场服务" }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "tags": ["common"],
+        "summary": "健康检查（所有 8 个服务一致）",
+        "responses": {
+          "200": { "description": "服务正常", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Health" } } } }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "getMetrics",
+        "tags": ["common"],
+        "summary": "Prometheus 文本指标（所有 8 个服务一致）",
+        "responses": {
+          "200": { "description": "Prometheus 指标", "content": { "text/plain": { "schema": { "type": "string" } } } }
+        }
+      }
+    },
+    "/api/login": {
+      "post": {
+        "operationId": "idcLogin",
+        "tags": ["idc"],
+        "summary": "IDC 管理员登录",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } } },
+        "responses": {
+          "200": { "description": "返回管理员令牌", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "operationId": "idcMe",
+        "tags": ["idc"],
+        "summary": "当前管理员会话",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "security": [{ "AdminToken": [] }],
+        "responses": {
+          "200": { "description": "管理员信息", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/ops/audit": {
+      "get": {
+        "operationId": "idcOpsAudit",
+        "tags": ["idc"],
+        "summary": "最近 200 条管理操作审计日志",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "security": [{ "AdminToken": [] }],
+        "responses": {
+          "200": {
+            "description": "按时间倒序的审计条目",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "entries": { "type": "array", "items": { "$ref": "#/components/schemas/AuditEntry" } } } } } }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/manifest": {
+      "get": {
+        "operationId": "idcManifest",
+        "tags": ["idc"],
+        "summary": "资源清单（门店同步入口）",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "responses": {
+          "200": { "description": "manifest", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Manifest" } } } }
+        }
+      }
+    },
+    "/api/resources": {
+      "get": {
+        "operationId": "idcListResources",
+        "tags": ["idc"],
+        "summary": "查询资源列表",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "parameters": [
+          { "name": "q", "in": "query", "schema": { "type": "string" } },
+          { "name": "kind", "in": "query", "schema": { "type": "string" } },
+          { "name": "platform", "in": "query", "schema": { "type": "string" } }
+        ],
+        "responses": { "200": { "description": "资源数组", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      },
+      "post": {
+        "operationId": "idcCreateResource",
+        "tags": ["idc"],
+        "summary": "新增资源（multipart 或 JSON）",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "security": [{ "AdminToken": [] }],
+        "responses": {
+          "200": { "description": "创建成功", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/resources/by-code": {
+      "get": {
+        "operationId": "idcResourceByCode",
+        "tags": ["idc"],
+        "summary": "按资源代码查询",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "parameters": [{ "name": "code", "in": "query", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "资源对象", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Resource" } } } } }
+      }
+    },
+    "/api/resources/bulk-import": {
+      "post": {
+        "operationId": "idcBulkImportResources",
+        "tags": ["idc"],
+        "summary": "批量导入资源",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "security": [{ "AdminToken": [] }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
+        "responses": {
+          "200": { "description": "导入结果", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/resources/{id}": {
+      "patch": {
+        "operationId": "idcPatchResource",
+        "tags": ["idc"],
+        "summary": "修改资源元数据",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "security": [{ "AdminToken": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "responses": { "200": { "description": "已更新", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      },
+      "delete": {
+        "operationId": "idcDeleteResource",
+        "tags": ["idc"],
+        "summary": "删除资源",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "security": [{ "AdminToken": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "responses": { "200": { "description": "已删除", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/menu": {
+      "get": {
+        "operationId": "idcGetMenu",
+        "tags": ["idc"],
+        "summary": "获取菜单配置",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "responses": { "200": { "description": "菜单定义", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      },
+      "post": {
+        "operationId": "idcSaveMenu",
+        "tags": ["idc"],
+        "summary": "保存菜单配置",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "security": [{ "AdminToken": [] }],
+        "responses": { "200": { "description": "已保存", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/files/{id}": {
+      "get": {
+        "operationId": "getFileByID",
+        "tags": ["idc", "portal-ui"],
+        "summary": "IDC 返回原始文件；portal-ui 返回本地缓存资源（需机器令牌或签名）",
+        "servers": [
+          { "url": "http://127.0.0.1:21000", "description": "IDC" },
+          { "url": "http://127.0.0.1:22000", "description": "portal-ui" }
+        ],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "security": [{ "MachineToken": [] }, { "MachineSign": [] }],
+        "responses": {
+          "200": { "description": "文件字节流", "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/packages": {
+      "get": {
+        "operationId": "idcListPackages",
+        "tags": ["idc"],
+        "summary": "更新包列表",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "responses": { "200": { "description": "更新包数组", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      },
+      "post": {
+        "operationId": "idcSavePackage",
+        "tags": ["idc"],
+        "summary": "上传更新包",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "security": [{ "AdminToken": [] }],
+        "responses": { "200": { "description": "已保存", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/servers": {
+      "get": {
+        "operationId": "idcListServers",
+        "tags": ["idc"],
+        "summary": "门店服务器列表",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "responses": { "200": { "description": "服务器数组", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/server/machines": {
+      "post": {
+        "operationId": "idcReportMachines",
+        "tags": ["idc"],
+        "summary": "门店上报客户机列表（含客户端版本）",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "responses": { "200": { "description": "已接收", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } } }
+      }
+    },
+    "/api/server/relay/announce": {
+      "post": {
+        "operationId": "idcRelayAnnounce",
+        "tags": ["idc"],
+        "summary": "三层分发节点向 IDC 中继注册整包",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "responses": { "200": { "description": "已注册", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } } }
+      }
+    },
+    "/api/server/relay/peers": {
+      "get": {
+        "operationId": "idcRelayPeers",
+        "tags": ["idc"],
+        "summary": "查询可用中继 peers",
+        "servers": [{ "url": "http://127.0.0.1:21000" }],
+        "responses": { "200": { "description": "peer 列表", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/auth/machine/token": {
+      "post": {
+        "operationId": "portalIssueMachineToken",
+        "tags": ["portal-ui"],
+        "summary": "以机器 HMAC 签名换取短期 end_token",
+        "servers": [{ "url": "http://127.0.0.1:22000" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MachineTokenRequest" } } } },
+        "responses": {
+          "200": { "description": "机器令牌", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MachineTokenResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/bootstrap": {
+      "get": {
+        "operationId": "portalBootstrap",
+        "tags": ["portal-ui"],
+        "summary": "客户端启动数据（OEM/菜单/皮肤/游戏/更新）",
+        "servers": [{ "url": "http://127.0.0.1:22000" }],
+        "parameters": [
+          { "name": "lang", "in": "query", "schema": { "type": "string", "example": "zh-CN" } },
+          { "name": "machine_id", "in": "query", "schema": { "type": "string" } }
+        ],
+        "security": [{ "MachineToken": [] }, { "MachineSign": [] }],
+        "responses": {
+          "200": { "description": "启动数据", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Bootstrap" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/license": {
+      "get": {
+        "operationId": "portalLicense",
+        "tags": ["portal-ui"],
+        "summary": "授权校验缓存状态",
+        "servers": [{ "url": "http://127.0.0.1:22000" }],
+        "responses": { "200": { "description": "授权状态", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/overview": {
+      "get": {
+        "operationId": "portalOverview",
+        "tags": ["portal-ui"],
+        "summary": "四块业务汇总（cashierd/clientmgrd/disklessd/resource-layer3d）",
+        "servers": [{ "url": "http://127.0.0.1:22000" }],
+        "responses": { "200": { "description": "汇总数据", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/modules": {
+      "get": {
+        "operationId": "portalModules",
+        "tags": ["portal-ui"],
+        "summary": "各业务模块在线状态",
+        "servers": [{ "url": "http://127.0.0.1:22000" }],
+        "responses": { "200": { "description": "模块状态", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/sync": {
+      "post": {
+        "operationId": "portalSync",
+        "tags": ["portal-ui"],
+        "summary": "手动触发 IDC 清单同步",
+        "servers": [{ "url": "http://127.0.0.1:22000" }],
+        "responses": { "200": { "description": "同步结果", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } } }
+      }
+    },
+    "/api/commands": {
+      "get": {
+        "operationId": "portalListCommands",
+        "tags": ["portal-ui", "clientmgrd"],
+        "summary": "查询机位指令列表（portal-ui 与 clientmgrd 均可）",
+        "servers": [
+          { "url": "http://127.0.0.1:22000", "description": "portal-ui" },
+          { "url": "http://127.0.0.1:22002", "description": "clientmgrd" }
+        ],
+        "responses": { "200": { "description": "指令数组", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      },
+      "post": {
+        "operationId": "clientmgrdCreateCommand",
+        "tags": ["clientmgrd"],
+        "summary": "下发机位指令",
+        "servers": [{ "url": "http://127.0.0.1:22002" }, { "url": "http://127.0.0.1:22000" }],
+        "responses": { "200": { "description": "已创建指令", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/commands/stats": {
+      "get": {
+        "operationId": "clientmgrdCommandStats",
+        "tags": ["clientmgrd", "portal-ui"],
+        "summary": "指令统计",
+        "servers": [{ "url": "http://127.0.0.1:22002" }, { "url": "http://127.0.0.1:22000" }],
+        "responses": { "200": { "description": "统计信息", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/diskless/auth": {
+      "post": {
+        "operationId": "portalDisklessAuth",
+        "tags": ["portal-ui"],
+        "summary": "无盘挂载前机位授权",
+        "servers": [{ "url": "http://127.0.0.1:22000" }],
+        "responses": { "200": { "description": "授权结果", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/checkin": {
+      "post": {
+        "operationId": "cashierdCheckin",
+        "tags": ["cashierd"],
+        "summary": "开台上机",
+        "servers": [{ "url": "http://127.0.0.1:22001" }, { "url": "http://127.0.0.1:24000" }],
+        "responses": { "200": { "description": "会话信息", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/checkout": {
+      "post": {
+        "operationId": "cashierdCheckout",
+        "tags": ["cashierd"],
+        "summary": "下机结算",
+        "servers": [{ "url": "http://127.0.0.1:22001" }, { "url": "http://127.0.0.1:24000" }],
+        "responses": { "200": { "description": "订单与结算结果", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/orders": {
+      "get": {
+        "operationId": "cashierdListOrders",
+        "tags": ["cashierd", "cashier"],
+        "summary": "订单查询",
+        "servers": [{ "url": "http://127.0.0.1:22001" }, { "url": "http://127.0.0.1:24000" }],
+        "security": [{ "OperatorToken": [] }],
+        "responses": {
+          "200": { "description": "订单数组", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/deposits": {
+      "get": {
+        "operationId": "cashierdListDeposits",
+        "tags": ["cashierd", "cashier"],
+        "summary": "押金记录查询",
+        "servers": [{ "url": "http://127.0.0.1:22001" }, { "url": "http://127.0.0.1:24000" }],
+        "security": [{ "OperatorToken": [] }],
+        "responses": { "200": { "description": "押金数组", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      },
+      "post": {
+        "operationId": "cashierdCreateDeposit",
+        "tags": ["cashierd", "cashier"],
+        "summary": "收取押金",
+        "servers": [{ "url": "http://127.0.0.1:22001" }, { "url": "http://127.0.0.1:24000" }],
+        "security": [{ "OperatorToken": [] }],
+        "responses": { "200": { "description": "押金记录", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/shifts/current": {
+      "get": {
+        "operationId": "cashierdCurrentShift",
+        "tags": ["cashierd", "cashier"],
+        "summary": "当前交接班",
+        "servers": [{ "url": "http://127.0.0.1:22001" }, { "url": "http://127.0.0.1:24000" }],
+        "security": [{ "OperatorToken": [] }],
+        "responses": { "200": { "description": "班次信息", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/shifts/open": {
+      "post": {
+        "operationId": "cashierdOpenShift",
+        "tags": ["cashierd", "cashier"],
+        "summary": "开班",
+        "servers": [{ "url": "http://127.0.0.1:22001" }, { "url": "http://127.0.0.1:24000" }],
+        "security": [{ "OperatorToken": [] }],
+        "responses": { "200": { "description": "班次信息", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/reports/daily": {
+      "get": {
+        "operationId": "cashierdDailyReport",
+        "tags": ["cashierd", "cashier"],
+        "summary": "经营日报",
+        "servers": [{ "url": "http://127.0.0.1:22001" }, { "url": "http://127.0.0.1:24000" }],
+        "security": [{ "OperatorToken": [] }],
+        "parameters": [{ "name": "date", "in": "query", "schema": { "type": "string", "example": "2026-12-29" } }],
+        "responses": { "200": { "description": "日报数据", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/alerts": {
+      "get": {
+        "operationId": "cashierdAlerts",
+        "tags": ["cashierd"],
+        "summary": "计费预警列表",
+        "servers": [{ "url": "http://127.0.0.1:22001" }],
+        "responses": { "200": { "description": "预警数组", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/machines": {
+      "get": {
+        "operationId": "clientmgrdListMachines",
+        "tags": ["clientmgrd"],
+        "summary": "客户机列表",
+        "servers": [{ "url": "http://127.0.0.1:22002" }],
+        "responses": { "200": { "description": "客户机数组", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/machines/heartbeat": {
+      "post": {
+        "operationId": "clientmgrdHeartbeat",
+        "tags": ["clientmgrd"],
+        "summary": "客户机心跳上报",
+        "servers": [{ "url": "http://127.0.0.1:22002" }],
+        "responses": { "200": { "description": "心跳已记录", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } } }
+      }
+    },
+    "/api/commands/{id}/ack": {
+      "post": {
+        "operationId": "clientmgrdAckCommand",
+        "tags": ["clientmgrd"],
+        "summary": "指令确认",
+        "servers": [{ "url": "http://127.0.0.1:22002" }, { "url": "http://127.0.0.1:22000" }],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "responses": { "200": { "description": "已确认", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } } }
+      }
+    },
+    "/api/commands/{id}/result": {
+      "post": {
+        "operationId": "clientmgrdCommandResult",
+        "tags": ["clientmgrd"],
+        "summary": "指令执行结果",
+        "servers": [{ "url": "http://127.0.0.1:22002" }, { "url": "http://127.0.0.1:22000" }],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "responses": { "200": { "description": "已记录", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } } }
+      }
+    },
+    "/api/patches/config": {
+      "get": {
+        "operationId": "getPatchConfig",
+        "tags": ["plugind", "idc"],
+        "summary": "补丁分发配置（IDC 与 plugind 一致）",
+        "servers": [{ "url": "http://127.0.0.1:22003" }, { "url": "http://127.0.0.1:21000" }],
+        "responses": { "200": { "description": "补丁配置", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/marketing/overview": {
+      "get": {
+        "operationId": "plugindMarketingOverview",
+        "tags": ["plugind"],
+        "summary": "广告位汇总",
+        "servers": [{ "url": "http://127.0.0.1:22003" }],
+        "responses": { "200": { "description": "汇总数据", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/marketing/ad-slots": {
+      "post": {
+        "operationId": "plugindSaveAdSlot",
+        "tags": ["plugind"],
+        "summary": "保存广告位",
+        "servers": [{ "url": "http://127.0.0.1:22003" }],
+        "responses": { "200": { "description": "已保存", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/ping": {
+      "get": {
+        "operationId": "layer3dPing",
+        "tags": ["resource-layer3d"],
+        "summary": "P2P 节点自描述（整包归属）",
+        "servers": [{ "url": "http://127.0.0.1:22004" }],
+        "responses": { "200": { "description": "节点信息", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/piece/{gameID}/{idx}": {
+      "get": {
+        "operationId": "layer3dGetPiece",
+        "tags": ["resource-layer3d"],
+        "summary": "按分块读取缓存的游戏整包",
+        "servers": [{ "url": "http://127.0.0.1:22004" }],
+        "parameters": [
+          { "name": "gameID", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "idx", "in": "path", "required": true, "schema": { "type": "integer" } },
+          { "name": "chunk", "in": "query", "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "分块字节流", "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } } } }
+      }
+    },
+    "/api/retry": {
+      "post": {
+        "operationId": "layer3dRetry",
+        "tags": ["resource-layer3d"],
+        "summary": "重试失败的分发任务",
+        "servers": [{ "url": "http://127.0.0.1:22004" }],
+        "responses": { "200": { "description": "重试数量", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } } }
+      }
+    },
+    "/api/images": {
+      "get": {
+        "operationId": "disklessListImages",
+        "tags": ["disklessd"],
+        "summary": "母盘列表",
+        "servers": [{ "url": "http://127.0.0.1:22005" }],
+        "responses": { "200": { "description": "母盘数组", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      },
+      "post": {
+        "operationId": "disklessCreateImage",
+        "tags": ["disklessd"],
+        "summary": "创建或导入母盘",
+        "servers": [{ "url": "http://127.0.0.1:22005" }],
+        "responses": { "200": { "description": "创建结果", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/images/{name}": {
+      "delete": {
+        "operationId": "disklessDeleteImage",
+        "tags": ["disklessd"],
+        "summary": "删除母盘",
+        "servers": [{ "url": "http://127.0.0.1:22005" }],
+        "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "已删除", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } } }
+      }
+    },
+    "/api/sessions": {
+      "get": {
+        "operationId": "disklessListSessions",
+        "tags": ["disklessd"],
+        "summary": "无盘挂载会话列表",
+        "servers": [{ "url": "http://127.0.0.1:22005" }],
+        "responses": { "200": { "description": "会话数组", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/session": {
+      "post": {
+        "operationId": "disklessMountSession",
+        "tags": ["disklessd"],
+        "summary": "经 portal-ui 授权后挂载母盘",
+        "servers": [{ "url": "http://127.0.0.1:22005" }],
+        "responses": { "200": { "description": "会话信息", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } } }
+      }
+    },
+    "/api/session/{sid}/reset": {
+      "post": {
+        "operationId": "disklessResetSession",
+        "tags": ["disklessd"],
+        "summary": "秒级还原差分盘",
+        "servers": [{ "url": "http://127.0.0.1:22005" }],
+        "parameters": [{ "name": "sid", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": { "200": { "description": "已还原", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } } }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "cashierOperatorLogin",
+        "tags": ["cashier"],
+        "summary": "收银操作员登录（viewer/cashier/admin）",
+        "servers": [{ "url": "http://127.0.0.1:24000" }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } } },
+        "responses": {
+          "200": { "description": "操作员令牌", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MachineTokenResponse" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/state": {
+      "get": {
+        "operationId": "cashierState",
+        "tags": ["cashier"],
+        "summary": "收银台当前状态",
+        "servers": [{ "url": "http://127.0.0.1:24000" }],
+        "security": [{ "OperatorToken": [] }],
+        "responses": { "200": { "description": "状态数据", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/calls": {
+      "get": {
+        "operationId": "cashierCalls",
+        "tags": ["cashier"],
+        "summary": "顾客呼叫列表",
+        "servers": [{ "url": "http://127.0.0.1:24000" }],
+        "security": [{ "OperatorToken": [] }],
+        "responses": { "200": { "description": "呼叫数组", "content": { "application/json": { "schema": { "type": "object", "additionalProperties": true } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/calls/{id}/ack": {
+      "post": {
+        "operationId": "cashierAckCall",
+        "tags": ["cashier"],
+        "summary": "响应顾客呼叫",
+        "servers": [{ "url": "http://127.0.0.1:24000" }],
+        "security": [{ "OperatorToken": [] }],
+        "parameters": [{ "$ref": "#/components/parameters/ID" }],
+        "responses": { "200": { "description": "已响应", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    },
+    "/api/remote-command": {
+      "post": {
+        "operationId": "cashierRemoteCommand",
+        "tags": ["cashier"],
+        "summary": "远程锁机/解锁等指令",
+        "servers": [{ "url": "http://127.0.0.1:24000" }],
+        "security": [{ "OperatorToken": [] }],
+        "responses": { "200": { "description": "已下发", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/OK" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "AdminToken": { "type": "apiKey", "in": "header", "name": "X-Admin-Token", "description": "IDC 管理员登录令牌" },
+      "MachineToken": { "type": "http", "scheme": "bearer", "bearerFormat": "nbp_e_*", "description": "portal-ui 短期机器令牌" },
+      "MachineSign": { "type": "apiKey", "in": "header", "name": "X-NB-Signature", "description": "机器 HMAC 签名，配合 X-NB-Machine-ID 与 X-NB-Timestamp" },
+      "OperatorToken": { "type": "apiKey", "in": "header", "name": "X-Operator-Token", "description": "收银操作员令牌" },
+      "GuardianToken": { "type": "apiKey", "in": "header", "name": "X-NetBar-Token", "description": "c-guardian 本机令牌" }
+    },
+    "parameters": {
+      "ID": { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "未认证或凭据无效",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      },
+      "NotFound": {
+        "description": "资源不存在",
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+      }
+    },
+    "schemas": {
+      "OK": {
+        "type": "object",
+        "properties": { "ok": { "type": "boolean", "example": true } },
+        "required": ["ok"]
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean", "example": false },
+          "error": { "type": "string" },
+          "supported": { "type": "string", "description": "仅版本协商 400 返回当前主版本" }
+        },
+        "required": ["error"]
+      },
+      "Health": {
+        "type": "object",
+        "description": "所有 HTTP 服务的统一健康检查响应；同时回写 X-Request-ID 与 X-NB-API-Version 响应头。",
+        "properties": {
+          "ok": { "type": "boolean", "example": true },
+          "module": { "type": "string", "example": "portal-ui" },
+          "version": { "type": "string", "example": "0.5.0" }
+        },
+        "required": ["ok", "module", "version"]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "username": { "type": "string", "example": "admin" },
+          "password": { "type": "string" }
+        },
+        "required": ["username", "password"]
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": { "token": { "type": "string" } },
+        "required": ["token"]
+      },
+      "MachineTokenRequest": {
+        "type": "object",
+        "properties": {
+          "machine_id": { "type": "string", "example": "A01" },
+          "ts": { "type": "string", "description": "Unix 秒字符串" },
+          "sig": { "type": "string", "description": "authkit.MachineSign 计算结果" }
+        },
+        "required": ["machine_id", "ts", "sig"]
+      },
+      "MachineTokenResponse": {
+        "type": "object",
+        "properties": {
+          "token": { "type": "string" },
+          "machine_id": { "type": "string" },
+          "expires_in": { "type": "integer" }
+        },
+        "required": ["token"]
+      },
+      "Resource": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "code": { "type": "string" },
+          "name": { "type": "string" },
+          "version": { "type": "string" },
+          "kind": { "type": "string" },
+          "platform": { "type": "string", "enum": ["windows", "linux", "mac"] },
+          "hash": { "type": "string" },
+          "size": { "type": "integer" },
+          "target": { "type": "string" },
+          "icon": { "type": "string" }
+        }
+      },
+      "Manifest": {
+        "type": "object",
+        "properties": {
+          "version": { "type": "string" },
+          "resources": { "type": "array", "items": { "$ref": "#/components/schemas/Resource" } },
+          "updated_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Bootstrap": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean" },
+          "offline": { "type": "boolean" },
+          "languages": { "type": "object", "additionalProperties": true },
+          "menus": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+          "games": { "type": "array", "items": { "$ref": "#/components/schemas/Resource" } },
+          "updates": { "type": "object", "additionalProperties": true },
+          "version": { "type": "string" }
+        }
+      },
+      "AuditEntry": {
+        "type": "object",
+        "properties": {
+          "ts": { "type": "string" },
+          "action": { "type": "string" },
+          "actor": { "type": "string" },
+          "target": { "type": "string" },
+          "ip": { "type": "string" },
+          "ok": { "type": "boolean" }
+        },
+        "additionalProperties": true
+      }
+    }
+  }
+}

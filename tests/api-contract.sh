@@ -24,10 +24,15 @@ for spec in \
   hdr="$LOG/contract-$module.hdr"
   body="$(get "$hdr" "http://127.0.0.1:$port/health")"
   rid="$(header "$hdr" 'X-Request-ID')"
+  ver="$(header "$hdr" 'X-NB-API-Version')"
   ok="$(printf '%s' "$body" | python -c "import sys,json; d=json.load(sys.stdin); print(1 if d.get('ok') is True and d.get('module') and d.get('version') else 0)" 2>/dev/null)"
-  [ "$ok" = "1" ] && [ -n "$rid" ] && pass "$module /health (ok/module/version/X-Request-ID=$rid)" \
-    || fail "$module /health contract (body=$body rid=$rid)"
+  [ "$ok" = "1" ] && [ -n "$rid" ] && [ "$ver" = "1" ] && pass "$module /health (ok/module/version/X-Request-ID=$rid/X-NB-API-Version=$ver)" \
+    || fail "$module /health contract (body=$body rid=$rid ver=$ver)"
 done
+
+# 1b) API 版本协商契约
+code="$(curl -s -m 8 --noproxy '*' -H 'X-NB-API-Version: 99' -o /dev/null -w '%{http_code}' http://127.0.0.1:21000/health 2>/dev/null)"
+[ "$code" = "400" ] && pass "IDC 不支持的 X-NB-API-Version 返回 400" || fail "不支持的 API 版本应返回 400，实际 $code"
 
 # 2) Prometheus 指标契约
 for port in 21000 22000 22001 22002 22003 22004 22005 24000; do

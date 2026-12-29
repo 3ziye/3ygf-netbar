@@ -13,7 +13,12 @@ import (
 	"netbar-common/logx"
 )
 
-const requestIDHeader = "X-Request-ID"
+const (
+	requestIDHeader    = "X-Request-ID"
+	apiVersionHeader   = "X-NB-API-Version"
+	// APIVersion 是 REST 契约的当前主版本，通过响应头声明并校验客户端请求头。
+	APIVersion = "1"
+)
 
 type requestIDKey struct{}
 
@@ -104,9 +109,24 @@ func AccessLog(logger *logx.Logger, module string, next http.Handler) http.Handl
 	})
 }
 
-// Wrap 组合 RequestID 与 AccessLog，供各 HTTP 服务统一接入。
+// APIVersionGuard 在响应头声明当前 REST 契约版本；客户端可发送
+// X-NB-API-Version 显式锁定版本，不支持的版本返回 400。
+func APIVersionGuard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set(apiVersionHeader, APIVersion)
+		if v := strings.TrimSpace(r.Header.Get(apiVersionHeader)); v != "" && v != APIVersion {
+			WriteJSON(w, http.StatusBadRequest, map[string]any{
+				"ok": false, "error": "unsupported API version: " + v, "supported": APIVersion,
+			})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// Wrap 组合 RequestID、AccessLog、APIVersionGuard 与指标，供各 HTTP 服务统一接入。
 func Wrap(module string, next http.Handler) http.Handler {
-	return RequestID(AccessLog(nil, module, MetricsMiddleware(next)))
+	return RequestID(AccessLog(nil, module, APIVersionGuard(MetricsMiddleware(next))))
 }
 
 func clientIP(r *http.Request) string {

@@ -27,10 +27,11 @@ jobs:
       - name: 配置单一事实源校验
         run: make check-config
 
-      - name: 前端公共库校验
+      - name: 前端公共库与 OpenAPI 契约校验
         run: |
           bash scripts/sync-common-js.sh -check
-          node --test common/js/format.test.mjs
+          node --test common/js/*.test.mjs
+          python scripts/check-openapi.py
 
       - name: Go 单元测试（全部模块）
         run: make test

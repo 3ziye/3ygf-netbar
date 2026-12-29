@@ -44,7 +44,6 @@
 
 ### API 与架构演进（P2）
 
-- [ ] 统一 REST 契约并生成 OpenAPI 文档，补 API 版本化与客户端 SDK
 - [ ] 引入 WebSocket/SSE 实时推送与任务队列，替代 30 秒轮询心跳
 - [ ] 在 `common/go` 抽象统一仓储层与事务边界，解耦 SQLite/MySQL 业务代码
 

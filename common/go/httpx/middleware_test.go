@@ -75,3 +75,26 @@ func TestAccessLogErrorLevel(t *testing.T) {
 		t.Fatalf("expected error level in log: %q", buf.String())
 	}
 }
+
+func TestAPIVersionGuard(t *testing.T) {
+	h := Wrap("idc", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if rec.Header().Get(apiVersionHeader) != APIVersion || rec.Code != http.StatusOK {
+		t.Fatalf("expected version header %s, got %q / %d", APIVersion, rec.Header().Get(apiVersionHeader), rec.Code)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/health", nil)
+	req.Header.Set(apiVersionHeader, "99")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest || rec.Header().Get("X-Request-ID") == "" {
+		t.Fatalf("unsupported version: code=%d rid=%q", rec.Code, rec.Header().Get("X-Request-ID"))
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || body["supported"] != APIVersion {
+		t.Fatalf("unexpected body: %s", rec.Body.String())
+	}
+}

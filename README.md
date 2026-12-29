@@ -201,6 +201,7 @@ flowchart LR
 | [docs/CONFIG-SPEC.md](docs/CONFIG-SPEC.md) | 配置单一事实源：spec、JSON Schema、`--check-config` 与 `make check-config` 校验流程 |
 | [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) | 可观测性与运维契约：结构化日志、请求 ID、审计、Prometheus `/metrics`、告警规则、健康检查契约与 `.env.example` |
 | [docs/RUNBOOK.md](docs/RUNBOOK.md) | 升级与回滚手册：备份、Docker 卷/Windows 服务/SQLite/MySQL 升级回滚与故障排查 |
+| [docs/OPENAPI.md](docs/OPENAPI.md) | REST API 契约、版本化与客户端 SDK：OpenAPI 3.0 规范、鉴权方案、Go/JS SDK 与契约校验 |
 | [docs/PACKAGING.md](docs/PACKAGING.md) | 打包、产物结构、桌面界面打包与签名、跨平台与 CI（技术） |
 | [docs/RELEASE_PACKAGING.md](docs/RELEASE_PACKAGING.md) | 发布打包规范（技术） |
 | [docs/REPORTING.md](docs/REPORTING.md) | 客户端版本与机器上报体系 |

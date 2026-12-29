@@ -5,3 +5,5 @@ export const {
   zhCN, esc, fmtTime, fmtBytes, fmtSize, fmtDuration,
   fmtMoney, statusInfo, statusText, t, createI18n,
 } = globalThis.NetbarCommon;
+
+export { API_VERSION, createApiClient } from './api-client.mjs';

@@ -8,7 +8,8 @@
 | --- | --- |
 | `format.js` | 唯一实现：经典脚本 IIFE，挂到 `globalThis.NetbarCommon`，同时支持 `module.exports` |
 | `index.mjs` | ESM 包装，供 Vite / React 按名导入（不含重复实现） |
-| `format.test.mjs` | 公共库单元测试（`node --test common/js/format.test.mjs`） |
+| `api-client.mjs` | REST API v1 轻量 JS SDK（`createApiClient` / `API_VERSION`，版本头与鉴权头自动附加） |
+| `format.test.mjs`、`api-client.test.mjs` | 公共库单元测试（`node --test common/js/*.test.mjs`） |
 
 提供能力：`esc`、`fmtTime`、`fmtBytes`（别名 `fmtSize`）、`fmtDuration`、`fmtMoney`、`statusInfo`、`statusText`、`t`、`createI18n`。
 

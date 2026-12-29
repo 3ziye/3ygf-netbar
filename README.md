@@ -1,11 +1,16 @@
-# 三叶芽
+# 三叶芽 · 网咖一体化运营平台
+
+> 以总部统一管控、门店高效协同与终端稳定计费为核心，为网咖、网吧与电竞场馆打造自主可控的全链路数字化运营底座。
+
+<p align="center">
+  <img src="docs/images/banner.png" alt="三叶芽 · 网咖一体化运营平台" width="420" />
+</p>
+
 
 [![CI](https://github.com/3ziye/3ygf-netbar/actions/workflows/ci.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/ci.yml)
 [![Release](https://github.com/3ziye/3ygf-netbar/actions/workflows/release.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/release.yml)
 [![Security](https://github.com/3ziye/3ygf-netbar/actions/workflows/security.yml/badge.svg)](https://github.com/3ziye/3ygf-netbar/actions/workflows/security.yml)
 ![Repo Size](https://img.shields.io/github/repo-size/3ziye/3ygf-netbar?logo=github&label=Repo%20Size)
-![Languages](https://img.shields.io/github/languages-count/3ziye/3ygf-netbar?logo=github&label=Languages)
-![Latest Release](https://img.shields.io/github/v/release/3ziye/3ygf-netbar?label=Latest%20Release)
 ![License](https://img.shields.io/github/license/3ziye/3ygf-netbar?logo=github&label=License)
 
 ![Stars](https://img.shields.io/github/stars/3ziye/3ygf-netbar?logo=github&label=Stars)
@@ -24,10 +29,6 @@
 [![Status](https://img.shields.io/badge/Status-积极开发中-blue)](https://github.com/3ziye/3ygf-netbar/commits)
 [![Ctrl C](https://img.shields.io/badge/Tech-Ctrl%2BC%20%2F%20Ctrl%2BV-9C46C4)](https://github.com/3ziye/3ygf-netbar/graphs/contributors)
 [![Made With](https://img.shields.io/badge/Made%20With-%E2%9D%A4%EF%B8%8F%20and%20%E4%B8%89%E5%8F%B6%E8%8A%BD-red)](https://github.com/3ziye/3ygf-netbar)
-
-<p align="center">
-  <img src="docs/images/banner.png" alt="三叶芽 · 三叶工坊软件套件" width="420" />
-</p>
 
 ---
 

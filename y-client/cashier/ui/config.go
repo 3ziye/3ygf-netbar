@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	defaultCashierBase = "http://127.0.0.1:19300"
+	defaultCashierBase = "http://127.0.0.1:24000"
 	uiConfigName       = "cashier-ui.json"
 )
 

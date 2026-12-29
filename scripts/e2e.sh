@@ -11,7 +11,7 @@ curlx() { curl -s -m 10 --noproxy '*' "$@"; }
 LOG="${NETBAR_LOG:-/tmp/netbar}"
 FAIL=0
 SECRET="e2e-cashier-secret"
-CASHIER="http://127.0.0.1:19300"
+CASHIER="http://127.0.0.1:24000"
 
 mkdir -p "$LOG"
 cleanup() {
@@ -57,37 +57,37 @@ json_get() {
 # ---- e2e 专用配置：写到各模块 data/ 下（已 gitignore），不改动仓库内的正式配置 ----
 write_cfg() { mkdir -p "$(dirname "$1")"; cat > "$1"; }
 write_cfg "$ROOT/y-IDC/data/e2e-y-IDC.json" <<'JSON'
-{"addr":":19000","data":"data/e2e-idc-files","db":"data/e2e-idcd.db","dsn":"","admin-user":"admin","admin-pass":"admin123","server-secrets":"server-01:netbar-secret,layer3-01:netbar-secret","demo":false,"wechat-appid":"","wechat-secret":"","mobile-demo":true}
+{"addr":":21000","data":"data/e2e-idc-files","db":"data/e2e-idcd.db","dsn":"","admin-user":"admin","admin-pass":"admin123","server-secrets":"server-01:netbar-secret,layer3-01:netbar-secret","demo":false,"wechat-appid":"","wechat-secret":"","mobile-demo":true}
 JSON
 write_cfg "$ROOT/y-server/cashierd/data/e2e-cashierd.json" <<'JSON'
-{"addr":":9101","db":"data/e2e-cashierd.db","dsn":"","portal":"http://127.0.0.1:19001"}
+{"addr":":22001","db":"data/e2e-cashierd.db","dsn":"","portal":"http://127.0.0.1:22000"}
 JSON
 write_cfg "$ROOT/y-server/clientmgrd/data/e2e-clientmgrd.json" <<'JSON'
-{"addr":":9103","db":"data/e2e-clientmgrd.db","dsn":""}
+{"addr":":22002","db":"data/e2e-clientmgrd.db","dsn":""}
 JSON
 write_cfg "$ROOT/y-server/resource-layer3d/data/e2e-resource-layer3d.json" <<'JSON'
-{"addr":":19220","idc":"http://127.0.0.1:19000","server-id":"layer3-01","secret":"netbar-secret","name":"","peers":"","data":"data/e2e-layer3","db":"data/e2e-layer3d.db","dsn":"","chunk":4,"poll":10,"report":30}
+{"addr":":22004","idc":"http://127.0.0.1:21000","server-id":"layer3-01","secret":"netbar-secret","name":"","peers":"","data":"data/e2e-layer3","db":"data/e2e-layer3d.db","dsn":"","chunk":4,"poll":10,"report":30}
 JSON
 write_cfg "$ROOT/y-server/disklessd/data/e2e-disklessd.json" <<'JSON'
-{"addr":":9105","portal":"http://127.0.0.1:19001","data":"data/e2e-diskless","chunk":4,"strict-auth":false,"iscsi-addr":"127.0.0.1:13260","iscsi-iqn":"iqn.2024-01.netbar:diskless","iscsi-initiator-prefix":"iqn.2024-01.netbar:","iscsi-image":"","iscsi-chap-user":"","iscsi-chap-secret":"","pxe-addr":"127.0.0.1:13067","tftp-addr":"127.0.0.1:13069","boot-dir":"data/e2e-diskless-boot","boot-http":"http://127.0.0.1:9105","boot-bios-file":"undionly.kpxe","boot-efi-file":"ipxe.efi","boot-machine-prefix":"PXE-"}
+{"addr":":22005","portal":"http://127.0.0.1:22000","data":"data/e2e-diskless","chunk":4,"strict-auth":false,"iscsi-addr":"127.0.0.1:27460","iscsi-iqn":"iqn.2024-01.netbar:diskless","iscsi-initiator-prefix":"iqn.2024-01.netbar:","iscsi-image":"","iscsi-chap-user":"","iscsi-chap-secret":"","pxe-addr":"127.0.0.1:27467","tftp-addr":"127.0.0.1:27469","boot-dir":"data/e2e-diskless-boot","boot-http":"http://127.0.0.1:22005","boot-bios-file":"undionly.kpxe","boot-efi-file":"ipxe.efi","boot-machine-prefix":"PXE-"}
 JSON
 write_cfg "$ROOT/y-server/plugind/data/e2e-plugind.json" <<'JSON'
-{"addr":":9106","portal":"http://127.0.0.1:19001","ad_slots":[{"id":"desktop-wallpaper","name":"桌面壁纸","placement":"client_desktop","content":"","status":"idle"},{"id":"popup-banner","name":"弹窗横幅","placement":"client_login","content":"","status":"idle"},{"id":"menu-banner","name":"游戏菜单横幅","placement":"game_menu","content":"","status":"idle"}]}
+{"addr":":22003","portal":"http://127.0.0.1:22000","ad_slots":[{"id":"desktop-wallpaper","name":"桌面壁纸","placement":"client_desktop","content":"","status":"idle"},{"id":"popup-banner","name":"弹窗横幅","placement":"client_login","content":"","status":"idle"},{"id":"menu-banner","name":"游戏菜单横幅","placement":"game_menu","content":"","status":"idle"}]}
 JSON
 write_cfg "$ROOT/y-client/nbclient/c-guardian/data/e2e-c-guardian.json" <<'JSON'
-{"addr":"127.0.0.1:19100","portal":"http://127.0.0.1:19001","machine-id":"A01","token-file":"","data":"data/e2e-guardian","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-ui":"","watch-ui-dir":"","watch-patcher":""}
+{"addr":"127.0.0.1:23000","portal":"http://127.0.0.1:22000","machine-id":"A01","token-file":"","data":"data/e2e-guardian","games-root":"games","apps-root":"apps","watchdog":true,"watch-interval":"5s","watch-max-restarts":5,"watch-window":"10m","watch-ui":"","watch-ui-dir":"","watch-patcher":""}
 JSON
 write_cfg "$ROOT/y-client/nbclient/c-diskless/data/e2e-c-diskless.json" <<'JSON'
-{"addr":"127.0.0.1:19110","diskless":"http://127.0.0.1:9105","machine-id":"E2E-AGENT-01","image":"e2e-img","cache-mb":16,"flush-interval":"200ms","retry-count":2,"retry-interval":"200ms","request-timeout":"5s","auto-mount":false,"unmount-on-exit":true,"iscsi-addr":"127.0.0.1:13261","iscsi-iqn":"iqn.2024-01.netbar:c-diskless","iscsi-chap-user":"","iscsi-chap-secret":""}
+{"addr":"127.0.0.1:23002","diskless":"http://127.0.0.1:22005","machine-id":"E2E-AGENT-01","image":"e2e-img","cache-mb":16,"flush-interval":"200ms","retry-count":2,"retry-interval":"200ms","request-timeout":"5s","auto-mount":false,"unmount-on-exit":true,"iscsi-addr":"127.0.0.1:27461","iscsi-iqn":"iqn.2024-01.netbar:c-diskless","iscsi-chap-user":"","iscsi-chap-secret":""}
 JSON
 write_cfg "$ROOT/y-client/cashier/data/e2e-cashier.json" <<JSON
-{"addr":":19300","cashierd":"http://127.0.0.1:9101"}
+{"addr":":24000","cashierd":"http://127.0.0.1:22001"}
 JSON
 write_cfg "$ROOT/y-client/nbclient/c-patcher/data/e2e-c-patcher.json" <<'JSON'
-{"peer-addr":":19210","portal":"http://127.0.0.1:19001","peers":"","poll":"2s","data":"data/e2e-patcher","db":"data/e2e-c-patcher.db","dsn":"","node-id":""}
+{"peer-addr":":23001","portal":"http://127.0.0.1:22000","peers":"","poll":"2s","data":"data/e2e-patcher","db":"data/e2e-c-patcher.db","dsn":"","node-id":""}
 JSON
 write_cfg "$ROOT/y-server/portal-ui/data/e2e-portal-ui.json" <<JSON
-{"addr":":19001","idc":"http://127.0.0.1:19000","cache":"data/e2e-cache","updates-dir":"data/e2e-updates","lang":"zh-CN","db":"data/e2e-portald.db","dsn":"","cashier":"http://127.0.0.1:9101","clientmgr":"http://127.0.0.1:9103","cashier-secret":"$SECRET","server-id":"server-01","server-name":"","server-secret":"netbar-secret","report-interval":"30s","auth-mode":"compat","qr-base":""}
+{"addr":":22000","idc":"http://127.0.0.1:21000","cache":"data/e2e-cache","updates-dir":"data/e2e-updates","lang":"zh-CN","db":"data/e2e-portald.db","dsn":"","cashier":"http://127.0.0.1:22001","clientmgr":"http://127.0.0.1:22002","cashier-secret":"$SECRET","server-id":"server-01","server-name":"","server-secret":"netbar-secret","report-interval":"30s","auth-mode":"compat","qr-base":""}
 JSON
 
 # build_bin <模块目录> <cmd名或.> <输出名>
@@ -109,23 +109,23 @@ for spec in "c-diskless" "c-guardian" "c-patcher"; do
 done
 build_bin y-client/cashier cashier cashier || exit 1
 
-echo "==> 启动 IDC (:19000)"
+echo "==> 启动 IDC (:21000)"
 (cd "$ROOT/y-IDC" && ./bin/y-IDC.exe -config data/e2e-y-IDC.json > "$LOG/y-IDC.log" 2>&1 &)
 sleep 3
 # portal-ui 的授权门禁在 IDC 登录成功后会严格执行，先给门店发长期授权，否则实名核验等收费接口 403。
 ADMIN_TOKEN_EARLY=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"admin123"}' http://127.0.0.1:19000/api/login | json_get "d.get('token','')")
+  -d '{"username":"admin","password":"admin123"}' http://127.0.0.1:21000/api/login | json_get "d.get('token','')")
 curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN_EARLY" -H 'Content-Type: application/json' \
   -d '{"server_id":"server-01","store_name":"e2e \u6f14\u793a\u5e97","seats":200,"valid_until":"2099-12-31"}' \
-  http://127.0.0.1:19000/api/licenses > /dev/null
+  http://127.0.0.1:21000/api/licenses > /dev/null
 
-echo "==> 启动服务端业务模块（计费/客户机/补丁与营销）+ 游戏同步 (:19220)"
+echo "==> 启动服务端业务模块（计费/客户机/补丁与营销）+ 游戏同步 (:22004)"
 for bin in cashierd clientmgrd plugind resource-layer3d disklessd; do
   (cd "$ROOT/y-server/$bin" && ./bin/$bin.exe -config "data/e2e-$bin.json" > "$LOG/$bin.log" 2>&1 &)
 done
 sleep 4
 
-echo "==> 启动 portal-ui (:19001) + c-guardian (:19100) + cashier (:19300)"
+echo "==> 启动 portal-ui (:22000) + c-guardian (:23000) + cashier (:24000)"
 (cd "$ROOT/y-server/portal-ui" && ./bin/portal-ui.exe -config data/e2e-portal-ui.json > "$LOG/portal-ui.log" 2>&1 &)
 sleep 4
 mkdir -p "$ROOT/y-client/nbclient/c-diskless/data"
@@ -137,7 +137,7 @@ mkdir -p "$ROOT/y-client/nbclient/c-patcher/data"
 (cd "$ROOT/y-client/nbclient/c-patcher" && ./bin/c-patcher.exe -config data/e2e-c-patcher.json > "$LOG/c-patcher.log" 2>&1 &)
 sleep 2
 # 受限环境会拒绝执行新构建的 c-patcher.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
-if ! curlx -m 2 -o /dev/null http://127.0.0.1:19210/health; then
+if ! curlx -m 2 -o /dev/null http://127.0.0.1:23001/health; then
   cp "$ROOT/y-client/nbclient/c-patcher/bin/c-patcher.exe" "$LOG/pnode.exe"
   (cd "$ROOT/y-client/nbclient/c-patcher" && "$LOG/pnode.exe" -config data/e2e-c-patcher.json > "$LOG/c-patcher.log" 2>&1 &)
 fi
@@ -145,17 +145,17 @@ sleep 4
 
 echo
 echo "==> [1] 各端健康状态"
-for spec in "y-IDC:19000" "cashierd:9101" "clientmgrd:9103" "plugind:9106" \
-            "resource-layer3d:19220" "disklessd:9105" "portal-ui:19001" "c-diskless:19110" "c-guardian:19100" "c-patcher:19210" "cashier:19300"; do
+for spec in "y-IDC:21000" "cashierd:22001" "clientmgrd:22002" "plugind:22003" \
+            "resource-layer3d:22004" "disklessd:22005" "portal-ui:22000" "c-diskless:23002" "c-guardian:23000" "c-patcher:23001" "cashier:24000"; do
   name="${spec%%:*}"; port="${spec##*:}"
   code=$(curlx -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/health")
   check "$name :$port" "$([ "$code" = "200" ] && echo 1 || echo 0)"
 done
-OVERVIEW=$(curlx "http://127.0.0.1:19001/api/overview")
+OVERVIEW=$(curlx "http://127.0.0.1:22000/api/overview")
 check "门户中心四块业务汇总 /api/overview" "$(echo "$OVERVIEW" | json_get "1 if len(d.get('blocks',[]))==4 and all(b.get('online') for b in d['blocks']) else 0")"
 
 # 补丁与营销服务 plugind（IDC「营销」模块数据源；不参与门户四块汇总）
-PLUGIN="http://127.0.0.1:9106"
+PLUGIN="http://127.0.0.1:22003"
 MKT=$(curlx "$PLUGIN/api/marketing/overview")
 check "plugind 营销汇总可见默认广告位" "$(echo "$MKT" | json_get "1 if d.get('total_slots',0)>=3 else 0")"
 curlx -X POST -H 'Content-Type: application/json' \
@@ -169,11 +169,11 @@ check "plugind 补丁配置代理可达 portal" "$([ "$PCC_CODE" = "200" ] && ec
 echo
 echo "==> [2] 计费费率规则 + 收银闭环"
 # Clear seats left over from earlier runs so the check is repeatable.
-curlx -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E01"}' http://127.0.0.1:9101/api/checkout > /dev/null
-curlx -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E02"}' http://127.0.0.1:9101/api/checkout > /dev/null
+curlx -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E01"}' http://127.0.0.1:22001/api/checkout > /dev/null
+curlx -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E02"}' http://127.0.0.1:22001/api/checkout > /dev/null
 curlx -X POST -H 'Content-Type: application/json' \
   -d '{"id":"e2e-vip","name":"VIP \u6d4b\u8bd5\u4ef7","scope":"member","match":"vip","hourly_price":2,"daily_cap":100,"priority":9}' \
-  http://127.0.0.1:9101/api/pricing-rules > /dev/null
+  http://127.0.0.1:22001/api/pricing-rules > /dev/null
 
 TOKEN_FILE="$APPDATA/netbar/c-guardian.token"
 [ -f "$TOKEN_FILE" ] || TOKEN_FILE="/c/Users/jacky/AppData/Roaming/netbar/c-guardian.token"
@@ -181,55 +181,55 @@ GTOKEN=$(cat "$TOKEN_FILE" 2>/dev/null || true)
 
 VERIFY=$(curlx -X POST -H 'Content-Type: application/json' \
   -d '{"machine_id":"E01","account":"e2e-user","real_name":"\u6d4b\u8bd5\u7528\u6237","id_number":"110101199001011234"}' \
-  http://127.0.0.1:19300/api/verify)
+  http://127.0.0.1:24000/api/verify)
 VTOKEN=$(echo "$VERIFY" | json_get "d.get('verification_token','')")
 check "实名核验返回一次性凭证" "$([ -n "$VTOKEN" ] && echo 1 || echo 0)"
 
 CARD=$(curlx -X POST -H 'Content-Type: application/json' \
   -d "{\"account\":\"e2e-user\",\"name\":\"\u6d4b\u8bd5\u7528\u6237\",\"level\":\"vip\",\"initial_balance\":50,\"verification_token\":\"$VTOKEN\"}" \
-  http://127.0.0.1:19300/api/cards)
+  http://127.0.0.1:24000/api/cards)
 check "开卡成功" "$(echo "$CARD" | json_get "1 if d.get('ok') else 0")"
 
 CHECKIN=$(curlx -X POST -H 'Content-Type: application/json' \
   -d '{"machine_id":"E01","account":"e2e-user","room_type":"hall"}' \
-  http://127.0.0.1:19300/api/checkin)
+  http://127.0.0.1:24000/api/checkin)
 PRICE=$(echo "$CHECKIN" | json_get "d.get('session',{}).get('hourly_price',0)")
 SID=$(echo "$CHECKIN" | json_get "d.get('session',{}).get('session_id','')")
 check "按会员等级锁定 2 元/小时" "$([ "$PRICE" = "2" ] && echo 1 || echo 0)"
 check "上机会话已创建" "$([ -n "$SID" ] && echo 1 || echo 0)"
 
-SESSION=$(curlx "http://127.0.0.1:19001/api/billing/session?machine_id=E01")
+SESSION=$(curlx "http://127.0.0.1:22000/api/billing/session?machine_id=E01")
 check "portal-ui 计费代理可见会话" "$(echo "$SESSION" | json_get "1 if d.get('session_id') else 0")"
 
-BILL=$(curlx "http://127.0.0.1:19300/api/billing?machine_id=E01")
+BILL=$(curlx "http://127.0.0.1:24000/api/billing?machine_id=E01")
 check "收银台计费查询可见会话" "$(echo "$BILL" | json_get "1 if d.get('session_id') else 0")"
 
 RENEW=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d "{\"account\":\"e2e-user\",\"amount\":20,\"reference\":\"MT-E2E-$(date +%s)-$RANDOM\"}" http://127.0.0.1:9101/api/session/renew)
+  -d "{\"account\":\"e2e-user\",\"amount\":20,\"reference\":\"MT-E2E-$(date +%s)-$RANDOM\"}" http://127.0.0.1:22001/api/session/renew)
 check "充值续费扩展进行中会话" "$(echo "$RENEW" | json_get "1 if d.get('extended',0)>=1 else 0")"
 
 SWITCH=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d "{\"session_id\":\"$SID\",\"new_machine_id\":\"E02\"}" http://127.0.0.1:19300/api/switch)
+  -d "{\"session_id\":\"$SID\",\"new_machine_id\":\"E02\"}" http://127.0.0.1:24000/api/switch)
 check "换机到 E02" "$(echo "$SWITCH" | json_get "1 if d.get('session',{}).get('machine_id')=='E02' else 0")"
 
 curlx -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E02"}' \
-  http://127.0.0.1:19300/api/checkout > /dev/null
-SESSION_CODE=$(curlx -o /dev/null -w '%{http_code}' 'http://127.0.0.1:9101/api/session?machine_id=E02')
+  http://127.0.0.1:24000/api/checkout > /dev/null
+SESSION_CODE=$(curlx -o /dev/null -w '%{http_code}' 'http://127.0.0.1:22001/api/session?machine_id=E02')
 check "下机结算完成" "$([ "$SESSION_CODE" = "404" ] && echo 1 || echo 0)"
 
 echo
 echo "==> [3] IDC 资源编号 API"
 ADMIN_TOKEN=$(curlx -X POST -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"admin123"}' http://127.0.0.1:19000/api/login | json_get "d.get('token','')")
+  -d '{"username":"admin","password":"admin123"}' http://127.0.0.1:21000/api/login | json_get "d.get('token','')")
 # 中文 JSON 经 stdin 传入：Windows 下 curl 的命令行参数按 ANSI(GBK) 编码，直接 -d 会把中文写坏（曾产生乱码分类）。
 IMPORT=$(printf '%s' '{"overwrite":true,"resources":[{"code":"WEB-E2E01","kind":"game","name":"端到端活动页","version":"1.0","category":"网吧游戏","target":"https://example.com","launch_type":"url"}]}' | \
   curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" -H 'Content-Type: application/json' --data-binary @- \
-  http://127.0.0.1:19000/api/resources/bulk-import)
+  http://127.0.0.1:21000/api/resources/bulk-import)
 check "按编号批量导入" "$(echo "$IMPORT" | json_get "1 if d.get('created',0)==1 else 0")"
-BY_CODE=$(curlx "http://127.0.0.1:19000/api/resources/by-code?code=WEB-E2E01")
+BY_CODE=$(curlx "http://127.0.0.1:21000/api/resources/by-code?code=WEB-E2E01")
 check "按编号查询" "$(echo "$BY_CODE" | json_get "1 if d.get('count',0)==1 else 0")"
 AUDIT=$(curlx -H "X-Admin-Token: $ADMIN_TOKEN" \
-  "http://127.0.0.1:19000/api/resources/code-audits?code=WEB-E2E01")
+  "http://127.0.0.1:21000/api/resources/code-audits?code=WEB-E2E01")
 check "编号变更审计" "$(echo "$AUDIT" | json_get "1 if d.get('count',0)>=1 else 0")"
 
 echo
@@ -239,7 +239,7 @@ TMP_NODE="e2e_tmp_menu_$TAG"
 TMP_CODE="WEB-E2E02-$TAG"
 TMP_CAT="E2E临时分类$TAG"
 TMP_NAME="E2E同步改名$TAG"
-IDC="http://127.0.0.1:19000"
+IDC="http://127.0.0.1:21000"
 
 # 菜单 增：在「游戏大全」(all) 下新增二级菜单（中文 JSON 走 stdin，避开 Windows 命令行 ANSI 编码）
 printf '%s' "{\"id\":\"$TMP_NODE\",\"parent_id\":\"all\",\"type\":\"list\",\"label\":\"$TMP_CAT\",\"sort_order\":98,\"enabled\":true,\"filter_cats\":[\"休闲\"],\"display\":\"grid\"}" | \
@@ -271,7 +271,7 @@ for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
   sleep 1
 done
 check "同步按钮接口 POST /api/sync 推送到在线服务端" "$([ -n "$SYNCED" ] && echo 1 || echo 0)"
-BOOT1=$(curlx "http://127.0.0.1:19001/api/bootstrap?lang=zh-CN")
+BOOT1=$(curlx "http://127.0.0.1:22000/api/bootstrap?lang=zh-CN")
 check "同步后 bootstrap 菜单树含新子类及新标签" "$(echo "$BOOT1" | json_get "1 if any(n.get('id')=='$TMP_NODE' and n.get('label')=='$TMP_CAT-改' for top in (d.get('menu_tree') or []) for n in [top]+list(top.get('children') or [])) else 0")"
 check "同步后 bootstrap 资源列表含改名资源" "$(echo "$BOOT1" | json_get "1 if any(m.get('id')=='$RES_ID' and m.get('name')=='$TMP_NAME' for m in (d.get('menu') or [])) else 0")"
 
@@ -281,7 +281,7 @@ check "菜单删除 DELETE /api/menu/{id}" "$(curlx -X DELETE -H "X-Admin-Token:
 check "资源删除后按编号查不到" "$(curlx "$IDC/api/resources/by-code?code=$TMP_CODE" | json_get "1 if d.get('count')==0 else 0")"
 check "菜单删除后 /api/menu 不再包含" "$(curlx "$IDC/api/menu" | json_get "1 if not any(n.get('id')=='$TMP_NODE' for n in (d.get('nodes') or [])) else 0")"
 curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
-BOOT2=$(curlx "http://127.0.0.1:19001/api/bootstrap?lang=zh-CN")
+BOOT2=$(curlx "http://127.0.0.1:22000/api/bootstrap?lang=zh-CN")
 check "再次同步后 bootstrap 不再含已删资源" "$(echo "$BOOT2" | json_get "1 if not any(m.get('id')=='$RES_ID' for m in (d.get('menu') or [])) else 0")"
 check "再次同步后 bootstrap 不再含已删子类" "$(echo "$BOOT2" | json_get "1 if not any(n.get('id')=='$TMP_NODE' for top in (d.get('menu_tree') or []) for n in [top]+list(top.get('children') or [])) else 0")"
 
@@ -291,29 +291,29 @@ E2E01_ID=$(curlx "$IDC/api/resources/by-code?code=WEB-E2E01" | json_get "next((r
 
 echo
 echo "==> [4] portal-ui 聚合与指令统计"
-curlx -X POST http://127.0.0.1:19001/api/sync > /dev/null
-MODULES=$(curlx http://127.0.0.1:19001/api/modules)
+curlx -X POST http://127.0.0.1:22000/api/sync > /dev/null
+MODULES=$(curlx http://127.0.0.1:22000/api/modules)
 check "模块连接状态可读" "$(echo "$MODULES" | json_get "1 if isinstance(d,dict) and len(d)>=3 else 0")"
-STATS=$(curlx http://127.0.0.1:19001/api/commands/stats)
+STATS=$(curlx http://127.0.0.1:22000/api/commands/stats)
 check "指令分类统计可读" "$(echo "$STATS" | json_get "1 if 'by_status' in d else 0")"
-BOOT=$(curlx "http://127.0.0.1:19001/api/bootstrap?lang=zh-CN")
+BOOT=$(curlx "http://127.0.0.1:22000/api/bootstrap?lang=zh-CN")
 check "bootstrap 聚合可用" "$(echo "$BOOT" | json_get "1 if 'menu' in d else 0")"
 
 echo
 echo "==> [4b] 无盘服务 disklessd"
-check "diskless 状态可读" "$(curlx http://127.0.0.1:9105/api/status | json_get "1 if 'images' in d else 0")"
-check "disklessd iSCSI 目标已启用" "$(curlx http://127.0.0.1:9105/health | json_get "1 if d.get('iscsi',{}).get('enabled') and d['iscsi'].get('addr')=='127.0.0.1:13260' and d['iscsi'].get('iqn')=='iqn.2024-01.netbar:diskless' else 0")"
-BOOTSCRIPT=$(curlx "http://127.0.0.1:9105/boot/script?machine_id=E2E-PC-01&mac=aa:bb:cc:dd:ee:ff")
-check "iPXE 引导脚本含 iSCSI sanboot" "$([[ "$BOOTSCRIPT" == *"#!ipxe"* && "$BOOTSCRIPT" == *"set initiator-iqn iqn.2024-01.netbar:E2E-PC-01"* && "$BOOTSCRIPT" == *"sanboot --no-describe iscsi:127.0.0.1::13260:0:iqn.2024-01.netbar:diskless"* ]] && echo 1 || echo 0)"
-check "disklessd /health 汇报 HTTP 引导地址" "$(curlx http://127.0.0.1:9105/health | json_get "1 if d.get('boot',{}).get('http')=='http://127.0.0.1:9105' else 0")"
-curlx -X POST http://127.0.0.1:9105/api/images -d '{"name":"e2e-img","size_gb":1}' > /dev/null
-DSESSION=$(curlx -X POST http://127.0.0.1:9105/api/session -d '{"machine_id":"E2E-PC-01"}')
+check "diskless 状态可读" "$(curlx http://127.0.0.1:22005/api/status | json_get "1 if 'images' in d else 0")"
+check "disklessd iSCSI 目标已启用" "$(curlx http://127.0.0.1:22005/health | json_get "1 if d.get('iscsi',{}).get('enabled') and d['iscsi'].get('addr')=='127.0.0.1:27460' and d['iscsi'].get('iqn')=='iqn.2024-01.netbar:diskless' else 0")"
+BOOTSCRIPT=$(curlx "http://127.0.0.1:22005/boot/script?machine_id=E2E-PC-01&mac=aa:bb:cc:dd:ee:ff")
+check "iPXE 引导脚本含 iSCSI sanboot" "$([[ "$BOOTSCRIPT" == *"#!ipxe"* && "$BOOTSCRIPT" == *"set initiator-iqn iqn.2024-01.netbar:E2E-PC-01"* && "$BOOTSCRIPT" == *"sanboot --no-describe iscsi:127.0.0.1::27460:0:iqn.2024-01.netbar:diskless"* ]] && echo 1 || echo 0)"
+check "disklessd /health 汇报 HTTP 引导地址" "$(curlx http://127.0.0.1:22005/health | json_get "1 if d.get('boot',{}).get('http')=='http://127.0.0.1:22005' else 0")"
+curlx -X POST http://127.0.0.1:22005/api/images -d '{"name":"e2e-img","size_gb":1}' > /dev/null
+DSESSION=$(curlx -X POST http://127.0.0.1:22005/api/session -d '{"machine_id":"E2E-PC-01"}')
 check "机位挂载会话" "$(echo "$DSESSION" | json_get "1 if d.get('ok') else 0")"
 DSID=$(echo "$DSESSION" | json_get "d['session']['id']")
-check "差分块写入" "$(curlx -X POST --data-binary '0123456789abcdef' http://127.0.0.1:9105/api/session/$DSID/chunk/1 | json_get "1 if d.get('ok') else 0")"
-check "秒级还原" "$(curlx -X POST http://127.0.0.1:9105/api/session/$DSID/reset | json_get "1 if d.get('ok') else 0")"
+check "差分块写入" "$(curlx -X POST --data-binary '0123456789abcdef' http://127.0.0.1:22005/api/session/$DSID/chunk/1 | json_get "1 if d.get('ok') else 0")"
+check "秒级还原" "$(curlx -X POST http://127.0.0.1:22005/api/session/$DSID/reset | json_get "1 if d.get('ok') else 0")"
 
-AGENT=http://127.0.0.1:19110
+AGENT=http://127.0.0.1:23002
 AMOUNT=$(curlx -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E2E-AGENT-01","image":"e2e-img"}' "$AGENT/api/mount")
 check "引导代理挂载无盘会话" "$(echo "$AMOUNT" | json_get "1 if d.get('ok') and len(d.get('session',{}).get('id',''))>=8 else 0")"
 check "引导代理写入差分（待写队列）" "$(curlx -X POST --data-binary 'agent-diff-payload' "$AGENT/api/block/3" | json_get "1 if d.get('ok') else 0")"
@@ -324,35 +324,35 @@ check "引导代理还原" "$(curlx -X POST "$AGENT/api/reset" | json_get "1 if 
 AGENT_AFTER=$(curlx "$AGENT/api/block/3" | wc -c | tr -d ' ')
 check "引导代理还原后回落母盘块（长度 $AGENT_AFTER）" "$([ "$AGENT_AFTER" = "4194304" ] && echo 1 || echo 0)"
 check "引导代理解除挂载" "$(curlx -X POST "$AGENT/api/unmount" | json_get "1 if d.get('ok') else 0")"
-check "引导代理本机 iSCSI 虚拟盘已启用" "$(curlx http://127.0.0.1:19110/health | json_get "1 if d.get('iscsi_addr')=='127.0.0.1:13261' and d.get('iscsi_iqn')=='iqn.2024-01.netbar:c-diskless' else 0")"
+check "引导代理本机 iSCSI 虚拟盘已启用" "$(curlx http://127.0.0.1:23002/health | json_get "1 if d.get('iscsi_addr')=='127.0.0.1:27461' and d.get('iscsi_iqn')=='iqn.2024-01.netbar:c-diskless' else 0")"
 
 echo
 echo "==> [5] 守护服务与收银台页面"
-check "守护服务健康" "$(curlx http://127.0.0.1:19100/health | json_get "1 if d.get('ok') else 0")"
-PAGE_CODE=$(curlx -o /dev/null -w '%{http_code}' http://127.0.0.1:19300/)
+check "守护服务健康" "$(curlx http://127.0.0.1:23000/health | json_get "1 if d.get('ok') else 0")"
+PAGE_CODE=$(curlx -o /dev/null -w '%{http_code}' http://127.0.0.1:24000/)
 check "收银台页面可访问" "$([ "$PAGE_CODE" = "200" ] && echo 1 || echo 0)"
 
 echo
 echo "==> [6] 各端联通（会员计费 / 呼叫闭环 / 补丁上报）"
 # 会员钱包在 cashierd：开卡 → 查询 → 充值（会话续费幂等）闭环。
 curlx -X POST -H 'Content-Type: application/json' -d '{"account":"e2e-vip","name":"e2e\u4f1a\u5458","level":"vip"}' \
-  http://127.0.0.1:9101/api/members > /dev/null
-MEM=$(curlx "http://127.0.0.1:9101/api/members?account=e2e-vip")
+  http://127.0.0.1:22001/api/members > /dev/null
+MEM=$(curlx "http://127.0.0.1:22001/api/members?account=e2e-vip")
 check "会员钱包建卡可查（cashierd）" "$(echo "$MEM" | json_get "1 if d.get('member',{}).get('level')=='vip' else 0")"
 IDENT=$(curlx -X POST -H 'Content-Type: application/json' \
   -d '{"machine_id":"E01","account":"e2e-vip","real_name":"\u6d4b\u8bd5","id_number":"110101199001010011","verified":true}' \
-  http://127.0.0.1:9101/api/identity)
+  http://127.0.0.1:22001/api/identity)
 check "实名记录入 cashierd" "$([[ "$IDENT" == *id_masked* ]] && echo 1 || echo 0)"
 
 # 呼叫要求有进行中的会话：先以 guest 登录 A01，全部检查结束后注销恢复原状。
 curlx -X POST -H "X-NetBar-Token: $GTOKEN" -H 'Content-Type: application/json' \
-  -d '{"machine_id":"A01","account":"guest"}' http://127.0.0.1:19100/api/session/login > /dev/null
-[ -n "$GTOKEN" ] && printf '%s' '{"message":"e2e 联通呼叫网管"}' | curlx -X POST -H "X-NetBar-Token: $GTOKEN" -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:19100/api/call > /dev/null
+  -d '{"machine_id":"A01","account":"guest"}' http://127.0.0.1:23000/api/session/login > /dev/null
+[ -n "$GTOKEN" ] && printf '%s' '{"message":"e2e 联通呼叫网管"}' | curlx -X POST -H "X-NetBar-Token: $GTOKEN" -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:23000/api/call > /dev/null
 sleep 7
-CMDS=$(curlx "http://127.0.0.1:9103/api/commands?machine_id=A01")
+CMDS=$(curlx "http://127.0.0.1:22002/api/commands?machine_id=A01")
 check "呼叫事件生成网管指令（call_staff）" "$([[ "$CMDS" == *call_staff* ]] && echo 1 || echo 0)"
 
-CALLS=$(curlx http://127.0.0.1:19300/api/calls)
+CALLS=$(curlx http://127.0.0.1:24000/api/calls)
 check "收银台呼叫列表可见留言" "$([[ "$CALLS" == *e2e\ 联通呼叫网管* ]] && echo 1 || echo 0)"
 
 CALL_ID=$(echo "$CALLS" | json_get "next((c.get('id') for c in d.get('calls',[]) if c.get('status')=='pending'),'')")
@@ -365,9 +365,9 @@ else
   check "收银台确认呼叫接口返回 ok（不落盘）" 0
 fi
 
-curlx -X POST -H "X-NetBar-Token: $GTOKEN" http://127.0.0.1:19100/api/session/logout > /dev/null
+curlx -X POST -H "X-NetBar-Token: $GTOKEN" http://127.0.0.1:23000/api/session/logout > /dev/null
 
-BADCMD=$(curlx -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E01","action":"reboot"}' http://127.0.0.1:19300/api/remote-command)
+BADCMD=$(curlx -X POST -H 'Content-Type: application/json' -d '{"machine_id":"E01","action":"reboot"}' http://127.0.0.1:24000/api/remote-command)
 check "远程锁机拒绝非法动作" "$([[ "$BADCMD" == *lock\ /\ unlock* ]] && echo 1 || echo 0)"
 
 PATCH_ZIP="y-client/nbclient/c-patcher/data/e2e-patcher/e2e-patch.zip"
@@ -381,12 +381,12 @@ python -c "import zipfile,sys; z=zipfile.ZipFile(r'$PATCH_ZIP','w'); z.writestr(
 PATCH_NAME_FILE="y-client/nbclient/c-patcher/data/e2e-patcher/e2e-patch-name.txt"
 printf '%s' "e2e 联通补丁 $PATCH_VER" > "$PATCH_NAME_FILE"
 curlx -H "X-Admin-Token: $ADMIN_TOKEN" -F "name=<$PATCH_NAME_FILE" -F "version=$PATCH_VER" -F "enabled=1" \
-  -F "file=@$PATCH_ZIP" http://127.0.0.1:19000/api/patches > /dev/null
+  -F "file=@$PATCH_ZIP" http://127.0.0.1:21000/api/patches > /dev/null
 # 触发 IDC → 门户中心立即同步，再轮询等待 c-patcher 下载应用并上报（避免固定 sleep 竞态）
 curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
 PATCH_OK=""
 for i in $(seq 1 30); do
-  EVENTS=$(curlx "http://127.0.0.1:19001/api/agent/events")
+  EVENTS=$(curlx "http://127.0.0.1:22000/api/agent/events")
   if [[ "$EVENTS" == *patch_applied* ]]; then PATCH_OK=1; break; fi
   curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
   sleep 1
@@ -423,7 +423,7 @@ check "重复开班被拒绝（409）" "$([ "$DUP_CODE" = "409" ] && echo 1 || e
 # 实名核验 → 一次性凭证开卡 → 充值（含赠送、现金）→ 会员流水
 curlx -X POST -H 'Content-Type: application/json' \
   -d '{"id":"e2e-p1-fast","name":"P1 \u6d4b\u8bd5\u4ef7","scope":"member","match":"p1fast","hourly_price":3600,"priority":9}' \
-  http://127.0.0.1:9101/api/pricing-rules > /dev/null
+  http://127.0.0.1:22001/api/pricing-rules > /dev/null
 VERIFY=$(curlx -X POST -H 'Content-Type: application/json' \
   -d "{\"machine_id\":\"$P1_M1\",\"account\":\"$P1_ACC\",\"real_name\":\"E2E \u987e\u5ba2\",\"id_number\":\"110101199001011234\"}" \
   "$CASHIER/api/verify")
@@ -445,7 +445,7 @@ check "会员流水含充值 100 与赠送 20" "$(echo "$LEDGER" | json_get "(la
 # 按 p1fast 费率（3600 元/小时 = 1 元/秒）上机，等 2 秒产生可结算金额，再经收银台结账。
 P1_SESS=$(curlx -X POST -H 'Content-Type: application/json' \
   -d "{\"machine_id\":\"$P1_M1\",\"account\":\"$P1_ACC\",\"balance\":50,\"member_level\":\"p1fast\"}" \
-  http://127.0.0.1:9101/api/checkin)
+  http://127.0.0.1:22001/api/checkin)
 check "计费会话按测试价锁定 3600 元/小时" "$(echo "$P1_SESS" | json_get "1 if d.get('session',{}).get('hourly_price')==3600 and d.get('session',{}).get('member_level')=='p1fast' else 0")"
 sleep 2
 
@@ -525,7 +525,7 @@ check "日结报表汇总当日订单与押金" "$(echo "$REPORT" | json_get "(l
 
 echo
 echo "==> [8] 特殊资源：更新包上传 → 同步 → 服务端自动更新 + 各端版本"
-PORTAL_UI="http://127.0.0.1:19001"
+PORTAL_UI="http://127.0.0.1:22000"
 UPD_DIR="$ROOT/y-server/portal-ui/data/e2e-updates"
 UPD_STATE="y-server/portal-ui/data/e2e-updates/state.json"
 NOW=$(date +%s)
@@ -622,21 +622,21 @@ C_DISKLESS_VER=$(ver_of y-client/nbclient/c-diskless)
 CASH_VER=$(ver_of y-client/cashier); SERVER_VER=$(ver_of y-server/portal-ui)
 IDC_VER=$(ver_of y-IDC); LAYER3_VER=$(ver_of y-server/resource-layer3d); DISKLESS_VER=$(ver_of y-server/disklessd)
 PLUGIN_VER=$(ver_of y-server/plugind)
-check "各端版本：IDC /health version=$IDC_VER" "$(curlx http://127.0.0.1:19000/health | json_get "1 if d.get('version')=='$IDC_VER' else 0")"
-check "各端版本：resource-layer3d /health version=$LAYER3_VER" "$(curlx http://127.0.0.1:19220/health | json_get "1 if d.get('version')=='$LAYER3_VER' else 0")"
-check "各端版本：disklessd /health version=$DISKLESS_VER" "$(curlx http://127.0.0.1:9105/health | json_get "1 if d.get('version')=='$DISKLESS_VER' else 0")"
-check "各端版本：plugind /health version=$PLUGIN_VER" "$(curlx http://127.0.0.1:9106/health | json_get "1 if d.get('version')=='$PLUGIN_VER' else 0")"
-check "各端版本：c-guardian /health version=$GUARD_VER" "$(curlx http://127.0.0.1:19100/health | json_get "1 if d.get('version')=='$GUARD_VER' else 0")"
-check "各端版本：c-diskless /health version=$C_DISKLESS_VER" "$(curlx http://127.0.0.1:19110/health | json_get "1 if d.get('version')=='$C_DISKLESS_VER' else 0")"
+check "各端版本：IDC /health version=$IDC_VER" "$(curlx http://127.0.0.1:21000/health | json_get "1 if d.get('version')=='$IDC_VER' else 0")"
+check "各端版本：resource-layer3d /health version=$LAYER3_VER" "$(curlx http://127.0.0.1:22004/health | json_get "1 if d.get('version')=='$LAYER3_VER' else 0")"
+check "各端版本：disklessd /health version=$DISKLESS_VER" "$(curlx http://127.0.0.1:22005/health | json_get "1 if d.get('version')=='$DISKLESS_VER' else 0")"
+check "各端版本：plugind /health version=$PLUGIN_VER" "$(curlx http://127.0.0.1:22003/health | json_get "1 if d.get('version')=='$PLUGIN_VER' else 0")"
+check "各端版本：c-guardian /health version=$GUARD_VER" "$(curlx http://127.0.0.1:23000/health | json_get "1 if d.get('version')=='$GUARD_VER' else 0")"
+check "各端版本：c-diskless /health version=$C_DISKLESS_VER" "$(curlx http://127.0.0.1:23002/health | json_get "1 if d.get('version')=='$C_DISKLESS_VER' else 0")"
 check "各端版本：cashier /health version=$CASH_VER" "$(curlx "$CASHIER/health" | json_get "1 if d.get('version')=='$CASH_VER' else 0")"
 check "各端版本：portal-ui /health version=$SERVER_VER" "$(curlx "$PORTAL_UI/health" | json_get "1 if d.get('version')=='$SERVER_VER' else 0")"
 if [ -x "$ROOT/y-client/nbclient/c-patcher/bin/c-patcher.exe" ]; then
-  check "各端版本：c-patcher /health version=$PATCH_VER_NUM" "$(curlx http://127.0.0.1:19210/health | json_get "1 if d.get('version')=='$PATCH_VER_NUM' else 0")"
+  check "各端版本：c-patcher /health version=$PATCH_VER_NUM" "$(curlx http://127.0.0.1:23001/health | json_get "1 if d.get('version')=='$PATCH_VER_NUM' else 0")"
 fi
 
 # 上报体系：c-guardian 上报运行机器 + 客户端版本 → portal-ui → clientmgrd → IDC（详见 docs/REPORTING.md）
 check "上报：clientmgrd 记录 A01 的客户端版本=$GUARD_VER 与 IP" \
-  "$(curlx http://127.0.0.1:9103/api/machines | json_get "1 if any(m.get('id')=='A01' and m.get('version')=='$GUARD_VER' and m.get('ip')=='127.0.0.1' for m in d) else 0")"
+  "$(curlx http://127.0.0.1:22002/api/machines | json_get "1 if any(m.get('id')=='A01' and m.get('version')=='$GUARD_VER' and m.get('ip')=='127.0.0.1' for m in d) else 0")"
 MACH_IDC_OK=""
 for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35; do
   [ "$(curlx "$IDC/api/servers/server-01" | json_get "1 if any(m.get('machine_id')=='A01' and m.get('version')=='$GUARD_VER' for m in (d.get('machines') or [])) else 0")" = "1" ] && { MACH_IDC_OK=1; break; }

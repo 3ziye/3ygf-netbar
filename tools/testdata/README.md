@@ -17,11 +17,11 @@ go run ./tools/testdata -target cashierd -count 20 -prefix demo
 | `-target` | `all` | `all\|y-IDC\|cashierd\|clientmgrd\|plugind\|cashier` |
 | `-count` | `5` | 每端生成的条目数（1~200） |
 | `-prefix` | `test` | 数据标识前缀（账号/机位/资源编号均带此前缀） |
-| `-y-IDC-url` | `http://127.0.0.1:19000` | IDC 服务（y-IDC）地址 |
-| `-cashierd-url` | `http://127.0.0.1:9101` | 收银台服务端（cashierd）地址 |
-| `-clientmgrd-url` | `http://127.0.0.1:9103` | 客户机管理（clientmgrd）地址 |
-| `-plugind-url` | `http://127.0.0.1:9106` | 营销插件（plugind）地址 |
-| `-cashier-url` | `http://127.0.0.1:19300` | 收银台（cashier）地址 |
+| `-y-IDC-url` | `http://127.0.0.1:21000` | IDC 服务（y-IDC）地址 |
+| `-cashierd-url` | `http://127.0.0.1:22001` | 收银台服务端（cashierd）地址 |
+| `-clientmgrd-url` | `http://127.0.0.1:22002` | 客户机管理（clientmgrd）地址 |
+| `-plugind-url` | `http://127.0.0.1:22003` | 营销插件（plugind）地址 |
+| `-cashier-url` | `http://127.0.0.1:24000` | 收银台（cashier）地址 |
 | `-admin-user` / `-admin-pass` | `admin` / `admin123` | IDC 管理员账号 |
 
 ## 各端生成内容

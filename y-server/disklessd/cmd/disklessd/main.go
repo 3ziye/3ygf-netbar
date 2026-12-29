@@ -2,7 +2,7 @@
 //
 // 职责：母盘只读共享 + 每顾客机独立差分回写 + 秒级还原 + 机位授权，
 // 并提供完整的无盘引导链路：
-//   - HTTP 块协议与 c-diskless 代理（:9105）
+//   - HTTP 块协议与 c-diskless 代理（:22005）
 //   - iSCSI target（TCP :3260），iPXE sanboot 与系统 iSCSI 发起端可直接挂载本机位差分盘
 //   - PXE/iPXE 引导：ProxyDHCP（UDP :67）、TFTP 固件分发（UDP :69）、HTTP 引导脚本
 //
@@ -68,7 +68,7 @@ func portOf(addr string, def int) int {
 
 func main() {
 	cfg := disklessConfig{
-		Addr: ":9105", Portal: "http://127.0.0.1:19001", Data: "data", Chunk: 4, StrictAuth: true,
+		Addr: ":22005", Portal: "http://127.0.0.1:22000", Data: "data", Chunk: 4, StrictAuth: true,
 		IscsiAddr: ":3260", IscsiIQN: "iqn.2024-01.netbar:diskless",
 		IscsiInitiatorPrefix: "iqn.2024-01.netbar:",
 		PXEAddr:              ":67", TFTPAddr: ":69",
@@ -96,7 +96,7 @@ func main() {
 		BIOSFile:        cfg.BootBIOSFile,
 		EFIFile:         cfg.BootEFIFile,
 		HTTPBase:        cfg.BootHTTP,
-		HTTPPort:        strconv.Itoa(portOf(cfg.Addr, 9105)),
+		HTTPPort:        strconv.Itoa(portOf(cfg.Addr, 22005)),
 		IQN:             cfg.IscsiIQN,
 		IscsiPort:       portOf(cfg.IscsiAddr, 3260),
 		InitiatorPrefix: cfg.IscsiInitiatorPrefix,

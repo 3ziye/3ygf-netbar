@@ -17,11 +17,11 @@ import (
 
 // Each program listens on a local port by default; override with the NETBAR_<module>_URL environment variable.
 var defaults = map[string]string{
-	"cashierd":   "http://127.0.0.1:9101",
-	"clientmgrd": "http://127.0.0.1:9103",
-	"layer3d":    "http://127.0.0.1:19220",
-	"disklessd":  "http://127.0.0.1:9105",
-	"cashier": "http://127.0.0.1:19300",
+	"cashierd":   "http://127.0.0.1:22001",
+	"clientmgrd": "http://127.0.0.1:22002",
+	"layer3d":    "http://127.0.0.1:22004",
+	"disklessd":  "http://127.0.0.1:22005",
+	"cashier": "http://127.0.0.1:24000",
 }
 
 var probePaths = map[string]string{

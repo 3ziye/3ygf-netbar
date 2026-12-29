@@ -23,8 +23,8 @@
 
 ```json
 {
-  "addr": ":9106",
-  "portal": "http://127.0.0.1:19001",
+  "addr": ":22003",
+  "portal": "http://127.0.0.1:22000",
   "ad_slots": [
     { "id": "desktop-wallpaper", "name": "桌面壁纸", "placement": "client_desktop", "content": "", "status": "idle" }
   ]
@@ -36,5 +36,5 @@
 ```bash
 go build -o bin/plugind.exe ./cmd/plugind
 ./bin/plugind.exe
-curl -s --noproxy '*' http://127.0.0.1:9106/health
+curl -s --noproxy '*' http://127.0.0.1:22003/health
 ```

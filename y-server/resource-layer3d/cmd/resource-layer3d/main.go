@@ -35,7 +35,7 @@ type layer3Config struct {
 
 func main() {
 	cfg := layer3Config{
-		Addr: ":19220", IDC: "http://127.0.0.1:19000", ServerID: "server-01", Secret: "netbar-secret",
+		Addr: ":22004", IDC: "http://127.0.0.1:21000", ServerID: "server-01", Secret: "netbar-secret",
 		Data: "data", DB: "data/layer3d.db", DSN: os.Getenv("NETBAR_MYSQL_DSN"),
 		Chunk: 4, Poll: 10, Report: 30,
 	}

@@ -4,7 +4,7 @@
 
 | 部分 | 位置 | 职责 |
 |---|---|---|
-| `cashier` 服务 | `y-client/cashier/cmd/cashier`（Go，`:19300`） | 收银端页面与代理接口；本机不存放任何数据库，业务数据全部在 cashierd |
+| `cashier` 服务 | `y-client/cashier/cmd/cashier`（Go，`:24000`） | 收银端页面与代理接口；本机不存放任何数据库，业务数据全部在 cashierd |
 | Wails 收银台窗口 | `y-client/cashier/ui` | 通过 Wails 资源处理器代理本机收银台页面，不持有密钥 |
 
 ## 图标体系
@@ -24,7 +24,7 @@ cd tools/icongen && go run . -sync-apps   # amber 会自动同步到 web/icons/ 
 
 - 开发启动：`cd y-client/cashier/ui && go run -tags wails .`；`scripts/start.sh` 会自动构建并启动。
 - cashier 未就绪时每 2 秒自动重试，避免启动顺序竞态。
-- 地址优先级：`--base=` 参数 > `NETBAR_CASHIER_URL` 环境变量 > 同目录 `cashier-ui.json` > 默认 `http://127.0.0.1:19300`。
+- 地址优先级：`--base=` 参数 > `NETBAR_CASHIER_URL` 环境变量 > 同目录 `cashier-ui.json` > 默认 `http://127.0.0.1:24000`。
 - 窗口无菜单栏，标题固定「三叶芽 · 收银台」。
 
 ## 托盘

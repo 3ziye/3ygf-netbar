@@ -1,7 +1,7 @@
 # 扫码登录：QR code 在哪、各端怎么互相登录
 
 > 状态：已实现并实测（2026-12-19）。设计原理见 `PORTAL-AUTH.md`，本文件只讲"在哪、怎么用、怎么测"。
-> 一键自检：`bash tests/auth/e2e.sh`（需先启动 portal-ui :19001，实测 33 项全通过）。
+> 一键自检：`bash tests/auth/e2e.sh`（需先启动 portal-ui :22000，实测 33 项全通过）。
 
 ## 1. 为什么之前"各端看不到 QR"
 
@@ -9,7 +9,7 @@
 
 1. `/api/auth/qr/challenges` 只返回一个 `qr_payload` 字符串，且写死为占位域名 `https://idc.local/m/scan`——手机打不开。
 2. 没有任何端点把 payload 渲染成二维码图片，前端也没有二维码库。
-3. 客户机 UI、收银台、看板、portal-ui 控制台四个界面都没有渲染二维码的入口代码；且 c-guardian(:19100)/cashier(:19300) 都不代理 `/api/auth/*`，界面无法直接出码。
+3. 客户机 UI、收银台、看板、portal-ui 控制台四个界面都没有渲染二维码的入口代码；且 c-guardian(:23000)/cashier(:24000) 都不代理 `/api/auth/*`，界面无法直接出码。
 
 本次修复补齐了这三环：payload 改为可扫的真实 URL、新增 PNG 图片端点、新增统一出码页并在四个端加了入口。
 
@@ -18,13 +18,13 @@
 | 端 | 入口位置 | 点击后行为 | 场景 |
 | --- | --- | --- | --- |
 | **客户机 UI**（`y-client/nbclient/c-ui`） | 标题栏 `▦` 按钮（"关于"左侧） | 应用内弹窗 iframe：`<portal-ui>/qrshow?scene=seat_login&embed=1` | 扫码上机 |
-| **收银台**（`y-client/cashier`，浏览器 `:19300`） | 顶栏 `▦ 扫码登录` 按钮 | 页面内弹窗 iframe：`<portal-ui>/qrshow?scene=staff_login&embed=1`（portal-ui 地址取自 `/health`） | 员工登录 |
+| **收银台**（`y-client/cashier`，浏览器 `:24000`） | 顶栏 `▦ 扫码登录` 按钮 | 页面内弹窗 iframe：`<portal-ui>/qrshow?scene=staff_login&embed=1`（portal-ui 地址取自 `/health`） | 员工登录 |
 | **服务端看板**（`y-server/portal-ui` Wails） | 标题栏 `▦ 扫码登录` 按钮 | 应用内弹窗 iframe：`<portal-ui>/qrshow?scene=staff_login&embed=1`（portal-ui 地址取自 `config().endpoints.portald`） | 员工登录 |
-| **portal-ui 控制台**（`:19001/status`） | 标题栏 `▦ 扫码登录` 按钮 | 页面内弹窗 iframe：`/qrshow?scene=staff_login&embed=1` | 员工登录 |
+| **portal-ui 控制台**（`:22000/status`） | 标题栏 `▦ 扫码登录` 按钮 | 页面内弹窗 iframe：`/qrshow?scene=staff_login&embed=1` | 员工登录 |
 
 各端都是**在自己的窗口内弹窗显示二维码**，不打开系统浏览器、不跳转页面；弹窗可点右上角 `×` / 遮罩 / `Esc` 关闭，关闭时清空 iframe 以停止轮询。`embed=1` 只去掉出码页外层标题与留白，供 iframe 内嵌；直接访问 `<portal-ui>/qrshow?scene=xxx` 仍可使用完整独立页面。
 
-`<portal-ui>` 默认是 `http://127.0.0.1:19001`。出码页 `/qrshow` 有四个场景标签可切换：`staff_login` / `mobile_entry` / `store_enroll` / `seat_login`。
+`<portal-ui>` 默认是 `http://127.0.0.1:22000`。出码页 `/qrshow` 有四个场景标签可切换：`staff_login` / `mobile_entry` / `store_enroll` / `seat_login`。
 
 > `seat_login`（扫码上机）在匿名演示页只显示说明——真实出码由客户机守护进程持 `machine` 端令牌调 `/api/auth/qr/challenges` 完成（见 `tests/auth/e2e.sh` 第 3 节）。
 
@@ -67,7 +67,7 @@
 | POST | `/api/auth/qr/approve/{ticket}` | `nbp_u_` 或中继 user_id | 手机确认 |
 | GET | `/api/auth/qr/challenges/{ticket}` | `end_token` | 屏幕端轮询取令牌（一次性） |
 
-**payload 根地址**：默认随请求 Host 生成（局域网演示开箱即用，如 `http://192.168.1.10:19001/qrlogin?...`）。公网部署用 `-qr-base https://idc.example.com` 指定合法域名（微信小程序扫普通链接二维码要求已配置的域名）。
+**payload 根地址**：默认随请求 Host 生成（局域网演示开箱即用，如 `http://192.168.1.10:22000/qrlogin?...`）。公网部署用 `-qr-base https://idc.example.com` 指定合法域名（微信小程序扫普通链接二维码要求已配置的域名）。
 
 ## 5. e2e 测试：各端互相登录
 

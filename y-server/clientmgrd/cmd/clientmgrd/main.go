@@ -23,7 +23,7 @@ type clientmgrConfig struct {
 }
 
 func main() {
-	cfg := clientmgrConfig{Addr: ":9103", DB: "data/clientmgrd.db"}
+	cfg := clientmgrConfig{Addr: ":22002", DB: "data/clientmgrd.db"}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 clientmgrd.json）")
 	flag.Parse()
 	if err := config.Load(*configPath, "clientmgrd.json", &cfg); err != nil {

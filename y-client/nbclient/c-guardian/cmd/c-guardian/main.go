@@ -49,7 +49,7 @@ func main() {
 	svcMode := flag.String("service", "", "Windows 服务控制：install / uninstall / start / stop / run（run 由系统服务管理器调用，勿手动执行）")
 	flag.Parse()
 	cfg := guardianConfig{
-		Addr: "127.0.0.1:19100", Portal: "http://127.0.0.1:19001", Watchdog: true,
+		Addr: "127.0.0.1:23000", Portal: "http://127.0.0.1:22000", Watchdog: true,
 		WatchInterval: config.Duration(5 * time.Second), WatchMaxRestarts: 5, WatchWindow: config.Duration(10 * time.Minute),
 	}
 	if err := config.Load(*configPath, "c-guardian.json", &cfg); err != nil {

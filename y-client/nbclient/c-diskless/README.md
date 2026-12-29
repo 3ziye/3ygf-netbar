@@ -24,8 +24,8 @@
 
 ```json
 {
-  "addr": "127.0.0.1:19110",
-  "diskless": "http://127.0.0.1:9105",
+  "addr": "127.0.0.1:23002",
+  "diskless": "http://127.0.0.1:22005",
   "machine-id": "",
   "image": "",
   "cache-mb": 64,
@@ -44,8 +44,8 @@
 
 | 键 | 默认值 | 说明 |
 |---|---|---|
-| `addr` | `127.0.0.1:19110` | 本机代理 HTTP 监听地址；只供本机驱动/测试使用，勿绑定公网地址 |
-| `diskless` | `http://127.0.0.1:9105` | disklessd 基地址（不带尾部斜杠） |
+| `addr` | `127.0.0.1:23002` | 本机代理 HTTP 监听地址；只供本机驱动/测试使用，勿绑定公网地址 |
+| `diskless` | `http://127.0.0.1:22005` | disklessd 基地址（不带尾部斜杠） |
 | `machine-id` | 空 = 本机 hostname，取不到时 `A01` | 机位 ID，作为 `POST /api/session` 的 `machine_id` |
 | `image` | 空 = 由 disklessd 按分组 `disk_image` 或首个母盘选择 | 指定母盘名（不含 `.img`） |
 | `cache-mb` | `64` | 本地读缓存上限（MB）；`0` 关闭读缓存 |
@@ -106,7 +106,7 @@ go build -o bin/c-diskless.exe ./cmd/c-diskless
 
 1. 无盘服务器 `disklessd` 与门店 `portal-ui` 先就绪；
 2. 顾客机启动 `c-diskless`（无盘环境建议作为开机早期服务；代理默认会自动重试挂载，不阻塞本机启动）；
-3. 再启动 `c-guardian`、`c-patcher` 与界面 `c-ui`。`c-guardian` 或运维脚本可用 `GET http://127.0.0.1:19110/health` 判断无盘代理是否已就绪；`c-diskless` 不参与 `c-guardian` 看门狗列表，需由系统服务管理器（Windows 服务包装 / systemd / launchd）托管。
+3. 再启动 `c-guardian`、`c-patcher` 与界面 `c-ui`。`c-guardian` 或运维脚本可用 `GET http://127.0.0.1:23002/health` 判断无盘代理是否已就绪；`c-diskless` 不参与 `c-guardian` 看门狗列表，需由系统服务管理器（Windows 服务包装 / systemd / launchd）托管。
 
 ## 测试
 

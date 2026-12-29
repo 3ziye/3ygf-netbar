@@ -1316,7 +1316,7 @@ $('machine-grid').addEventListener('click', e => {
 });
 
 // service status & QR/about
-let portalBase = 'http://127.0.0.1:19001';
+let portalBase = 'http://127.0.0.1:22000';
 fetch('/health').then(r => r.json()).then(d => {
   if (d.portal) portalBase = d.portal;
   if (d.version) $('about-version').textContent = d.version;

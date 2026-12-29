@@ -7,7 +7,7 @@
 
 当前仓库状态：`project.config.json` 已填 AppID `wx4525fce1b5449cf2`，`project.private.config.json` 已关闭合法域名校验（`urlCheck: false`），`config.js` 保持 `demo: true`（手机号手输，适合测试号/未认证主体）。
 
-1. 启动服务：在仓库根目录执行 `.\scripts\start.ps1`（或 `bash scripts/start.sh`），确认 `http://127.0.0.1:19000/health` 与 `http://127.0.0.1:19001/health` 返回 200。
+1. 启动服务：在仓库根目录执行 `.\scripts\start.ps1`（或 `bash scripts/start.sh`），确认 `http://127.0.0.1:21000/health` 与 `http://127.0.0.1:22000/health` 返回 200。
    - 脚本默认给 IDC 配 `portal-01:netbar-secret`，并让 portal 以 `-server-id portal-01` 登录 IDC，手机扫码中继（IDC ↔ 门店 portal 长轮询通道）才能通。
 2. 微信开发者工具 → 导入项目 → 目录选本文件夹（`y-wxapp/`），AppID 会自动带出 `wx4525fce1b5449cf2`。
 3. 「详情 → 本地设置」确认已勾选 **不校验合法域名、web-view（业务域名）、TLS 版本以及 HTTPS 证书**（`urlCheck: false` 已写入私有配置）。
@@ -17,15 +17,15 @@
    # 顾客（可扫码上机 / 手机端入场）
    curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' \
      -d '{"phone":"13900000002","role":"customer","account":"M001"}' \
-     http://127.0.0.1:19001/api/auth/grants
+     http://127.0.0.1:22000/api/auth/grants
    # 店长（可扫码做员工登录）
    curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' \
      -d '{"phone":"13900000001","role":"manager","account":"mgr1","secret":"pw123"}' \
-     http://127.0.0.1:19001/api/auth/grants
+     http://127.0.0.1:22000/api/auth/grants
    ```
 
-5. 编译后模拟器即可运行：首页「扫一扫」→ 扫题库 `/qrshow` 页面上的二维码（模拟器可用工具栏「预览」旁边的二维码工具，或扫屏幕端出码页）。模拟器里 `idcBase: http://127.0.0.1:19000` 可直接访问。
-6. 安卓真机：把 `config.js` 的 `idcBase` 改成电脑的局域网地址（如 `http://192.168.1.10:19000`，手机与电脑同一 Wi-Fi），关闭域名校验后用「预览」扫码。注意微信**测试号一般只能模拟器调试、不能真机预览**，真机请用正式/个人小程序 AppID。
+5. 编译后模拟器即可运行：首页「扫一扫」→ 扫题库 `/qrshow` 页面上的二维码（模拟器可用工具栏「预览」旁边的二维码工具，或扫屏幕端出码页）。模拟器里 `idcBase: http://127.0.0.1:21000` 可直接访问。
+6. 安卓真机：把 `config.js` 的 `idcBase` 改成电脑的局域网地址（如 `http://192.168.1.10:21000`，手机与电脑同一 Wi-Fi），关闭域名校验后用「预览」扫码。注意微信**测试号一般只能模拟器调试、不能真机预览**，真机请用正式/个人小程序 AppID。
 
 ### 切换真实微信登录（可选）
 

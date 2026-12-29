@@ -109,7 +109,7 @@ func (r *relayRegistry) nodeCount() int {
 }
 
 // handleRelayAnnounce: POST /api/server/relay/announce (X-Server-Token).
-// Body: {"server_id":"layer3-01","addr":"http://127.0.0.1:19220","packages":["id@hash"]}
+// Body: {"server_id":"layer3-01","addr":"http://127.0.0.1:22004","packages":["id@hash"]}
 func handleRelayAnnounce(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 1<<20))
 	if err != nil {

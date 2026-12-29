@@ -1644,7 +1644,7 @@ function bindEvents() {
   $('qrClose').addEventListener('click', closeQr);
   qrModal.addEventListener('click', (e) => { if (e.target === qrModal) closeQr(); });
   $('qrBtn').addEventListener('click', () => {
-    const base = (state.cfg && state.cfg.endpoints && state.cfg.endpoints.portald) || 'http://127.0.0.1:19001';
+    const base = (state.cfg && state.cfg.endpoints && state.cfg.endpoints.portald) || 'http://127.0.0.1:22000';
     qrFrame.src = base.replace(/\/$/, '') + '/qrshow?scene=staff_login&embed=1';
     qrModal.hidden = false;
   });

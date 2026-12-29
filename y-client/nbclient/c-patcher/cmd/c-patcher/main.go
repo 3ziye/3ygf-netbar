@@ -33,7 +33,7 @@ type patchConfig struct {
 
 func main() {
 	cfg := patchConfig{
-		PeerAddr: ":19210", Portal: "http://127.0.0.1:19001", Poll: config.Duration(time.Hour),
+		PeerAddr: ":23001", Portal: "http://127.0.0.1:22000", Poll: config.Duration(time.Hour),
 		Data: "data", DB: "data/c-patcher.db",
 	}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 c-patcher.json）")

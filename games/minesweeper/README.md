@@ -48,7 +48,7 @@ bash package.sh          # 构建 bin/minesweeper.exe 并打包 dist/minesweeper
   "mines": 10,
   "width": 520,
   "height": 660,
-  "addr": "127.0.0.1:19888"
+  "addr": "127.0.0.1:23003"
 }
 ```
 

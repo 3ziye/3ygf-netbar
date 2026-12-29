@@ -44,7 +44,7 @@ type disklessAgentConfig struct {
 
 func main() {
 	cfg := disklessAgentConfig{
-		Addr: "127.0.0.1:19110", Diskless: "http://127.0.0.1:9105",
+		Addr: "127.0.0.1:23002", Diskless: "http://127.0.0.1:22005",
 		CacheMB: 64, FlushInterval: config.Duration(time.Second),
 		RetryCount: 3, RetryInterval: config.Duration(time.Second),
 		RequestTimeout: config.Duration(15 * time.Second),

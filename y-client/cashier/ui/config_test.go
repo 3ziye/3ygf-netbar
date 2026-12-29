@@ -8,18 +8,18 @@ import (
 
 func TestResolveBasePriority(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, uiConfigName), []byte(`{"base":"http://config.test:19300"}`), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, uiConfigName), []byte(`{"base":"http://config.test:24000"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
 
-	getenv := func(string) string { return "http://env.test:19300" }
+	getenv := func(string) string { return "http://env.test:24000" }
 	tests := []struct {
 		name string
 		args []string
 		want string
 	}{
-		{name: "argument overrides environment and file", args: []string{"--base=http://arg.test:19300"}, want: "http://arg.test:19300"},
-		{name: "environment overrides file", want: "http://env.test:19300"},
+		{name: "argument overrides environment and file", args: []string{"--base=http://arg.test:24000"}, want: "http://arg.test:24000"},
+		{name: "environment overrides file", want: "http://env.test:24000"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -82,7 +82,7 @@ func TestResolveBaseReadsMacOSBundleConfig(t *testing.T) {
 }
 
 func TestResolveBaseRejectsInvalidURLsAndExplicitMissingConfig(t *testing.T) {
-	for _, base := range []string{"file:///tmp/cashier", "http://user:pass@localhost:19300", "not a URL"} {
+	for _, base := range []string{"file:///tmp/cashier", "http://user:pass@localhost:24000", "not a URL"} {
 		t.Run(base, func(t *testing.T) {
 			if _, err := resolveBase([]string{"--base=" + base}, func(string) string { return "" }, "", t.TempDir()); err == nil {
 				t.Fatal("resolveBase() unexpectedly accepted an invalid URL")

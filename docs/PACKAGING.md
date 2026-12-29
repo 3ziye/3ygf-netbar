@@ -114,7 +114,7 @@ dist/
     ```
 
     当前版本：全部工程统一 **0.4.0**（`bash scripts/version.sh` 查看各工程）。package.sh 会校验三个 Wails UI 的 `wails.yaml`/`rc/info.json` 版本和对应 `VERSION` 一致，以及各 Go 程序 `rc/info.json` 版本与 `VERSION` 一致。
-- **配置**：所有接口地址、端口、密钥都在 JSON 配置里。Go 服务读取顺序：`-config <文件>` → 程序同目录 `<程序>.json` → 当前目录 `<程序>.json`（都是覆盖默认值，未知键报错）。桌面端配置名为 `c-ui.json` / `cashier-ui.json` / `portal-ui.json`；Wails UI 在 Windows 便携版与 NSIS 安装目录、Linux 原生程序同目录、macOS 便携 `.app/Contents/` 查找配置；Linux deb 与 macOS dmg 使用内置默认值，也可用 `--config` 指定文件。开发时从当前目录或模块目录查找。收银端配置优先级为 `--base` → `NETBAR_CASHIER_URL` → JSON `base` → `http://127.0.0.1:19300`；`--config` 指定 JSON 文件路径。具体示例见 `docs/RUNNING.md`。
+- **配置**：所有接口地址、端口、密钥都在 JSON 配置里。Go 服务读取顺序：`-config <文件>` → 程序同目录 `<程序>.json` → 当前目录 `<程序>.json`（都是覆盖默认值，未知键报错）。桌面端配置名为 `c-ui.json` / `cashier-ui.json` / `portal-ui.json`；Wails UI 在 Windows 便携版与 NSIS 安装目录、Linux 原生程序同目录、macOS 便携 `.app/Contents/` 查找配置；Linux deb 与 macOS dmg 使用内置默认值，也可用 `--config` 指定文件。开发时从当前目录或模块目录查找。收银端配置优先级为 `--base` → `NETBAR_CASHIER_URL` → JSON `base` → `http://127.0.0.1:24000`；`--config` 指定 JSON 文件路径。具体示例见 `docs/RUNNING.md`。
   - 唯一保留的命令行参数：`-config <路径>`（所有 Go 程序）和 `c-guardian -service install|start|stop|uninstall`（Windows 服务）。
 - **界面形态**：顾客机、看板与收银端均由 Wails 提供 Windows 单 exe + NSIS、Linux 原生可执行文件 + deb、macOS `.app` + dmg；使用系统 WebView（Windows 为 WebView2），不再捆绑 Chromium。Linux 发布物不包含 GTK/WebKitGTK 运行库，目标机需自行安装。
 - **客户端目录约定**：`c-guardian`、`c-patcher`、`c-diskless` 与界面程序同在 `y-client/nbclient/`，程序名与配置文件名一一对应；看门狗默认守护同目录的界面与补丁通道。若界面改用安装包装到别处，把 `c-guardian.json` 的 `watch-ui` / `watch-ui-dir` 指向安装目录的界面程序及其目录。
@@ -125,10 +125,10 @@ dist/
 各程序在各自大目录下运行即自动读取同目录 JSON 配置（默认 SQLite，首次启动自动建库）。完整说明见 `dist/README.md`，Windows 摘要（Linux 可执行文件无后缀，macOS 解压 `c-ui.zip` 得 `.app`）：
 
 ```bash
-# IDC：管理后台 http://127.0.0.1:19000/ 由 y-IDC 内嵌提供，默认账号 admin / admin123（改 y-IDC.json）
+# IDC：管理后台 http://127.0.0.1:21000/ 由 y-IDC 内嵌提供，默认账号 admin / admin123（改 y-IDC.json）
 cd dist/y-IDC && ./y-IDC.exe
 
-# 门店服务端：cashierd :9101、clientmgrd :9103、plugind :9106、portal-ui :19001
+# 门店服务端：cashierd :22001、clientmgrd :22002、plugind :22003、portal-ui :22000
 cd dist/y-server/cashierd   && ./cashierd.exe &
 cd dist/y-server/clientmgrd && ./clientmgrd.exe &
 cd dist/y-server/plugind    && ./plugind.exe &
@@ -138,13 +138,13 @@ cd dist/y-server/portal-ui  && ./portal-ui.exe &   # 门户中心 + 服务端看
 cd dist/y-server/resource-layer3d && ./resource-layer3d.exe
 cd dist/y-server/disklessd        && ./disklessd.exe
 
-# 顾客机：c-guardian :19100、c-patcher :19210、c-diskless :19110（另含本机 iSCSI 127.0.0.1:3260）
+# 顾客机：c-guardian :23000、c-patcher :23001、c-diskless :23002（另含本机 iSCSI 127.0.0.1:3260）
 cd dist/y-client/nbclient/c-diskless && ./c-diskless.exe &
 cd dist/y-client/nbclient/c-guardian && ./c-guardian.exe &
 cd dist/y-client/nbclient/c-patcher  && ./c-patcher.exe &
 cd dist/y-client/nbclient/c-ui       && ./c-ui.exe &
 
-# 收银机：cashier :19300（内嵌收银台网页）
+# 收银机：cashier :24000（内嵌收银台网页）
 cd dist/y-client/cashier   && ./cashier.exe &
 cd dist/y-client/cashier/ui && ./cashier-ui.exe &
 ```
@@ -165,11 +165,11 @@ cd dist/y-client/cashier/ui && ./cashier-ui.exe &
 
 ```bash
 TOKEN=$(curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' \
-  -d '{"username":"admin","password":"admin123"}' http://127.0.0.1:19000/api/login \
+  -d '{"username":"admin","password":"admin123"}' http://127.0.0.1:21000/api/login \
   | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
 curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
   -F id=client -F "name=顾客客户端 0.4.0" -F target=client -F version=0.4.0 -F enabled=1 \
-  -F "file=@dist/packages/y-client-0.4.0.zip" http://127.0.0.1:19000/api/packages
+  -F "file=@dist/packages/y-client-0.4.0.zip" http://127.0.0.1:21000/api/packages
 ```
 
 - 同步与安装：IDC 点「同步到服务端」或 `POST /api/sync` → portal-ui 下载并解压到 `<updatesDir>/<target>/<version>/`（默认 `<cache 同级>/updates`，可用 `portal-ui.json` 的 `updates-dir` 覆盖），只升不降，升级后清理旧版本目录，并回报全部组件目标的已安装版本（IDC「服务端已安装版本」表 / `GET /api/server-updates`）。

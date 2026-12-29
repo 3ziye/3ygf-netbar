@@ -34,9 +34,9 @@ type dashboardConfig struct {
 }
 
 var dashboardDefaults = dashboardConfig{
-	Portald:   "http://127.0.0.1:19001",
-	Clientmgr: "http://127.0.0.1:9103",
-	Layer3d:   "http://127.0.0.1:19220",
+	Portald:   "http://127.0.0.1:22000",
+	Clientmgr: "http://127.0.0.1:22002",
+	Layer3d:   "http://127.0.0.1:22004",
 	Interval:  2000,
 	Timeout:   2000,
 	Width:     1200,

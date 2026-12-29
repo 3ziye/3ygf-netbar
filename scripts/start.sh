@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # 一键启动整条网吧链路（仅本机开发/演示用）。
 #
-#   y-IDC :19000（五大一级模块：资源中心/客户机/收银/无盘/营销）
-#     └─ portal-ui :19001（门户中心 + 服务端看板，汇总四块核心业务）
-#          ├─ cashierd :9101
-#          ├─ clientmgrd :9103
-#          ├─ plugind :9106（不参与门户四块汇总）
-#          ├─ resource-layer3d :19220（独立机器部署）
-#          ├─ disklessd :9105（独立机器部署）
-#          ├─ cashier :19300（收银机独立部署）
-#          └─ c-diskless :19110 / c-guardian :19100 / c-patcher :19210 / c-ui 顾客机界面
+#   y-IDC :21000（五大一级模块：资源中心/客户机/收银/无盘/营销）
+#     └─ portal-ui :22000（门户中心 + 服务端看板，汇总四块核心业务）
+#          ├─ cashierd :22001
+#          ├─ clientmgrd :22002
+#          ├─ plugind :22003（不参与门户四块汇总）
+#          ├─ resource-layer3d :22004（独立机器部署）
+#          ├─ disklessd :22005（独立机器部署）
+#          ├─ cashier :24000（收银机独立部署）
+#          └─ c-diskless :23002 / c-guardian :23000 / c-patcher :23001 / c-ui 顾客机界面
 #
 # 用法：
 #   bash scripts/start.sh          # 启动全部（含桌面界面）
@@ -60,7 +60,7 @@ build_bin() {
   fi
 }
 
-echo "==> 构建并启动 IDC (:19000)"
+echo "==> 构建并启动 IDC (:21000)"
 build_bin y-IDC ./cmd/y-IDC y-IDC || { echo "    y-IDC 构建失败，终止"; exit 1; }
 (cd "$ROOT/y-IDC" && ./bin/y-IDC.exe > "$LOG/y-IDC.log" 2>&1 &)
 sleep 3
@@ -73,7 +73,7 @@ for name in cashierd clientmgrd plugind resource-layer3d disklessd; do
 done
 sleep 4
 
-echo "==> 构建并启动门户中心 portal-ui (:19001)"
+echo "==> 构建并启动门户中心 portal-ui (:22000)"
 if [ "$NO_UI" = "0" ]; then
   # Wails 版 portal-ui 同时拉起门户中心后端与服务端看板，只启动一个进程。
   build_bin y-server/portal-ui . portal-ui wails \
@@ -85,7 +85,7 @@ fi
 (cd "$ROOT/y-server/portal-ui" && ./bin/portal-ui.exe > "$LOG/portal-ui.log" 2>&1 &)
 sleep 5
 
-echo "==> 构建并启动收银端 cashier (:19300)"
+echo "==> 构建并启动收银端 cashier (:24000)"
 build_bin y-client/cashier ./cmd/cashier cashier || { echo "    cashier 构建失败，跳过"; }
 if [ -x "$ROOT/y-client/cashier/bin/cashier.exe" ]; then
   mkdir -p "$ROOT/y-client/cashier/bin/data"
@@ -99,7 +99,7 @@ for name in c-diskless c-guardian c-patcher; do
   if [ "$name" = "c-patcher" ]; then
     sleep 2
     # 受限环境可能拒绝执行新构建的 exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
-    if ! curl -s -m 2 -o /dev/null --noproxy '*' http://127.0.0.1:19210/health; then
+    if ! curl -s -m 2 -o /dev/null --noproxy '*' http://127.0.0.1:23001/health; then
       cp "$ROOT/y-client/nbclient/c-patcher/bin/c-patcher.exe" "$LOG/pnode.exe"
       (cd "$ROOT/y-client/nbclient/c-patcher" && "$LOG/pnode.exe" > "$LOG/c-patcher.log" 2>&1 &)
     fi
@@ -120,11 +120,11 @@ fi
 curlx() { curl -s -m 10 --noproxy '*' "$@"; }
 echo
 echo "==> 服务端模块连接状态"
-curlx http://127.0.0.1:19001/api/modules
+curlx http://127.0.0.1:22000/api/modules
 echo
 echo
 echo "==> 完成。"
-echo "    状态页    : http://127.0.0.1:19001/status"
-echo "    守护服务  : http://127.0.0.1:19100/health"
+echo "    状态页    : http://127.0.0.1:22000/status"
+echo "    守护服务  : http://127.0.0.1:23000/health"
 echo "    日志目录  : $LOG"
 echo "    停止服务  : bash scripts/stop.sh"

@@ -56,11 +56,11 @@ type Service struct {
 // New creates a layer3 node.
 func New(cfg Config) (*Service, error) {
 	if cfg.IDCURL == "" {
-		cfg.IDCURL = "http://127.0.0.1:19000"
+		cfg.IDCURL = "http://127.0.0.1:21000"
 	}
 	cfg.IDCURL = trimSlash(cfg.IDCURL)
 	if cfg.PeerAddr == "" {
-		cfg.PeerAddr = ":19220"
+		cfg.PeerAddr = ":22004"
 	}
 	cfg.PeerURL = derivePeerURL(cfg.PeerURL, cfg.PeerAddr)
 	if cfg.ChunkSize <= 0 {
@@ -823,7 +823,7 @@ func derivePeerURL(peerURL, peerAddr string) string {
 	}
 	peerAddr = strings.TrimSpace(peerAddr)
 	if peerAddr == "" {
-		return "http://127.0.0.1:19220"
+		return "http://127.0.0.1:22004"
 	}
 	if strings.Contains(peerAddr, "://") {
 		return trimSlash(peerAddr)

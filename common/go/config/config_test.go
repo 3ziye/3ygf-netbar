@@ -26,11 +26,11 @@ func writeTempConfig(t *testing.T, body string) string {
 
 func TestLoadOverridesDefaultsOnlyForPresentKeys(t *testing.T) {
 	cfg := testConfig{Addr: "default", Debug: true, Port: 1, Poll: Duration(time.Hour)}
-	err := Load(writeTempConfig(t, `{"addr":"from-file","port":9101,"poll":"2s","timeout":30}`), "unused.json", &cfg)
+	err := Load(writeTempConfig(t, `{"addr":"from-file","port":22001,"poll":"2s","timeout":30}`), "unused.json", &cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Addr != "from-file" || cfg.Port != 9101 {
+	if cfg.Addr != "from-file" || cfg.Port != 22001 {
 		t.Fatalf("file values not applied: %+v", cfg)
 	}
 	if !cfg.Debug {

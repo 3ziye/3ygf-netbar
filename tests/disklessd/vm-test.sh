@@ -35,8 +35,8 @@
 #   --disk-bus virtio|sata  真实母盘磁盘控制器（默认 virtio；Windows 母盘用 sata：
 #                       Windows 自带 AHCI 驱动，没有 VirtIO 块驱动，用 virtio 会在内核阶段退出）
 #   --data-dir <目录>    母盘所在数据目录（默认 y-server/disklessd/data）
-#   --port-http <端口>   临时 disklessd HTTP 端口（默认 19125）
-#   --port-iscsi <端口>  临时 disklessd iSCSI 端口（默认 13270）
+#   --port-http <端口>   临时 disklessd HTTP 端口（默认 27305）
+#   --port-iscsi <端口>  临时 disklessd iSCSI 端口（默认 27360）
 #   --keep               结束后保留临时目录（日志、配置、探针镜像）
 #   --check              仅预检并打印环境状态（就绪退出 0，缺项退出 2）
 #   -h, --help           显示帮助
@@ -57,8 +57,8 @@ MACHINE_ID="${VM_TEST_MACHINE_ID:-VM-PC-01}"
 EXPECT='Linux version|Booting Linux|Welcome to GRUB|Welcome to|OpenWrt|iPXE'
 BOOT_SECONDS=0
 DATA_ROOT="${VM_TEST_DATA:-$ROOT/y-server/disklessd/data}"
-HTTP_PORT="${VM_TEST_PORT_HTTP:-19125}"
-ISCSI_PORT="${VM_TEST_PORT_ISCSI:-13270}"
+HTTP_PORT="${VM_TEST_PORT_HTTP:-27305}"
+ISCSI_PORT="${VM_TEST_PORT_ISCSI:-27360}"
 KEEP=0
 CHECK_ONLY=0
 TRANSPORT="auto"

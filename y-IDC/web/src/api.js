@@ -1,5 +1,5 @@
 // Shared API wrapper: resource CRUD, config singletons, login/auth, patch/server management, health checks.
-// All calls hit the Go backend (same origin); in Vite dev they are proxied to port 19000 via vite.config.js.
+// All calls hit the Go backend (same origin); in Vite dev they are proxied to port 21000 via vite.config.js.
 
 const TOKEN_KEY = 'idc_admin_token'
 

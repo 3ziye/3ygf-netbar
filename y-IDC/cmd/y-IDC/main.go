@@ -64,7 +64,7 @@ type idcConfig struct {
 
 func main() {
 	cfg := idcConfig{
-		Addr: ":19000", Data: "data", DB: "data/idcd.db", DSN: os.Getenv("NETBAR_MYSQL_DSN"),
+		Addr: ":21000", Data: "data", DB: "data/idcd.db", DSN: os.Getenv("NETBAR_MYSQL_DSN"),
 		AdminUser: envOr("NETBAR_ADMIN_USER", "admin"), AdminPass: envOr("NETBAR_ADMIN_PASS", "admin123"),
 		ServerSecrets: os.Getenv("NETBAR_SERVER_SECRETS"),
 		WechatAppID:   os.Getenv("NETBAR_WECHAT_APPID"), WechatSecret: os.Getenv("NETBAR_WECHAT_SECRET"),

@@ -37,7 +37,7 @@ func TestQRPngRendersPayload(t *testing.T) {
 
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest("GET", "/api/auth/qr/png?ticket="+ticket, nil)
-	req.Host = "192.168.1.10:19001"
+	req.Host = "192.168.1.10:22000"
 	m.handleQRPng(rr, req)
 	if rr.Code != 200 {
 		t.Fatalf("png status: %d %s", rr.Code, rr.Body.String())
@@ -55,7 +55,7 @@ func TestQRPngRendersPayload(t *testing.T) {
 
 	// The payload derived from the request Host must be scannable.
 	payload := m.qrPayload(req, "store-001", "staff_login", ticket)
-	if !strings.HasPrefix(payload, "http://192.168.1.10:19001/qrlogin?") {
+	if !strings.HasPrefix(payload, "http://192.168.1.10:22000/qrlogin?") {
 		t.Fatalf("payload: %s", payload)
 	}
 	if !strings.Contains(payload, "ticket="+ticket) {
@@ -68,7 +68,7 @@ func TestQRPngWithConfiguredBase(t *testing.T) {
 	m, _ := newTestManager(t)
 	m.SetQRBase("https://idc.example.com/")
 	req := httptest.NewRequest("GET", "/x", nil)
-	req.Host = "127.0.0.1:19001"
+	req.Host = "127.0.0.1:22000"
 	payload := m.qrPayload(req, "store-001", "seat_login", "nbp_q_test")
 	if !strings.HasPrefix(payload, "https://idc.example.com/qrlogin?") {
 		t.Fatalf("payload: %s", payload)

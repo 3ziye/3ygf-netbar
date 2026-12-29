@@ -11,8 +11,8 @@ import (
 )
 
 const (
-	defaultGuardianURL = "http://127.0.0.1:19100"
-	defaultPortalURL   = "http://127.0.0.1:19001"
+	defaultGuardianURL = "http://127.0.0.1:23000"
+	defaultPortalURL   = "http://127.0.0.1:22000"
 	clientConfigName   = "c-ui.json"
 )
 

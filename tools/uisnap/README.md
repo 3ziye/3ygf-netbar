@@ -19,7 +19,7 @@
 bash scripts/readme-images.sh
 ```
 
-前置：门店服务端在线（19000/19001/19100/19300，见 `docs/RUNNING.md`）；
+前置：门店服务端在线（21000/22000/23000/24000，见 `docs/RUNNING.md`）；
 三个 Wails UI 已构建；本机装有 Chrome 或 Edge（截 IDC 管理后台用）。
 脚本会临时拉起顾客客户端界面、收银台界面、服务端看板（均带 `--remote-debugging-port`）
 与 Chrome headless（自动登录 IDC 后台），生成后自动清理进程，输出到 `docs/images/`：
@@ -44,13 +44,13 @@ bash scripts/readme-images.sh
 
 ```bash
 # Wails / Chrome 先带调试端口启动
-./bin/portal-ui.exe --remote-debugging-port=9231
-node tools/uisnap/capture.mjs --cdp 9231 --out shot.jpg --width 960 --height 600 --quality 72
+./bin/portal-ui.exe --remote-debugging-port=27501
+node tools/uisnap/capture.mjs --cdp 27501 --out shot.jpg --width 960 --height 600 --quality 72
 
 # 支持导航 / hash 路由 / 点击 / 页面内脚本 / 帧序列
-node tools/uisnap/capture.mjs --cdp 9225 --goto http://127.0.0.1:19000/ \
+node tools/uisnap/capture.mjs --cdp 27505 --goto http://127.0.0.1:21000/ \
   --eval '@login.js' --reload --hash '#games' --out games.jpg
-node tools/uisnap/capture.mjs --cdp 9231 --frames 16 --interval 1500 --frames-dir /tmp/frames
+node tools/uisnap/capture.mjs --cdp 27501 --frames 16 --interval 1500 --frames-dir /tmp/frames
 
 # 帧序列组装 GIF（-levels 为 R,G,B 分级数，越小体积越小）
 go run ./tools/uisnap -frames /tmp/frames -out topology.gif -delay 150 -max-width 640 -levels 5,5,5

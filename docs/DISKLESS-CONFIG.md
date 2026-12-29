@@ -1,20 +1,20 @@
 # 无盘配置实践（disklessd）
 
-> 适用范围：`y-server/disklessd`（当前 `0.4.0`，默认 `:9105`）与 `y-server/portal-ui` 的 `/api/diskless/auth` 对接。实现盘点与后续路线见 [`DISKLESS.md`](./DISKLESS.md)。
+> 适用范围：`y-server/disklessd`（当前 `0.4.0`，默认 `:22005`）与 `y-server/portal-ui` 的 `/api/diskless/auth` 对接。实现盘点与后续路线见 [`DISKLESS.md`](./DISKLESS.md)。
 >
 > 说明：当前版本已实现**完整无盘链路**：服务端 HTTP 分块协议（母盘只读共享、每机位差分回写、秒级还原、挂载前授权）、**iSCSI target**（iPXE sanboot / 系统 iSCSI 发起端）、**PXE/iPXE 引导**（ProxyDHCP + TFTP + HTTP 引导脚本）以及**顾客机引导代理** `y-client/nbclient/c-diskless`（HTTP 块协议代理 + 本机 iSCSI 虚拟盘）。本文指导如何配置服务端、引导链路、引导代理与发起端，并给出验证步骤。
 
 ## 1. 部署形态与前置条件
 
 ```
-portal-ui（门户中心，默认 :19001）
+portal-ui（门户中心，默认 :22000）
    ▲  POST /api/diskless/auth?machine_id=A01（挂载前反向授权）
    │
-disklessd（无盘服务器，独立机器，默认 :9105）
+disklessd（无盘服务器，独立机器，默认 :22005）
    ├─ data/images/<name>.img        母盘（只读共享）
    └─ data/sessions/<sid>/...       每机位差分盘（meta.json + <idx>.bin）
 
-顾客机 c-diskless（引导代理，默认 127.0.0.1:19110）→ HTTP 分块协议访问 disklessd
+顾客机 c-diskless（引导代理，默认 127.0.0.1:23002）→ HTTP 分块协议访问 disklessd
   └─ 本机 HTTP 块接口供后续块设备驱动/虚拟磁盘层消费
 ```
 
@@ -22,31 +22,31 @@ disklessd（无盘服务器，独立机器，默认 :9105）
 
 - 一台部署 `disklessd` 的无盘服务器（与门店服务器可以是同一台，也可以是独立机器）；磁盘容量按 `母盘大小 + 并发机位差分增量` 预留。
 - 一台可访问的 `portal-ui`（门店服务器），且看板/控制台能管理分组与机位成员。
-- 网络：无盘服务器到 `portal-ui` 的 `:19001` 可达；顾客机到无盘服务器的 `:9105/tcp`（HTTP 与引导脚本）、`:3260/tcp`（iSCSI）可达；PXE 启动还需同一广播域内放行 UDP `67`（ProxyDHCP）与 UDP `69`（TFTP）。
+- 网络：无盘服务器到 `portal-ui` 的 `:22000` 可达；顾客机到无盘服务器的 `:22005/tcp`（HTTP 与引导脚本）、`:3260/tcp`（iSCSI）可达；PXE 启动还需同一广播域内放行 UDP `67`（ProxyDHCP）与 UDP `69`（TFTP）。
 - iPXE 固件（`undionly.kpxe` / `ipxe.efi`）放到 `disklessd` 的 `boot-dir`（运行 `bash scripts/fetch-ipxe.sh` 下载）；母盘需为可引导的操作系统镜像（Windows/Linux 支持及 macOS 不支持的说明、母盘制作流程与下载脚本见 [`DISKLESS-IMAGE.md`](./DISKLESS-IMAGE.md)）。
 - 部署顺序：先起 `portal-ui`（至少保证授权接口可用），再起 `disklessd`；单机开发可用 `bash scripts/start.sh` 一键拉起。
 
 ## 2. 配置 portal-ui（授权与分组）
 
-`y-server/portal-ui/portal-ui.json` 中把 `diskless` 指向无盘服务器地址（默认 `http://127.0.0.1:9105`；多机部署时改这里，或用环境变量 `NETBAR_DISKLESSD_URL=http://<无盘机>:9105` 覆盖，环境变量优先于 JSON）：
+`y-server/portal-ui/portal-ui.json` 中把 `diskless` 指向无盘服务器地址（默认 `http://127.0.0.1:22005`；多机部署时改这里，或用环境变量 `NETBAR_DISKLESSD_URL=http://<无盘机>:22005` 覆盖，环境变量优先于 JSON）：
 
 ```json
 {
-  "addr": ":19001",
-  "diskless": "http://192.168.1.20:9105"
+  "addr": ":22000",
+  "diskless": "http://192.168.1.20:22005"
 }
 ```
 
 分组镜像配置（授权返回的 `disk_image` 来源）：
 
-1. 打开 portal-ui 看板/控制台（`http://<门店服务器>:19001/status`），进入分组管理。
+1. 打开 portal-ui 看板/控制台（`http://<门店服务器>:22000/status`），进入分组管理。
 2. 新建/编辑分组，`disk_image` 填**无盘服务器上的母盘名**（不含 `.img`，如 `win11-lab`）。
 3. 把机位（`machine_id`，如 `A01`）加入该分组的成员列表。
 4. 校验授权接口：
 
 ```bash
 # 返回 {"ok":true,"authorized":true,"machine_id":"A01","disk_image":"win11-lab","group":{...}}
-curl --noproxy '*' -X POST "http://127.0.0.1:19001/api/diskless/auth?machine_id=A01"
+curl --noproxy '*' -X POST "http://127.0.0.1:22000/api/diskless/auth?machine_id=A01"
 ```
 
 当前授权语义（演示版）：`machine_id` 非空即 `authorized=true`；有分组则带出 `group` 与 `disk_image`。生产鉴权已规划为 `end` 令牌（`docs/PORTAL-AUTH.md`、`docs/DISKLESS.md` P0）。
@@ -59,8 +59,8 @@ curl --noproxy '*' -X POST "http://127.0.0.1:19001/api/diskless/auth?machine_id=
 
 ```json
 {
-  "addr": ":9105",
-  "portal": "http://127.0.0.1:19001",
+  "addr": ":22005",
+  "portal": "http://127.0.0.1:22000",
   "data": "data",
   "chunk": 4,
   "strict-auth": true,
@@ -82,8 +82,8 @@ curl --noproxy '*' -X POST "http://127.0.0.1:19001/api/diskless/auth?machine_id=
 
 | 键 | 默认值 | 说明 |
 |---|---|---|
-| `addr` | `:9105` | 监听地址。`0.0.0.0:9105` 或 `:9105` 允许局域网访问；只验本机可设 `127.0.0.1:9105` |
-| `portal` | `http://127.0.0.1:19001` | portal-ui 基地址，**不要带尾部斜杠**（代码直接拼接 `/api/diskless/auth`） |
+| `addr` | `:22005` | 监听地址。`0.0.0.0:22005` 或 `:22005` 允许局域网访问；只验本机可设 `127.0.0.1:22005` |
+| `portal` | `http://127.0.0.1:22000` | portal-ui 基地址，**不要带尾部斜杠**（代码直接拼接 `/api/diskless/auth`） |
 | `data` | `data` | 数据目录（`images/`、`sessions/`）。**相对路径按进程当前工作目录解析**，生产建议写绝对路径（如 `D:\\netbar\\disklessd\\data` 或 `/var/lib/disklessd`） |
 | `chunk` | `4` | 分块大小（MB），`<=0` 按 4。**一旦有母盘/会话后不要再改**，否则块偏移与已有会话不一致 |
 | `strict-auth` | `true` | `true`：portal 不可达或响应异常时拒绝挂载；`false`：仅本机单测/离线演示用，不可达时放行 |
@@ -96,11 +96,11 @@ curl --noproxy '*' -X POST "http://127.0.0.1:19001/api/diskless/auth?machine_id=
 | `pxe-addr` | `:67` | ProxyDHCP UDP 监听地址（需可绑定低端口权限）；空字符串关闭 |
 | `tftp-addr` | `:69` | TFTP UDP 监听地址；空字符串关闭 |
 | `boot-dir` | `data/boot` | iPXE 固件目录（`undionly.kpxe` / `ipxe.efi`）与 `machines.json` 机位映射 |
-| `boot-http` | 空（自动） | 下发给 iPXE 的 HTTP 基地址（如 `http://192.168.1.20:9105`）；空时自动取本机非回环 IPv4 + `addr` 端口 |
+| `boot-http` | 空（自动） | 下发给 iPXE 的 HTTP 基地址（如 `http://192.168.1.20:22005`）；空时自动取本机非回环 IPv4 + `addr` 端口 |
 | `boot-bios-file` / `boot-efi-file` | `undionly.kpxe` / `ipxe.efi` | BIOS 与 x64 UEFI PXE 下发的固件文件名（须存在于 `boot-dir`） |
 | `boot-machine-prefix` | `PXE-` | 未在 `machines.json` 找到 MAC 映射时的机位前缀，实际机位为前缀 + 大写 MAC（无分隔符） |
 
-> 安全提醒：当前版本的镜像管理、会话读写/还原/删除接口均**无鉴权**，仅适合可信内网或本机验证。生产环境请用防火墙限制 `:9105` 只允许无盘服务器网段访问，并关注 `docs/DISKLESS.md` 的 P0 鉴权改造。
+> 安全提醒：当前版本的镜像管理、会话读写/还原/删除接口均**无鉴权**，仅适合可信内网或本机验证。生产环境请用防火墙限制 `:22005` 只允许无盘服务器网段访问，并关注 `docs/DISKLESS.md` 的 P0 鉴权改造。
 
 ### 3.2 启动命令
 
@@ -126,21 +126,21 @@ chmod +x ./disklessd
 
 ```powershell
 # Windows
-netsh advfirewall firewall add rule name="disklessd 9105" dir=in action=allow protocol=TCP localport=9105
+netsh advfirewall firewall add rule name="disklessd 22005" dir=in action=allow protocol=TCP localport=22005
 netsh advfirewall firewall add rule name="disklessd iscsi 3260" dir=in action=allow protocol=TCP localport=3260
 netsh advfirewall firewall add rule name="disklessd pxe 67" dir=in action=allow protocol=UDP localport=67,69
 ```
 
 ```bash
 # Linux (ufw / firewalld)
-sudo ufw allow 9105/tcp
+sudo ufw allow 22005/tcp
 sudo ufw allow 3260/tcp
 sudo ufw allow 67/udp
 sudo ufw allow 69/udp
-sudo firewall-cmd --add-port=9105/tcp --add-port=3260/tcp --add-port=67/udp --add-port=69/udp --permanent && sudo firewall-cmd --reload
+sudo firewall-cmd --add-port=22005/tcp --add-port=3260/tcp --add-port=67/udp --add-port=69/udp --permanent && sudo firewall-cmd --reload
 ```
 
-启动日志示例：`disklessd 0.4.0 监听 :9105（portal=http://127.0.0.1:19001 data=D://...//data chunk=4MB strict-auth=true iSCSI=:3260 iqn=iqn.2024-01.netbar:diskless ProxyDHCP=:67 TFTP=:69 boot-http=http://... boot-dir=data/boot）`；端口绑定失败（如 Linux 非 root 绑定 67/69 或 `c-diskless` 已占用 3260）会记录日志并跳过该服务，HTTP/iSCSI 仍可用。
+启动日志示例：`disklessd 0.4.0 监听 :22005（portal=http://127.0.0.1:22000 data=D://...//data chunk=4MB strict-auth=true iSCSI=:3260 iqn=iqn.2024-01.netbar:diskless ProxyDHCP=:67 TFTP=:69 boot-http=http://... boot-dir=data/boot）`；端口绑定失败（如 Linux 非 root 绑定 67/69 或 `c-diskless` 已占用 3260）会记录日志并跳过该服务，HTTP/iSCSI 仍可用。
 
 ### 3.3 常驻运行（Linux systemd / macOS launchd）
 
@@ -194,7 +194,7 @@ launchctl load -w ~/Library/LaunchAgents/com.netbar.disklessd.plist
 方式 A：创建空白稀疏母盘（秒级完成，适合先跑通协议；空白盘写入真实系统需要用导入方式）：
 
 ```bash
-curl --noproxy '*' -X POST http://127.0.0.1:9105/api/images \
+curl --noproxy '*' -X POST http://127.0.0.1:22005/api/images \
   -H "Content-Type: application/json" \
   -d '{"name":"win11-lab","size_gb":64}'
 ```
@@ -203,7 +203,7 @@ curl --noproxy '*' -X POST http://127.0.0.1:9105/api/images \
 
 ```bash
 # Linux/macOS
-curl --noproxy '*' -X POST http://127.0.0.1:9105/api/images \
+curl --noproxy '*' -X POST http://127.0.0.1:22005/api/images \
   -H "Content-Type: application/json" \
   -d '{"name":"win11-lab","source":"/srv/images/win11-lab.img"}'
 ```
@@ -211,18 +211,18 @@ curl --noproxy '*' -X POST http://127.0.0.1:9105/api/images \
 ```powershell
 # Windows PowerShell：把 JSON 写入文件再上传，避免命令行引号转义问题
 '{"name":"win11-lab","source":"D:\\images\\win11-lab.img"}' | Set-Content -Encoding ascii image.json
-curl.exe --noproxy "*" -X POST http://127.0.0.1:9105/api/images `
+curl.exe --noproxy "*" -X POST http://127.0.0.1:22005/api/images `
   -H "Content-Type: application/json" --data-binary "@image.json"
 ```
 
 查看母盘列表：
 
 ```bash
-curl --noproxy '*' http://127.0.0.1:9105/api/images
+curl --noproxy '*' http://127.0.0.1:22005/api/images
 # {"images":[{"name":"win11-lab","size":68719476736,"chunks":16384,"chunk_size":4194304}]}
 ```
 
-- 删除母盘（有会话占用时拒绝）：`curl -X DELETE http://127.0.0.1:9105/api/images/win11-lab`
+- 删除母盘（有会话占用时拒绝）：`curl -X DELETE http://127.0.0.1:22005/api/images/win11-lab`
 - 当前版本无校验和与元数据，导入前请自行确认镜像完整性与可用空间（导入期间源文件与目标文件同时占盘）。
 
 ## 5. 挂载会话与块协议验证
@@ -230,7 +230,7 @@ curl --noproxy '*' http://127.0.0.1:9105/api/images
 母盘、分组与授权都就绪后，按顾客机流程验证：
 
 ```bash
-BASE=http://127.0.0.1:9105
+BASE=http://127.0.0.1:22005
 
 # 1) 挂载：不传 image 时按“分组 disk_image > 首个母盘”选择
 curl --noproxy '*' -X POST $BASE/api/session \
@@ -269,15 +269,15 @@ curl --noproxy '*' -X DELETE $BASE/api/session/$SID
 
 ```bash
 # 无盘服务健康
-curl --noproxy '*' http://127.0.0.1:9105/health
+curl --noproxy '*' http://127.0.0.1:22005/health
 # 状态全量（母盘 + 会话）
-curl --noproxy '*' http://127.0.0.1:9105/api/status
+curl --noproxy '*' http://127.0.0.1:22005/api/status
 # 门户中心汇总（无盘块含 images/sessions/uptime_s）
-curl --noproxy '*' http://127.0.0.1:19001/api/overview
+curl --noproxy '*' http://127.0.0.1:22000/api/overview
 # 门户中心连接状态（disklessd 应为 online，探活 /health）
-curl --noproxy '*' http://127.0.0.1:19001/api/connections
+curl --noproxy '*' http://127.0.0.1:22000/api/connections
 # 浏览器查看连接拓扑
-# http://<门店服务器>:19001/status
+# http://<门店服务器>:22000/status
 ```
 
 - 仓库自带脚本：`bash tests/disklessd/unit.sh`（编译 + 真实进程冒烟：建盘→挂载→写读→还原 + 探针/虚拟机测试预检）、`bash tests/disklessd/e2e.sh`（对运行中的 disklessd 校验 iSCSI/PXE 引导字段与脚本）、`bash tests/c-diskless/unit.sh`（引导代理单测）、`bash scripts/e2e.sh`（全链路含无盘与引导代理）。
@@ -292,8 +292,8 @@ curl --noproxy '*' http://127.0.0.1:19001/api/connections
 
 ```json
 {
-  "addr": "127.0.0.1:19110",
-  "diskless": "http://192.168.1.20:9105",
+  "addr": "127.0.0.1:23002",
+  "diskless": "http://192.168.1.20:22005",
   "machine-id": "A01",
   "image": "",
   "cache-mb": 64,
@@ -318,7 +318,7 @@ cd y-client/nbclient/c-diskless
 ```
 
 ```bash
-AGENT=http://127.0.0.1:19110
+AGENT=http://127.0.0.1:23002
 curl --noproxy '*' $AGENT/health                     # 代理存活/是否已挂载
 curl --noproxy '*' -X POST -H 'Content-Type: application/json' \
   -d '{"machine_id":"A01","image":""}' $AGENT/api/mount   # 显式挂载（空字段用配置值）
@@ -362,7 +362,7 @@ bash scripts/fetch-ipxe.sh                      # 默认下载到 y-server/diskl
   "pxe-addr": ":67",
   "tftp-addr": ":69",
   "boot-dir": "data/boot",
-  "boot-http": "http://192.168.1.20:9105",
+  "boot-http": "http://192.168.1.20:22005",
   "boot-bios-file": "undionly.kpxe",
   "boot-efi-file": "ipxe.efi",
   "boot-machine-prefix": "PXE-"
@@ -372,7 +372,7 @@ bash scripts/fetch-ipxe.sh                      # 默认下载到 y-server/diskl
 - `boot-http` 必须是**顾客机可访问的无盘服务器地址**（局域网 IP，不要填 `127.0.0.1`）；留空时自动取 `boot-http` 主机 IP 或本机首个非回环 IPv4 + `addr` 端口，跨网段部署建议显式填写。
 - `iscsi-addr` 必须监听在顾客机可达网卡（`:3260` = 所有网卡）；`iscsi-chap-secret` 非空即强制 CHAP/MD5，`iscsi-chap-user` 留空接受任意用户名；引导脚本会自动带上 `set username/password`。
 - `pxe-addr`/`tftp-addr` 留空字符串可关闭对应服务；HTTP 与 iSCSI 可单独工作。需要与局域网现有 DHCP 共存：本服务的 ProxyDHCP 只响应 `PXEClient`/`iPXE` 客户端且 `yiaddr=0`、不分配 IP，不抢主 DHCP 角色；PXE 客户端必须与无盘服务器在同一广播域（或经 DHCP relay `giaddr` 转发）。
-- 放行端口：`9105/tcp`（HTTP 与引导脚本）、`3260/tcp`（iSCSI）、`67/udp`（ProxyDHCP）、`69/udp`（TFTP）。Linux 绑定 67/69 需要 root 或 `sudo setcap 'cap_net_bind_service=+ep' ./disklessd`。
+- 放行端口：`22005/tcp`（HTTP 与引导脚本）、`3260/tcp`（iSCSI）、`67/udp`（ProxyDHCP）、`69/udp`（TFTP）。Linux 绑定 67/69 需要 root 或 `sudo setcap 'cap_net_bind_service=+ep' ./disklessd`。
 
 3. 机位映射：引导脚本的机位 ID 依次取 `?machine_id=`、`boot-dir/machines.json` 的 MAC→机位映射、`boot-machine-prefix` + MAC（如 `PXE-AABBCCDDEEFF`）。建议在 `data/boot/machines.json` 写：
 
@@ -385,13 +385,13 @@ bash scripts/fetch-ipxe.sh                      # 默认下载到 y-server/diskl
 4. 启动脚本与 iSCSI 自检：
 
 ```bash
-curl --noproxy '*' "http://127.0.0.1:9105/boot/script?machine_id=A01&mac=aa:bb:cc:dd:ee:ff"
+curl --noproxy '*' "http://127.0.0.1:22005/boot/script?machine_id=A01&mac=aa:bb:cc:dd:ee:ff"
 # 期望包含：
 #   #!ipxe
 #   dhcp || goto retry
 #   set initiator-iqn iqn.2024-01.netbar:A01
 #   sanboot --no-describe iscsi:192.168.1.20::3260:0:iqn.2024-01.netbar:diskless || goto retry
-curl --noproxy '*' http://127.0.0.1:9105/health   # iscsi.enabled=true / boot.http 为下发地址
+curl --noproxy '*' http://127.0.0.1:22005/health   # iscsi.enabled=true / boot.http 为下发地址
 ```
 
 非 PXE 启动验证（Linux 已装 open-iscsi）：
@@ -408,7 +408,7 @@ Windows：开始菜单运行「iSCSI 发起程序」→「发现门户」填 `<�
 5. 真实 PXE 启动流程（排查顺序）：
    1. 顾客机 BIOS/UEFI 开启网络启动（PXE），与无盘服务器同一网段；
    2. 服务器日志出现 `ProxyDHCP 监听 :67`、`TFTP 监听 :69`；`GET /boot/undionly.kpxe` 或 `/boot/ipxe.efi` 返回固件字节（缺失时 `404` 并提示放入 `boot-dir`）；
-   3. PXE ROM 通过 TFTP 下载 iPXE 固件，iPXE 再次 DHCP 收到 `http://<server>:9105/boot/script?...`；
+   3. PXE ROM 通过 TFTP 下载 iPXE 固件，iPXE 再次 DHCP 收到 `http://<server>:22005/boot/script?...`；
    4. iPXE 执行 `sanboot iscsi:...`，`disklessd` 日志出现 `iSCSI 会话已连接 machine=... session=...`，此时 `GET /api/sessions` 可见挂载会话；
    5. 若母盘不是可引导系统（例如用 `POST /api/images` 建的空白盘或在用已安装系统的原始磁盘镜像），iPXE 会在 iSCSI 读盘后提示无可启动设备——请导入可引导的母盘镜像（含分区表/引导分区）。
 
@@ -442,7 +442,7 @@ Windows：开始菜单运行「iSCSI 发起程序」→「发现门户」填 `<�
 |---|---|---|---|---|
 | `disklessd` 服务端 | ✅ | ✅ | ✅ | 纯 Go + 标准库，`CGO_ENABLED=0`，代码中无 Windows 专用 API；`package.sh` 交叉编译矩阵覆盖 `windows/{amd64,386,arm64}`、`linux/{amd64,arm64}`、`darwin/{amd64,arm64}`。Linux 归档为 `.tar.gz`，Windows/macOS 为 `.zip`；可执行文件 Windows 为 `disklessd.exe`，Linux 为 ELF `disklessd`，macOS 为 Mach-O `disklessd` |
 | `portal-ui`（授权来源） | ✅ | ✅ | ✅ | 服务端 Go 程序跨平台；看板桌面界面 Wails 支持 Windows NSIS / Linux deb / macOS dmg（Linux 需系统 GTK4/WebKitGTK，macOS 为 `.app` 便携 zip + dmg） |
-| 顾客机引导代理 `c-diskless` | ✅ | ✅ | ✅ | 纯 Go 标准库 + `CGO_ENABLED=0`，无平台专用代码；`package.sh` 交叉编译覆盖三平台（随 `y-client` 组件包发布，端口 `127.0.0.1:19110`）。负责 HTTP 块协议代理、缓存、写合并回写与重挂 |
+| 顾客机引导代理 `c-diskless` | ✅ | ✅ | ✅ | 纯 Go 标准库 + `CGO_ENABLED=0`，无平台专用代码；`package.sh` 交叉编译覆盖三平台（随 `y-client` 组件包发布，端口 `127.0.0.1:23002`）。负责 HTTP 块协议代理、缓存、写合并回写与重挂 |
 | 顾客机虚拟磁盘 / PXE/iPXE 引导 | ✅（系统 iSCSI 发起端 + PXE/iPXE） | ✅（open-iscsi + PXE/iPXE） | ✅ 服务端（PXE/iPXE + iSCSI target） | `disklessd` 提供 iSCSI target 与 ProxyDHCP/TFTP/HTTP 引导脚本（纯 Go 跨平台）；`c-diskless` 提供本机 iSCSI target 供系统发起端接入。macOS 无内置 iSCSI 发起端，需第三方发起工具；iPXE 固件需放置到 `boot-dir`（`scripts/fetch-ipxe.sh`） |
 
 也就是说：**无盘服务端（含 iSCSI target 与 PXE/iPXE 引导）和顾客机代理 `c-diskless`（HTTP 代理 + 本机 iSCSI 虚拟盘）均支持 Windows / Linux / macOS**。顾客机可通过两条路径把会话变成真实块设备：① PXE/iPXE 网络启动后由 iPXE 直接 `sanboot iscsi:...` 连服务端 iSCSI target（无需本机代理）；② 启动后在顾客机运行 `c-diskless`，用系统自带 iSCSI 发起端连接本机回环 iSCSI target（Windows 原生 / Linux open-iscsi；macOS 需第三方 iSCSI 发起端）。服务端协议、代理与 `.img` 原始镜像格式与宿主系统无关，可跨系统互通；真实无盘引导还要求母盘本身是可启动的系统镜像。
@@ -481,7 +481,7 @@ SKIP_INSTALLERS=1 TARGET_OS=darwin GOARCH=arm64 bash scripts/package.sh
 - 路径：`data` 相对路径按启动时工作目录解析；systemd/launchd 请显式写 `WorkingDirectory` 或使用绝对 `data` 路径。
 - 大小写敏感：Linux 文件系统通常区分大小写，镜像名 `Win11` 与 `win11` 是两个母盘；`portal-ui` 分组里的 `disk_image` 必须与无盘服务器上的镜像名**完全一致**。建议统一用小写字母、数字、下划线/中划线。
 - 权限：运行用户需对 `data/` 有读写权限（含 `data/images`、`data/sessions`）；若用 systemd 建议使用独立用户并 `chown -R` 数据目录。
-- 端口与防火墙：Linux 用 ufw/firewalld 放行 `9105/tcp`、`3260/tcp`、`67/udp`、`69/udp`；`disklessd` 绑定 67/69 需 root 或 `setcap cap_net_bind_service=+ep`；macOS 首次监听会触发“允许传入连接”提示，或用 `pfctl` 放行。
+- 端口与防火墙：Linux 用 ufw/firewalld 放行 `22005/tcp`、`3260/tcp`、`67/udp`、`69/udp`；`disklessd` 绑定 67/69 需 root 或 `setcap cap_net_bind_service=+ep`；macOS 首次监听会触发“允许传入连接”提示，或用 `pfctl` 放行。
 - `-config` 指向绝对路径，避免依赖服务管理器的工作目录。
 - `disklessd` 与 `c-diskless` 没有各平台的原生安装包/服务注册（见 `docs/PACKAGING.md` 的分端安装包只覆盖三个桌面界面）；Windows 可用任务计划/服务包装器，Linux 用 systemd，macOS 用 launchd（见 §3.3）。
 
@@ -490,7 +490,7 @@ SKIP_INSTALLERS=1 TARGET_OS=darwin GOARCH=arm64 bash scripts/package.sh
 | 现象 | 可能原因 | 处理 |
 |---|---|---|
 | 启动即退出并报 `json: unknown field` | `disklessd.json` 有多余/拼写错误的键 | 只保留 `addr`/`portal`/`data`/`chunk`/`strict-auth` |
-| `POST /api/session` 返回 `403` 且提示 portal 不可达 | `portal` 地址错误、带尾部斜杠、或未启动 portal-ui；`strict-auth=true` | 检查 `portal`（如 `http://192.168.1.10:19001`），`curl http://<portal>/api/diskless/auth?machine_id=A01` 验证；确认网络/防火墙 |
+| `POST /api/session` 返回 `403` 且提示 portal 不可达 | `portal` 地址错误、带尾部斜杠、或未启动 portal-ui；`strict-auth=true` | 检查 `portal`（如 `http://192.168.1.10:22000`），`curl http://<portal>/api/diskless/auth?machine_id=A01` 验证；确认网络/防火墙 |
 | 挂载提示“尚无母盘” | 未创建/导入母盘，或 `data` 路径与预期不一致 | 查看 `/api/images` 与启动日志中的 `data=`；`data` 建议绝对路径 |
 | 挂载提示“母盘 X 不存在” | 分组 `disk_image` 与母盘名不一致（大小写/拼写） | 修正分组 `disk_image` 或 `POST /api/images` 使用同名 |
 | 403 “未授权” | portal-ui 返回 `authorized:false`（当前为空 `machine_id` 才会出现） | 请求体确保带 `machine_id` |
@@ -514,5 +514,5 @@ SKIP_INSTALLERS=1 TARGET_OS=darwin GOARCH=arm64 bash scripts/package.sh
 - **母盘备份**：`data/images/*.img` 是唯一基础数据，建议保留原始镜像副本或定期快照；会话目录是临时差分，无需长期备份。
 - **容量估算**：`母盘总量 + 并发机位数 × 平均差分写入量`；启动前确认磁盘余量，避免写块时磁盘满导致接口报错（当前无磁盘空间预检）。
 - **日常清理**：离场机位调用 `DELETE /api/session/{sid}`；换场次/换机位前调用 `reset` 或重新挂载。
-- **安全**：本版 HTTP/iSCSI 管理与会话接口无鉴权，务必用防火墙/内网隔离限制 `:9105`、`:3260`、`67/udp`、`69/udp`；不要把服务暴露到公网。生产接入 `docs/PORTAL-AUTH.md` 的 end 鉴权与 CHAP 后再开放给顾客机网段。
+- **安全**：本版 HTTP/iSCSI 管理与会话接口无鉴权，务必用防火墙/内网隔离限制 `:22005`、`:3260`、`67/udp`、`69/udp`；不要把服务暴露到公网。生产接入 `docs/PORTAL-AUTH.md` 的 end 鉴权与 CHAP 后再开放给顾客机网段。
 - **升级与更新**：`portal-ui` 会按 IDC manifest 把 `target=diskless` 的更新包安装到 `updates/diskless/<版本>/`，但当前 `disklessd` 不自动消费该目录；升级时停服替换可执行文件并保留 `disklessd.json` 与 `data/`（版本变化见 `/health` 的 `version`）。

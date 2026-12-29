@@ -18,7 +18,7 @@ func main() {
 	}
 	addr := cfg.Addr
 	if addr == "" {
-		addr = "127.0.0.1:19888"
+		addr = "127.0.0.1:23003"
 	}
 	game := NewGame(cfg.Rows, cfg.Cols, cfg.Mines)
 	srv := &http.Server{Addr: addr, Handler: newHandler(game, cfg), ReadHeaderTimeout: 10 * time.Second}

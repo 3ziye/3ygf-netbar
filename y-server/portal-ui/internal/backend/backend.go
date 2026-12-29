@@ -125,9 +125,9 @@ type portalConfig struct {
 
 func Start(ver string) error {
 	cfg := portalConfig{
-		Addr: ":19001", IDC: "http://127.0.0.1:19000", Cache: "cache", Lang: "zh-CN",
-		DB: "data/portald.db", Cashier: "http://127.0.0.1:9101", Clientmgr: "http://127.0.0.1:9103",
-		Diskless: "http://127.0.0.1:9105", Layer3: "http://127.0.0.1:19220",
+		Addr: ":22000", IDC: "http://127.0.0.1:21000", Cache: "cache", Lang: "zh-CN",
+		DB: "data/portald.db", Cashier: "http://127.0.0.1:22001", Clientmgr: "http://127.0.0.1:22002",
+		Diskless: "http://127.0.0.1:22005", Layer3: "http://127.0.0.1:22004",
 		ServerSecret: "netbar", ReportInterval: config.Duration(30 * time.Second), AuthMode: "compat",
 	}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 portal-ui.json）")

@@ -7,7 +7,7 @@ set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="resource-layer3d/e2e"
 URL="$RESOURCE_LAYER3D_URL"
-IDC="${IDC_URL:-http://127.0.0.1:19000}"
+IDC="${IDC_URL:-http://127.0.0.1:21000}"
 
 curlx() { curl -s -m "$HTTP_TIMEOUT" --noproxy '*' "$@"; }
 json_get() { python -X utf8 -c "import sys,json; d=json.load(sys.stdin); print($1)" 2>/dev/null; }

@@ -5,7 +5,7 @@
 // 使用 Node >= 22 内置的 fetch / WebSocket。
 //
 // 用法：
-//   node tools/uisnap/capture.mjs --cdp 9231 --out out.jpg
+//   node tools/uisnap/capture.mjs --cdp 27501 --out out.jpg
 //     [--goto URL] [--hash '#games'] [--click 'selector']... [--eval 'js' | --eval '@file']
 //     [--clip-selector 'selector'] [--reload] [--wait ms] [--timeout ms]
 //     [--width 960 --height 600] [--quality 72 | --png]

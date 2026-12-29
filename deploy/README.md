@@ -12,8 +12,8 @@
 | 收银端 | `y-client/cashier/` | 收银机（独立机器） | `cashier` + Wails 收银界面：开卡、充值、实名核验 |
 
 服务端与这些独立机器之间全部走 HTTP/JSON：portal 侧每个端点地址都支持
-`NETBAR_<module>_URL` 环境变量覆盖（如 `NETBAR_DISKLESSD_URL=http://无盘机:9105`、
-`NETBAR_LAYER3D_URL=http://游戏同步机:19220`、`NETBAR_Y-CLIENT-CASHIER_URL=http://收银机:19300`），
+`NETBAR_<module>_URL` 环境变量覆盖（如 `NETBAR_DISKLESSD_URL=http://无盘机:22005`、
+`NETBAR_LAYER3D_URL=http://游戏同步机:22004`、`NETBAR_Y-CLIENT-CASHIER_URL=http://收银机:24000`），
 不改代码即可拆机部署。
 
 每个程序都是单个二进制 + 同目录 JSON 配置文件。构建产物落在 `*/output/` 或 `*/bin/`。

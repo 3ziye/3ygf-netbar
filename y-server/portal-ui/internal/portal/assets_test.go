@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-const testHost = "127.0.0.1:19001"
+const testHost = "127.0.0.1:22000"
 
 func TestRewriteBootAssets(t *testing.T) {
 	relIcon := "spider-assets/17yoo/assets/云游戏/17637.jpg"

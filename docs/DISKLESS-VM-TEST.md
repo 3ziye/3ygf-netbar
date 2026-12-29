@@ -13,12 +13,12 @@
   QEMU 虚拟机
     ├─ 路径 1（--transport iscsi，或 QEMU 支持 libiscsi 时的 auto）
     │    └─ blockdev driver=iscsi（initiator-name=iqn.2024-01.netbar:<机位>）
-    │         → disklessd iSCSI target（默认 :3260，测试用 :13270）
+    │         → disklessd iSCSI target（默认 :3260，测试用 :27360）
     │
     └─ 路径 2（--transport nbd，或 --transport auto 且 QEMU 无 iSCSI 驱动）
          └─ blockdev driver=nbd（QEMU 内置 NBD 客户端，127.0.0.1:<临时端口>）
               → nbdproxy（内部用 iSCSI 发起端登录 disklessd，IQN 后缀=<机位>）
-                   → disklessd iSCSI target（127.0.0.1:13270）
+                   → disklessd iSCSI target（127.0.0.1:27360）
                         → 按发起端 IQN 解析机位并自动挂载会话（每机独立差分盘）
                           → LUN 0 首扇区/分区 → 虚拟机固件执行引导代码或操作系统
 
@@ -29,7 +29,7 @@
         → sanboot iscsi:<无盘机>::<端口>:0:<target-iqn>
 ```
 
-- **方式 A** 由 `tests/disklessd/vm-test.sh` 自动执行：脚本临时起一个 `disklessd`（独立数据目录、HTTP `127.0.0.1:19125`、iSCSI `127.0.0.1:13270`，关闭 PXE/TFTP），QEMU 经上述两条路径之一连接其 iSCSI 目标启动，验证虚拟机固件 → iSCSI 读取 → 执行引导代码/系统，以及机位会话自动创建、秒级还原。**Windows 官方 QEMU（如 winget 安装的 11.x）没有编译 libiscsi**，`driver=iscsi` 会报 `Unknown driver 'iscsi'`，此时脚本自动改用 NBD 适配：`nbdproxy` 以真实 iSCSI 协议登录 `disklessd`，把 LUN 0 导出为本地 NBD 服务供 QEMU 内置客户端读写，因此被测的 disklessd iSCSI 路径与直连完全一致。
+- **方式 A** 由 `tests/disklessd/vm-test.sh` 自动执行：脚本临时起一个 `disklessd`（独立数据目录、HTTP `127.0.0.1:27305`、iSCSI `127.0.0.1:27360`，关闭 PXE/TFTP），QEMU 经上述两条路径之一连接其 iSCSI 目标启动，验证虚拟机固件 → iSCSI 读取 → 执行引导代码/系统，以及机位会话自动创建、秒级还原。**Windows 官方 QEMU（如 winget 安装的 11.x）没有编译 libiscsi**，`driver=iscsi` 会报 `Unknown driver 'iscsi'`，此时脚本自动改用 NBD 适配：`nbdproxy` 以真实 iSCSI 协议登录 `disklessd`，把 LUN 0 导出为本地 NBD 服务供 QEMU 内置客户端读写，因此被测的 disklessd iSCSI 路径与直连完全一致。
 - **方式 B** 额外覆盖 ProxyDHCP、TFTP 与 iPXE 脚本这几段网络协议；这些段落已由 `internal/boot` 的 Go 单元测试与 `tests/disklessd/e2e.sh` 覆盖，真机网络启动步骤见 §3.3。
 
 ## 2. 前置条件
@@ -81,7 +81,7 @@ bash tests/disklessd/vm-test.sh
 脚本行为：
 
 1. 构建临时 `disklessd` 与 `vmprobe`，生成 1 MiB 探针镜像 `vm-probe.img`（首扇区为 512 字节 x86 实模式 MBR）。
-2. 以 `strict-auth:false`、仅监听 `127.0.0.1:19125`（HTTP）与 `127.0.0.1:13270`（iSCSI）、禁用 PXE/TFTP 的配置启动临时 `disklessd`。
+2. 以 `strict-auth:false`、仅监听 `127.0.0.1:27305`（HTTP）与 `127.0.0.1:27360`（iSCSI）、禁用 PXE/TFTP 的配置启动临时 `disklessd`。
 3. 依次用两个机位（`VM-PC-01` 与 `VM-PC-01-B`）启动 QEMU，各连接一次 `disklessd`（QEMU 支持 libiscsi 时 `-blockdev driver=iscsi` 直连；否则脚本自动起 `nbdproxy` 把同一 iSCSI LUN 转为本地 NBD 给 QEMU）：
    - 探针引导代码把 `NETBAR-DISKLESS-BOOT-OK` 写到 QEMU `isa-debugcon` 端口（`0xE9`），再写 `isa-debug-exit` 端口（`0xF4`）让 QEMU 以退出码 `33` 结束。
    - 脚本校验 debug 日志含标记、QEMU 退出码为 `33`（超时或其它退出码判失败）。
@@ -154,7 +154,7 @@ bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware uefi --accel kvm
 条件：
 
 1. `disklessd` 与虚拟机处于**同一二层广播域**，且网段内已有**主 DHCP 服务器**分配 IP（`disklessd` 的 ProxyDHCP 只提交引导信息、不分配 IP）。
-2. `disklessd` 配置好 `pxe-addr`（UDP 67）、`tftp-addr`（UDP 69）、`boot-http`（虚拟机可达的 HTTP 基地址）、`boot-dir` 含 `undionly.kpxe` / `ipxe.efi`（`bash scripts/fetch-ipxe.sh`），防火墙放行 UDP 67/69、TCP 9105/3260。
+2. `disklessd` 配置好 `pxe-addr`（UDP 67）、`tftp-addr`（UDP 69）、`boot-http`（虚拟机可达的 HTTP 基地址）、`boot-dir` 含 `undionly.kpxe` / `ipxe.efi`（`bash scripts/fetch-ipxe.sh`），防火墙放行 UDP 67/69、TCP 22005/3260。
 3. 母盘可引导且与虚拟机固件模式一致（BIOS 看 MBR，UEFI 看 GPT + EFI 系统分区）。
 4. 主 DHCP 与 `disklessd` 不能在同一主机同一地址上同时占用 UDP 67：单机实验时请把主 DHCP 放在另一台机器/路由器，或使用独立 IP 的两套环境。
 
@@ -206,7 +206,7 @@ go run ./cmd/vmprobe -out /tmp/nb-vm/images/vm-probe.img
 
 # 2) 起一个测试用 disklessd（配置片段保存为 /tmp/nb-vm/disklessd.json）
 cat > /tmp/nb-vm/disklessd.json <<'JSON'
-{"addr":"127.0.0.1:19125","portal":"http://127.0.0.1:1","data":"/tmp/nb-vm","chunk":4,"strict-auth":false,"iscsi-addr":"127.0.0.1:13270","iscsi-iqn":"iqn.2024-01.netbar:diskless","iscsi-initiator-prefix":"iqn.2024-01.netbar:","iscsi-image":"vm-probe","pxe-addr":"","tftp-addr":"","boot-dir":"/tmp/nb-vm/boot"}
+{"addr":"127.0.0.1:27305","portal":"http://127.0.0.1:1","data":"/tmp/nb-vm","chunk":4,"strict-auth":false,"iscsi-addr":"127.0.0.1:27360","iscsi-iqn":"iqn.2024-01.netbar:diskless","iscsi-initiator-prefix":"iqn.2024-01.netbar:","iscsi-image":"vm-probe","pxe-addr":"","tftp-addr":"","boot-dir":"/tmp/nb-vm/boot"}
 JSON
 ./disklessd -config /tmp/nb-vm/disklessd.json &
 ```
@@ -217,19 +217,19 @@ qemu-system-x86_64 -machine pc -accel tcg -m 512 -display none -no-reboot \
   -chardev file,id=dbg,path=/tmp/nb-vm/debug.log \
   -device isa-debugcon,iobase=0xe9,chardev=dbg \
   -device isa-debug-exit,iobase=0xf4,iosize=0x04 \
-  -blockdev '{"driver":"iscsi","node-name":"vmdisk","transport":"tcp","portal":"127.0.0.1:13270","target":"iqn.2024-01.netbar:diskless","lun":0,"initiator-name":"iqn.2024-01.netbar:VM-PC-01"}' \
+  -blockdev '{"driver":"iscsi","node-name":"vmdisk","transport":"tcp","portal":"127.0.0.1:27360","target":"iqn.2024-01.netbar:diskless","lun":0,"initiator-name":"iqn.2024-01.netbar:VM-PC-01"}' \
   -device virtio-blk-pci,drive=vmdisk,bootindex=0
 echo "qemu 退出码=$?"       # 应为 33
 cat /tmp/nb-vm/debug.log   # 应包含 NETBAR-DISKLESS-BOOT-OK
-curl --noproxy '*' http://127.0.0.1:19125/api/sessions
+curl --noproxy '*' http://127.0.0.1:27305/api/sessions
 ```
 
 Windows Git Bash 下将配置/镜像/日志路径写成 `C:/...` 形式（脚本内部用 `cygpath -m` 处理）；`-blockdev` 的 JSON 用单引号整体传入即可。
 
-QEMU 不支持 `driver=iscsi` 时，可改用脚本里的 NBD 适配手工复现：先启动 `go run ./cmd/nbdproxy -portal 127.0.0.1:13270 -target iqn.2024-01.netbar:diskless -initiator iqn.2024-01.netbar:VM-PC-01 -addr 127.0.0.1:10809`，再把上面的 `-blockdev` 换成：
+QEMU 不支持 `driver=iscsi` 时，可改用脚本里的 NBD 适配手工复现：先启动 `go run ./cmd/nbdproxy -portal 127.0.0.1:27360 -target iqn.2024-01.netbar:diskless -initiator iqn.2024-01.netbar:VM-PC-01 -addr 127.0.0.1:27365`，再把上面的 `-blockdev` 换成：
 
 ```bash
--blockdev '{"driver":"nbd","node-name":"vmdisk","server":{"type":"inet","host":"127.0.0.1","port":"10809"},"export":"vmdisk"}'
+-blockdev '{"driver":"nbd","node-name":"vmdisk","server":{"type":"inet","host":"127.0.0.1","port":"27365"},"export":"vmdisk"}'
 ```
 
 ### 4.2 手工用真实母盘启动（含 Windows 画面观察）
@@ -239,13 +239,13 @@ QEMU 不支持 `driver=iscsi` 时，可改用脚本里的 NBD 适配手工复现
 ```bash
 # BIOS；加 -display gtk 可看画面（Windows 母盘用此方式）
 qemu-system-x86_64 -machine pc -accel kvm -m 2048 -display gtk \
-  -blockdev '{"driver":"iscsi","node-name":"vmdisk","transport":"tcp","portal":"127.0.0.1:13270","target":"iqn.2024-01.netbar:diskless","lun":0,"initiator-name":"iqn.2024-01.netbar:VM-PC-01"}' \
+  -blockdev '{"driver":"iscsi","node-name":"vmdisk","transport":"tcp","portal":"127.0.0.1:27360","target":"iqn.2024-01.netbar:diskless","lun":0,"initiator-name":"iqn.2024-01.netbar:VM-PC-01"}' \
   -device virtio-blk-pci,drive=vmdisk,bootindex=0 -boot order=c
 
 # 无界面 + 串口日志（脚本对 Linux/OpenWrt 母盘的做法）
 qemu-system-x86_64 -machine pc -accel kvm -m 2048 -display none -no-reboot \
   -serial file:/tmp/nb-vm/serial.log \
-  -blockdev '{"driver":"iscsi","node-name":"vmdisk","transport":"tcp","portal":"127.0.0.1:13270","target":"iqn.2024-01.netbar:diskless","lun":0,"initiator-name":"iqn.2024-01.netbar:VM-PC-01"}' \
+  -blockdev '{"driver":"iscsi","node-name":"vmdisk","transport":"tcp","portal":"127.0.0.1:27360","target":"iqn.2024-01.netbar:diskless","lun":0,"initiator-name":"iqn.2024-01.netbar:VM-PC-01"}' \
   -device virtio-blk-pci,drive=vmdisk,bootindex=0 -boot order=c
 
 # x64 UEFI：改用两段 pflash（CODE 只读 + VARS 副本；Windows 上 -bios 加载 edk2 code fd 会报 could not load PC BIOS）
@@ -253,7 +253,7 @@ cp /usr/share/OVMF/OVMF_VARS_4M.fd /tmp/nb-ovmf-vars.fd
 qemu-system-x86_64 -machine pc -accel kvm -m 2048 -display gtk \
   -drive if=pflash,unit=0,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
   -drive if=pflash,unit=1,format=raw,file=/tmp/nb-ovmf-vars.fd \
-  -blockdev '{"driver":"iscsi","node-name":"vmdisk","transport":"tcp","portal":"127.0.0.1:13270","target":"iqn.2024-01.netbar:diskless","lun":0,"initiator-name":"iqn.2024-01.netbar:VM-PC-01"}' \
+  -blockdev '{"driver":"iscsi","node-name":"vmdisk","transport":"tcp","portal":"127.0.0.1:27360","target":"iqn.2024-01.netbar:diskless","lun":0,"initiator-name":"iqn.2024-01.netbar:VM-PC-01"}' \
   -device virtio-blk-pci,drive=vmdisk,bootindex=0 -boot order=c
 ```
 
@@ -305,8 +305,8 @@ printf 'quit\n' | qemu-system-x86_64 -accel whpx -machine pc -display none -S -m
 | `--expect <正则>` | 见 §3.2 | 真实母盘模式串口日志的 `grep -E` 匹配 |
 | `--boot-seconds <秒>` | `0` | 真实母盘无串口日志时（如 Windows）：改为确认 QEMU 持续运行 N 秒且串口/QEMU 日志无 `No bootable device` / `Boot Failed` / `INACCESSIBLE_BOOT_DEVICE`；`0` 表示按 `--expect` 匹配串口 |
 | `--data-dir <目录>` | `y-server/disklessd/data` | 母盘/会话数据目录（`--image` 模式复用） |
-| `--port-http <端口>` | `19125` | 临时 disklessd HTTP 端口（避开 `:9105`） |
-| `--port-iscsi <端口>` | `13270` | 临时 disklessd iSCSI 端口（避开 `:3260`） |
+| `--port-http <端口>` | `27305` | 临时 disklessd HTTP 端口（避开 `:22005`） |
+| `--port-iscsi <端口>` | `27360` | 临时 disklessd iSCSI 端口（避开 `:3260`） |
 | `--keep` | 关 | 结束保留临时目录（配置、日志、探针镜像）并打印路径 |
 | `--check` | 关 | 仅预检并打印 `[OK]`/`[MISSING]`：就绪退出 0，有缺项退出 2（不启动服务、不运行 QEMU） |
 | `-h`, `--help` | | 显示帮助 |
@@ -352,10 +352,10 @@ bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware bios --timeout 1
 | `--check` 报 `[MISSING] QEMU` / 退出码 2 | 同上 | 安装 QEMU；`--check` 退出码 2 表示环境未就绪，不是测试失败 |
 | `--check` 或运行时报 `[MISSING] 传输方式: 当前 QEMU 不支持 iSCSI 块驱动` | 指定了 `--transport iscsi`，但当前 QEMU 未编译 libiscsi（Windows 官方 QEMU 常见） | 改用 `--transport nbd` 或 `auto`（脚本默认 `auto` 会自动回退到 NBD 适配）；需测 libiscsi 直连请换 Linux 等带 libiscsi 的 QEMU |
 | 运行日志出现 `Unknown driver 'iscsi'` / `Unknown protocol 'iscsi'` | QEMU 无 libiscsi；或 `--transport iscsi` 被强制使用 | 同上一行；探针模式下加 `--keep` 看 `nbd-<机位>.log` 确认 `nbdproxy` 已登录 iSCSI |
-| 报 `nbdproxy 启动失败` 或 `NBD 适配出错` | `nbdproxy` 登录 iSCSI 失败（端口/目标/发起端错误、临时 disklessd 未就绪）或 NBD 客户端异常断开 | 看 `nbd-<机位>.log`（含登录目标、容量与 NBD 监听地址）与 `disklessd.log`；确认 13270 未被占用；重跑 `--transport nbd` |
+| 报 `nbdproxy 启动失败` 或 `NBD 适配出错` | `nbdproxy` 登录 iSCSI 失败（端口/目标/发起端错误、临时 disklessd 未就绪）或 NBD 客户端异常断开 | 看 `nbd-<机位>.log`（含登录目标、容量与 NBD 监听地址）与 `disklessd.log`；确认 27360 未被占用；重跑 `--transport nbd` |
 | `--firmware uefi` 直接 SKIP 或报缺少 OVMF / OVMF VARS | 未找到 OVMF CODE，或只有 CODE 没有配套 VARS 模板；`OVMF_CODE`/`OVMF_VARS` 未设置 | Linux 装 `ovmf`/`edk2-ovmf`（得到 CODE+VARS 对）；Windows 按 §2 从 Ubuntu/Debian 的 `ovmf` 包提取 `OVMF_CODE_4M.fd` 与 `OVMF_VARS_4M.fd` 放到 `%LOCALAPPDATA%\netbar\ovmf\`，或显式设置 `OVMF_CODE` / `OVMF_VARS` |
 | UEFI 测试失败，`qemu-<机位>.log` 报 `could not load PC BIOS '...edk2-x86_64-code.fd'` | 用 `-bios` 加载 edk2 CODE fd（或只有 CODE 没有 VARS） | 脚本已改用两段 pflash（`if=pflash,unit=0/1` + CODE 只读 + VARS 副本）；确认 `--check --firmware uefi` 同时显示 code 与 vars 均为 `[OK]` |
-| 探针模式 `未输出探针标记` 且 QEMU 退出码非 33 | QEMU 参数/固件/端口错误；临时 disklessd 未监听 iSCSI | 加 `--keep` 看 `qemu-<机位>.log`（缺固件、设备名不支持等）与 `disklessd.log`；确认端口 13270/19125 未被占用（`--port-iscsi`/`--port-http` 改端口） |
+| 探针模式 `未输出探针标记` 且 QEMU 退出码非 33 | QEMU 参数/固件/端口错误；临时 disklessd 未监听 iSCSI | 加 `--keep` 看 `qemu-<机位>.log`（缺固件、设备名不支持等）与 `disklessd.log`；确认端口 27360/27305 未被占用（`--port-iscsi`/`--port-http` 改端口） |
 | 探针模式有标记但提示退出码不等于 33 | 版本较旧的 QEMU 或 `isa-debug-exit` 不可用/语法不同 | 查看 `qemu-<机位>.log`；升级 QEMU；或按 §4.1 手工执行确认 `isa-debug-exit,iobase=0xf4,iosize=0x04` 是否被接受 |
 | 真实母盘 `未在 Ns 内匹配启动特征`，串口日志为空 | 母盘系统未启用串口输出（如 Windows）；或 `--expect` 不匹配 | Ubuntu 云镜像默认带串口；Windows 用 §4.2 `-display gtk` 观察；自定义 Linux 在 grub/内核加 `console=ttyS0` 后用 `--expect` 匹配 |
 | 真实母盘启动超时但 QEMU 仍在运行 | 默认 `tcg` 软件模拟较慢 | 按 §4.3 开启 `VirtualMachinePlatform` + `HypervisorPlatform` 并重启，使用 `--accel kvm`（Linux）或 `--accel whpx`（Windows，见 §4.3 实测对比），必要时增大 `--timeout` |
@@ -365,7 +365,7 @@ bash tests/disklessd/vm-test.sh --image ubuntu-24-04 --firmware bios --timeout 1
 | 虚拟机认出磁盘但系统内核接管后找不到根盘 | 真实 OS 的 initramfs 未包含 iSCSI 发起端（与本地启动不同） | 这是真实 iSCSI 无盘启动的系统侧条件，见 `DISKLESS-CONFIG.md` §6 与 `DISKLESS-IMAGE.md` §2；或先用本地系统 + `c-diskless` 本机虚拟盘方案 |
 | 手工/完整 PXE 模式虚拟机停在 DHCP 或 `PXE-E51` | 同一广播域没有主 DHCP，或 ProxyDHCP 未启动/被防火墙拦截 | 确认主 DHCP 可用（ProxyDHCP 不分配 IP）；确认 `disklessd` 日志有 `ProxyDHCP 监听`、UDP 67 放行；`-netdev user` 不支持 |
 | PXE 取到引导信息但下载固件超时 | TFTP 端口 69 被拦截，或 `boot-dir` 缺对应固件 | 放行 UDP 69；运行 `bash scripts/fetch-ipxe.sh` 把 `undionly.kpxe`/`ipxe.efi` 放到 `boot-dir` |
-| iPXE 能启动但获取 boot 脚本失败 | `boot-http` 不是虚拟机可达地址，或 HTTP 9105 被防火墙拦截 | 配置 `boot-http` 为无盘机 IP（不要写 `127.0.0.1`），防火墙放行 TCP 9105 |
+| iPXE 能启动但获取 boot 脚本失败 | `boot-http` 不是虚拟机可达地址，或 HTTP 22005 被防火墙拦截 | 配置 `boot-http` 为无盘机 IP（不要写 `127.0.0.1`），防火墙放行 TCP 22005 |
 | 真实母盘模式结束后会话未删除 | 复用已有 `--machine-id` 的会话（脚本只删本次新建会话），或无 Python | 用新的 `--machine-id`；或手动 `DELETE /api/session/{sid}`；需要会话断言请安装 Python |
 
 ## 8. 相关文件

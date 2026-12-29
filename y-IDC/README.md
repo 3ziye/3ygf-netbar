@@ -79,7 +79,7 @@ IDC 作为门店节点间 P2P 传输的**中继 server**：门店 `resource-laye
 # 在仓库根执行；字段与参数见 docs/GAME-RESOURCE-FORMAT.md
 ./scripts/spider.sh              # 抓取 + 导入（sync）
 ./scripts/spider.sh crawl -source 4399,17yoo -pages 1 -limit 15
-./scripts/spider.sh import -idc http://127.0.0.1:19000
+./scripts/spider.sh import -idc http://127.0.0.1:21000
 ```
 
 - 抓取只写 `tools/spider/<source>/games.json` + `assets/`，不会调用 y-IDC。导入（`-import`）读取 `games.json`，把素材硬链接/复制到 `y-IDC/output/spider-assets/<source>/` 并 POST 到 `/api/resources`（按 `code` upsert）。

@@ -1,6 +1,6 @@
 {
-  "peer-addr": ":19210",
-  "portal": "http://127.0.0.1:19001",
+  "peer-addr": ":23001",
+  "portal": "http://127.0.0.1:22000",
   "peers": "",
   "poll": "1h",
   "data": "data",

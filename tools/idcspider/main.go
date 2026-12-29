@@ -159,7 +159,7 @@ const (
 const userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 
 func main() {
-	idc := flag.String("idc", "http://127.0.0.1:19000", "idcd 服务地址（仅 -import 使用）")
+	idc := flag.String("idc", "http://127.0.0.1:21000", "idcd 服务地址（仅 -import 使用）")
 	cats := flag.String("cats", "auto", "4399 分类：auto=自动发现全部分类；或 catID:中文名，逗号分隔")
 	pages := flag.Int("pages", 0, "每个数据源的列表页上限；0=全部（4399 自动翻到无新内容；17yoo 每个分类全部页）")
 	limit := flag.Int("limit", 0, "每个数据源（4399 为每个分类）最多入库条数；0=不限")

@@ -78,7 +78,7 @@ UBUNTU_IMAGE_BASE_URL=https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cloud-images/n
 下载完成后，若 `disklessd` 正在运行且 `data` 目录就是仓库下的 `y-server/disklessd/data`，`GET /api/images` 会立即看到该母盘（列表每次扫描目录），无需重启：
 
 ```bash
-curl --noproxy '*' http://127.0.0.1:9105/api/images
+curl --noproxy '*' http://127.0.0.1:22005/api/images
 # Ubuntu 应出现 {"name":"ubuntu-24-04","size":3758096384,"chunks":896,"chunk_size":4194304}
 ```
 
@@ -179,7 +179,7 @@ cp win11-base.img y-server/disklessd/data/images/win11-base.img
 
 ```bash
 # Linux/macOS
-curl --noproxy '*' -X POST http://127.0.0.1:9105/api/images \
+curl --noproxy '*' -X POST http://127.0.0.1:22005/api/images \
   -H "Content-Type: application/json" \
   -d '{"name":"win11-base","source":"/srv/images/win11-base.img"}'
 ```
@@ -187,14 +187,14 @@ curl --noproxy '*' -X POST http://127.0.0.1:9105/api/images \
 ```powershell
 # Windows PowerShell
 '{"name":"win11-base","source":"D:\\srv\\images\\win11-base.img"}' | Set-Content -Encoding ascii image.json
-curl.exe --noproxy "*" -X POST http://127.0.0.1:9105/api/images `
+curl.exe --noproxy "*" -X POST http://127.0.0.1:22005/api/images `
   -H "Content-Type: application/json" --data-binary "@image.json"
 ```
 
 验证列表：
 
 ```bash
-curl --noproxy '*' http://127.0.0.1:9105/api/images
+curl --noproxy '*' http://127.0.0.1:22005/api/images
 ```
 
 挂到机位：

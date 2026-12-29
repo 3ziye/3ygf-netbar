@@ -10,7 +10,7 @@ go_unit "y-server/disklessd" "disklessd"
 # ---- 功能冒烟：独立起 disklessd（不依赖 portal，关严格授权）----
 # curl 封装成函数：变量形式的 CURL 里的 '*' 会在展开时被 glob 掉，导致代理劫持。
 capic() { curl -s -m 5 --noproxy '*' "$@"; }
-PORT=19105
+PORT=27205
 DATA="$(mktemp -d)/data"
 BIN="$ROOT/y-server/disklessd/bin/disklessd.exe"
 if [ ! -x "$BIN" ]; then
@@ -19,7 +19,7 @@ fi
 if [ -x "$BIN" ]; then
   CFG="$(mktemp -d)/disklessd-unit.json"
   DATA_WIN="$(cygpath -m "$DATA" 2>/dev/null || echo "$DATA")"
-  printf '{"addr":"127.0.0.1:%s","portal":"http://127.0.0.1:19001","data":"%s","chunk":4,"strict-auth":false,"iscsi-addr":"127.0.0.1:13299","pxe-addr":"","tftp-addr":""}\n' "$PORT" "$DATA_WIN" > "$CFG"
+  printf '{"addr":"127.0.0.1:%s","portal":"http://127.0.0.1:22000","data":"%s","chunk":4,"strict-auth":false,"iscsi-addr":"127.0.0.1:27260","pxe-addr":"","tftp-addr":""}\n' "$PORT" "$DATA_WIN" > "$CFG"
   "$BIN" -config "$CFG" > /tmp/disklessd-unit.log 2>&1 &
   DPID=$!
   trap 'kill $DPID 2>/dev/null' EXIT
@@ -54,7 +54,7 @@ if [ -x "$BIN" ]; then
   capic -X POST http://127.0.0.1:$PORT/api/images -d '{"name":"ut-img2","size_gb":2}' >/dev/null
   capic -X POST http://127.0.0.1:$PORT/api/session -d '{"machine_id":"UT-MULTI","image":"ut-img2"}' >/dev/null
   (cd "$ROOT/y-server/disklessd" && go build -o "$ROOT/y-server/disklessd/bin/nbdproxy.exe" ./cmd/nbdproxy) >/dev/null 2>&1
-  "$ROOT/y-server/disklessd/bin/nbdproxy.exe" -addr 127.0.0.1:10899 -portal 127.0.0.1:13299 \
+  "$ROOT/y-server/disklessd/bin/nbdproxy.exe" -addr 127.0.0.1:27265 -portal 127.0.0.1:27260 \
     -target iqn.2024-01.netbar:diskless -initiator iqn.2024-01.netbar:UT-MULTI >/tmp/nbdproxy-unit.log 2>&1 &
   NPID=$!
   trap 'kill $NPID $DPID 2>/dev/null' EXIT

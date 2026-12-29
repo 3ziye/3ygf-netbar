@@ -11,7 +11,7 @@ BENCH_SIZES_MB="64" bash benchmarks/p2p/p2p-bench.sh
 KEEP_BENCH=1 bash benchmarks/p2p/p2p-bench.sh      # 保留临时进程与 .run/p2p-bench-* 便于排查
 ```
 
-可用环境变量：`BENCH_SIZES_MB`、`BENCH_IDC_PORT`（`19700`）、`BENCH_L3A_PORT` / `BENCH_L3B_PORT` / `BENCH_L3C_PORT`（`19720` / `19721` / `19722`）。
+可用环境变量：`BENCH_SIZES_MB`、`BENCH_IDC_PORT`（`27100`）、`BENCH_L3A_PORT` / `BENCH_L3B_PORT` / `BENCH_L3C_PORT`（`27120` / `27121` / `27122`）。
 
 脚本在同一台机器上用隔离端口与独立数据目录临时启动临时 `y-IDC` 与三个 `resource-layer3d` 节点（构建产物为临时 `benchidc.exe` / `benchl3a..c.exe`，退出自动清理），对每个包大小：
 

@@ -7,11 +7,11 @@ import (
 )
 
 func TestLoadClientConfigDefaultsAndFlagOverrides(t *testing.T) {
-	cfg, err := loadClientConfig([]string{"--base=http://127.0.0.1:19101", "--debug"}, func(string) string { return "" }, "", t.TempDir())
+	cfg, err := loadClientConfig([]string{"--base=http://127.0.0.1:23101", "--debug"}, func(string) string { return "" }, "", t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Base != "http://127.0.0.1:19101" || cfg.Portal != defaultPortalURL || !cfg.Debug {
+	if cfg.Base != "http://127.0.0.1:23101" || cfg.Portal != defaultPortalURL || !cfg.Debug {
 		t.Fatalf("unexpected config: %+v", cfg)
 	}
 }

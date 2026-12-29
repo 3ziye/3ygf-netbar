@@ -1,13 +1,13 @@
 # 无盘系统现状与规划（disklessd）
 
-> 对应代码：`y-server/disklessd/`（Go，默认 `:9105`，无盘服务 + iSCSI target + PXE/iPXE 引导）与 `y-client/nbclient/c-diskless`（顾客机引导代理 + 本机 iSCSI 虚拟盘）。本文先盘点当前已实现能力，再对照 `docs/PORTAL-AUTH.md`、`docs/ARCHITECTURE.md`、`docs/RUNNING.md`、`docs/SPECIAL-RESOURCES.md` 与 `TODO.md` 找差距，最后给出分阶段路线。配置与部署实践（含 Linux/macOS 支持说明）见 [`DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)；母盘镜像制作流程与下载脚本见 [`DISKLESS-IMAGE.md`](./DISKLESS-IMAGE.md)；QEMU 虚拟机测试（启动无盘系统、探针/真实母盘/PXE 操作与排查）见 [`DISKLESS-VM-TEST.md`](./DISKLESS-VM-TEST.md)。
+> 对应代码：`y-server/disklessd/`（Go，默认 `:22005`，无盘服务 + iSCSI target + PXE/iPXE 引导）与 `y-client/nbclient/c-diskless`（顾客机引导代理 + 本机 iSCSI 虚拟盘）。本文先盘点当前已实现能力，再对照 `docs/PORTAL-AUTH.md`、`docs/ARCHITECTURE.md`、`docs/RUNNING.md`、`docs/SPECIAL-RESOURCES.md` 与 `TODO.md` 找差距，最后给出分阶段路线。配置与部署实践（含 Linux/macOS 支持说明）见 [`DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)；母盘镜像制作流程与下载脚本见 [`DISKLESS-IMAGE.md`](./DISKLESS-IMAGE.md)；QEMU 虚拟机测试（启动无盘系统、探针/真实母盘/PXE 操作与排查）见 [`DISKLESS-VM-TEST.md`](./DISKLESS-VM-TEST.md)。
 
 ## 1. 当前实现盘点
 
 ### 1.1 进程与配置
 
 - 入口：`y-server/disklessd/cmd/disklessd/main.go`，读取同目录 `disklessd.json`（或 `-config <文件>`），`net/http` 标准库起服务。
-- 配置项：`addr`（默认 `:9105`）、`portal`（portal-ui 地址，默认 `http://127.0.0.1:19001`）、`data`（数据目录，默认 `data`）、`chunk`（分块 MB，默认 4）、`strict-auth`（默认 `true`）；iSCSI 与引导扩展键：`iscsi-addr`（默认 `:3260`）、`iscsi-iqn`、`iscsi-initiator-prefix`、`iscsi-image`、`iscsi-chap-user`/`iscsi-chap-secret`、`pxe-addr`（默认 `:67`）、`tftp-addr`（默认 `:69`）、`boot-dir`（默认 `data/boot`）、`boot-http`、`boot-bios-file`、`boot-efi-file`、`boot-machine-prefix`。
+- 配置项：`addr`（默认 `:22005`）、`portal`（portal-ui 地址，默认 `http://127.0.0.1:22000`）、`data`（数据目录，默认 `data`）、`chunk`（分块 MB，默认 4）、`strict-auth`（默认 `true`）；iSCSI 与引导扩展键：`iscsi-addr`（默认 `:3260`）、`iscsi-iqn`、`iscsi-initiator-prefix`、`iscsi-image`、`iscsi-chap-user`/`iscsi-chap-secret`、`pxe-addr`（默认 `:67`）、`tftp-addr`（默认 `:69`）、`boot-dir`（默认 `data/boot`）、`boot-http`、`boot-bios-file`、`boot-efi-file`、`boot-machine-prefix`。
 - 版本：`VERSION` = `0.4.0`；`/health` 返回 `version`、`uptime_s`、`images`、`sessions`、`chunk_size`。
 - 依赖：仅 `netbar-common`（`config`、`httpclient`、`httpx`），无数据库。
 
@@ -45,7 +45,7 @@
 
 ### 1.5 门户中心与发布侧对接（已存在）
 
-- `portal-ui` 的 `diskless` 端点（默认 `http://127.0.0.1:9105`）用于 `/api/connections` 探活 `/health`；`/api/overview` 调 `/api/status` 汇总镜像数、会话数、uptime（`internal/backend/overview.go`）。
+- `portal-ui` 的 `diskless` 端点（默认 `http://127.0.0.1:22005`）用于 `/api/connections` 探活 `/health`；`/api/overview` 调 `/api/status` 汇总镜像数、会话数、uptime（`internal/backend/overview.go`）。
 - 分组 `disk_image` 字段在 portal-ui 控制台可编辑（`groups` 表 + 看板分组弹窗），通过 `/api/diskless/auth` 下发给 disklessd。
 - 更新包 `target=diskless`：portal-ui 按 IDC manifest 安装到 `updates/diskless/<version>/`，版本可在 `/health` 的 `updates` 中展示（`docs/SPECIAL-RESOURCES.md`）。
 - 多机部署：`NETBAR_DISKLESSD_URL` 可覆盖门户中心侧指向。
@@ -62,7 +62,7 @@
 
 ### 1.7 客户端现状
 
-- 已实现 `y-client/nbclient/c-diskless`（无盘引导协议代理，纯 Go 跨平台，默认监听 `127.0.0.1:19110`）：消费 disklessd HTTP 块协议（挂载/读块/差分写/还原/解除）、本地 LRU 读缓存、待写块合并与定时回写、会话 404 自动重挂（保留待写块）、优雅退出解除挂载，并提供本机 HTTP 块接口供后续驱动/虚拟盘消费。`go test ./...` 覆盖挂载/读写/还原、缓存淘汰、写合并、重挂、重试、403 与代理接口。
+- 已实现 `y-client/nbclient/c-diskless`（无盘引导协议代理，纯 Go 跨平台，默认监听 `127.0.0.1:23002`）：消费 disklessd HTTP 块协议（挂载/读块/差分写/还原/解除）、本地 LRU 读缓存、待写块合并与定时回写、会话 404 自动重挂（保留待写块）、优雅退出解除挂载，并提供本机 HTTP 块接口供后续驱动/虚拟盘消费。`go test ./...` 覆盖挂载/读写/还原、缓存淘汰、写合并、重挂、重试、403 与代理接口。
 - 已实现**本机 iSCSI 虚拟盘**：`c-diskless` 在 `iscsi-addr`（默认 `127.0.0.1:3260`）提供本地 iSCSI target（目标名 `iscsi-iqn`，默认 `iqn.2024-01.netbar:c-diskless`，可选 CHAP），后端直接消费本代理的 HTTP 块接口（读缓存、写合并、SYNCHRONIZE CACHE 回写、会话 404 自动重挂）。Windows 用系统「iSCSI 发起程序」、Linux 用 `open-iscsi`（`iscsiadm`）连接后即可得到真实块设备（\.PhysicalDriveN / `/dev/sdX`）；macOS 无内置 iSCSI 发起端，需安装第三方 iSCSI initiator。纯 Go 跨平台，不需要内核态驱动。
 
 ### 1.8 iSCSI target 与 PXE/iPXE 引导（已实现）
@@ -114,12 +114,12 @@
 
 ### P2 — 客户端引导代理（已实现 `c-diskless`）
 
-实现位置：`y-client/nbclient/c-diskless`（模块 `c-diskless`，配置 `c-diskless.json`，默认本机 `:19110`；说明见模块 README 与 `docs/DISKLESS-CONFIG.md`）。
+实现位置：`y-client/nbclient/c-diskless`（模块 `c-diskless`，配置 `c-diskless.json`，默认本机 `:23002`；说明见模块 README 与 `docs/DISKLESS-CONFIG.md`）。
 
 - [x] 启动自动挂载（失败重试）与显式挂载：调用 `POST /api/session`，支持 `image`/分组 `disk_image`/默认母盘；当前使用 `machine_id` 授权（end 令牌待 P0 落地后接入，代理已预留配置与请求层）。
 - [x] HTTP 分块读取（LRU 内存缓存）、写合并（同一块只保留最新）与定时批量回写（`flush-interval`，`0s` 为同步直写）。
 - [x] 断线重试（`retry-count`/`retry-interval`）与会话 404 自动重挂，待写块保留并在新会话回写；显式 flush/reset/unmount。
-- [x] 优雅退出回写并解除挂载（`unmount-on-exit`）；启动顺序与健康检查集成（先于 `c-guardian` 启动，`GET :19110/health` 供看门狗/运维检查；支持 `NETBAR_DISKLESSD_URL`）。
+- [x] 优雅退出回写并解除挂载（`unmount-on-exit`）；启动顺序与健康检查集成（先于 `c-guardian` 启动，`GET :23002/health` 供看门狗/运维检查；支持 `NETBAR_DISKLESSD_URL`）。
 - [x] 明确与块设备驱动交界：本机 HTTP 代理接口 `/api/mount`、`/api/block/{idx}`、`/api/flush`、`/api/reset`、`/api/unmount`、`/api/status`，驱动实现另立项。
 
 验收：`go test ./...`（`tests/c-diskless/unit.sh`）与 `scripts/e2e.sh` 已覆盖挂载→读母盘→写差分→flush→reset 回落母盘→解除挂载，以及缓存、写合并、重挂与错误处理。
@@ -145,8 +145,8 @@
 
 ```json
 {
-  "addr": ":9105",
-  "portal": "http://127.0.0.1:19001",
+  "addr": ":22005",
+  "portal": "http://127.0.0.1:22000",
   "data": "data",
   "chunk": 4,
   "strict-auth": true,

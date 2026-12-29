@@ -77,7 +77,7 @@ func TestProxyDHCPFirmwareAndScript(t *testing.T) {
 	s := New(Config{
 		BootDir:  t.TempDir(),
 		ServerIP: "192.168.10.1",
-		HTTPBase: "http://192.168.10.1:9105",
+		HTTPBase: "http://192.168.10.1:22005",
 	})
 	s.logf = t.Logf
 
@@ -134,7 +134,7 @@ func TestProxyDHCPFirmwareAndScript(t *testing.T) {
 		t.Fatalf("DHCP ACK message type = %d", opts[53][0])
 	}
 	bootURL := string(opts[67])
-	if !strings.HasPrefix(bootURL, "http://192.168.10.1:9105/boot/script?") {
+	if !strings.HasPrefix(bootURL, "http://192.168.10.1:22005/boot/script?") {
 		t.Fatalf("iPXE bootfile = %q", bootURL)
 	}
 	u, err := url.Parse(bootURL)

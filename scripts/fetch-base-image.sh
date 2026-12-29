@@ -198,7 +198,7 @@ mv -f "$TMP/$NAME.img" "$TARGET"
 
 echo "==> 完成：$TARGET（$SIZE 字节 = $(awk -v s="$SIZE" 'BEGIN{printf "%.2f", s/1073741824}') GiB）"
 echo "原始下载保留：$ORIG"
-echo "验证：curl --noproxy '*' http://127.0.0.1:9105/api/images | grep $NAME"
+echo "验证：curl --noproxy '*' http://127.0.0.1:22005/api/images | grep $NAME"
 if [ "$SOURCE" = "ubuntu2404" ]; then
   echo "说明：Ubuntu 24.04 云镜像是通用基础镜像（首次启动由 cloud-init 初始化，可按需定制后再导入）；制作与使用见 docs/DISKLESS-IMAGE.md"
 else

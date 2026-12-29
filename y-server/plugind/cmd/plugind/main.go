@@ -127,7 +127,7 @@ func (s *server) routes() http.Handler {
 }
 
 func main() {
-	cfg := pluginConfig{Addr: ":9106", Portal: "http://127.0.0.1:19001"}
+	cfg := pluginConfig{Addr: ":22003", Portal: "http://127.0.0.1:22000"}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 plugind.json）")
 	flag.Parse()
 	if err := config.Load(*configPath, "plugind.json", &cfg); err != nil {

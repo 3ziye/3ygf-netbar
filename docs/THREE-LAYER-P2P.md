@@ -21,8 +21,8 @@
         │                                               │
 ┌───────┴─────────────────────────┐      ┌──────────────┴──────────────────────┐
 │ 门店 A（第二层 · portal-ui A）    │      │ 门店 B（第二层 · portal-ui B）         │
-│  ├─ portal-ui  :19601 看板/门户  │      │  ├─ portal-ui  :19602 看板/门户        │
-│  └─ resource-layer3d :19620     │      │  └─ resource-layer3d :19621           │
+│  ├─ portal-ui  :27001 看板/门户  │      │  ├─ portal-ui  :27002 看板/门户        │
+│  └─ resource-layer3d :27020     │      │  └─ resource-layer3d :27021           │
 │     cache/<id>.zip (P2P 分块源)  │      │     cache/<id>.zip ← 经 IDC 中继取块   │
 │     games/<safeID>/ + launch.json│      │     games/<safeID>/ + launch.json      │
 └───────┬─────────────────────────┘      └──────────────┬──────────────────────┘
@@ -30,7 +30,7 @@
         ▼                                               ▼
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ 客户机（第三层）：c-patcher 增量补丁；无盘虚拟盘映射                        │
-│   c-diskless ──HTTP 块协议──▶ disklessd (iSCSI target :13660 / PXE)        │
+│   c-diskless ──HTTP 块协议──▶ disklessd (iSCSI target :27060 / PXE)        │
 │   c-diskless 本机 iSCSI target（iqn.2024-01.netbar:c-diskless）暴露虚拟盘  │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
@@ -85,7 +85,7 @@ curl -s -X POST \
   -F kind=game -F name=扫雷 -F version=0.2.0 -F category=网吧游戏 \
   -F code=GAME-MINESWEEPER -F platform=windows -F launch_type=file \
   -F file=@games/minesweeper/dist/minesweeper.zip \
-  http://127.0.0.1:19000/api/resources
+  http://127.0.0.1:21000/api/resources
 ```
 
 > 在 Windows Git Bash 下 `curl -F` 传中文表单值可能按本地编码发送而乱码，可改用英文测试值、浏览器表单，或用 Python `http.client` 构造 UTF-8 multipart。
@@ -108,7 +108,7 @@ IDC 只在 `kind=game && launch_type != url` 时把资源纳入 `/api/game-packa
 
 | 接口 | 鉴权 | 说明 |
 | --- | --- | --- |
-| `POST /api/server/relay/announce` | `X-Server-Token` | 节点上报自身信息：`{"server_id":"layer3-01","addr":"http://127.0.0.1:19220","packages":["<gameID>@<hash>"]}`。IDC 登记/覆盖该节点目录（内存）。 |
+| `POST /api/server/relay/announce` | `X-Server-Token` | 节点上报自身信息：`{"server_id":"layer3-01","addr":"http://127.0.0.1:22004","packages":["<gameID>@<hash>"]}`。IDC 登记/覆盖该节点目录（内存）。 |
 | `GET /api/server/relay/peers?exclude=<server_id>&game=<id\|id@hash>` | — | 返回持有该整包的其他节点列表 `{"ok":true,"peers":[{server_id,addr,packages,updated_at}]}`。 |
 | `GET /api/server/relay/piece/{gameID}/{idx}?chunk=N&hash=<hash>&exclude=<server_id>` | — | IDC 按登记目录挑选持有 `gameID@hash` 且不是 `exclude` 的节点（最多尝试 3 个，失败回落下一个），代理其 `GET {addr}/api/piece/{gameID}/{idx}?chunk=N` 并回传分块；响应头 `X-Relay-Node: <server_id>`。无候选返回 `503`，全部失败返回 `502`。 |
 | `GET /api/server/relay/status` | — | 节点目录与中继统计：`{"ok":true,"role":"relay","server":"idc","nodes":[...],"relayed_total":N,"by_node":{"layer3-01":M},"last_relay_at":"..."}`。 |
@@ -117,10 +117,10 @@ IDC 只在 `kind=game && launch_type != url` 时把资源纳入 `/api/game-packa
 
 | 键 | 默认 | 说明 |
 | --- | --- | --- |
-| `peer-url` | 由 `addr` 推导（`":19220"` → `http://127.0.0.1:19220`） | 向 IDC 中继注册的本节点可达地址（供 IDC 代理取块），多机部署需写真实地址。 |
+| `peer-url` | 由 `addr` 推导（`":22004"` → `http://127.0.0.1:22004`） | 向 IDC 中继注册的本节点可达地址（供 IDC 代理取块），多机部署需写真实地址。 |
 | `peers` | 空 | 可选的直连对等节点（逗号分隔 URL）。直连成功时 `source=peer`。 |
-| `addr` | `:19220` | 本节点监听地址（`/health`、`/api/ping`、`/api/piece/...`、`/api/retry`）。 |
-| `idc` / `server-id` / `secret` | `http://127.0.0.1:19000` / `server-01` / `netbar-secret` | IDC 地址与登录凭据；`announce` 使用登录换取的 `X-Server-Token`。 |
+| `addr` | `:22004` | 本节点监听地址（`/health`、`/api/ping`、`/api/piece/...`、`/api/retry`）。 |
+| `idc` / `server-id` / `secret` | `http://127.0.0.1:21000` / `server-01` / `netbar-secret` | IDC 地址与登录凭据；`announce` 使用登录换取的 `X-Server-Token`。 |
 | `chunk` | `4`（MB） | 本地分块大小；IDC manifest 的 `chunk_size` 非 0 时以 IDC 为准。 |
 | `poll` / `report` | `10` / `30` | 拉取 manifest / 上报进度的间隔，单位**秒**。 |
 
@@ -153,7 +153,7 @@ sequenceDiagram
   A->>IDC: POST /api/server/relay/announce {addr, packages:["id@hash"]}
   A->>IDC: POST /api/server/game-progress (source=idc)
   B->>IDC: GET /api/server/relay/peers?exclude=layer3-02
-  IDC-->>B: [{server_id:"layer3-01", addr:"http://...:19220", packages:["id@hash"]}]
+  IDC-->>B: [{server_id:"layer3-01", addr:"http://...:22004", packages:["id@hash"]}]
   loop 每个未完成分块 idx
     B->>IDC: GET /api/server/relay/piece/{id}/{idx}?chunk=4MB&hash=H&exclude=layer3-02
     IDC->>A: GET /api/piece/{id}/{idx}?chunk=4MB
@@ -170,7 +170,7 @@ sequenceDiagram
 
 ### portal-ui 展示游戏分发
 
-- `portal-ui.json` 的 `layer3` 指向本门店 `resource-layer3d` 地址（如 `http://127.0.0.1:19220`）。
+- `portal-ui.json` 的 `layer3` 指向本门店 `resource-layer3d` 地址（如 `http://127.0.0.1:22004`）。
 - 看板「游戏分发」页读取 `layer3d /health` 的 `progress[]`，展示状态、百分比、`platform`（Windows/Linux/macOS）、`source`（`idc` / `peer` / `relay`）、分块进度、安装路径，并支持 `POST /api/retry`（Wails 经 `_bridge/layer-retry` 调用）。
 - `GET /api/overview` 的 `blocks[]` 中 `module=resource-layer3d` 汇总 `node_id`、`progress_total`、`done`、`failed`、`online`，用于四块核心业务汇总与联动验证。
 
@@ -211,11 +211,11 @@ sequenceDiagram
 
 ### 5.2 Live 栈 e2e（`tests/resource-layer3d/e2e.sh`）
 
-针对已经运行的服务（默认 `RESOURCE_LAYER3D_URL=http://127.0.0.1:19220`、`IDC_URL=http://127.0.0.1:19000`）：
+针对已经运行的服务（默认 `RESOURCE_LAYER3D_URL=http://127.0.0.1:22004`、`IDC_URL=http://127.0.0.1:21000`）：
 
 ```bash
 # 由 scripts/e2e.sh 启动完整栈后可运行；也可指向任意已运行的 IDC + layer3d
-RESOURCE_LAYER3D_URL=http://127.0.0.1:19220 IDC_URL=http://127.0.0.1:19000 \
+RESOURCE_LAYER3D_URL=http://127.0.0.1:22004 IDC_URL=http://127.0.0.1:21000 \
   bash tests/resource-layer3d/e2e.sh
 ```
 
@@ -223,7 +223,7 @@ RESOURCE_LAYER3D_URL=http://127.0.0.1:19220 IDC_URL=http://127.0.0.1:19000 \
 
 ### 5.3 全流程独立 e2e（`tests/resource-layer3d/p2p-e2e.sh`）
 
-脚本在隔离端口（IDC `19600`、layer3d A/B `19620/19621`、portal-ui A/B `19601/19602`、disklessd `19605`、c-diskless `19610`；iSCSI `13660/13661`）启动临时进程（二进制复制为 `p2pidc.exe`/`p2pl3a.exe`… 便于退出清理），数据目录位于 `.run/p2p-e2e-<pid>/`，退出自动清理：
+脚本在隔离端口（IDC `27000`、layer3d A/B `27020/27021`、portal-ui A/B `27001/27002`、disklessd `27005`、c-diskless `27010`；iSCSI `27060/27061`）启动临时进程（二进制复制为 `p2pidc.exe`/`p2pl3a.exe`… 便于退出清理），数据目录位于 `.run/p2p-e2e-<pid>/`，退出自动清理：
 
 ```bash
 bash tests/resource-layer3d/p2p-e2e.sh
@@ -238,11 +238,11 @@ KEEP_P2P=1 bash tests/resource-layer3d/p2p-e2e.sh
 3. 门店节点 A（`portal-ui A` + `layer3d A`）从 IDC 下载：`source=idc`，全部 2 个 4MB 分块来自 IDC，解压 `minesweeper.exe` + `minesweeper.json` 并写 `launch.json(exe=minesweeper.exe)`，向 IDC 中继登记 `id@hash`。
 4. 门店节点 B（`portal-ui B` + `layer3d B`，`peers` 为空）经 IDC 中继 P2P 下载：`source=relay`，`downloads_from.relay=2`、`downloads_from.idc=0`；IDC 中继统计 `relayed_total>=2`、`by_node.layer3-01=2`、节点 B 已注册；同样解压并生成 `launch.json`。
 5. `portal-ui A/B` 的 `/api/overview` 中 `resource-layer3d` 块 `online=true`、`node_id=layer3-01/02`、`done>=1`。
-6. 虚拟盘映射到客户端：`c-diskless` 挂载 `disklessd` 会话、块写入/回写/读回一致、本机 iSCSI 虚拟盘启用（`127.0.0.1:13661`）、`disklessd` iSCSI target 启用（`127.0.0.1:13660`）、`disklessd` 会话列表出现 `E2E-P2P-CLIENT` / `p2p-img`。
+6. 虚拟盘映射到客户端：`c-diskless` 挂载 `disklessd` 会话、块写入/回写/读回一致、本机 iSCSI 虚拟盘启用（`127.0.0.1:27061`）、`disklessd` iSCSI target 启用（`127.0.0.1:27060`）、`disklessd` 会话列表出现 `E2E-P2P-CLIENT` / `p2p-img`。
 
 ### 5.4 性能基准（`benchmarks/p2p`）
 
-`bash benchmarks/p2p/p2p-bench.sh` 在隔离端口（IDC `19700`、layer3d `19720`/`19721`/`19722`，见 [PORTS.md](PORTS.md)）临时启动 IDC + 三个节点，对 16MB / 64MB 随机负载整包分别测量 `idc`（节点 A 直连 IDC Range）、`relay`（节点 B 经 IDC 中继）、`peer`（节点 C 直连节点 A）三种来源的端到端同步耗时与吞吐，并核对 `source` / `downloads_from` / 中继 `relayed_total`。2026-12-28 本机回环实测 64MB（16 块）`wall_s`：`idc` 2.395s（26.7 MB/s）、`relay` 1.520s（42.1 MB/s）、`peer` 1.619s（39.5 MB/s），全部 `ok=1`、`FAIL=0`；脚本口径、限制与完整结果见 [benchmarks/p2p/README.md](../benchmarks/p2p/README.md)。
+`bash benchmarks/p2p/p2p-bench.sh` 在隔离端口（IDC `27100`、layer3d `27120`/`27121`/`27122`，见 [PORTS.md](PORTS.md)）临时启动 IDC + 三个节点，对 16MB / 64MB 随机负载整包分别测量 `idc`（节点 A 直连 IDC Range）、`relay`（节点 B 经 IDC 中继）、`peer`（节点 C 直连节点 A）三种来源的端到端同步耗时与吞吐，并核对 `source` / `downloads_from` / 中继 `relayed_total`。2026-12-28 本机回环实测 64MB（16 块）`wall_s`：`idc` 2.395s（26.7 MB/s）、`relay` 1.520s（42.1 MB/s）、`peer` 1.619s（39.5 MB/s），全部 `ok=1`、`FAIL=0`；脚本口径、限制与完整结果见 [benchmarks/p2p/README.md](../benchmarks/p2p/README.md)。
 
 ### 5.5 实测记录（2026-12-28，Windows 11 + Git Bash）
 
@@ -254,13 +254,13 @@ KEEP_P2P=1 bash tests/resource-layer3d/p2p-e2e.sh
   - IDC 中继：`relayed_total=2`，`by_node.layer3-01=2`，`nodes` 同时包含 `layer3-01`/`layer3-02`；
   - portal-ui A/B `/api/overview` 均显示 layer3d `done>=1`；
   - 虚拟盘块写入/回写/读回一致，iSCSI target 与会话映射均符合预期。
-- `tests/resource-layer3d/e2e.sh`（指向临时栈 `IDC=19600`、`L3A=19620`）：`PASS=10 FAIL=0 SKIP=0`。
-- 本机全链路复测（IDC `:19000`、layer3d `:19220`、portal-ui `:19001`）：
+- `tests/resource-layer3d/e2e.sh`（指向临时栈 `IDC=27000`、`L3A=27020`）：`PASS=10 FAIL=0 SKIP=0`。
+- 本机全链路复测（IDC `:21000`、layer3d `:22004`、portal-ui `:22000`）：
   - IDC 通过 `POST /api/resources` 上传扫雷整包（`code=GAME-MINESWEEPER`、`name=扫雷`、`platform=windows`、`launch_type=file`、`category=网吧游戏`、`size=5005073`），`GET /api/game-packages/config` 的 `packages[]` 含 `platform=windows`；
   - layer3d `/health` 的 `progress[0]` 为 `game_name=扫雷`、`platform=windows`、`status=done`、`percent=100`、`source=idc`、`chunk_done=2/2`，`relay_announced` 含该包 `id@hash`；
   - portal-ui `/api/overview` 的 `resource-layer3d` 块 `online=true`、`progress_total=1`、`done=1`、`failed=0`，看板「游戏分发」显示扫雷任务与平台列；`/api/bootstrap` 的 `games/menu` 中「网吧游戏」条目含 `platform=windows`；
   - c-ui「游戏大全 → 网吧游戏」显示「扫雷」卡片与 `Windows` 平台标签（详情 badges 同样展示平台）。
-  - 收银端（cashier `:19300`）内容区滚动隔离与动态分页：`body` `overflow:hidden`、内容区 `overscroll-behavior:contain` 且隐藏滚动条，订单/现场服务/交接班按窗口高度计算每页行数；1024×680 与 1360×900 下各页签 `documentElement.scrollHeight == innerHeight` 且 `main.scrollHeight == main.clientHeight`（无滚动条）。
+  - 收银端（cashier `:24000`）内容区滚动隔离与动态分页：`body` `overflow:hidden`、内容区 `overscroll-behavior:contain` 且隐藏滚动条，订单/现场服务/交接班按窗口高度计算每页行数；1024×680 与 1360×900 下各页签 `documentElement.scrollHeight == innerHeight` 且 `main.scrollHeight == main.clientHeight`（无滚动条）。
 
 ## 6. 排查要点
 

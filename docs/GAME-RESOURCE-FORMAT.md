@@ -144,7 +144,7 @@ tools/
 # 限制并发数（默认 = 机器 CPU 核数）
 SPIDER_WORKERS=8 ./scripts/spider.sh crawl
 # 只同步（把已落盘的 tools/spider/ 硬链接到 y-IDC/output/spider-assets/ 并逐条 POST）
-./scripts/spider.sh import -idc http://127.0.0.1:19000
+./scripts/spider.sh import -idc http://127.0.0.1:21000
 # 自定义输出根目录时直接调程序
 cd tools/idcspider && go run . -out D:/F/netbar/tools
 ```
@@ -168,7 +168,7 @@ cd tools/idcspider && go run . -out D:/F/netbar/tools
 | `-timeout` | `15` | 单请求超时秒数；必须 >= 1 |
 | `-workers` | `0` | 详情/素材并发 worker 数；`0` = `runtime.NumCPU()`（本机为 20）；`1` = 串行；不能为负 |
 | `-import` | `false` | 导入模式（只同步，不抓取） |
-| `-idc` | `http://127.0.0.1:19000` | y-IDC 地址（仅 `-import` 使用） |
+| `-idc` | `http://127.0.0.1:21000` | y-IDC 地址（仅 `-import` 使用） |
 
 抓取规则：页面与素材下载共用同一个 HTTP client、同一个 `-sleep` 间隔与 `-timeout` 超时；单个请求失败自动重试一次；详情+素材按 `-workers` 并发抓取、结果保持原列表顺序。17yoo 只从当前游戏对象取 `icon`（图标）与 `cover_url`（封面），忽略 `screenshots` 数组和整页图片扫描；下载后图标或封面缺失的游戏直接丢弃。某个数据源本次抓到 0 款时保留原 `games.json`，不用空结果覆盖已有数据；`index.json` 每次从磁盘上所有 `spider/*/games.json` 重建，不会因分源运行丢掉另一个源。
 

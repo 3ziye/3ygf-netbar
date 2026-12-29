@@ -3,7 +3,7 @@
 # 截图一律 960x600、JPEG 质量 72；GIF 640 宽、统一调色板，控制流量。
 #
 # 用法：bash scripts/readme-images.sh
-# 前置：门店服务端已启动（bash scripts/start.sh 或 scripts/start.ps1，需 19000/19001/19100/19300 在线）；
+# 前置：门店服务端已启动（bash scripts/start.sh 或 scripts/start.ps1，需 21000/22000/23000/24000 在线）；
 #       Wails UI 已构建；Node >= 22（内置 fetch/WebSocket）。
 set -u
 
@@ -15,10 +15,10 @@ mkdir -p "$IMG" "$FRAMES" "$TMP/chrome"
 
 capture() { node "$ROOT/tools/uisnap/capture.mjs" "$@"; }
 
-PORT_UI=9231 PORT_CASHIER=9232 PORT_DASH=9233 PORT_IDC=9234
+PORT_UI=27501 PORT_CASHIER=27502 PORT_DASH=27503 PORT_IDC=27504
 
 # ---------- 前置检查 ----------
-for p in 19000 19001 19100 19300; do
+for p in 21000 22000 23000 24000; do
   code=$(curl -s -m 3 -o /dev/null -w '%{http_code}' --noproxy '*' "http://127.0.0.1:$p/health" || true)
   [ "$code" = "200" ] || { echo "==> 端口 $p 未在线（$code），请先 bash scripts/start.sh"; exit 1; }
 done
@@ -103,7 +103,7 @@ EOF
 "$CHROME" --headless=new --disable-gpu --hide-scrollbars --remote-debugging-port="$PORT_IDC" \
   --user-data-dir="$TMP/chrome" about:blank >/dev/null 2>&1 &
 wait_cdp "$PORT_IDC"
-capture --cdp "$PORT_IDC" --goto "http://127.0.0.1:19000/" --eval "@$TMP/idc-login.js" \
+capture --cdp "$PORT_IDC" --goto "http://127.0.0.1:21000/" --eval "@$TMP/idc-login.js" \
   --reload --out "$IMG/idc-overview.jpg" --wait 4000
 capture --cdp "$PORT_IDC" --hash '#servers' --out "$IMG/idc-servers.jpg" --wait 2500
 capture --cdp "$PORT_IDC" --hash '#games' --out "$IMG/idc-games.jpg" --wait 3000

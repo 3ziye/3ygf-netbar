@@ -7,7 +7,7 @@ set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${1:-$ROOT/.workbuddy/ui_snapshot.png}"
-PORT=9238
+PORT=27500
 APP="$ROOT/y-client/nbclient/c-ui"
 BIN="$APP/bin/c-ui.exe"
 

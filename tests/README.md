@@ -65,7 +65,7 @@ bash tests/disklessd/vm-test.sh --image openwrt-x86-64-efi --firmware uefi --tim
 bash tests/disklessd/vm-test.sh --image win11-x64 --firmware uefi --disk-bus sata --memory 4096 --boot-seconds 40 --timeout 180   # Windows 母盘
 ```
 
-- 默认生成最小引导探针镜像：QEMU 通过 `disklessd` 的 iSCSI target（`127.0.0.1:13270`）启动，校验 debugcon 标记、QEMU 退出码 33、机位会话自动挂载与秒级还原。
+- 默认生成最小引导探针镜像：QEMU 通过 `disklessd` 的 iSCSI target（`127.0.0.1:27360`）启动，校验 debugcon 标记、QEMU 退出码 33、机位会话自动挂载与秒级还原。
 - `--transport auto|iscsi|nbd` 选择 QEMU 连接方式：`auto` 在 QEMU 无 iSCSI 块驱动（Windows 官方 QEMU 无 libiscsi）时自动改用内置 NBD 适配（`cmd/nbdproxy`），`iscsi` 强制直连，`nbd` 强制适配；`--firmware uefi` 需 OVMF CODE+VARS 模板（或 `OVMF_CODE`/`OVMF_VARS`）。
 - Windows 母盘：`--disk-bus sata`（Windows 无 VirtIO 块驱动，用 ICH9 AHCI）、`--memory 4096`、`--boot-seconds 40`（Windows 无串口日志，按持续运行且无引导错误判定）；真实母盘 + `tcg` 时自动 `-cpu max`（Windows 11 需要 SSE4.2/POPCNT）。
 - `--image <name>` 使用 `y-server/disklessd/data/images/<name>.img` 启动真实系统，按串口日志匹配启动特征并校验会话；测试结束只清理本次新产生的会话。原始下载镜像保留在 `data/images/originals/`（见 `DISKLESS-IMAGE.md`）。
@@ -80,7 +80,7 @@ bash tests/resource-layer3d/p2p-e2e.sh
 KEEP_P2P=1 bash tests/resource-layer3d/p2p-e2e.sh   # 调试时保留临时栈
 ```
 
-详细说明与实测记录见 [docs/THREE-LAYER-P2P.md](../docs/THREE-LAYER-P2P.md)；性能基准（非功能测试）见 `bash benchmarks/p2p/p2p-bench.sh`（[benchmarks/p2p/README.md](../benchmarks/p2p/README.md)）。测试与基准使用的隔离端口（`196xx` / `197xx` / `136xx` / `132xx` 等）集中整理在 [docs/PORTS.md](../docs/PORTS.md)。
+详细说明与实测记录见 [docs/THREE-LAYER-P2P.md](../docs/THREE-LAYER-P2P.md)；性能基准（非功能测试）见 `bash benchmarks/p2p/p2p-bench.sh`（[benchmarks/p2p/README.md](../benchmarks/p2p/README.md)）。测试与基准使用的隔离端口（`270xx`–`274xx` 等）集中整理在 [docs/PORTS.md](../docs/PORTS.md)。
 
 ## CI 中全量运行
 
@@ -111,21 +111,21 @@ SKIP_UNREACHABLE=0 bash tests/run-all.sh
 
 | 变量 | 默认地址 | 端 |
 | --- | --- | --- |
-| `IDC_URL` | `http://127.0.0.1:19000` | y-IDC |
-| `PORTAL_UI_URL` | `http://127.0.0.1:19001` | portal-ui / auth |
-| `CASHIERD_URL` | `http://127.0.0.1:9101` | cashierd |
-| `CLIENTMGRD_URL` | `http://127.0.0.1:9103` | clientmgrd |
-| `PLUGIND_URL` | `http://127.0.0.1:9106` | plugind |
-| `RESOURCE_LAYER3D_URL` | `http://127.0.0.1:19220` | resource-layer3d |
-| `DISKLESSD_URL` | `http://127.0.0.1:9105` | disklessd |
-| `C_PATCHER_URL` | `http://127.0.0.1:19210` | c-patcher |
-| `C_GUARDIAN_URL` | `http://127.0.0.1:19100` | c-guardian / c-ui |
-| `CASHIER_URL` | `http://127.0.0.1:19300` | cashier / cashier-ui |
+| `IDC_URL` | `http://127.0.0.1:21000` | y-IDC |
+| `PORTAL_UI_URL` | `http://127.0.0.1:22000` | portal-ui / auth |
+| `CASHIERD_URL` | `http://127.0.0.1:22001` | cashierd |
+| `CLIENTMGRD_URL` | `http://127.0.0.1:22002` | clientmgrd |
+| `PLUGIND_URL` | `http://127.0.0.1:22003` | plugind |
+| `RESOURCE_LAYER3D_URL` | `http://127.0.0.1:22004` | resource-layer3d |
+| `DISKLESSD_URL` | `http://127.0.0.1:22005` | disklessd |
+| `C_PATCHER_URL` | `http://127.0.0.1:23001` | c-patcher |
+| `C_GUARDIAN_URL` | `http://127.0.0.1:23000` | c-guardian / c-ui |
+| `CASHIER_URL` | `http://127.0.0.1:24000` | cashier / cashier-ui |
 
 示例：
 
 ```bash
-IDC_URL=http://10.0.0.8:19000 bash tests/y-IDC/e2e.sh
+IDC_URL=http://10.0.0.8:21000 bash tests/y-IDC/e2e.sh
 ```
 
 其他开关：

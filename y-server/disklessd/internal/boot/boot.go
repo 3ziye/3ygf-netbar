@@ -29,7 +29,7 @@ type Config struct {
 	BIOSFile        string // BIOS PXE filename (default "undionly.kpxe")
 	EFIFile         string // x64 UEFI PXE filename (default "ipxe.efi")
 	HTTPBase        string // HTTP base URL advertised to iPXE (empty: auto from server IP + HTTPPort)
-	HTTPPort        string // disklessd HTTP port when HTTPBase is empty (default "9105")
+	HTTPPort        string // disklessd HTTP port when HTTPBase is empty (default "22005")
 	ServerIP        string // advertised server IPv4 (empty: inferred)
 	IQN             string // iSCSI target IQN written into boot script
 	IscsiPort       int    // iSCSI TCP port for boot script (default 3260)
@@ -61,7 +61,7 @@ func New(cfg Config) *Server {
 		cfg.EFIFile = "ipxe.efi"
 	}
 	if cfg.HTTPPort == "" {
-		cfg.HTTPPort = "9105"
+		cfg.HTTPPort = "22005"
 	}
 	if cfg.IQN == "" {
 		cfg.IQN = "iqn.2024-01.netbar:diskless"

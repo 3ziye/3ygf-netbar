@@ -532,10 +532,10 @@ Go 程序编译时内嵌 \`VERSION\`（\`/health\` 的 \`version\` 与界面「�
 默认 SQLite、首次启动自动建库；数据、缓存、日志在各自运行目录下生成。按需分别在不同机器上运行：
 
 \`\`\`bash
-# IDC（管理后台 http://127.0.0.1:19000/ 由 y-IDC 内嵌提供，默认账号 admin / admin123）
+# IDC（管理后台 http://127.0.0.1:21000/ 由 y-IDC 内嵌提供，默认账号 admin / admin123）
 cd y-IDC && ./y-IDC$BIN_EXT
 
-# 门店服务端（cashierd :9101、clientmgrd :9103、plugind :9106、portal-ui :19001）
+# 门店服务端（cashierd :22001、clientmgrd :22002、plugind :22003、portal-ui :22000）
 cd y-server/cashierd        && ./cashierd$BIN_EXT &
 cd y-server/clientmgrd      && ./clientmgrd$BIN_EXT &
 cd y-server/plugind         && ./plugind$BIN_EXT &
@@ -545,12 +545,12 @@ cd y-server/portal-ui       && ./portal-ui$BIN_EXT &
 cd y-server/resource-layer3d && ./resource-layer3d$BIN_EXT
 cd y-server/disklessd        && ./disklessd$BIN_EXT
 
-# 顾客机（c-diskless :19110、c-guardian :19100、c-patcher :19210）
+# 顾客机（c-diskless :23002、c-guardian :23000、c-patcher :23001）
 cd y-client/nbclient/c-diskless  && ./c-diskless$BIN_EXT &
 cd y-client/nbclient/c-guardian && ./c-guardian$BIN_EXT &
 cd y-client/nbclient/c-patcher  && ./c-patcher$BIN_EXT &
 
-# 收银机（cashier :19300，收银台网页内嵌在程序里）
+# 收银机（cashier :24000，收银台网页内嵌在程序里）
 cd y-client/cashier && ./cashier$BIN_EXT &
 \`\`\`
 

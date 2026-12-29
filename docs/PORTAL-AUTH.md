@@ -35,10 +35,10 @@
                         公网（仅出站）              ┌──────────────────────────┐
    ┌───────────┐  HTTPS + HMAC   ┌──────────────┐  │  门店局域网               │
    │   y-IDC    │◀───────────────▶│  portal-ui     │  │                          │
-   │  (IDC)    │  出站长连接/中继  │  19001       │─▶│ c-guardian 19100 ──▶ 顾客机 UI │
+   │  (IDC)    │  出站长连接/中继  │  22000       │─▶│ c-guardian 23000 ──▶ 顾客机 UI │
    └─────▲─────┘                 └──────┬───────┘  │                          │
-         │ HTTPS                        │ HTTP/JSON │ cashier 19300 ──▶ 收银台  │
-   ┌─────┴─────┐                        ├──────────▶│ 看板 / 业务模块 9101~9107  │
+         │ HTTPS                        │ HTTP/JSON │ cashier 24000 ──▶ 收银台  │
+   ┌─────┴─────┐                        ├──────────▶│ 看板 / 业务模块 22000~22005  │
    │ 微信/手机  │── 中继(经 IDC) ────────┘           │ 无盘 / 分发（均为 end）     │
    └───────────┘                                   └──────────────────────────┘
 ```
@@ -196,7 +196,7 @@ POST /api/auth/user/login
 POST /api/auth/qr/challenges        (end_token；portal-ui 控制台用本机身份)
 { "scene": "seat_login", "end_ref": "A01" }
 → 200 { "ticket":"nbp_q_…", "expires_at":"+120s", "poll_interval_ms":2000,
-        "qr_payload":"netbar://auth?store=store-001&scene=seat_login&ticket=nbp_q_…&portal-ui=http%3A%2F%2F192.168.1.10%3A19001&idc=https%3A%2F%2Fidc.example.com" }
+        "qr_payload":"netbar://auth?store=store-001&scene=seat_login&ticket=nbp_q_…&portal-ui=http%3A%2F%2F192.168.1.10%3A22000&idc=https%3A%2F%2Fidc.example.com" }
 ```
 
 - ticket 128 位随机、只存哈希；状态 `pending → approved → consumed`（或 `expired/cancelled`）；一次性，`approved` 后 30 秒未取走即作废；每个出码端同时只有 1 个有效票，重复申请使旧票失效。
@@ -540,7 +540,7 @@ c-guardian 轮询 /api/auth/qr/challenges/{ticket} → {approved, nbp_u_(顾客,
 
 **portal-ui 控制台扫码绑定 IDC（`store_enroll`）**
 ```
-portal-ui 控制台出码：netbar://auth?scene=store_enroll&rid=R&portal-ui=http://192.168.1.10:19001&idc=https://idc
+portal-ui 控制台出码：netbar://auth?scene=store_enroll&rid=R&portal-ui=http://192.168.1.10:22000&idc=https://idc
 IDC 超管手机扫码确认 → POST /api/admin/enroll/requests/{rid}/approve → 生成 server_id + 注册码
 portal-ui 轮询 GET /api/server/enroll/poll?rid=R（X-NB-Proof）→ 生成 server_secret → POST /api/server/enroll → 完成
 ```

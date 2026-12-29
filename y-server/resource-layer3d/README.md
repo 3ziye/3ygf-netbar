@@ -15,7 +15,7 @@ go build -o bin/resource-layer3d.exe ./cmd/resource-layer3d
 ./bin/resource-layer3d.exe   # 读取同目录 resource-layer3d.json（或 -config <文件>）：addr/idc/server-id/secret/name/peers/peer-url/data/chunk/poll/report/db/dsn
 ```
 
-- `peer-url`（可选）：本节点对外可达地址（如 `http://127.0.0.1:19220`），用于向 IDC 中继注册；留空时由 `addr` 推导（`":19220"` → `http://127.0.0.1:19220`）。多机部署请填写真实地址。
+- `peer-url`（可选）：本节点对外可达地址（如 `http://127.0.0.1:22004`），用于向 IDC 中继注册；留空时由 `addr` 推导（`":22004"` → `http://127.0.0.1:22004`）。多机部署请填写真实地址。
 - `peers`（`resource-layer3d.json` 内；逗号分隔字符串）：可选的直连对等节点地址。节点用 `GET /api/ping` 互相发现整包归属，优先从对端取分块；未配置直连对等节点（或对端不可用）时，经 **IDC 中继** 取分块，仍失败再回落 IDC Range。
 - `chunk`：建议本地分块大小（MB）。IDC manifest 提供 `chunk_size` 时以 IDC 为准。
 - `dsn`：MySQL DSN（非空优先）；默认 SQLite `data/layer3d.db`（`db`）。

@@ -3,7 +3,7 @@
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
 NB_NAME="plugind/e2e"
-: "${PLUGIND_URL:=http://127.0.0.1:9106}"
+: "${PLUGIND_URL:=http://127.0.0.1:22003}"
 export PLUGIND_URL
 URL="$PLUGIND_URL"
 

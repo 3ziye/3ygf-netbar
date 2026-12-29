@@ -1133,7 +1133,7 @@ function closeAbout() { $('aboutMask').hidden = true; }
 
 // ---------- 扫码登录（应用内弹窗，不跳浏览器） ----------
 function openQr() {
-  $('qrFrame').src = 'http://127.0.0.1:19001/qrshow?scene=seat_login&embed=1';
+  $('qrFrame').src = 'http://127.0.0.1:22000/qrshow?scene=seat_login&embed=1';
   $('qrMask').hidden = false;
 }
 function closeQr() {
@@ -1368,7 +1368,7 @@ async function startLockQr() {
     return;
   }
   LOCK.ticket = r.data.ticket;
-  const portal = ((state.cfg && state.cfg.portal) || 'http://127.0.0.1:19001').replace(/\/$/, '');
+  const portal = ((state.cfg && state.cfg.portal) || 'http://127.0.0.1:22000').replace(/\/$/, '');
   $('lockQrImg').src = portal + '/api/auth/qr/png?ticket=' + encodeURIComponent(LOCK.ticket);
   setLockQrState('待手机扫码确认 · 120 秒有效');
   const deadline = Date.now() + 120000;

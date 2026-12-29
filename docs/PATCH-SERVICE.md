@@ -8,10 +8,10 @@
 IDC 补丁配置/文件（源头）
         │  GET /api/patches/config · GET /api/files/{zipID}
         ▼
-portal-ui（门店代理，:19001）
+portal-ui（门店代理，:22000）
         │
         ▼
-c-patcher（客户机常驻 Go 服务，默认 :19210）
+c-patcher（客户机常驻 Go 服务，默认 :23001）
         │  同网段 P2P：GET /api/ping（patchID@hash）、GET /api/patch/{id}
         ▼
 applied/<patchID>/（本机解压结果，游戏/程序按约定目录读取）
@@ -42,7 +42,7 @@ applied/<patchID>/（本机解压结果，游戏/程序按约定目录读取）
 
 ## 配置
 
-`-config` 默认读 exe 同目录 `c-patcher.json`（键与 flag 一一对应，优先级：命令行 > 配置文件 > 默认值）。关键项：`-peer-addr :19210`、`-portal`、`-peers`（逗号分隔）、`-data`、`-db/-dsn`、`-poll`、`-node-id`。
+`-config` 默认读 exe 同目录 `c-patcher.json`（键与 flag 一一对应，优先级：命令行 > 配置文件 > 默认值）。关键项：`-peer-addr :23001`、`-portal`、`-peers`（逗号分隔）、`-data`、`-db/-dsn`、`-poll`、`-node-id`。
 
 ## 已验证
 

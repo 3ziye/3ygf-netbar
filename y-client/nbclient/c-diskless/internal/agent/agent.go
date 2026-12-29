@@ -147,7 +147,7 @@ type Agent struct {
 func New(cfg Config) *Agent {
 	cfg.Diskless = strings.TrimRight(strings.TrimSpace(cfg.Diskless), "/")
 	if cfg.Diskless == "" {
-		cfg.Diskless = "http://127.0.0.1:9105"
+		cfg.Diskless = "http://127.0.0.1:22005"
 	}
 	cfg.MachineID = strings.TrimSpace(cfg.MachineID)
 	if cfg.MachineID == "" {

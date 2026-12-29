@@ -9,7 +9,7 @@
 #   5. Client virtual disk mapping: c-diskless mounts a disklessd session and exposes
 #      the local iSCSI virtual disk; block write/flush/read-back is verified.
 #
-# Ports are isolated (196xx / 136xx) and every temporary process/data dir is cleaned up.
+# Ports are isolated (270xx) and every temporary process/data dir is cleaned up.
 # Set KEEP_P2P=1 to keep the temporary processes/dir for inspection/debugging.
 set -u
 . "$(dirname "${BASH_SOURCE[0]}")/../common.sh" || exit 1
@@ -19,13 +19,13 @@ curlx() { curl -s -m "${HTTP_TIMEOUT}" --noproxy '*' "$@"; }
 json_get() { python -X utf8 -c "import sys,json; d=json.load(sys.stdin); print($1)" 2>/dev/null; }
 to_native() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
 
-IDC="http://127.0.0.1:19600"
-L3A="http://127.0.0.1:19620"
-L3B="http://127.0.0.1:19621"
-PA="http://127.0.0.1:19601"
-PB="http://127.0.0.1:19602"
-DSK="http://127.0.0.1:19605"
-CD="http://127.0.0.1:19610"
+IDC="http://127.0.0.1:27000"
+L3A="http://127.0.0.1:27020"
+L3B="http://127.0.0.1:27021"
+PA="http://127.0.0.1:27001"
+PB="http://127.0.0.1:27002"
+DSK="http://127.0.0.1:27005"
+CD="http://127.0.0.1:27010"
 
 TMP="$ROOT/.run/p2p-e2e-$$"
 LOGS="$TMP/logs"
@@ -82,26 +82,26 @@ nb_pass "temp binaries built (IDC/layer3d/portal-ui/disklessd/c-diskless)"
 
 # ---- 2. Temporary configs (relative paths inside each working dir) ----
 cat > "$TMP/idc/y-IDC.json" <<'JSON'
-{"addr":":19600","data":"data","db":"data/idct.db","dsn":"","admin-user":"admin","admin-pass":"admin123","server-secrets":"server-01:netbar-secret,server-02:netbar-secret,layer3-01:netbar-secret,layer3-02:netbar-secret","demo":false,"wechat-appid":"","wechat-secret":"","mobile-demo":true}
+{"addr":":27000","data":"data","db":"data/idct.db","dsn":"","admin-user":"admin","admin-pass":"admin123","server-secrets":"server-01:netbar-secret,server-02:netbar-secret,layer3-01:netbar-secret,layer3-02:netbar-secret","demo":false,"wechat-appid":"","wechat-secret":"","mobile-demo":true}
 JSON
 cat > "$TMP/l3a/l3a.json" <<'JSON'
-{"addr":":19620","idc":"http://127.0.0.1:19600","server-id":"layer3-01","secret":"netbar-secret","name":"store-a","peers":"","peer-url":"http://127.0.0.1:19620","data":"data","db":"data/l3a.db","dsn":"","chunk":4,"poll":2,"report":2}
+{"addr":":27020","idc":"http://127.0.0.1:27000","server-id":"layer3-01","secret":"netbar-secret","name":"store-a","peers":"","peer-url":"http://127.0.0.1:27020","data":"data","db":"data/l3a.db","dsn":"","chunk":4,"poll":2,"report":2}
 JSON
 cat > "$TMP/l3b/l3b.json" <<'JSON'
-{"addr":":19621","idc":"http://127.0.0.1:19600","server-id":"layer3-02","secret":"netbar-secret","name":"store-b","peers":"","peer-url":"http://127.0.0.1:19621","data":"data","db":"data/l3b.db","dsn":"","chunk":4,"poll":2,"report":2}
+{"addr":":27021","idc":"http://127.0.0.1:27000","server-id":"layer3-02","secret":"netbar-secret","name":"store-b","peers":"","peer-url":"http://127.0.0.1:27021","data":"data","db":"data/l3b.db","dsn":"","chunk":4,"poll":2,"report":2}
 JSON
 portal_cfg() { # port layer3 server-id server-name db
   cat <<JSON
-{"addr":":$1","idc":"http://127.0.0.1:19600","cache":"cache","updates-dir":"updates","lang":"zh-CN","db":"$5","dsn":"","cashier":"http://127.0.0.1:9101","clientmgr":"http://127.0.0.1:9103","diskless":"http://127.0.0.1:19605","layer3":"$2","cashier-secret":"e2e-secret","server-id":"$3","server-name":"$4","server-secret":"netbar-secret","report-interval":"30s","auth-mode":"compat","qr-base":""}
+{"addr":":$1","idc":"http://127.0.0.1:27000","cache":"cache","updates-dir":"updates","lang":"zh-CN","db":"$5","dsn":"","cashier":"http://127.0.0.1:22001","clientmgr":"http://127.0.0.1:22002","diskless":"http://127.0.0.1:27005","layer3":"$2","cashier-secret":"e2e-secret","server-id":"$3","server-name":"$4","server-secret":"netbar-secret","report-interval":"30s","auth-mode":"compat","qr-base":""}
 JSON
 }
-portal_cfg 19601 "$L3A" server-01 "store-a" data/pa.db > "$TMP/pa/pa.json"
-portal_cfg 19602 "$L3B" server-02 "store-b" data/pb.db > "$TMP/pb/pb.json"
+portal_cfg 27001 "$L3A" server-01 "store-a" data/pa.db > "$TMP/pa/pa.json"
+portal_cfg 27002 "$L3B" server-02 "store-b" data/pb.db > "$TMP/pb/pb.json"
 cat > "$TMP/dsk/dsk.json" <<'JSON'
-{"addr":":19605","portal":"http://127.0.0.1:19601","data":"data","chunk":4,"strict-auth":false,"iscsi-addr":"127.0.0.1:13660","iscsi-iqn":"iqn.2024-01.netbar:diskless","iscsi-initiator-prefix":"iqn.2024-01.netbar:","iscsi-image":"","iscsi-chap-user":"","iscsi-chap-secret":"","pxe-addr":"127.0.0.1:13667","tftp-addr":"127.0.0.1:13669","boot-dir":"data/boot","boot-http":"http://127.0.0.1:19605","boot-bios-file":"undionly.kpxe","boot-efi-file":"ipxe.efi","boot-machine-prefix":"PXE-"}
+{"addr":":27005","portal":"http://127.0.0.1:27001","data":"data","chunk":4,"strict-auth":false,"iscsi-addr":"127.0.0.1:27060","iscsi-iqn":"iqn.2024-01.netbar:diskless","iscsi-initiator-prefix":"iqn.2024-01.netbar:","iscsi-image":"","iscsi-chap-user":"","iscsi-chap-secret":"","pxe-addr":"127.0.0.1:27067","tftp-addr":"127.0.0.1:27069","boot-dir":"data/boot","boot-http":"http://127.0.0.1:27005","boot-bios-file":"undionly.kpxe","boot-efi-file":"ipxe.efi","boot-machine-prefix":"PXE-"}
 JSON
 cat > "$TMP/cd/cd.json" <<'JSON'
-{"addr":"127.0.0.1:19610","diskless":"http://127.0.0.1:19605","machine-id":"E2E-P2P-CLIENT","image":"p2p-img","cache-mb":8,"flush-interval":"100ms","retry-count":2,"retry-interval":"200ms","request-timeout":"5s","auto-mount":false,"unmount-on-exit":true,"iscsi-addr":"127.0.0.1:13661","iscsi-iqn":"iqn.2024-01.netbar:c-diskless","iscsi-chap-user":"","iscsi-chap-secret":""}
+{"addr":"127.0.0.1:27010","diskless":"http://127.0.0.1:27005","machine-id":"E2E-P2P-CLIENT","image":"p2p-img","cache-mb":8,"flush-interval":"100ms","retry-count":2,"retry-interval":"200ms","request-timeout":"5s","auto-mount":false,"unmount-on-exit":true,"iscsi-addr":"127.0.0.1:27061","iscsi-iqn":"iqn.2024-01.netbar:c-diskless","iscsi-chap-user":"","iscsi-chap-secret":""}
 JSON
 mkdir -p "$TMP/pa/data" "$TMP/pb/data" "$TMP/dsk/data" "$TMP/idc/data"
 
@@ -293,13 +293,13 @@ if [ "$READ" = "$MARK" ]; then
 else
   nb_fail "客户端虚拟盘块读写不一致（got: ${READ:0:80}）"
 fi
-if curlx "$CD/health" 2>/dev/null | python -X utf8 -c "import sys,json; d=json.load(sys.stdin); print(1 if d.get('mounted') and d.get('iscsi_addr')=='127.0.0.1:13661' and d.get('iscsi_iqn')=='iqn.2024-01.netbar:c-diskless' else 0)" 2>/dev/null | grep -q 1; then
-  nb_pass "c-diskless 本机 iSCSI 虚拟盘已映射（127.0.0.1:13661）"
+if curlx "$CD/health" 2>/dev/null | python -X utf8 -c "import sys,json; d=json.load(sys.stdin); print(1 if d.get('mounted') and d.get('iscsi_addr')=='127.0.0.1:27061' and d.get('iscsi_iqn')=='iqn.2024-01.netbar:c-diskless' else 0)" 2>/dev/null | grep -q 1; then
+  nb_pass "c-diskless 本机 iSCSI 虚拟盘已映射（127.0.0.1:27061）"
 else
   nb_fail "c-diskless 本机 iSCSI 虚拟盘信息不符合预期"
 fi
-if curlx "$DSK/health" 2>/dev/null | python -X utf8 -c "import sys,json; d=json.load(sys.stdin); i=d.get('iscsi') or {}; print(1 if i.get('enabled') and i.get('addr')=='127.0.0.1:13660' else 0)" 2>/dev/null | grep -q 1; then
-  nb_pass "disklessd iSCSI target 已启用（127.0.0.1:13660）"
+if curlx "$DSK/health" 2>/dev/null | python -X utf8 -c "import sys,json; d=json.load(sys.stdin); i=d.get('iscsi') or {}; print(1 if i.get('enabled') and i.get('addr')=='127.0.0.1:27060' else 0)" 2>/dev/null | grep -q 1; then
+  nb_pass "disklessd iSCSI target 已启用（127.0.0.1:27060）"
 else
   nb_fail "disklessd iSCSI target 未按预期启用"
 fi

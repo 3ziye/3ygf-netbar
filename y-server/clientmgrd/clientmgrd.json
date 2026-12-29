@@ -1,5 +1,5 @@
 {
-  "addr": ":9103",
+  "addr": ":22002",
   "db": "data/clientmgrd.db",
   "dsn": ""
 }

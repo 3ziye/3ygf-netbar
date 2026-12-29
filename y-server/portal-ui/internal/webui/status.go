@@ -88,7 +88,7 @@ func StatusPage() string {
   <g class="node center" data-node="portal-ui" transform="translate(480,300)">
     <rect x="-130" y="-60" width="260" height="120"/>
     <text y="-40" style="font-size:15px;font-weight:700">门户中心</text>
-    <text class="meta" y="-22">portal-ui · :19001</text>
+    <text class="meta" y="-22">portal-ui · :22000</text>
     <g class="chip" data-chip="cashierd"><rect x="-118" y="2" width="118" height="44"/><circle class="dot" cx="-106" cy="14" r="4"/><text x="-54" y="16">cashierd</text><text class="meta" x="-54" y="34">计费 · 会员 · 实名</text></g>
     <g class="chip" data-chip="clientmgrd"><rect x="0" y="2" width="118" height="44"/><circle class="dot" cx="12" cy="14" r="4"/><text x="64" y="16">clientmgrd</text><text class="meta" x="64" y="34">客户机 · 指令</text></g>
   </g>

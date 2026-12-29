@@ -50,14 +50,14 @@ func TestRelayAnnounceAndPeers(t *testing.T) {
 
 	// Missing token is rejected.
 	rr := doRelayRequest(t, handleRelayAnnounce, "POST", "/api/server/relay/announce",
-		`{"server_id":"layer3-01","addr":"http://127.0.0.1:19220","packages":["g1@h1"]}`, "", nil)
+		`{"server_id":"layer3-01","addr":"http://127.0.0.1:22004","packages":["g1@h1"]}`, "", nil)
 	if rr.Code != http.StatusUnauthorized {
 		t.Fatalf("announce without token = %d, want 401", rr.Code)
 	}
 
 	// Invalid addr / missing fields are rejected.
 	rr = doRelayRequest(t, handleRelayAnnounce, "POST", "/api/server/relay/announce",
-		`{"server_id":"layer3-01","addr":"127.0.0.1:19220","packages":["g1@h1"]}`, "tok-a", nil)
+		`{"server_id":"layer3-01","addr":"127.0.0.1:22004","packages":["g1@h1"]}`, "tok-a", nil)
 	if rr.Code != http.StatusBadRequest {
 		t.Fatalf("announce invalid addr = %d, want 400", rr.Code)
 	}
@@ -69,7 +69,7 @@ func TestRelayAnnounceAndPeers(t *testing.T) {
 
 	// Valid announce with duplicate packages.
 	rr = doRelayRequest(t, handleRelayAnnounce, "POST", "/api/server/relay/announce",
-		`{"server_id":"layer3-01","addr":"http://127.0.0.1:19220/","packages":["g1@h1","g1@h1","g2@h2"]}`, "tok-a", nil)
+		`{"server_id":"layer3-01","addr":"http://127.0.0.1:22004/","packages":["g1@h1","g1@h1","g2@h2"]}`, "tok-a", nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("announce = %d body=%s", rr.Code, rr.Body.String())
 	}
@@ -81,7 +81,7 @@ func TestRelayAnnounceAndPeers(t *testing.T) {
 
 	// Second node from another store.
 	rr = doRelayRequest(t, handleRelayAnnounce, "POST", "/api/server/relay/announce",
-		`{"server_id":"layer3-02","addr":"http://127.0.0.1:19221","packages":["g2@h2"]}`, "tok-a", nil)
+		`{"server_id":"layer3-02","addr":"http://127.0.0.1:22014","packages":["g2@h2"]}`, "tok-a", nil)
 	if rr.Code != http.StatusUnauthorized {
 		t.Fatalf("other server with wrong token = %d, want 401", rr.Code)
 	}
@@ -89,7 +89,7 @@ func TestRelayAnnounceAndPeers(t *testing.T) {
 		t.Fatal(err)
 	}
 	rr = doRelayRequest(t, handleRelayAnnounce, "POST", "/api/server/relay/announce",
-		`{"server_id":"layer3-02","addr":"http://127.0.0.1:19221","packages":["g2@h2"]}`, "tok-b", nil)
+		`{"server_id":"layer3-02","addr":"http://127.0.0.1:22014","packages":["g2@h2"]}`, "tok-b", nil)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("announce node 2 = %d", rr.Code)
 	}
@@ -103,7 +103,7 @@ func TestRelayAnnounceAndPeers(t *testing.T) {
 		Peers []RelayNode `json:"peers"`
 	}
 	_ = json.Unmarshal(rr.Body.Bytes(), &peers)
-	if len(peers.Peers) != 1 || peers.Peers[0].ServerID != "layer3-02" || peers.Peers[0].Addr != "http://127.0.0.1:19221" {
+	if len(peers.Peers) != 1 || peers.Peers[0].ServerID != "layer3-02" || peers.Peers[0].Addr != "http://127.0.0.1:22014" {
 		t.Fatalf("peers(g2@h2 exclude 01) = %+v", peers.Peers)
 	}
 	rr = doRelayRequest(t, handleRelayPeers, "GET", "/api/server/relay/peers?game=g1", "", "", nil)
@@ -119,7 +119,7 @@ func TestRelayAnnounceAndPeers(t *testing.T) {
 
 	// Announcing again replaces the node's package list.
 	rr = doRelayRequest(t, handleRelayAnnounce, "POST", "/api/server/relay/announce",
-		`{"server_id":"layer3-01","addr":"http://127.0.0.1:19220","packages":["g3@h3"]}`, "tok-a", nil)
+		`{"server_id":"layer3-01","addr":"http://127.0.0.1:22004","packages":["g3@h3"]}`, "tok-a", nil)
 	if rr.Code != http.StatusOK || relayReg.nodeCount() != 2 {
 		t.Fatalf("re-announce failed: %d nodes=%d", rr.Code, relayReg.nodeCount())
 	}

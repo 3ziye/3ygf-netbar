@@ -23,9 +23,9 @@ import (
 // Config holds the downloader's startup parameters.
 type Config struct {
 	NodeID      string        // this node's ID (defaults to machine name or random)
-	PeerAddr    string        // this node's P2P listen address, e.g. :19210
+	PeerAddr    string        // this node's P2P listen address, e.g. :23001
 	PortalURL   string        // store server address (patch config/files are proxied through it)
-	Peers       []string      // peer addresses on the same subnet, e.g. http://10.0.0.12:19210
+	Peers       []string      // peer addresses on the same subnet, e.g. http://10.0.0.12:23001
 	Poll        time.Duration // patch config fetch interval, default 1 hour
 	DataDir     string        // state and patch cache directory
 	Store       *PatchStore   // applied-patch state DB
@@ -51,7 +51,7 @@ func New(cfg Config) (*Downloader, error) {
 		cfg.Poll = time.Hour
 	}
 	if cfg.PortalURL == "" {
-		cfg.PortalURL = "http://127.0.0.1:19001"
+		cfg.PortalURL = "http://127.0.0.1:22000"
 	}
 	cfg.PortalURL = trimSlash(cfg.PortalURL)
 	if cfg.FileBaseURL == "" {
@@ -62,7 +62,7 @@ func New(cfg Config) (*Downloader, error) {
 		cfg.NodeID = fmt.Sprintf("node-%d", time.Now().UnixNano()%100000)
 	}
 	if cfg.PeerAddr == "" {
-		cfg.PeerAddr = ":19210"
+		cfg.PeerAddr = ":23001"
 	}
 	cacheDir := filepath.Join(cfg.DataDir, "cache")
 	applyDir := filepath.Join(cfg.DataDir, "applied")

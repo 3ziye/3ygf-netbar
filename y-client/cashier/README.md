@@ -4,7 +4,7 @@
 
 ## 设计边界
 
-- **只连接服务端收银台 cashierd（:9101），不直连 portal-ui / 其他服务**；呼叫事件与远程指令也由 cashierd 代理 portal-ui 转发（架构：客户端收银台 → 服务端收银台 → portal-ui）。**不直连任何业务数据库，本机不存放任何数据库**。
+- **只连接服务端收银台 cashierd（:22001），不直连 portal-ui / 其他服务**；呼叫事件与远程指令也由 cashierd 代理 portal-ui 转发（架构：客户端收银台 → 服务端收银台 → portal-ui）。**不直连任何业务数据库，本机不存放任何数据库**。
 - **本机不落任何数据**：不保存身份证号、会员交易明细或支付信息；订单、押金、班次、会员流水等业务数据全部存在 cashierd。
 - 实名核验必须由收银端发起：身份证号经 cashier → cashierd 上报，cashierd 只存脱敏号码（公安身份体系对接也在 cashierd，见 TODO）；核验通过后发放一次性凭证（10 分钟有效、单次使用），开卡必须携带该凭证。核验失败或网络不通时不允许开卡/上机。
 
@@ -16,7 +16,7 @@ go build -o bin/cashier.exe ./cmd/cashier
 ./bin/cashier.exe      # 读取同目录 cashier.json（addr/cashierd），或 -config <文件>
 ```
 
-打开 `http://127.0.0.1:19300/` 使用收银台页面。配置全部在 `cashier.json`（`-config` 可指定其他文件）。版本见 `VERSION`（编译内嵌，`/health` 与收银台「关于」展示）。
+打开 `http://127.0.0.1:24000/` 使用收银台页面。配置全部在 `cashier.json`（`-config` 可指定其他文件）。版本见 `VERSION`（编译内嵌，`/health` 与收银台「关于」展示）。
 
 页面布局：`body` 固定为视口高度并 `overflow:hidden`，整体界面不出现滚动条；侧栏与中间内容区各自独立滚动（`overscroll-behavior:contain`，滚动条隐藏），双指/滚轮在内容区滚动不会带动整页。订单流水、现场服务（呼叫/押金）、交接班按内容区高度动态计算每页行数并翻页，翻页与窗口缩放后重算并回到顶部。
 
@@ -24,7 +24,7 @@ go build -o bin/cashier.exe ./cmd/cashier
 
 ```bash
 cd y-client/cashier/ui && go run -tags wails .
-# 或 scripts/start.sh 启动时自动构建并拉起（base 默认 http://127.0.0.1:19300，
+# 或 scripts/start.sh 启动时自动构建并拉起（base 默认 http://127.0.0.1:24000，
 # 可用 --base= / NETBAR_CASHIER_URL / cashier-ui.json 覆盖）
 ```
 

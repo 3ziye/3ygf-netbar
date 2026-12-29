@@ -19,7 +19,7 @@
 #   ./scripts/spider.sh sync                                      # 4399 全量 + 17yoo 全量 + 导入
 #   ./scripts/spider.sh crawl -source 17yoo -limit 400             # 17yoo 抽样
 #   SPIDER_WORKERS=4 ./scripts/spider.sh sync                     # 限制并发数
-#   ./scripts/spider.sh import -idc http://127.0.0.1:19000
+#   ./scripts/spider.sh import -idc http://127.0.0.1:21000
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

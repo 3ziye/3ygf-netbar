@@ -49,7 +49,7 @@ go build -o bin/disklessd.exe ./cmd/disklessd
 
 配置键（`disklessd.json`，未知键会报错）：
 
-- HTTP：`addr`（默认 `:9105`）。
+- HTTP：`addr`（默认 `:22005`）。
 - 授权/存储：`portal`（portal-ui 地址，挂载会话前调用 `POST /api/diskless/auth?machine_id=` 校验机位授权并取分组 `disk_image`）、`data`（`data`）、`chunk`（4，单位 MB）、`strict-auth`（默认 `true`，portal 不可达时拒绝挂载）。
 - iSCSI：`iscsi-addr`（`:3260`，置空关闭）、`iscsi-iqn`（`iqn.2024-01.netbar:diskless`）、`iscsi-initiator-prefix`（`iqn.2024-01.netbar:`）、`iscsi-image`（空=按授权/默认母盘）、`iscsi-chap-user`/`iscsi-chap-secret`（空=不认证）。
 - 引导：`pxe-addr`（`:67`，置空关闭）、`tftp-addr`（`:69`，置空关闭）、`boot-dir`（`data/boot`）、`boot-http`（空=自动 `http://<serverIP>:<addr端口>`）、`boot-bios-file`（`undionly.kpxe`）、`boot-efi-file`（`ipxe.efi`）、`boot-machine-prefix`（`PXE-`）。
@@ -79,7 +79,7 @@ go build -o bin/disklessd.exe ./cmd/disklessd
 
 - 授权链路与其他模块一致：disklessd → portal-ui → （演示版只校验格式与分组；生产接计费/授权体系，`PORTAL-AUTH` 等增强见 `docs/DISKLESS.md` P3）。
 - 网关、监控、审计不属于本模块。
-- 部署：独立机器上运行，`-portal` 指向门店服务器（或中心）地址；门店服务器侧在 portal-ui 里通过 `disklessd` 端点探活（默认 `http://<无盘机>:9105/health`，支持环境变量覆盖）。防火墙需放行 TCP 9105、TCP 3260、UDP 67/69（仅在需要 PXE/iPXE 时）。
+- 部署：独立机器上运行，`-portal` 指向门店服务器（或中心）地址；门店服务器侧在 portal-ui 里通过 `disklessd` 端点探活（默认 `http://<无盘机>:22005/health`，支持环境变量覆盖）。防火墙需放行 TCP 22005、TCP 3260、UDP 67/69（仅在需要 PXE/iPXE 时）。
 - 顾客机必须与 ProxyDHCP 处于同一广播域（或由 DHCP relay 转发 giaddr）；真实 PXE 启动还需在 `boot-dir` 放置固件并准备可引导母盘。macOS 无原生 iSCSI 发起端，需第三方客户端，详见 `docs/DISKLESS-CONFIG.md`。
 
 ## TODO

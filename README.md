@@ -123,8 +123,8 @@ flowchart LR
 
 按部署角色分别启动对应目录中的程序：
 
-1. **总部机房**：启动 `y-IDC/y-IDC`，打开管理后台 `http://127.0.0.1:19000/`（默认账号 `admin / admin123`），录入游戏资源、门店授权并发布更新包。
-2. **门店服务器**：启动 `y-server` 下的 `cashierd`、`clientmgrd`、`plugind`、`resource-layer3d`、`disklessd` 与 `portal-ui`；打开门户中心 `http://127.0.0.1:19001/status` 可查看实时连接拓扑。
+1. **总部机房**：启动 `y-IDC/y-IDC`，打开管理后台 `http://127.0.0.1:21000/`（默认账号 `admin / admin123`），录入游戏资源、门店授权并发布更新包。
+2. **门店服务器**：启动 `y-server` 下的 `cashierd`、`clientmgrd`、`plugind`、`resource-layer3d`、`disklessd` 与 `portal-ui`；打开门户中心 `http://127.0.0.1:22000/status` 可查看实时连接拓扑。
 3. **顾客机**：启动 `y-client/nbclient` 下的 `c-guardian`、`c-patcher` 与 `c-ui`，开机即可进入游戏菜单；无盘环境先启动 `c-diskless` 无盘引导代理（见 `docs/DISKLESS-CONFIG.md`）。
 4. **收银机**：启动 `y-client/cashier/cashier`（内嵌收银台网页），也可搭配 `y-client/cashier/ui` 的收银台窗口。
 

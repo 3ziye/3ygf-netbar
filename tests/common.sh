@@ -62,16 +62,16 @@ unset nb_line nb_key nb_val
 # Endpoint URLs. Defaults match scripts/e2e.sh where it pins a port; the
 # remaining defaults are reasonable and every value can be overridden by env.
 # ---------------------------------------------------------------------------
-: "${IDC_URL:=http://127.0.0.1:19000}"
-: "${PORTAL_UI_URL:=http://127.0.0.1:19001}"
-: "${CASHIERD_URL:=http://127.0.0.1:9101}"
-: "${CLIENTMGRD_URL:=http://127.0.0.1:9103}"
-: "${RESOURCE_LAYER3D_URL:=http://127.0.0.1:19220}"
-: "${DISKLESSD_URL:=http://127.0.0.1:9105}"
-: "${C_PATCHER_URL:=http://127.0.0.1:19210}"
-: "${C_GUARDIAN_URL:=http://127.0.0.1:19100}"
-: "${CASHIER_URL:=http://127.0.0.1:19300}"
-: "${C_DISKLESS_URL:=http://127.0.0.1:19110}"
+: "${IDC_URL:=http://127.0.0.1:21000}"
+: "${PORTAL_UI_URL:=http://127.0.0.1:22000}"
+: "${CASHIERD_URL:=http://127.0.0.1:22001}"
+: "${CLIENTMGRD_URL:=http://127.0.0.1:22002}"
+: "${RESOURCE_LAYER3D_URL:=http://127.0.0.1:22004}"
+: "${DISKLESSD_URL:=http://127.0.0.1:22005}"
+: "${C_PATCHER_URL:=http://127.0.0.1:23001}"
+: "${C_GUARDIAN_URL:=http://127.0.0.1:23000}"
+: "${CASHIER_URL:=http://127.0.0.1:24000}"
+: "${C_DISKLESS_URL:=http://127.0.0.1:23002}"
 export IDC_URL PORTAL_UI_URL CASHIERD_URL CLIENTMGRD_URL \
        RESOURCE_LAYER3D_URL DISKLESSD_URL C_PATCHER_URL C_GUARDIAN_URL CASHIER_URL C_DISKLESS_URL
 

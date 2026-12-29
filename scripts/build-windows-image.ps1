@@ -310,7 +310,7 @@ try {
     Move-Item -LiteralPath $stageImg -Destination $target
   }
   Say ("完成：$target（$size 字节 = {0:N2} GiB）" -f ($size / 1GB))
-  Say '验证：curl --noproxy "*" http://127.0.0.1:9105/api/images'
+  Say '验证：curl --noproxy "*" http://127.0.0.1:22005/api/images'
   Say '说明：该镜像为 Windows 安装镜像的通用系统，首次启动会进入 OOBE（可用 -Unattend 注入应答文件）；API 导入/分组切换见 docs/DISKLESS-IMAGE.md'
 }
 finally {

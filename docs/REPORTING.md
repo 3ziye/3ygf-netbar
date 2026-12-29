@@ -57,10 +57,10 @@ c-guardian（顾客机）
 
 ```bash
 # 门店侧：clientmgrd 原始记录（含 version）
-curl --noproxy '*' http://127.0.0.1:9103/api/machines
+curl --noproxy '*' http://127.0.0.1:22002/api/machines
 
 # IDC 侧：服务端详情 + 客户机列表（含 version）
-curl --noproxy '*' http://127.0.0.1:19000/api/servers/server-01
+curl --noproxy '*' http://127.0.0.1:21000/api/servers/server-01
 ```
 
 - **服务端看板**（Wails，`y-server/portal-ui`）：「客户机列表」表格与状态栏客户机明细弹窗均显示 `客户端版本` 列（数据来自 clientmgrd `/api/machines`）。

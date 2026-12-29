@@ -45,20 +45,20 @@ npm install --registry=https://registry.npmmirror.com
 npm run build          # 输出到 web/dist/，编译 y-IDC 时通过 //go:embed 内嵌
 ```
 
-开发时也可运行 `npm run dev`（Vite 监听 5173，`/api` 已代理到 19000）。
+开发时也可运行 `npm run dev`（Vite 监听 5173，`/api` 已代理到 21000）。
 
-## 3. 启动 IDC（端口 19000）
+## 3. 启动 IDC（端口 21000）
 
 部署时拷贝 `dist/y-IDC/`（或含 `y-IDC.exe` + `y-IDC.json` 的模块目录）到 IDC 机器，修改 `y-IDC.json` 后双击或脚本启动。
 
-配置为 `y-IDC/y-IDC.json`（内置默认值）：`addr`（:19000）、`data`（data）、`db`（data/idcd.db）、`dsn`（"" = SQLite；MySQL 示例 `root:pass@tcp(127.0.0.1:3306)/netbar?charset=utf8mb4&parseTime=true`）、`admin-user`/`admin-pass`（admin / admin123，环境变量 `NETBAR_ADMIN_USER`/`NETBAR_ADMIN_PASS` 可覆盖）、`server-secrets`（`portal-01:netbar-secret,layer3-01:netbar-secret`）、`demo`、`wechat-appid`/`wechat-secret`、`mobile-demo`。启动：
+配置为 `y-IDC/y-IDC.json`（内置默认值）：`addr`（:21000）、`data`（data）、`db`（data/idcd.db）、`dsn`（"" = SQLite；MySQL 示例 `root:pass@tcp(127.0.0.1:3306)/netbar?charset=utf8mb4&parseTime=true`）、`admin-user`/`admin-pass`（admin / admin123，环境变量 `NETBAR_ADMIN_USER`/`NETBAR_ADMIN_PASS` 可覆盖）、`server-secrets`（`portal-01:netbar-secret,layer3-01:netbar-secret`）、`demo`、`wechat-appid`/`wechat-secret`、`mobile-demo`。启动：
 
 ```bash
 cd y-IDC && ./bin/y-IDC.exe                 # 读取 ./y-IDC.json
 ./bin/y-IDC.exe -config /path/to/y-IDC.json    # 或显式指定文件
 ```
 
-建表脚本为 `schema.sql`，`y-IDC` 启动时也会自动建表。编译 y-IDC 前先构建管理后台，运行时直接由内嵌的 `web/dist` 提供服务。打开 `http://127.0.0.1:19000/` 进入 IDC 管理后台。管理后台按运营动线组织为**五大一级菜单**，明细模块保留在分组中，不重复建设：
+建表脚本为 `schema.sql`，`y-IDC` 启动时也会自动建表。编译 y-IDC 前先构建管理后台，运行时直接由内嵌的 `web/dist` 提供服务。打开 `http://127.0.0.1:21000/` 进入 IDC 管理后台。管理后台按运营动线组织为**五大一级菜单**，明细模块保留在分组中，不重复建设：
 
 | 一级菜单 | 功能 |
 | --- | --- |
@@ -101,7 +101,7 @@ cd y-IDC && ./bin/y-IDC.exe                 # 读取 ./y-IDC.json
 
 ### 区域配置与界面布局（五大区域 + 全局配色）
 
-配置有两种存储方式：**区域配置** `/api/config/{name}`（单例，推荐；管理模块保存后立即生效）与**游戏/软件资源** `/api/resources`。portal-ui 每 30 秒同步一次（也可 `curl -X POST http://127.0.0.1:19001/api/sync` 强制同步，或从 IDC 点击「同步到客户端」执行 `curl -X POST -H "X-Admin-Token: …" http://127.0.0.1:19000/api/sync`）；优先使用配置单例，同时也支持 `kind=layout/oem/i18n` 资源。注意：`portal-ui` 用 35 秒超时的 HTTP 客户端轮询 IDC 签名通道（长轮询保持 25 秒），推送约 1 秒内可达。
+配置有两种存储方式：**区域配置** `/api/config/{name}`（单例，推荐；管理模块保存后立即生效）与**游戏/软件资源** `/api/resources`。portal-ui 每 30 秒同步一次（也可 `curl -X POST http://127.0.0.1:22000/api/sync` 强制同步，或从 IDC 点击「同步到客户端」执行 `curl -X POST -H "X-Admin-Token: …" http://127.0.0.1:21000/api/sync`）；优先使用配置单例，同时也支持 `kind=layout/oem/i18n` 资源。注意：`portal-ui` 用 35 秒超时的 HTTP 客户端轮询 IDC 签名通道（长轮询保持 25 秒），推送约 1 秒内可达。
 
 布局 JSON（`layout` 配置）结构：
 
@@ -116,7 +116,7 @@ cd y-IDC && ./bin/y-IDC.exe                 # 读取 ./y-IDC.json
 
 ```bash
 curl -X PUT -H "Content-Type: application/json" \
-  --data-binary @layout.json http://127.0.0.1:19000/api/config/layout
+  --data-binary @layout.json http://127.0.0.1:21000/api/config/layout
 ```
 
 未配置时客户端使用内置默认布局；默认配置与主题预设见 `y-IDC/web/src/presets.js`，预览渲染逻辑在 `ThemePreview.jsx`。
@@ -125,19 +125,19 @@ curl -X PUT -H "Content-Type: application/json" \
 
 ```bash
 # 上传游戏包（可自定义 code；不填则自动生成）
-curl -X POST http://127.0.0.1:19000/api/resources \
+curl -X POST http://127.0.0.1:21000/api/resources \
   -F "kind=game" -F "code=GAME-LOL01" -F "name=英雄联盟" -F "version=1.0.0" -F "category=网吧游戏" -F "file=@game.zip"
 
 # 上传影视资源
-curl -X POST http://127.0.0.1:19000/api/resources \
+curl -X POST http://127.0.0.1:21000/api/resources \
   -F "kind=movie" -F "name=热门电影" -F "version=1.0.0" -F "category=影视" -F "file=@movie.zip"
 
 # 上传常用软件包
-curl -X POST http://127.0.0.1:19000/api/resources \
+curl -X POST http://127.0.0.1:21000/api/resources \
   -F "kind=app" -F "name=微信" -F "version=3.9.0" -F "category=常用软件" -F "file=@wechat.zip"
 
 # 登记纯 URL 网页条目（无需文件）
-curl -X POST http://127.0.0.1:19000/api/resources \
+curl -X POST http://127.0.0.1:21000/api/resources \
   -F "kind=game" -F "name=网吧活动页" -F "version=1.0" -F "category=网吧游戏" \
   -F "target=https://www.example.com/netbar" -F "launch_type=url"
 ```
@@ -145,13 +145,13 @@ curl -X POST http://127.0.0.1:19000/api/resources \
 **游戏详情与启动参数**（文件类）：上传时带 `launch_args`（空格分隔；守护服务用 `strings.Fields` 拆分后传给 `exec.Command`）、`description`、`icon`、`developer`、`hot`。已上传资源可用 PATCH 更新而不重传文件：
 
 ```bash
-curl -X POST http://127.0.0.1:19000/api/resources \
+curl -X POST http://127.0.0.1:21000/api/resources \
   -F "kind=game" -F "name=英雄联盟" -F "version=1.0" -F "category=网吧游戏" \
   -F "launch_args=-windowed -noborder" -F "developer=拳头游戏" -F "hot=1" -F "file=@lol.zip"
 
 curl -X PATCH -H "Content-Type: application/json" \
   -d '{"launch_args":"-fullscreen","description":"5v5 竞技"}' \
-  http://127.0.0.1:19000/api/resources/game_xxxx_1.0
+  http://127.0.0.1:21000/api/resources/game_xxxx_1.0
 ```
 
 链路：`IDC Resource.launch_args → portal-ui MenuEntry → c-guardian MenuEntry → exec.Command(exe, args...)`；`description/icon/developer/hot` 随菜单下发，供客户端展示详情与热门角标。
@@ -161,17 +161,17 @@ curl -X PATCH -H "Content-Type: application/json" \
 部署时可将发布包 `dist/y-server/` 下对应目录（`portal-ui/`、`cashierd/`、`clientmgrd/`、`plugind/`、`resource-layer3d/`、`disklessd/`）拷贝到对应服务器，修改各自 `*.json`（端口、IDC 地址、server-id/secret 等），按以下顺序启动。使用源码目录的等价命令：
 
 ```bash
-cd y-server/cashierd          && ./bin/cashierd.exe     # 9101，读 cashierd.json (addr, db, dsn, portal)
-cd ../clientmgrd              && ./bin/clientmgrd.exe   # 9103，读 clientmgrd.json
-cd ../plugind                 && ./bin/plugind.exe      # 9106，读 plugind.json (addr, portal, ad_slots)
-cd ../resource-layer3d        && ./bin/resource-layer3d.exe # 19220，读 resource-layer3d.json (idc, server-id, secret, peers, peer-url, chunk, poll, data, db)
-cd ../disklessd               && ./bin/disklessd.exe    # 9105，读 disklessd.json (portal, data, chunk, strict-auth, iscsi-*, pxe/tftp/boot-*)
-cd ../portal-ui               && ./bin/portal-ui.exe    # 19001，门户中心 + 服务端看板，读 portal-ui.json
+cd y-server/cashierd          && ./bin/cashierd.exe     # 22001，读 cashierd.json (addr, db, dsn, portal)
+cd ../clientmgrd              && ./bin/clientmgrd.exe   # 22002，读 clientmgrd.json
+cd ../plugind                 && ./bin/plugind.exe      # 22003，读 plugind.json (addr, portal, ad_slots)
+cd ../resource-layer3d        && ./bin/resource-layer3d.exe # 22004，读 resource-layer3d.json (idc, server-id, secret, peers, peer-url, chunk, poll, data, db)
+cd ../disklessd               && ./bin/disklessd.exe    # 22005，读 disklessd.json (portal, data, chunk, strict-auth, iscsi-*, pxe/tftp/boot-*)
+cd ../portal-ui               && ./bin/portal-ui.exe    # 22000，门户中心 + 服务端看板，读 portal-ui.json
 ```
 
 随仓库提供的 `portal-ui.json` 使用 `server-id` `portal-01`（与 `y-IDC.json` 的 `server-secrets` 匹配）；e2e 测试会自行写入 `data/e2e-*.json` 并通过 `-config` 指定。多门店/多节点时，用各自的 JSON 启动额外的 `resource-layer3d`（`server-id`、`addr`、`peer-url`、`data`、`db`，可选直连 `peers`）；节点优先从直连对等节点拉取分块，其次经 **IDC 中继**（`/api/server/relay/*`，IDC 作为 P2P 中继 server），失败时回退 IDC Range。详见 [THREE-LAYER-P2P.md](THREE-LAYER-P2P.md)；三种来源的耗时对比可用 `bash benchmarks/p2p/p2p-bench.sh` 复现（见 [benchmarks/p2p/README.md](../benchmarks/p2p/README.md)）。
 
-**门户中心四块业务汇总**：`portal-ui` 提供 `GET /api/overview`，并发汇总 `cashierd`（收银日报与在线会话）、`clientmgrd`（客户机在线/离线数）、`disklessd`（镜像与无盘会话数）、`resource-layer3d`（分发进度与节点）四块核心数据；补丁服务 `plugind` 独立，不参与该汇总，由 IDC「营销」模块按补丁与广告位消费。`portal-ui.json` 中的 `diskless`、`layer3` 分别默认指向 `http://127.0.0.1:9105` 与 `http://127.0.0.1:19220`。
+**门户中心四块业务汇总**：`portal-ui` 提供 `GET /api/overview`，并发汇总 `cashierd`（收银日报与在线会话）、`clientmgrd`（客户机在线/离线数）、`disklessd`（镜像与无盘会话数）、`resource-layer3d`（分发进度与节点）四块核心数据；补丁服务 `plugind` 独立，不参与该汇总，由 IDC「营销」模块按补丁与广告位消费。`portal-ui.json` 中的 `diskless`、`layer3` 分别默认指向 `http://127.0.0.1:22005` 与 `http://127.0.0.1:22004`。
 
 **特殊资源自动更新**：`portal-ui` 按 IDC manifest 将更新包安装到 `updates/<target>/<version>/`（目标：`idc` / `server` / `layer3` / `diskless` / `client` / `cashier`；默认在 `cache` 同级的 `updates` 目录，可用 `portal-ui.json` 的 `updates-dir` 覆盖），仅允许版本递增，上报已安装版本并在 `/health` 中展示 `version` + `updates`。详见 `docs/SPECIAL-RESOURCES.md`。
 
@@ -186,24 +186,24 @@ cd ../portal-ui               && ./bin/portal-ui.exe    # 19001，门户中心 +
 - 机器上报（`POST /api/agent/machine`，由 `c-guardian` 启动时及每 30 秒携带 `machine_id` + `version` 发送）→ 附来源 IP 与客户端版本转发 `clientmgrd` 心跳 → `portal-ui` 登录后立即及每 `report-interval`（默认 30 秒）向 IDC `/api/server/machines` 上报机器列表（含 `version`）；详见 `docs/REPORTING.md`；
 - 计费提醒（余额 < 5 元或剩余时长 < 5 分钟）→ 转为 `billing_alert` 指令下发到机位；
 
-## 4.1 收银台控制台（`cashier`，:19300）
+## 4.1 收银台控制台（`cashier`，:24000）
 
 前台程序位于 `y-client/cashier/`，由 `scripts/start.sh` / `scripts/e2e.sh` 启动：
 
 ```bash
 cd y-client/cashier
 ./bin/cashier.exe    # 读 cashier.json (addr, cashierd)
-# cashierd 默认 http://127.0.0.1:9101，须先启动 cashierd（其 cashierd.json 的 portal 指向门户中心，默认 http://127.0.0.1:19001）
+# cashierd 默认 http://127.0.0.1:22001，须先启动 cashierd（其 cashierd.json 的 portal 指向门户中心，默认 http://127.0.0.1:22000）
 ```
 
-打开 `http://127.0.0.1:19300/` 进入收银台（身份核验 → 发卡 → 充值 → 上机/下机 → 换机 → 呼叫网管收件箱 → 单机计费查询 → 远程锁/解锁 → 状态）。它**只连接服务端收银台 `cashierd`，不直连 portal-ui 也不直连业务数据库**；呼叫事件与远程指令经 cashierd 代理门户中心取得，本机不保存任何业务数据，身份证号留在服务端（`cashierd` 存储前脱敏）。
+打开 `http://127.0.0.1:24000/` 进入收银台（身份核验 → 发卡 → 充值 → 上机/下机 → 换机 → 呼叫网管收件箱 → 单机计费查询 → 远程锁/解锁 → 状态）。它**只连接服务端收银台 `cashierd`，不直连 portal-ui 也不直连业务数据库**；呼叫事件与远程指令经 cashierd 代理门户中心取得，本机不保存任何业务数据，身份证号留在服务端（`cashierd` 存储前脱敏）。
 
 与客户端界面对应的柜台能力：`GET /api/calls` 列出顾客呼叫网管事件（经 cashierd 代理 portal-ui 的 `call` 事件，最新 50 条）；`POST /api/remote-command` 为机位入队 `lock`/`unlock`（经 cashierd 代理 portal-ui 指令队列 → c-guardian 执行，与客户端空闲锁同一链路）；`GET /api/billing?machine_id=` 代理实时计费会话（余额 / 剩余秒数 / 账号）。
 
 计费费率规则可直接配置：
 
 ```bash
-curl -X POST http://127.0.0.1:9101/api/pricing-rules -H 'Content-Type: application/json' \
+curl -X POST http://127.0.0.1:22001/api/pricing-rules -H 'Content-Type: application/json' \
   -d '{"id":"vip","name":"会员价","scope":"member","match":"vip","hourly_price":2,"daily_cap":100,"priority":9}'
 # scope：time（match "HH:MM-HH:MM"，支持跨零点）、member（会员等级）、room（如包间）
 ```
@@ -218,13 +218,13 @@ IDC 只有 `y-IDC` 一个主程序，授权服务 / 运营报表 / 远程运维�
 
 ```bash
 TOKEN=$(curl -s -H 'Content-Type: application/json' -d '{"username":"admin","password":"admin123"}' \
-  http://127.0.0.1:19000/api/login | python -c "import json,sys;print(json.load(sys.stdin)['token'])")
+  http://127.0.0.1:21000/api/login | python -c "import json,sys;print(json.load(sys.stdin)['token'])")
 # 签发：server_id 对应 portal-ui 的 -server-id
 curl -s -H "X-Admin-Token: $TOKEN" -H 'Content-Type: application/json' \
   -d '{"server_id":"server-01","store_name":"云海网咖","seats":100,"modules":["billing","clientmgr","layer3"],"valid_until":"2027-12-31","grace_days":7}' \
-  http://127.0.0.1:19000/api/licenses
+  http://127.0.0.1:21000/api/licenses
 # portal-ui 启动时及每 30 分钟校验；本地查看校验结果：
-curl -s http://127.0.0.1:19001/api/license
+curl -s http://127.0.0.1:22000/api/license
 ```
 
 规则：无授权、已禁用、指纹不匹配或未生效时拒绝；过期后在 `grace_days` 内允许访问并提示续费；超出宽限期拒绝。
@@ -232,15 +232,15 @@ curl -s http://127.0.0.1:19001/api/license
 **运营报表**：`cashierd` 提供 `GET /api/stats/daily?date=YYYY-MM-DD`；`portal-ui` 每 6 小时聚合上报 `POST /api/server/stats`（整天无数据不上报；同一天幂等覆盖）。总部查询与导出：
 
 ```bash
-curl -s -H "X-Admin-Token: $TOKEN" "http://127.0.0.1:19000/api/reports/summary?from=2026-12-01&to=2026-12-07"
-curl -s -H "X-Admin-Token: $TOKEN" "http://127.0.0.1:19000/api/reports/export.csv?from=2026-12-01&to=2026-12-07" -o report.csv
+curl -s -H "X-Admin-Token: $TOKEN" "http://127.0.0.1:21000/api/reports/summary?from=2026-12-01&to=2026-12-07"
+curl -s -H "X-Admin-Token: $TOKEN" "http://127.0.0.1:21000/api/reports/export.csv?from=2026-12-01&to=2026-12-07" -o report.csv
 ```
 
 **远程运维**：`portal-ui` 每分钟上报运维心跳（组件健康来自模块连接中心；探测地址可用 `NETBAR_<module>_URL` 环境变量覆盖）；超过 15 分钟无心跳视为离线。看板与告警：
 
 ```bash
-curl -s -H "X-Admin-Token: $TOKEN" http://127.0.0.1:19000/api/ops/status   # 服务端健康 + 授权汇总
-curl -s -H "X-Admin-Token: $TOKEN" http://127.0.0.1:19000/api/ops/alerts   # 告警：离线 / 组件异常 / 磁盘不足 / 授权到期
+curl -s -H "X-Admin-Token: $TOKEN" http://127.0.0.1:21000/api/ops/status   # 服务端健康 + 授权汇总
+curl -s -H "X-Admin-Token: $TOKEN" http://127.0.0.1:21000/api/ops/alerts   # 告警：离线 / 组件异常 / 磁盘不足 / 授权到期
 ```
 
 授权管理 / 运营报表 / 远程运维三个后台标签页均已实现（列表、表单、汇总卡片、15 秒自动刷新）。
@@ -261,23 +261,23 @@ go run ./cmd/dbmigrate -from ../cashierd/data/cashierd.db \
 
 迁移前务必备份目标 MySQL 库，迁移后人工核对行数与关键字段（会员余额、订单金额）。
 
-`portal-ui` 启动时并行连接各模块（2 秒超时）；单个模块不可用仅标记 `offline`，不影响 bootstrap。无盘程序 `disklessd`（Go 版 `y-server/disklessd`，独立部署在无盘服务器）监听 `:9105`，挂载会话前反向调用 `portal-ui POST /api/diskless/auth?machine_id=A01` 校验机位授权；各端点地址均可用 `NETBAR_<module>_URL`（如 `NETBAR_DISKLESSD_URL=http://<无盘机>:9105`）覆盖以支持多机部署。无盘的完整配置实践（母盘/分组/协议验证/平台支持）见 [`docs/DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)。
+`portal-ui` 启动时并行连接各模块（2 秒超时）；单个模块不可用仅标记 `offline`，不影响 bootstrap。无盘程序 `disklessd`（Go 版 `y-server/disklessd`，独立部署在无盘服务器）监听 `:22005`，挂载会话前反向调用 `portal-ui POST /api/diskless/auth?machine_id=A01` 校验机位授权；各端点地址均可用 `NETBAR_<module>_URL`（如 `NETBAR_DISKLESSD_URL=http://<无盘机>:22005`）覆盖以支持多机部署。无盘的完整配置实践（母盘/分组/协议验证/平台支持）见 [`docs/DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)。
 
 验证命令：
 
 ```bash
-curl http://127.0.0.1:19001/api/modules
-curl http://127.0.0.1:19001/api/overview           # 四块核心业务汇总
-curl "http://127.0.0.1:19001/api/bootstrap?lang=zh-CN"   # modules 字段含各模块聚合数据
-curl -X POST "http://127.0.0.1:19001/api/diskless/auth?machine_id=A01"
-curl http://127.0.0.1:19001/api/agent/events      # 客户机上报的事件
-curl "http://127.0.0.1:19001/api/agent/commands?machine_id=A01"
-curl http://127.0.0.1:9103/api/machines           # clientmgr 客户机列表（含客户端版本）
-curl http://127.0.0.1:9106/api/marketing/overview # plugind 广告位与营销汇总
-curl http://127.0.0.1:19000/api/servers/server-01 # IDC 服务端详情（含客户机与版本）
+curl http://127.0.0.1:22000/api/modules
+curl http://127.0.0.1:22000/api/overview           # 四块核心业务汇总
+curl "http://127.0.0.1:22000/api/bootstrap?lang=zh-CN"   # modules 字段含各模块聚合数据
+curl -X POST "http://127.0.0.1:22000/api/diskless/auth?machine_id=A01"
+curl http://127.0.0.1:22000/api/agent/events      # 客户机上报的事件
+curl "http://127.0.0.1:22000/api/agent/commands?machine_id=A01"
+curl http://127.0.0.1:22002/api/machines           # clientmgr 客户机列表（含客户端版本）
+curl http://127.0.0.1:22003/api/marketing/overview # plugind 广告位与营销汇总
+curl http://127.0.0.1:21000/api/servers/server-01 # IDC 服务端详情（含客户机与版本）
 ```
 
-连接状态总览：浏览器打开 `http://127.0.0.1:19001/status`。页面用 SVG 绘制 IDC → portal-ui → 各模块、无盘、顾客机守护的入站连接，顶部显示在线/离线计数与累计请求/失败数，表格列出每条连接的地址、探测端点、延迟、最近成功时间与错误；不可达连接标红而非隐藏，每 5 秒刷新。接口 `GET /api/connections` 返回同源数据供脚本测试。
+连接状态总览：浏览器打开 `http://127.0.0.1:22000/status`。页面用 SVG 绘制 IDC → portal-ui → 各模块、无盘、顾客机守护的入站连接，顶部显示在线/离线计数与累计请求/失败数，表格列出每条连接的地址、探测端点、延迟、最近成功时间与错误；不可达连接标红而非隐藏，每 5 秒刷新。接口 `GET /api/connections` 返回同源数据供脚本测试。
 
 ## 6. 启动顾客机客户端
 
@@ -289,7 +289,7 @@ curl http://127.0.0.1:19000/api/servers/server-01 # IDC 服务端详情（含客
 cd y-client/nbclient/c-guardian && ./bin/c-guardian.exe    # 守护服务，按 c-guardian.json 启动
 cd ../c-ui                      && go run -tags wails .    # 顾客机界面开发运行
 cd ../c-patcher                 && ./bin/c-patcher.exe     # 补丁通道（可选），按 c-patcher.json 启动
-cd ../c-diskless                && ./bin/c-diskless.exe    # 无盘引导代理（可选，127.0.0.1:19110 + 本机 iSCSI 127.0.0.1:3260，按 c-diskless.json 启动）
+cd ../c-diskless                && ./bin/c-diskless.exe    # 无盘引导代理（可选，127.0.0.1:23002 + 本机 iSCSI 127.0.0.1:3260，按 c-diskless.json 启动）
 ```
 
 **防篡改部署（生产推荐）**：c-guardian 内置 Windows 服务模式与看门狗。在每台顾客机以管理员命令提示符执行一次：
@@ -299,12 +299,12 @@ c-guardian.exe -service install   :: 注册自动启动系统服务 "NetBar Guar
 c-guardian.exe -service start     :: 启动服务（同目录 UI / 补丁通道由看门狗自动拉起；默认 UI 目标为 c-guardian.exe 同目录的 c-ui.exe，工作目录为 exe 所在目录；若界面在其他位置，请修改 c-guardian.json 的 watch-ui / watch-ui-dir）
 ```
 
-以服务运行后：守护服务以 SYSTEM 权限运行（普通用户无法结束）；看护界面（被结束后在当前登录用户桌面重新拉起，登录后自动出现）与 `c-patcher.exe`（被结束后自动重启，日志 `logs/c-patcher.log`）；守护服务自身异常退出由系统重启；10 分钟内重启任一目标超过 5 次触发立即锁机。服务模式日志：`logs/guardian-service.log`；看门狗状态：`GET :19100/api/watchdog`（需令牌）。卸载：`-service stop && -service uninstall`。前台运行（调试用）同样启用看门狗。
+以服务运行后：守护服务以 SYSTEM 权限运行（普通用户无法结束）；看护界面（被结束后在当前登录用户桌面重新拉起，登录后自动出现）与 `c-patcher.exe`（被结束后自动重启，日志 `logs/c-patcher.log`）；守护服务自身异常退出由系统重启；10 分钟内重启任一目标超过 5 次触发立即锁机。服务模式日志：`logs/guardian-service.log`；看门狗状态：`GET :23000/api/watchdog`（需令牌）。卸载：`-service stop && -service uninstall`。前台运行（调试用）同样启用看门狗。
 
 修改机器编号、游戏根目录等只需编辑对应 JSON，例如：
 
 ```json
-{ "machine-id": "B07", "games-root": "D:\\Games", "portal": "http://10.0.0.10:19001" }
+{ "machine-id": "B07", "games-root": "D:\\Games", "portal": "http://10.0.0.10:22000" }
 ```
 
 - `c-guardian.json`：`addr`/`portal`/`machine-id`/`token-file`/`data`（状态持久化）/`games-root`（游戏安装根目录）/`apps-root`/`watchdog`（看门狗开关，默认开启）/`watch-interval`/`watch-max-restarts`/`watch-window`/`watch-ui`/`watch-ui-dir`/`watch-patcher`。
@@ -314,7 +314,7 @@ c-guardian.exe -service start     :: 启动服务（同目录 UI / 补丁通道�
 
 Wails 界面只连接本机守护服务，Go 壳读取同一令牌文件并发送 `X-NetBar-Token` 请求头，处理登录、bootstrap 拉取、心跳、菜单启动（游戏 / 常用软件 / 网页）、更新进度、呼叫网管 / 下单与远程指令轮询；断线后每 5 秒自动重连。余额与剩余时长不再在界面主区域显示，而是由系统托盘基于同一会话数据更新。本机协议见 `y-client/nbclient/c-guardian/protocol.md`。
 
-`c-patcher` 按配置间隔轮询补丁；对已生效但未应用的 zip 补丁，优先从 P2P 节点下载，失败回退 `portal-ui`（代理 `/api/patches/config` 与 `/api/files/{zipID}`），校验 SHA-256 后解压到 `data/applied/<patchID>/`。`GET :19210/health` 显示应用记录与下载来源统计。
+`c-patcher` 按配置间隔轮询补丁；对已生效但未应用的 zip 补丁，优先从 P2P 节点下载，失败回退 `portal-ui`（代理 `/api/patches/config` 与 `/api/files/{zipID}`），校验 SHA-256 后解压到 `data/applied/<patchID>/`。`GET :23001/health` 显示应用记录与下载来源统计。
 
 **守护服务未启动时界面不崩溃**：缺少令牌仅记录日志并重试；窗口正常打开并在顶部显示红色横幅「守护服务未就绪…」，守护服务起来后自动连接。
 
@@ -331,15 +331,15 @@ bash scripts/package.sh     # 生成完整 dist/（绿色目录 + 便携界面 +
 
 ## 6.1 收银端 Wails 界面配置
 
-收银端桌面窗口是 Wails 壳，继续代理本机 `cashier` 的 `:19300` 页面和 API；桌面端配置独立于服务程序的 `cashier.json`。配置文件名为 `cashier-ui.json`，只需设置 `base`，指向运行收银业务服务的 HTTP(S) 地址：
+收银端桌面窗口是 Wails 壳，继续代理本机 `cashier` 的 `:24000` 页面和 API；桌面端配置独立于服务程序的 `cashier.json`。配置文件名为 `cashier-ui.json`，只需设置 `base`，指向运行收银业务服务的 HTTP(S) 地址：
 
 ```json
 {
-  "base": "http://127.0.0.1:19300"
+  "base": "http://127.0.0.1:24000"
 }
 ```
 
-配置来源优先级由高到低为 `--base=<URL>`（或 `--base <URL>`）→ `NETBAR_CASHIER_URL` 环境变量 → JSON 的 `base` → 默认值 `http://127.0.0.1:19300`。JSON 默认从桌面程序 exe 同目录读取；macOS `.app` 会在 `Contents/MacOS/` 与 `Contents/` 查找，开发运行时还会查当前目录与其 `ui/` 子目录。用 `--config=<路径>`（或 `--config <路径>`）指定 JSON 文件；相对路径按当前工作目录解析。需要读取 JSON 时，显式指定的配置文件不存在或无法解析会报错，不会静默退回默认值。
+配置来源优先级由高到低为 `--base=<URL>`（或 `--base <URL>`）→ `NETBAR_CASHIER_URL` 环境变量 → JSON 的 `base` → 默认值 `http://127.0.0.1:24000`。JSON 默认从桌面程序 exe 同目录读取；macOS `.app` 会在 `Contents/MacOS/` 与 `Contents/` 查找，开发运行时还会查当前目录与其 `ui/` 子目录。用 `--config=<路径>`（或 `--config <路径>`）指定 JSON 文件；相对路径按当前工作目录解析。需要读取 JSON 时，显式指定的配置文件不存在或无法解析会报错，不会静默退回默认值。
 
 开发启动：
 
@@ -358,9 +358,9 @@ go run -tags wails .
 
 ```bash
 TOKEN=$(cat "$APPDATA/netbar/c-guardian.token")
-curl http://127.0.0.1:19100/health
-curl -H "X-NetBar-Token: $TOKEN" http://127.0.0.1:19100/api/session
-curl -H "X-NetBar-Token: $TOKEN" http://127.0.0.1:19100/api/queue
+curl http://127.0.0.1:23000/health
+curl -H "X-NetBar-Token: $TOKEN" http://127.0.0.1:23000/api/session
+curl -H "X-NetBar-Token: $TOKEN" http://127.0.0.1:23000/api/queue
 ```
 
 ## 7. 已验证流程

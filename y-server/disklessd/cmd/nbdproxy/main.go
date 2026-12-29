@@ -153,7 +153,7 @@ func main() {
 	timeout := flag.Duration("timeout", 10*time.Second, "iSCSI 连接/IO 超时")
 	flag.Parse()
 	if strings.TrimSpace(*portal) == "" || strings.TrimSpace(*initiator) == "" {
-		fmt.Fprintln(os.Stderr, "用法：nbdproxy -portal 127.0.0.1:13270 -initiator iqn.2024-01.netbar:VM-PC-01 [-addr 127.0.0.1:0] [-addr-file 路径]")
+		fmt.Fprintln(os.Stderr, "用法：nbdproxy -portal 127.0.0.1:27360 -initiator iqn.2024-01.netbar:VM-PC-01 [-addr 127.0.0.1:0] [-addr-file 路径]")
 		os.Exit(2)
 	}
 

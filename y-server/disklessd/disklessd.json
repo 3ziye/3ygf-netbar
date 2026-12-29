@@ -1,6 +1,6 @@
 {
-  "addr": "127.0.0.1:9105",
-  "portal": "http://127.0.0.1:19001",
+  "addr": "127.0.0.1:22005",
+  "portal": "http://127.0.0.1:22000",
   "data": "data",
   "chunk": 4,
   "strict-auth": false,

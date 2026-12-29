@@ -89,7 +89,7 @@ type cashierConfig struct {
 }
 
 func main() {
-	cfg := cashierConfig{Addr: ":19300", Cashierd: "http://127.0.0.1:9101"}
+	cfg := cashierConfig{Addr: ":24000", Cashierd: "http://127.0.0.1:22001"}
 	configPath := flag.String("config", "", "JSON 配置文件路径（默认取程序同目录或当前目录的 cashier.json）")
 	flag.Parse()
 	if err := config.Load(*configPath, "cashier.json", &cfg); err != nil {

@@ -7,6 +7,8 @@ WORKDIR /src/y-IDC/web
 COPY y-IDC/web/package.json y-IDC/web/package-lock.json ./
 RUN npm ci
 COPY y-IDC/web/ ./
+# IDC 前端引用的公共 JS 库（common/js）位于 y-IDC/web 之外，需一并复制
+COPY common/js/ /src/common/js/
 RUN npm run build
 
 FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS build

@@ -30,7 +30,7 @@ jobs:
         run: go install golang.org/x/vuln/cmd/govulncheck@latest
       - name: 扫描全部模块
         run: |
-          modules="y-IDC common/go y-server/portal-ui y-server/cashierd y-server/clientmgrd y-server/plugind y-client/nbclient/c-guardian y-client/nbclient/c-patcher y-client/nbclient/c-diskless y-client/nbclient/c-ui y-client/cashier y-client/cashier/ui y-server/resource-layer3d y-server/disklessd tools/idcspider tools/icongen tools/winres"
+          modules="y-IDC common/go y-server/portal-ui y-server/cashierd y-server/clientmgrd y-server/plugind y-client/nbclient/c-guardian y-client/nbclient/c-patcher y-client/nbclient/c-diskless y-client/nbclient/c-ui y-client/cashier y-client/cashier/ui y-server/resource-layer3d y-server/disklessd tools/idcspider tools/icongen tools/winres tools/winsvc"
           failed=0
           for m in $modules; do
             echo "==> $m"

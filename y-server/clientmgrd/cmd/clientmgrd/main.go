@@ -47,11 +47,17 @@ func main() {
 	}
 	defer st.Close()
 
+	mux := newMux(st)
+	log.Printf("clientmgrd 已启动 %s，存储=%s", cfg.Addr, st.Mode())
+	log.Fatal(http.ListenAndServe(cfg.Addr, httpx.Wrap("clientmgrd", mux)))
+}
+
+func newMux(s *store.Store) *http.ServeMux {
 	mux := http.NewServeMux()
-	httpx.RegisterHealth(mux, "clientmgrd", clientmgrver.Version, map[string]any{"store": st.Mode()})
+	httpx.RegisterHealth(mux, "clientmgrd", clientmgrver.Version, map[string]any{"store": s.Mode()})
 	httpx.RegisterMetrics(mux, "clientmgrd", clientmgrver.Version)
 	mux.HandleFunc("GET /api/machines", func(w http.ResponseWriter, r *http.Request) {
-		list, err := st.Machines()
+		list, err := s.Machines()
 		if err != nil {
 			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
@@ -68,7 +74,7 @@ func main() {
 			httpx.WriteJSON(w, 400, map[string]any{"error": "machine_id 必填"})
 			return
 		}
-		if err := st.Heartbeat(req.MachineID, req.IP, req.Version); err != nil {
+		if err := s.Heartbeat(req.MachineID, req.IP, req.Version); err != nil {
 			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
@@ -89,7 +95,7 @@ func main() {
 		if len(req.Payload) > 0 {
 			payload = string(req.Payload)
 		}
-		cmd, err := st.CreateCommand(req.ID, req.MachineID, req.Action, payload)
+		cmd, err := s.CreateCommand(req.ID, req.MachineID, req.Action, payload)
 		if err != nil {
 			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
@@ -104,7 +110,7 @@ func main() {
 			return
 		}
 		// With status, filter by status; with machine_id alone, return the full command history for that machine (including results).
-		list, err := st.Commands(machineID, status)
+		list, err := s.Commands(machineID, status)
 		if err != nil {
 			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
@@ -112,7 +118,7 @@ func main() {
 		httpx.WriteJSON(w, 200, map[string]any{"commands": list})
 	})
 	mux.HandleFunc("GET /api/commands/stats", func(w http.ResponseWriter, r *http.Request) {
-		stats, err := st.CommandStats()
+		stats, err := s.CommandStats()
 		if err != nil {
 			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
@@ -120,7 +126,7 @@ func main() {
 		httpx.WriteJSON(w, 200, stats)
 	})
 	mux.HandleFunc("POST /api/commands/{id}/ack", func(w http.ResponseWriter, r *http.Request) {
-		if err := st.AckCommand(r.PathValue("id")); err != nil {
+		if err := s.AckCommand(r.PathValue("id")); err != nil {
 			httpx.WriteJSON(w, 404, map[string]any{"error": err.Error()})
 			return
 		}
@@ -136,13 +142,11 @@ func main() {
 			httpx.WriteJSON(w, 400, map[string]any{"error": err.Error()})
 			return
 		}
-		if err := st.CompleteCommand(r.PathValue("id"), req.Result, req.Success); err != nil {
+		if err := s.CompleteCommand(r.PathValue("id"), req.Result, req.Success); err != nil {
 			httpx.WriteJSON(w, 404, map[string]any{"error": err.Error()})
 			return
 		}
 		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
 	})
-
-	log.Printf("clientmgrd 已启动 %s，存储=%s", cfg.Addr, st.Mode())
-	log.Fatal(http.ListenAndServe(cfg.Addr, httpx.Wrap("clientmgrd", mux)))
+	return mux
 }

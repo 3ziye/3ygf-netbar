@@ -35,9 +35,56 @@ jobs:
       - name: Go 单元测试（全部模块）
         run: make test
 
-      - name: 安装并构建 IDC 管理后台
+      - name: Go 测试覆盖率报告
+        run: |
+          mkdir -p coverage
+          modules="y-IDC common/go y-server/portal-ui y-server/cashierd y-server/clientmgrd y-server/plugind y-server/resource-layer3d y-server/disklessd y-client/nbclient/c-guardian y-client/nbclient/c-patcher y-client/nbclient/c-diskless y-client/nbclient/c-ui y-client/cashier y-client/cashier/ui tools/idcspider tools/icongen tools/winres tools/winsvc tools/testdata tools/uisnap"
+          for m in $modules; do
+            (cd "$m" && go test -coverprofile="$GITHUB_WORKSPACE/coverage/$(echo "$m" | tr / _).out" ./...) || exit 1
+          done
+          go tool cover -func="$(ls coverage/*.out | paste -sd, -)" | tail -1
+
+      - name: 上传覆盖率报告
+        uses: actions/upload-artifact@v4
+        with:
+          name: go-coverage
+          path: coverage/*.out
+
+      - name: golangci-lint（全部 Go 模块）
+        shell: bash
+        run: |
+          go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.6.2
+          modules="$(go work edit -json | python3 -c 'import json,sys; print(" ".join(u["DiskPath"] for u in json.load(sys.stdin)["Use"]))')"
+          for m in $modules; do
+            echo "==> golangci-lint $m"
+            (cd "$m" && golangci-lint run --timeout=10m ./...) || exit 1
+          done
+
+      - name: 安装、测试并构建 IDC 管理后台
         working-directory: y-IDC/web
-        run: npm ci && npm run build
+        run: npm ci && npm test && npm run build
 
       - name: 校验内嵌前端与仓库一致
         run: git diff --exit-code -- y-IDC/web/dist
+
+  e2e:
+    name: 全链路、API 契约与性能基线
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-env
+
+      - name: 全链路 e2e + API 契约 + 性能基线 + 端点套件
+        shell: bash
+        run: |
+          bash scripts/e2e.sh
+          bash tests/run-all.sh
+
+      - name: 上传 e2e 日志与性能报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs
+          path: |
+            /tmp/netbar/*.log
+            /tmp/netbar/perf-baseline.json

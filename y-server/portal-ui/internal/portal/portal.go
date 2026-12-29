@@ -505,7 +505,7 @@ func (p *Portal) Status() map[string]any {
 		updates[k] = v
 	}
 	return map[string]any{
-		"ok": true, "role": "server", "version": p.version, "resource_count": count,
+		"ok": true, "module": "portal-ui", "role": "server", "version": p.version, "resource_count": count,
 		"last_sync": p.lastSync.Format(time.RFC3339), "languages": len(p.i18n),
 		"offline": p.offline, "updates": updates,
 	}

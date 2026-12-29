@@ -168,7 +168,6 @@ func (s *Server) Start(ctx context.Context) {
 			s.serveTFTP(ctx)
 		}()
 	}
-	_ = wg
 }
 
 // Register mounts the HTTP boot endpoints (/boot/script and /boot/{file}).

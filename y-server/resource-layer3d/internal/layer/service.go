@@ -96,7 +96,7 @@ func New(cfg Config) (*Service, error) {
 		started: time.Now(),
 	}
 	s.status = Status{
-		OK: true, ServerID: cfg.ServerID, Version: cfg.Version, NodeID: cfg.ServerID,
+		OK: true, Module: "resource-layer3d", ServerID: cfg.ServerID, Version: cfg.Version, NodeID: cfg.ServerID,
 		PeerAddr: cfg.PeerAddr, Peers: cfg.Peers, IDCURL: cfg.IDCURL,
 		RelayServer: cfg.IDCURL, RelayAnnounced: []string{},
 		ChunkSize: cfg.ChunkSize, DownloadsFrom: map[string]int{},

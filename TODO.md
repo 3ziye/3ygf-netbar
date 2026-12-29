@@ -32,13 +32,6 @@
 
 - [ ] SQLite WAL 定时快照备份策略与 SQLite → MySQL 生产切换演练（`common/go/cmd/dbmigrate` 已备）
 
-### 测试与质量门禁（P1）
-
-- [ ] 为 `c-guardian`、`c-patcher`、`plugind`、`clientmgrd/cmd` 等当前 `no test files` 的模块补单元测试
-- [ ] 前端引入组件/UI 测试（Vitest / Playwright），不再仅限 `node --check` 语法校验
-- [ ] CI 接入 `golangci-lint`、测试覆盖率报告、镜像漏洞扫描（Trivy）与 API 契约测试
-- [ ] 将 `scripts/e2e.sh` 与 `tests/run-all.sh` 纳入 CI 门禁，建立固定 fixture 与性能回归基线
-
 ### 打包与客户端体验（P1）
 
 - [ ] 服务端程序原生安装器（NSIS/MSI）：单安装包内按端选择安装（portal-ui 门户中心与看板 / cashierd 收银台服务端 / clientmgrd 客户机 / resource-layer3d 游戏同步 / disklessd 无盘），独立机器可只装所需端

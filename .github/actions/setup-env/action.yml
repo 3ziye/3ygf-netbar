@@ -23,3 +23,9 @@ runs:
         cache: npm
         cache-dependency-path: |
           y-IDC/web/package-lock.json
+    - name: 确保 python 命令可用（e2e 与契约脚本依赖）
+      shell: bash
+      run: |
+        if ! command -v python >/dev/null 2>&1; then
+          sudo ln -sf "$(command -v python3)" /usr/local/bin/python
+        fi

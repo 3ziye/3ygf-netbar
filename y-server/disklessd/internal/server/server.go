@@ -635,7 +635,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 		pAddr, tAddr, bHTTP := s.pxeAddr, s.tftpAddr, s.bootHTTP
 		s.mu.Unlock()
 		httpx.WriteJSON(w, 200, map[string]any{
-			"ok": true, "service": "disklessd", "version": ver, "uptime_s": int(time.Since(s.startedAt).Seconds()),
+			"ok": true, "module": "disklessd", "service": "disklessd", "version": ver, "uptime_s": int(time.Since(s.startedAt).Seconds()),
 			"images": len(s.ListImages()), "sessions": n, "chunk_size": s.chunk,
 			"iscsi": map[string]any{"enabled": iAddr != "", "addr": iAddr, "iqn": iIQN},
 			"boot":  map[string]any{"pxe_addr": pAddr, "tftp_addr": tAddr, "http": bHTTP},

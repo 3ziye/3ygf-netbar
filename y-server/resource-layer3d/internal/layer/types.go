@@ -82,6 +82,7 @@ type ReportBatch struct {
 // Status is this node's running status (/health).
 type Status struct {
 	OK             bool           `json:"ok"`
+	Module         string         `json:"module"`
 	ServerID       string         `json:"server_id"`
 	Version        string         `json:"version"`
 	NodeID         string         `json:"node_id"`

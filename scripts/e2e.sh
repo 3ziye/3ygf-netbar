@@ -15,21 +15,34 @@ curlx() {
   fi
 }
 LOG="${NETBAR_LOG:-/tmp/netbar}"
+export NETBAR_LOG="$LOG"
 FAIL=0
 SECRET="e2e-cashier-secret"
 CASHIER="http://127.0.0.1:24000"
+BIN_EXT=""
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*|Windows*) BIN_EXT=".exe" ;;
+esac
+PATCHER_BIN="$ROOT/y-client/nbclient/c-patcher/bin/c-patcher$BIN_EXT"
 
 mkdir -p "$LOG"
 cleanup() {
-  tasklist //NH //FO CSV 2>/dev/null | while IFS=, read -r name pid rest; do
-    name="${name//\"/}"
-    case "$name" in
-      y-IDC.exe|portal-ui.exe|cashierd.exe|clientmgrd.exe|plugind.exe|resource-layer3d.exe|\
-      disklessd.exe|c-diskless.exe|c-guardian.exe|c-patcher.exe|cashier.exe|cashier-ui.exe|c-ui.exe|pnode.exe)
-        taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
-        ;;
-    esac
-  done
+  if command -v tasklist >/dev/null 2>&1; then
+    tasklist //NH //FO CSV 2>/dev/null | while IFS=, read -r name pid rest; do
+      name="${name//\"/}"
+      case "$name" in
+        y-IDC.exe|portal-ui.exe|cashierd.exe|clientmgrd.exe|plugind.exe|resource-layer3d.exe|\
+        disklessd.exe|c-diskless.exe|c-guardian.exe|c-patcher.exe|cashier.exe|cashier-ui.exe|c-ui.exe|pnode.exe)
+          taskkill //F //PID "${pid//\"/}" > /dev/null 2>&1
+          ;;
+      esac
+    done
+  else
+    for name in y-IDC portal-ui cashierd clientmgrd plugind resource-layer3d disklessd \
+                c-diskless c-guardian c-patcher cashier pnode; do
+      pkill -f "(^|/)${name}${BIN_EXT}( |$)" 2>/dev/null || true
+    done
+  fi
 }
 cleanup
 sleep 1
@@ -101,7 +114,7 @@ build_bin() {
   local dir="$1" cmd="$2" bin="$3" target
   if [ "$cmd" = "." ]; then target="."; else target="./cmd/$cmd"; fi
   mkdir -p "$ROOT/$dir/bin"
-  (cd "$ROOT/$dir" && go build -o "bin/$bin.exe" "$target") || { echo "    $dir 构建失败"; FAIL=$((FAIL+1)); return 1; }
+  (cd "$ROOT/$dir" && go build -o "bin/$bin$BIN_EXT" "$target") || { echo "    $dir 构建失败"; FAIL=$((FAIL+1)); return 1; }
 }
 
 echo "==> 构建全部 Go 程序"
@@ -116,7 +129,7 @@ done
 build_bin y-client/cashier cashier cashier || exit 1
 
 echo "==> 启动 IDC (:21000)"
-(cd "$ROOT/y-IDC" && ./bin/y-IDC.exe -config data/e2e-y-IDC.json > "$LOG/y-IDC.log" 2>&1 &)
+(cd "$ROOT/y-IDC" && ./bin/y-IDC$BIN_EXT -config data/e2e-y-IDC.json > "$LOG/y-IDC.log" 2>&1 &)
 sleep 3
 # portal-ui 的授权门禁在 IDC 登录成功后会严格执行，先给门店发长期授权，否则实名核验等收费接口 403。
 ADMIN_TOKEN_EARLY=$(curlx -X POST -H 'Content-Type: application/json' \
@@ -127,28 +140,28 @@ curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN_EARLY" -H 'Content-Type: applicati
 
 echo "==> 启动服务端业务模块（计费/客户机/补丁与营销）+ 游戏同步 (:22004)"
 for bin in cashierd clientmgrd plugind resource-layer3d disklessd; do
-  (cd "$ROOT/y-server/$bin" && ./bin/$bin.exe -config "data/e2e-$bin.json" > "$LOG/$bin.log" 2>&1 &)
+  (cd "$ROOT/y-server/$bin" && ./bin/$bin$BIN_EXT -config "data/e2e-$bin.json" > "$LOG/$bin.log" 2>&1 &)
 done
 sleep 4
 
 echo "==> 启动 portal-ui (:22000) + c-guardian (:23000) + cashier (:24000)"
-(cd "$ROOT/y-server/portal-ui" && ./bin/portal-ui.exe -config data/e2e-portal-ui.json > "$LOG/portal-ui.log" 2>&1 &)
+(cd "$ROOT/y-server/portal-ui" && ./bin/portal-ui$BIN_EXT -config data/e2e-portal-ui.json > "$LOG/portal-ui.log" 2>&1 &)
 sleep 4
 mkdir -p "$ROOT/y-client/nbclient/c-diskless/data"
-(cd "$ROOT/y-client/nbclient/c-diskless" && ./bin/c-diskless.exe -config data/e2e-c-diskless.json > "$LOG/c-diskless.log" 2>&1 &)
-(cd "$ROOT/y-client/nbclient/c-guardian" && ./bin/c-guardian.exe -config data/e2e-c-guardian.json > "$LOG/c-guardian.log" 2>&1 &)
+(cd "$ROOT/y-client/nbclient/c-diskless" && ./bin/c-diskless$BIN_EXT -config data/e2e-c-diskless.json > "$LOG/c-diskless.log" 2>&1 &)
+(cd "$ROOT/y-client/nbclient/c-guardian" && ./bin/c-guardian$BIN_EXT -config data/e2e-c-guardian.json > "$LOG/c-guardian.log" 2>&1 &)
 mkdir -p "$ROOT/y-client/cashier/bin/data"
-(cd "$ROOT/y-client/cashier" && NETBAR_ALLOW_DEFAULT_PASS=1 NETBAR_OPERATOR_PASS=admin123 ./bin/cashier.exe -config data/e2e-cashier.json > "$LOG/cashier.log" 2>&1 &)
+(cd "$ROOT/y-client/cashier" && NETBAR_ALLOW_DEFAULT_PASS=1 NETBAR_OPERATOR_PASS=admin123 ./bin/cashier$BIN_EXT -config data/e2e-cashier.json > "$LOG/cashier.log" 2>&1 &)
 mkdir -p "$ROOT/y-client/nbclient/c-patcher/data"
-(cd "$ROOT/y-client/nbclient/c-patcher" && ./bin/c-patcher.exe -config data/e2e-c-patcher.json > "$LOG/c-patcher.log" 2>&1 &)
+(cd "$ROOT/y-client/nbclient/c-patcher" && ./bin/c-patcher$BIN_EXT -config data/e2e-c-patcher.json > "$LOG/c-patcher.log" 2>&1 &)
 sleep 2
 OPERATOR_TOKEN=$(curlx -X POST -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"admin123"}' "$CASHIER/api/auth/login" | json_get "d.get('token','')")
 [ -n "$OPERATOR_TOKEN" ] || { echo "收银操作员登录失败，无法继续 e2e"; exit 1; }
 # 受限环境会拒绝执行新构建的 c-patcher.exe（Permission denied）：改用中性文件名的同内容副本运行同一程序
 if ! curlx -m 2 -o /dev/null http://127.0.0.1:23001/health; then
-  cp "$ROOT/y-client/nbclient/c-patcher/bin/c-patcher.exe" "$LOG/pnode.exe"
-  (cd "$ROOT/y-client/nbclient/c-patcher" && "$LOG/pnode.exe" -config data/e2e-c-patcher.json > "$LOG/c-patcher.log" 2>&1 &)
+  cp "$PATCHER_BIN" "$LOG/pnode$BIN_EXT"
+  (cd "$ROOT/y-client/nbclient/c-patcher" && "$LOG/pnode$BIN_EXT" -config data/e2e-c-patcher.json > "$LOG/c-patcher.log" 2>&1 &)
 fi
 sleep 4
 
@@ -639,7 +652,7 @@ check "各端版本：c-guardian /health version=$GUARD_VER" "$(curlx http://127
 check "各端版本：c-diskless /health version=$C_DISKLESS_VER" "$(curlx http://127.0.0.1:23002/health | json_get "1 if d.get('version')=='$C_DISKLESS_VER' else 0")"
 check "各端版本：cashier /health version=$CASH_VER" "$(curlx "$CASHIER/health" | json_get "1 if d.get('version')=='$CASH_VER' else 0")"
 check "各端版本：portal-ui /health version=$SERVER_VER" "$(curlx "$PORTAL_UI/health" | json_get "1 if d.get('version')=='$SERVER_VER' else 0")"
-if [ -x "$ROOT/y-client/nbclient/c-patcher/bin/c-patcher.exe" ]; then
+if [ -x "$PATCHER_BIN" ]; then
   check "各端版本：c-patcher /health version=$PATCH_VER_NUM" "$(curlx http://127.0.0.1:23001/health | json_get "1 if d.get('version')=='$PATCH_VER_NUM' else 0")"
 fi
 
@@ -660,6 +673,11 @@ curlx -X POST -H "X-Admin-Token: $ADMIN_TOKEN" "$IDC/api/sync" > /dev/null
 sleep 1
 check "删除更新包不卸载服务端已安装版本" "$(curlx "$PORTAL_UI/health" | json_get "1 if ((d.get('updates') or {}).get('client') or {}).get('version')=='$VER2' else 0")"
 rm -rf "$UPD_DIR" "$PKG1_ZIP" "$PKG2_ZIP" "$ALL_ZIP"
+
+echo
+echo "==> [9] API 契约与性能回归基线（服务存活期间）"
+bash "$ROOT/tests/api-contract.sh" || FAIL=$((FAIL+1))
+bash "$ROOT/benchmarks/regression/http-baseline.sh" || FAIL=$((FAIL+1))
 
 echo
 echo "==> 结果: $([ $FAIL -eq 0 ] && echo 全部通过 || echo "$FAIL 项失败")，日志: $LOG/"

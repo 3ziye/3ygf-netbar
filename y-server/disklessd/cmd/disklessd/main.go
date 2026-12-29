@@ -25,6 +25,7 @@ import (
 	"time"
 
 	"netbar-common/config"
+	"netbar-common/httpx"
 	disklessver "disklessd"
 	"disklessd/internal/boot"
 	"disklessd/internal/server"
@@ -90,6 +91,7 @@ func main() {
 	}
 	srv.SetVersion(disklessver.Version)
 	mux := http.NewServeMux()
+	httpx.RegisterMetrics(mux, "disklessd", disklessver.Version)
 	srv.Register(mux)
 
 	bootSrv := boot.New(boot.Config{
@@ -139,7 +141,7 @@ func main() {
 		disklessver.Version, cfg.Addr, cfg.Portal, cfg.Data, cfg.Chunk, cfg.StrictAuth,
 		cfg.IscsiAddr, cfg.IscsiIQN, cfg.PXEAddr, cfg.TFTPAddr, bootSrv.HTTPBase(), cfg.BootDir)
 
-	httpSrv := &http.Server{Addr: cfg.Addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	httpSrv := &http.Server{Addr: cfg.Addr, Handler: httpx.Wrap("disklessd", mux), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Fatalf("HTTP 监听失败: %v", err)

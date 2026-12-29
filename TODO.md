@@ -25,18 +25,12 @@
 ## v0.6.0 规划（下一个版本目标）
 
 > 2026-12-29 立项：合并目录结构/工程差距分析与原待办中紧迫性为 P0/P1 的条目，作为 v0.6.0 的完成事项。
+>
+> 2026-12-29 追加：可观测性与运维、测试与质量门禁、API 与架构演进三组均确认纳入 v0.6.0 实施范围。Windows 端不做容器化（顾客机/收银机依赖 Wails GUI、Windows 服务与无盘驱动，门店服务器启用 Hyper-V/WSL2 会与 PXE/iSCSI 冲突），改为「Linux Docker Compose + Windows 原生服务/NSIS 安装包 + Ansible 批量编排」，Helm 暂不立项。
 
 ### 安全与生产可用性（P0）
 
 - [ ] SQLite WAL 定时快照备份策略与 SQLite → MySQL 生产切换演练（`common/go/cmd/dbmigrate` 已备）
-
-### 可观测性与运维（P1）
-
-- [ ] 统一结构化日志：格式、级别、轮转、请求 ID 与审计日志
-- [ ] 增加 metrics（Prometheus `/metrics`）、tracing 与告警规则
-- [ ] 标准化健康检查契约与 `.env.example` 配置样例，补齐 `--check-config` 使用说明
-- [ ] 补齐门店服务端、顾客机、收银端的容器化或 Ansible/Helm 编排，完善 `deploy/` 目录内容
-- [ ] 编写升级与回滚 Runbook（含 Docker 卷、SQLite/MySQL 数据与版本回退）
 
 ### 测试与质量门禁（P1）
 

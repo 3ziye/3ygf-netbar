@@ -199,6 +199,8 @@ flowchart LR
 | [docker/README.md](docker/README.md) | IDC 端 Docker 部署：GHCR 镜像、docker compose 启动、存储挂载、端口映射与升级 |
 | [docs/PORTS.md](docs/PORTS.md) | 端口与监听地址总览：默认端口、配置键、调用关系、调试端口、测试/基准隔离端口与冲突提示 |
 | [docs/CONFIG-SPEC.md](docs/CONFIG-SPEC.md) | 配置单一事实源：spec、JSON Schema、`--check-config` 与 `make check-config` 校验流程 |
+| [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md) | 可观测性与运维契约：结构化日志、请求 ID、审计、Prometheus `/metrics`、告警规则、健康检查契约与 `.env.example` |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | 升级与回滚手册：备份、Docker 卷/Windows 服务/SQLite/MySQL 升级回滚与故障排查 |
 | [docs/PACKAGING.md](docs/PACKAGING.md) | 打包、产物结构、桌面界面打包与签名、跨平台与 CI（技术） |
 | [docs/RELEASE_PACKAGING.md](docs/RELEASE_PACKAGING.md) | 发布打包规范（技术） |
 | [docs/REPORTING.md](docs/REPORTING.md) | 客户端版本与机器上报体系 |

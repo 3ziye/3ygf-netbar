@@ -49,6 +49,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	httpx.RegisterHealth(mux, "clientmgrd", clientmgrver.Version, map[string]any{"store": st.Mode()})
+	httpx.RegisterMetrics(mux, "clientmgrd", clientmgrver.Version)
 	mux.HandleFunc("GET /api/machines", func(w http.ResponseWriter, r *http.Request) {
 		list, err := st.Machines()
 		if err != nil {
@@ -143,5 +144,5 @@ func main() {
 	})
 
 	log.Printf("clientmgrd 已启动 %s，存储=%s", cfg.Addr, st.Mode())
-	log.Fatal(http.ListenAndServe(cfg.Addr, mux))
+	log.Fatal(http.ListenAndServe(cfg.Addr, httpx.Wrap("clientmgrd", mux)))
 }

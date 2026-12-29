@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"netbar-common/config"
+	"netbar-common/httpx"
 	layer3ver "resource-layer3d"
 	"resource-layer3d/internal/layer"
 )
@@ -73,9 +74,12 @@ func main() {
 		log.Fatalf("初始化layer3失败: %v", err)
 	}
 
+	root := http.NewServeMux()
+	httpx.RegisterMetrics(root, "resource-layer3d", layer3ver.Version)
+	root.Handle("/", svc.Handler())
 	go func() {
 		log.Printf("[layer3d] P2P/状态服务监听 %s", cfg.Addr)
-		if err := http.ListenAndServe(cfg.Addr, svc.Handler()); err != nil {
+		if err := http.ListenAndServe(cfg.Addr, httpx.Wrap("resource-layer3d", root)); err != nil {
 			log.Printf("[layer3d] HTTP 服务退出: %v", err)
 		}
 	}()

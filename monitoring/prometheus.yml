@@ -1,0 +1,24 @@
+# 三叶芽 Prometheus 抓取配置（默认端口见 docs/PORTS.md）。
+# 启动：prometheus --config.file=monitoring/prometheus.yml
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts/netbar.yml
+
+scrape_configs:
+  - job_name: netbar
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - 127.0.0.1:21000
+          - 127.0.0.1:22000
+          - 127.0.0.1:22001
+          - 127.0.0.1:22002
+          - 127.0.0.1:22003
+          - 127.0.0.1:22004
+          - 127.0.0.1:22005
+          - 127.0.0.1:24000
+        labels:
+          env: local

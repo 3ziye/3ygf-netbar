@@ -1,0 +1,40 @@
+groups:
+  - name: netbar-availability
+    rules:
+      - alert: NetbarServiceDown
+        expr: up{job="netbar"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "服务 {{ $labels.instance }} 不可达"
+          description: "Prometheus 连续 1 分钟无法抓取 /metrics，请检查进程与端口（见 docs/PORTS.md）。"
+
+      - alert: NetbarHighErrorRate
+        expr: |
+          sum by (instance, path) (rate(netbar_http_requests_total{status=~"5.."}[5m]))
+          / clamp_min(sum by (instance, path) (rate(netbar_http_requests_total[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} {{ $labels.path }} 5xx 比例超过 5%"
+          description: "请按访问日志中的 request_id 定位具体请求。"
+
+      - alert: NetbarHighLatency
+        expr: |
+          sum by (instance, path) (rate(netbar_http_request_duration_seconds_sum[5m]))
+          / clamp_min(sum by (instance, path) (rate(netbar_http_request_duration_seconds_count[5m])), 0.001) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} {{ $labels.path }} 平均响应时间超过 1s"
+
+      - alert: NetbarMemoryGrowth
+        expr: netbar_go_mem_alloc_bytes > 536870912
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} Go 堆分配超过 512MB"

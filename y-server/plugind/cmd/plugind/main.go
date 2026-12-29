@@ -56,6 +56,7 @@ func newServer(cfg pluginConfig) *server {
 
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
+	httpx.RegisterMetrics(mux, "plugind", pluginver.Version)
 	httpx.RegisterHealth(mux, "plugind", pluginver.Version, map[string]any{
 		"service": "plugind", "started_at": s.started,
 	})
@@ -142,7 +143,7 @@ func main() {
 	}
 	srv := newServer(cfg)
 	log.Printf("plugind %s 监听 %s（portal=%s 广告位=%d）", pluginver.Version, cfg.Addr, cfg.Portal, len(srv.slots))
-	httpSrv := &http.Server{Addr: cfg.Addr, Handler: srv.routes(), ReadHeaderTimeout: 10 * time.Second}
+	httpSrv := &http.Server{Addr: cfg.Addr, Handler: httpx.Wrap("plugind", srv.routes()), ReadHeaderTimeout: 10 * time.Second}
 	if err := httpSrv.ListenAndServe(); err != nil {
 		panic(err)
 	}

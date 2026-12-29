@@ -21,4 +21,5 @@ use (
 	./tools/testdata
 	./tools/uisnap
 	./tools/winres
+	./tools/winsvc
 )

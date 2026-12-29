@@ -131,7 +131,7 @@ func main() {
 		}
 	}
 	log.Printf("cashier %s 已启动 %s，cashierd=%s，鉴权=%t", appVersion, cfg.Addr, cashierdURL, operatorAuth != nil)
-	log.Fatal(http.ListenAndServe(cfg.Addr, withOperatorAuth(newMux(), operatorAuth)))
+	log.Fatal(http.ListenAndServe(cfg.Addr, httpx.Wrap("cashier", withOperatorAuth(newMux(), operatorAuth))))
 }
 
 // withOperatorAuth enforces role-based access on /api/* when operator auth is enabled.
@@ -162,6 +162,7 @@ func withOperatorAuth(next http.Handler, s *operatorStore) http.Handler {
 func newMux() http.Handler {
 	mux := http.NewServeMux()
 	httpx.RegisterHealth(mux, "cashier", appVersion, map[string]any{"cashierd": cashierdURL})
+	httpx.RegisterMetrics(mux, "cashier", appVersion)
 	if operatorAuth != nil {
 		operatorAuth.Register(mux)
 	}

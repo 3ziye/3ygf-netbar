@@ -143,3 +143,19 @@ docker compose up -d
 - **绑定目录权限不足**：宿主机目录属主不是 UID `10001` 时 IDC 无法写入 `/data`，执行 `chown -R 10001:10001 ./idc-data`。
 - **端口被占用**：修改 `.env` 的 `NETBAR_IDC_PORT`；若端口在容器中也要变更，按 §3.2 同步调整 `NETBAR_IDC_ADDR` 与健康检查。
 - **健康检查失败**：`docker compose logs --tail=100 idc` 查看启动日志；确认 `NETBAR_IDC_ADDR` 与 `healthcheck` 中端口一致，且未被自定义 `y-IDC.json` 覆盖。
+
+## 9. 门店服务端 Linux 容器部署
+
+`docker/Dockerfile.server` 构建单镜像，内含 `portal-ui`、`cashierd`、`clientmgrd`、`plugind`、`resource-layer3d` 五个静态二进制，由 `APP_MODULE` 选择入口；`docker/docker-compose.server.yml` 编排五个服务并共享命名卷 `netbar-server_server-data`（`/data/<模块>/` 各自保存 JSON 与数据库）。
+
+```bash
+cd docker
+docker compose -f docker-compose.server.yml up -d --build
+docker compose -f docker-compose.server.yml ps
+```
+
+- 端口映射：`NETBAR_PORTAL_PORT`（22000）、`NETBAR_CASHIERD_PORT`（22001）、`NETBAR_CLIENTMGRD_PORT`（22002）、`NETBAR_PLUGIND_PORT`（22003）、`NETBAR_LAYER3D_PORT`（22004），在 `.env` 中可覆盖。
+- 首次启动自动把 `/app/conf/<模块>.json` 复制到 `/data/<模块>/<模块>.json`；修改配置后重启对应容器即可生效。
+- `portal-ui.json` 的 `idc`、`server-id`、`server-secret` 须与 IDC 一致；`NETBAR_DISKLESSD_URL` 可指向无盘服务器地址。
+- **无盘 `disklessd` 不容器化**：它需要 iSCSI `:3260`、ProxyDHCP `:67`、TFTP `:69` 与母盘直通，建议按 `docs/DEPLOYMENT.md` 在宿主机运行。
+- **Windows 端不做容器化**：见 [deploy/windows/README.md](../deploy/windows/README.md)，使用原生服务 + NSIS 安装包；批量编排见 [deploy/ansible/README.md](../deploy/ansible/README.md)。

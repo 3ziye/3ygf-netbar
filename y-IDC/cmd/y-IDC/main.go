@@ -114,6 +114,7 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
+	httpx.RegisterMetrics(mux, "idc", idcver.Version)
 	mux.HandleFunc("GET /health", httpx.Health("idc", idcver.Version, map[string]any{
 		"role": "idc", "store": st.Mode(),
 	}))
@@ -213,7 +214,7 @@ func main() {
 	mux.HandleFunc("GET /", handleWeb)
 
 	log.Printf("IDC %s 服务已启动 %s，存储=%s，数据目录=%s，管理账号=%s", idcver.Version, cfg.Addr, st.Mode(), cfg.Data, adminUser)
-	log.Fatal(http.ListenAndServe(cfg.Addr, withCORS(mux)))
+	log.Fatal(http.ListenAndServe(cfg.Addr, httpx.Wrap("y-IDC", withCORS(mux))))
 }
 
 // withAdmin validates the admin session token from the X-Admin-Token header or the token query param.

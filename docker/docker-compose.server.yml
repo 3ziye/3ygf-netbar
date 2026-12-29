@@ -1,0 +1,79 @@
+# 门店服务端 Linux Docker Compose 部署（在 docker/ 目录下执行）。
+# 启动：docker compose -f docker-compose.server.yml up -d --build
+# 说明见 docker/README.md § 门店服务端容器部署；无盘 disklessd 请用宿主机部署。
+name: netbar-server
+
+x-server-build: &server-build
+  context: ..
+  dockerfile: docker/Dockerfile.server
+
+services:
+  portal-ui:
+    build: *server-build
+    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.5.0}
+    container_name: netbar-portal-ui
+    restart: unless-stopped
+    environment:
+      APP_MODULE: portal-ui
+      NETBAR_DISKLESSD_URL: "${NETBAR_DISKLESSD_URL:-http://127.0.0.1:22005}"
+    ports:
+      - "${NETBAR_PORTAL_PORT:-22000}:22000"
+    volumes:
+      - server-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:22000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  cashierd:
+    build: *server-build
+    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.5.0}
+    container_name: netbar-cashierd
+    restart: unless-stopped
+    environment:
+      APP_MODULE: cashierd
+    ports:
+      - "${NETBAR_CASHIERD_PORT:-22001}:22001"
+    volumes:
+      - server-data:/data
+
+  clientmgrd:
+    build: *server-build
+    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.5.0}
+    container_name: netbar-clientmgrd
+    restart: unless-stopped
+    environment:
+      APP_MODULE: clientmgrd
+    ports:
+      - "${NETBAR_CLIENTMGRD_PORT:-22002}:22002"
+    volumes:
+      - server-data:/data
+
+  plugind:
+    build: *server-build
+    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.5.0}
+    container_name: netbar-plugind
+    restart: unless-stopped
+    environment:
+      APP_MODULE: plugind
+    ports:
+      - "${NETBAR_PLUGIND_PORT:-22003}:22003"
+    volumes:
+      - server-data:/data
+
+  resource-layer3d:
+    build: *server-build
+    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.5.0}
+    container_name: netbar-resource-layer3d
+    restart: unless-stopped
+    environment:
+      APP_MODULE: resource-layer3d
+    ports:
+      - "${NETBAR_LAYER3D_PORT:-22004}:22004"
+    volumes:
+      - server-data:/data
+
+volumes:
+  server-data:

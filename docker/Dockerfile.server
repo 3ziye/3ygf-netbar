@@ -1,0 +1,27 @@
+# 门店服务端 Linux 镜像：单个镜像内含 5 个 HTTP 服务二进制，由 APP_MODULE 选择入口。
+# 无盘 disklessd 需 iSCSI/PXE 特权端口与母盘直通，建议宿主机部署（见 docs/DEPLOYMENT.md）。
+FROM golang:1.26-alpine AS build
+WORKDIR /src
+COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/portal-ui ./y-server/portal-ui \
+ && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/cashierd ./y-server/cashierd/cmd/cashierd \
+ && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/clientmgrd ./y-server/clientmgrd/cmd/clientmgrd \
+ && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/plugind ./y-server/plugind/cmd/plugind \
+ && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/resource-layer3d ./y-server/resource-layer3d/cmd/resource-layer3d
+
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates wget \
+ && adduser -D -u 10001 netbar
+COPY --from=build /out/ /app/bin/
+COPY docker/entrypoint-server.sh /app/entrypoint.sh
+COPY y-server/portal-ui/portal-ui.json \
+     y-server/cashierd/cashierd.json \
+     y-server/clientmgrd/clientmgrd.json \
+     y-server/plugind/plugind.json \
+     y-server/resource-layer3d/resource-layer3d.json /app/conf/
+RUN chmod +x /app/entrypoint.sh && chown -R 10001:10001 /app
+USER 10001
+WORKDIR /data
+VOLUME ["/data"]
+ENV NETBAR_DATA_DIR=/data
+ENTRYPOINT ["/app/entrypoint.sh"]

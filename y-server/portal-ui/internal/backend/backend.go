@@ -281,6 +281,7 @@ func Start(ver string) error {
 	am.Register(mux)
 	// 机器级令牌签发：HMAC 签名换取短期 nbp_e_ machine 令牌。
 	mux.HandleFunc("POST /api/auth/machine/token", am.HandleMachineToken(cfg.ServerSecret))
+	httpx.RegisterMetrics(mux, "portal-ui", ver)
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		stt := p.Status()
 		stt["idc_report"] = reporter.Status()
@@ -926,7 +927,7 @@ func Start(ver string) error {
 	}))
 
 	log.Printf("portal %s 已启动 %s，IDC=%s，事件库=%s，收银台=%s", ver, cfg.Addr, cfg.IDC, st.Mode(), cfg.Cashier)
-	return http.ListenAndServe(cfg.Addr, mux)
+	return http.ListenAndServe(cfg.Addr, httpx.Wrap("portal-ui", mux))
 }
 
 // forwarder forwards client events to business modules.

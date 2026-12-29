@@ -1,0 +1,40 @@
+---
+# 三叶芽批量编排：Linux 走 Docker Compose，Windows 走原生服务（见 deploy/windows/README.md）。
+# 用法：ansible-playbook -i inventory.example.ini site.yml
+- name: Linux 门店服务端容器编排
+  hosts: linux_servers
+  gather_facts: false
+  tasks:
+    - name: 启动门店服务端 Compose
+      ansible.builtin.command:
+        cmd: docker compose -f docker/docker-compose.server.yml up -d
+        chdir: "{{ netbar_repo_dir }}"
+      changed_when: true
+
+    - name: 检查门户中心健康状态
+      ansible.builtin.uri:
+        url: http://127.0.0.1:22000/health
+        method: GET
+        status_code: 200
+      register: health
+      retries: 10
+      delay: 3
+      until: health.status == 200
+
+- name: Windows 原生服务部署
+  hosts: windows_servers
+  gather_facts: false
+  vars:
+    # 可按需覆盖：ansible-playbook -e 'netbar_service=NetBarCashier netbar_bin=cashier.exe netbar_port=24000'
+    netbar_service: NetBarCashier
+    netbar_bin: cashier.exe
+    netbar_port: 24000
+  tasks:
+    - name: 注册并启动 Windows 服务
+      ansible.windows.win_shell: >-
+        .\install.ps1 -Action install -Name '{{ netbar_service }}'
+        -Bin '{{ netbar_win_dir }}\{{ netbar_bin }}'
+        -Winsvc '{{ netbar_win_dir }}\winsvc.exe'
+        -Port {{ netbar_port }}
+      args:
+        chdir: "{{ netbar_win_dir }}"

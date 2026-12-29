@@ -23,4 +23,13 @@
 - 端到端冒烟测试：`scripts/e2e.sh`
 - 本地一键启动：`scripts/start.sh`
 
+## 多平台编排
+
+| 场景 | 方案 | 入口 |
+|---|---|---|
+| IDC / 门店服务端（Linux） | Docker Compose，卷持久化 + 端口映射 | `docker/docker-compose.yml`、`docker/docker-compose.server.yml`、`docker/README.md` |
+| 门店服务端 / 收银机 / 顾客机（Windows） | 原生 Windows 服务（`tools/winsvc` + `sc.exe`）+ NSIS 安装包，**不使用容器** | `deploy/windows/install.ps1`、`deploy/windows/README.md` |
+| 批量分发（Linux SSH / Windows WinRM） | Ansible playbook + inventory 样例，Helm 暂不立项 | `deploy/ansible/site.yml`、`deploy/ansible/README.md` |
+| 升级与回滚 | 版本回退、Docker 卷与 SQLite/MySQL 数据迁移 | `docs/RUNBOOK.md` |
+
 运行时数据（`*.db`、`data/`、`cache/`、`*.log`）有意排除在 git 之外。

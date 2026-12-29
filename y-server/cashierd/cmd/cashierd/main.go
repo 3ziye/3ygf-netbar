@@ -86,6 +86,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	httpx.RegisterHealth(mux, "cashierd", billingver.Version, map[string]any{"store": st.Mode()})
+	httpx.RegisterMetrics(mux, "cashierd", billingver.Version)
 	mux.HandleFunc("POST /api/checkin", handleCheckin)
 	mux.HandleFunc("GET /api/session", handleSession)
 	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) {
@@ -177,7 +178,7 @@ func main() {
 	}()
 
 	log.Printf("cashierd 已启动 %s，存储=%s，portal=%s", cfg.Addr, st.Mode(), portalURL)
-	log.Fatal(http.ListenAndServe(cfg.Addr, mux))
+	log.Fatal(http.ListenAndServe(cfg.Addr, httpx.Wrap("cashierd", mux)))
 }
 
 func handleCheckin(w http.ResponseWriter, r *http.Request) {

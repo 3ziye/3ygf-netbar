@@ -35,7 +35,7 @@ cd y-IDC && ./y-IDC --check-config
 cd y-server/portal-ui && ./portal-ui --check-config -config /path/to/portal-ui.json
 ```
 
-所有接入 `config.Defaults` 的 11 个 Go 服务程序均支持 `--check-config`（同时兼容 `-check-config`）。
+所有接入 `config.Defaults` 的 11 个 Go 服务程序均支持 `--check-config`（同时兼容 `-check-config`）。环境变量样例见仓库根目录 `.env.example`（含 `NETBAR_LOG_LEVEL` 与 Docker Compose 变量）；日志与监控契约见 [OBSERVABILITY.md](OBSERVABILITY.md)。
 
 ## 3. 修改配置或端口的流程
 

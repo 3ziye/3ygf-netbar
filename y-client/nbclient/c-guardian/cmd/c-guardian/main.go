@@ -20,6 +20,7 @@ import (
 
 	"netbar-common/config"
 	"netbar-common/httpx"
+	"netbar-common/logx"
 	guardianver "c-guardian"
 	"c-guardian/internal/agent"
 	"c-guardian/internal/protocol"
@@ -395,16 +396,10 @@ func runServer(ctx context.Context, o options, inService bool) error {
 
 // initServiceLog: service mode has no console, so logs go to logs/c-guardian-service.log next to the exe.
 func initServiceLog(exeDir string) {
-	logDir := filepath.Join(exeDir, "logs")
-	if err := os.MkdirAll(logDir, 0o755); err != nil {
-		return
-	}
-	f, err := os.OpenFile(filepath.Join(logDir, "c-guardian-service.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	_, err := logx.InitFile(filepath.Join(exeDir, "logs"), "c-guardian-service.log", false)
 	if err != nil {
-		return
+		log.Printf("init service log failed: %v", err)
 	}
-	log.SetOutput(f)
-	log.SetFlags(log.LstdFlags)
 }
 
 func withToken(token string, next http.HandlerFunc) http.HandlerFunc {

@@ -27,6 +27,8 @@ npm-debug.log*
 **/data/
 tools/spider/
 **/cache/
+**/updates/
+**/logs/
 *.db
 *.db-wal
 *.db-shm
@@ -62,5 +64,5 @@ certs/
 # 打包时临时生成的 Windows 版本资源（tools/winres 产出，放 cmd/<程序>/ 供 go build 链接）
 *.syso
 
-# 运行时更新缓存（门户中心 portal-ui 工作目录）
-y-server/portal-ui/updates/
+# 注：源码目录仅保留源码与构建配置；上述运行产物由各模块工作目录按需生成，
+# 不随仓库分发。唯一例外是 y-IDC/web/dist（编译内嵌需要，见上方 ! 规则）。

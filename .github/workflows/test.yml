@@ -27,6 +27,11 @@ jobs:
       - name: 配置单一事实源校验
         run: make check-config
 
+      - name: 前端公共库校验
+        run: |
+          bash scripts/sync-common-js.sh -check
+          node --test common/js/format.test.mjs
+
       - name: Go 单元测试（全部模块）
         run: make test
 

@@ -151,7 +151,7 @@ func (s *Store) RechargeWithOptions(account string, amount, bonus float64, payme
 	if operator == "" {
 		operator = "cashier"
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +221,7 @@ func (s *Store) consumeWithOperator(account string, amount float64, memo, operat
 	if amount <= 0 {
 		return nil, fmt.Errorf("deduction amount must be greater than 0")
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		return nil, err
 	}
@@ -302,13 +302,13 @@ func (s *Store) CheckoutWithOptions(sessionID string, opt CheckoutOptions) (*Ses
 	if opt.Operator == "" {
 		opt.Operator = "cashier"
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		return nil, nil, 0, err
 	}
 	defer tx.Rollback()
 	q := `SELECT ` + sessionColumns + ` FROM sessions WHERE id=?`
-	if s.driver == "mysql" {
+	if s.Driver() == "mysql" {
 		q += ` FOR UPDATE`
 	}
 	sess, err := scanSession(tx.QueryRow(q, sessionID))
@@ -448,7 +448,7 @@ func (o *orderScan) mapVal() map[string]any {
 
 // Order loads one order.
 func (s *Store) Order(id string) (map[string]any, error) {
-	o, err := scanOrder(s.db.QueryRow(`SELECT `+orderColumns+` FROM orders WHERE id=?`, id))
+	o, err := scanOrder(s.DB().QueryRow(`SELECT `+orderColumns+` FROM orders WHERE id=?`, id))
 	if err != nil {
 		return nil, err
 	}
@@ -486,7 +486,7 @@ func (s *Store) Orders(kind, status, account, machineID, shiftID, date string) (
 		q += ` WHERE ` + strings.Join(conds, " AND ")
 	}
 	q += ` ORDER BY created_at DESC, id DESC LIMIT 200`
-	rows, err := s.db.Query(q, args...)
+	rows, err := s.DB().Query(q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -511,13 +511,13 @@ func (s *Store) RefundOrder(orderID string, amount float64, reason, paymentMetho
 	if operator == "" {
 		operator = "cashier"
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 	q := `SELECT ` + orderColumns + ` FROM orders WHERE id=?`
-	if s.driver == "mysql" {
+	if s.Driver() == "mysql" {
 		q += ` FOR UPDATE`
 	}
 	o, err := scanOrder(tx.QueryRow(q, orderID))
@@ -609,13 +609,13 @@ func (s *Store) SettleOrder(orderID string, amount float64, paymentMethod, opera
 	if !validPaymentMethod(pm) {
 		return nil, fmt.Errorf("不支持的支付方式: %s", pm)
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 	q := `SELECT ` + orderColumns + ` FROM orders WHERE id=?`
-	if s.driver == "mysql" {
+	if s.Driver() == "mysql" {
 		q += ` FOR UPDATE`
 	}
 	o, err := scanOrder(tx.QueryRow(q, orderID))
@@ -686,8 +686,8 @@ func (s *Store) CreateDeposit(machineID, account string, amount float64, payment
 	}
 	now := time.Now().Format(time.RFC3339)
 	id := genID("D")
-	shiftID := currentShiftID(s.db)
-	_, err := s.db.Exec(`INSERT INTO deposits
+	shiftID := currentShiftID(s.DB())
+	_, err := s.DB().Exec(`INSERT INTO deposits
 		(id, machine_id, account, amount, refunded, status, payment_method, operator, memo, shift_id, created_at, closed_at)
 		VALUES(?,?,?,?,0,'open',?,?,?,?,?,'')`,
 		id, machineID, account, amount, pm, operator, memo, shiftID, now)
@@ -700,7 +700,7 @@ func (s *Store) CreateDeposit(machineID, account string, amount float64, payment
 func (s *Store) depositByID(id string) (map[string]any, error) {
 	var did, mid, account, status, pm, operator, memo, shiftID, createdAt, closedAt string
 	var amount, refunded float64
-	err := s.db.QueryRow(`SELECT id, machine_id, account, amount, refunded, status, payment_method,
+	err := s.DB().QueryRow(`SELECT id, machine_id, account, amount, refunded, status, payment_method,
 		operator, memo, shift_id, created_at, closed_at FROM deposits WHERE id=?`, id).
 		Scan(&did, &mid, &account, &amount, &refunded, &status, &pm, &operator, &memo, &shiftID, &createdAt, &closedAt)
 	if err != nil {
@@ -732,7 +732,7 @@ func (s *Store) Deposits(status, machineID string) ([]map[string]any, error) {
 		q += ` WHERE ` + strings.Join(conds, " AND ")
 	}
 	q += ` ORDER BY created_at DESC, id DESC LIMIT 200`
-	rows, err := s.db.Query(q, args...)
+	rows, err := s.DB().Query(q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -763,13 +763,13 @@ func (s *Store) RefundDeposit(id string, amount float64, operator, memo string) 
 	if operator == "" {
 		operator = "cashier"
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 	q := `SELECT amount, refunded, status FROM deposits WHERE id=?`
-	if s.driver == "mysql" {
+	if s.Driver() == "mysql" {
 		q += ` FOR UPDATE`
 	}
 	var total, refunded float64
@@ -823,12 +823,12 @@ func (s *Store) OpenShift(operator string, openingCash float64) (map[string]any,
 	if operator == "" {
 		operator = "cashier"
 	}
-	if cur := currentShiftID(s.db); cur != "" {
+	if cur := currentShiftID(s.DB()); cur != "" {
 		return nil, fmt.Errorf("已有未交班的班次 %s", cur)
 	}
 	now := time.Now().Format(time.RFC3339)
 	id := genID("SH")
-	if _, err := s.db.Exec(`INSERT INTO shifts (id, operator, opened_at, opening_cash, closed_at, closing_cash, note, status)
+	if _, err := s.DB().Exec(`INSERT INTO shifts (id, operator, opened_at, opening_cash, closed_at, closing_cash, note, status)
 		VALUES(?,?,?,?,'',0,'','open')`, id, operator, now, openingCash); err != nil {
 		return nil, err
 	}
@@ -838,7 +838,7 @@ func (s *Store) OpenShift(operator string, openingCash float64) (map[string]any,
 func (s *Store) shiftByID(id string) (map[string]any, error) {
 	var sid, operator, openedAt, closedAt, note, status string
 	var openingCash, closingCash float64
-	err := s.db.QueryRow(`SELECT id, operator, opened_at, opening_cash, closed_at, closing_cash, note, status
+	err := s.DB().QueryRow(`SELECT id, operator, opened_at, opening_cash, closed_at, closing_cash, note, status
 		FROM shifts WHERE id=?`, id).Scan(&sid, &operator, &openedAt, &openingCash, &closedAt, &closingCash, &note, &status)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
@@ -855,7 +855,7 @@ func (s *Store) shiftByID(id string) (map[string]any, error) {
 // CurrentShift returns the open shift with its live summary, or nil when none.
 func (s *Store) CurrentShift() (map[string]any, error) {
 	var id string
-	err := s.db.QueryRow(`SELECT id FROM shifts WHERE status='open' ORDER BY opened_at DESC LIMIT 1`).Scan(&id)
+	err := s.DB().QueryRow(`SELECT id FROM shifts WHERE status='open' ORDER BY opened_at DESC LIMIT 1`).Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -894,7 +894,7 @@ func (s *Store) CloseShift(id string, closingCash float64, note, operator string
 		operator, _ = sh["operator"].(string)
 	}
 	opening, _ := sh["opening_cash"].(float64)
-	if _, err := s.db.Exec(`UPDATE shifts SET closed_at=?, closing_cash=?, note=?, status='closed', operator=? WHERE id=? AND status='open'`,
+	if _, err := s.DB().Exec(`UPDATE shifts SET closed_at=?, closing_cash=?, note=?, status='closed', operator=? WHERE id=? AND status='open'`,
 		now, closingCash, note, operator, id); err != nil {
 		return nil, err
 	}
@@ -916,7 +916,7 @@ func (s *Store) CloseShift(id string, closingCash float64, note, operator string
 
 // Shifts lists recent shifts, newest first, each with its summary.
 func (s *Store) Shifts() ([]map[string]any, error) {
-	rows, err := s.db.Query(`SELECT id FROM shifts ORDER BY opened_at DESC LIMIT 50`)
+	rows, err := s.DB().Query(`SELECT id FROM shifts ORDER BY opened_at DESC LIMIT 50`)
 	if err != nil {
 		return nil, err
 	}
@@ -979,7 +979,7 @@ func (s *Store) summarizeOrders(where string, args ...any) (map[string]any, erro
 	if where != "" {
 		q += ` WHERE ` + where
 	}
-	rows, err := s.db.Query(q, args...)
+	rows, err := s.DB().Query(q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1055,7 +1055,7 @@ func (s *Store) summarizeDeposits(where string, args ...any) (map[string]any, er
 	if where != "" {
 		q += ` WHERE ` + where
 	}
-	rows, err := s.db.Query(q, args...)
+	rows, err := s.DB().Query(q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1094,7 +1094,7 @@ func (s *Store) summarizeSettlements(where string, args ...any) (map[string]any,
 	if where != "" {
 		q += ` WHERE ` + where
 	}
-	rows, err := s.db.Query(q, args...)
+	rows, err := s.DB().Query(q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1182,7 +1182,7 @@ func (s *Store) DailyReport(date string) (map[string]any, error) {
 
 // MemberLedger lists recent wallet entries for an account, newest first.
 func (s *Store) MemberLedger(account string) ([]map[string]any, error) {
-	rows, err := s.db.Query(`SELECT id, account, kind, amount, balance_after, memo, operator, created_at
+	rows, err := s.DB().Query(`SELECT id, account, kind, amount, balance_after, memo, operator, created_at
 		FROM member_ledger WHERE account=? ORDER BY created_at DESC, id DESC LIMIT 200`, account)
 	if err != nil {
 		return nil, err

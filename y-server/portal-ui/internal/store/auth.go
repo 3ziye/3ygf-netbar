@@ -23,7 +23,7 @@ func (s *Store) UpsertGrant(g Grant) error {
 		g.CreatedAt = now
 	}
 	g.UpdatedAt = now
-	return dbUpsert(s.db, s.driver, "auth_grants", "user_id,store_id",
+	return dbUpsert(s.DB(), s.Driver(), "auth_grants", "user_id,store_id",
 		[]string{"user_id", "store_id"}, []any{g.UserID, g.StoreID},
 		[]string{"role", "account", "created_at", "updated_at"},
 		[]any{g.Role, g.Account, g.CreatedAt, g.UpdatedAt})
@@ -31,14 +31,14 @@ func (s *Store) UpsertGrant(g Grant) error {
 
 // DeleteGrant removes a user's grant in one store.
 func (s *Store) DeleteGrant(userID, storeID string) error {
-	_, err := s.db.Exec(`DELETE FROM auth_grants WHERE user_id=? AND store_id=?`, userID, storeID)
+	_, err := s.DB().Exec(`DELETE FROM auth_grants WHERE user_id=? AND store_id=?`, userID, storeID)
 	return err
 }
 
 // Grant returns one (user, store) grant, or nil when absent.
 func (s *Store) Grant(userID, storeID string) (*Grant, error) {
 	var g Grant
-	err := s.db.QueryRow(`SELECT user_id,store_id,role,account,created_at,updated_at
+	err := s.DB().QueryRow(`SELECT user_id,store_id,role,account,created_at,updated_at
 		FROM auth_grants WHERE user_id=? AND store_id=?`, userID, storeID).
 		Scan(&g.UserID, &g.StoreID, &g.Role, &g.Account, &g.CreatedAt, &g.UpdatedAt)
 	if err == sql.ErrNoRows {
@@ -59,7 +59,7 @@ func (s *Store) Grants(userID string) ([]Grant, error) {
 		args = append(args, userID)
 	}
 	q += ` ORDER BY user_id,store_id`
-	rows, err := s.db.Query(q, args...)
+	rows, err := s.DB().Query(q, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -95,7 +95,7 @@ func (s *Store) UpsertEnd(e End) error {
 	if e.Enabled {
 		enabled = 1
 	}
-	return dbUpsert(s.db, s.driver, "auth_ends", "end_id", []string{"end_id"}, []any{e.EndID},
+	return dbUpsert(s.DB(), s.Driver(), "auth_ends", "end_id", []string{"end_id"}, []any{e.EndID},
 		[]string{"kind", "secret_hash", "enabled", "created_at", "rotated_at"},
 		[]any{e.Kind, e.SecretHash, enabled, e.CreatedAt, e.RotatedAt})
 }
@@ -103,7 +103,7 @@ func (s *Store) UpsertEnd(e End) error {
 func (s *Store) End(endID string) (*End, error) {
 	var e End
 	var enabled int
-	err := s.db.QueryRow(`SELECT end_id,kind,secret_hash,enabled,created_at,rotated_at FROM auth_ends WHERE end_id=?`, endID).
+	err := s.DB().QueryRow(`SELECT end_id,kind,secret_hash,enabled,created_at,rotated_at FROM auth_ends WHERE end_id=?`, endID).
 		Scan(&e.EndID, &e.Kind, &e.SecretHash, &enabled, &e.CreatedAt, &e.RotatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
@@ -116,7 +116,7 @@ func (s *Store) End(endID string) (*End, error) {
 }
 
 func (s *Store) Ends() ([]End, error) {
-	rows, err := s.db.Query(`SELECT end_id,kind,secret_hash,enabled,created_at,rotated_at FROM auth_ends ORDER BY kind,end_id`)
+	rows, err := s.DB().Query(`SELECT end_id,kind,secret_hash,enabled,created_at,rotated_at FROM auth_ends ORDER BY kind,end_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -141,14 +141,14 @@ func (s *Store) SetPassword(userID, hash string, mustChange bool) error {
 	if mustChange {
 		mc = 1
 	}
-	return dbUpsert(s.db, s.driver, "auth_passwords", "user_id", []string{"user_id"}, []any{userID},
+	return dbUpsert(s.DB(), s.Driver(), "auth_passwords", "user_id", []string{"user_id"}, []any{userID},
 		[]string{"password_hash", "must_change", "updated_at"},
 		[]any{hash, mc, time.Now().Format(time.RFC3339)})
 }
 
 func (s *Store) Password(userID string) (hash string, mustChange bool, err error) {
 	var mc int
-	err = s.db.QueryRow(`SELECT password_hash,must_change FROM auth_passwords WHERE user_id=?`, userID).
+	err = s.DB().QueryRow(`SELECT password_hash,must_change FROM auth_passwords WHERE user_id=?`, userID).
 		Scan(&hash, &mc)
 	if err == sql.ErrNoRows {
 		return "", false, nil
@@ -170,7 +170,7 @@ type TokenRecord struct {
 }
 
 func (s *Store) SaveToken(t TokenRecord) error {
-	_, err := s.db.Exec(`INSERT INTO auth_tokens(token_hash,prefix,subject_id,role,store_id,bind_json,expires_at,revoked_at)
+	_, err := s.DB().Exec(`INSERT INTO auth_tokens(token_hash,prefix,subject_id,role,store_id,bind_json,expires_at,revoked_at)
 		VALUES(?,?,?,?,?,?,?,'')`, t.Hash, t.Prefix, t.SubjectID, t.Role, t.StoreID, t.BindJSON, t.ExpiresAt.Format(time.RFC3339))
 	return err
 }
@@ -178,7 +178,7 @@ func (s *Store) SaveToken(t TokenRecord) error {
 func (s *Store) Token(hash string) (*TokenRecord, error) {
 	var t TokenRecord
 	var exp string
-	err := s.db.QueryRow(`SELECT token_hash,prefix,subject_id,role,store_id,bind_json,expires_at,revoked_at
+	err := s.DB().QueryRow(`SELECT token_hash,prefix,subject_id,role,store_id,bind_json,expires_at,revoked_at
 		FROM auth_tokens WHERE token_hash=?`, hash).
 		Scan(&t.Hash, &t.Prefix, &t.SubjectID, &t.Role, &t.StoreID, &t.BindJSON, &exp, &t.RevokedAt)
 	if err == sql.ErrNoRows {
@@ -194,14 +194,14 @@ func (s *Store) Token(hash string) (*TokenRecord, error) {
 }
 
 func (s *Store) RevokeToken(hash string) error {
-	_, err := s.db.Exec(`UPDATE auth_tokens SET revoked_at=? WHERE token_hash=? AND revoked_at=''`,
+	_, err := s.DB().Exec(`UPDATE auth_tokens SET revoked_at=? WHERE token_hash=? AND revoked_at=''`,
 		time.Now().Format(time.RFC3339), hash)
 	return err
 }
 
 // RevokeUserTokens revokes all user tokens for a (user, store) on role change/leave.
 func (s *Store) RevokeUserTokens(userID, storeID string) error {
-	_, err := s.db.Exec(`UPDATE auth_tokens SET revoked_at=? WHERE subject_id=? AND store_id=? AND prefix='nbp_u_' AND revoked_at=''`,
+	_, err := s.DB().Exec(`UPDATE auth_tokens SET revoked_at=? WHERE subject_id=? AND store_id=? AND prefix='nbp_u_' AND revoked_at=''`,
 		time.Now().Format(time.RFC3339), userID, storeID)
 	return err
 }
@@ -222,14 +222,14 @@ type QRChallenge struct {
 }
 
 func (s *Store) SaveQR(c QRChallenge) error {
-	_, err := s.db.Exec(`INSERT INTO auth_qr_challenges(ticket_hash,scene,end_ref,state,user_id,result_token,store_id,created_at,expires_at,done_at)
+	_, err := s.DB().Exec(`INSERT INTO auth_qr_challenges(ticket_hash,scene,end_ref,state,user_id,result_token,store_id,created_at,expires_at,done_at)
 		VALUES(?,?,?,?,?,?,?,?,?,'')`, c.TicketHash, c.Scene, c.EndRef, c.State, c.UserID, c.ResultToken, c.StoreID, c.CreatedAt, c.ExpiresAt)
 	return err
 }
 
 func (s *Store) QR(ticketHash string) (*QRChallenge, error) {
 	var c QRChallenge
-	err := s.db.QueryRow(`SELECT ticket_hash,scene,end_ref,state,user_id,result_token,store_id,created_at,expires_at,done_at
+	err := s.DB().QueryRow(`SELECT ticket_hash,scene,end_ref,state,user_id,result_token,store_id,created_at,expires_at,done_at
 		FROM auth_qr_challenges WHERE ticket_hash=?`, ticketHash).
 		Scan(&c.TicketHash, &c.Scene, &c.EndRef, &c.State, &c.UserID, &c.ResultToken, &c.StoreID, &c.CreatedAt, &c.ExpiresAt, &c.DoneAt)
 	if err == sql.ErrNoRows {
@@ -244,13 +244,13 @@ func (s *Store) QR(ticketHash string) (*QRChallenge, error) {
 // ExpireActiveQR marks any active ticket for a given end_ref as cancelled, so
 // a screen shows only one live QR at a time.
 func (s *Store) ExpireActiveQR(endRef string) error {
-	_, err := s.db.Exec(`UPDATE auth_qr_challenges SET state='cancelled', done_at=?
+	_, err := s.DB().Exec(`UPDATE auth_qr_challenges SET state='cancelled', done_at=?
 		WHERE end_ref=? AND state IN ('pending','approved')`, time.Now().Format(time.RFC3339), endRef)
 	return err
 }
 
 func (s *Store) UpdateQR(c QRChallenge) error {
-	_, err := s.db.Exec(`UPDATE auth_qr_challenges SET state=?,user_id=?,result_token=?,done_at=? WHERE ticket_hash=?`,
+	_, err := s.DB().Exec(`UPDATE auth_qr_challenges SET state=?,user_id=?,result_token=?,done_at=? WHERE ticket_hash=?`,
 		c.State, c.UserID, c.ResultToken, c.DoneAt, c.TicketHash)
 	return err
 }
@@ -258,7 +258,7 @@ func (s *Store) UpdateQR(c QRChallenge) error {
 // ===== Audit =====
 
 func (s *Store) Audit(subject, role, action, result, storeID, machineID, ip, detail string) {
-	_, _ = s.db.Exec(`INSERT INTO auth_audit(at,subject,role,action,result,store_id,machine_id,ip,detail_json)
+	_, _ = s.DB().Exec(`INSERT INTO auth_audit(at,subject,role,action,result,store_id,machine_id,ip,detail_json)
 		VALUES(?,?,?,?,?,?,?,?,?)`, time.Now().Format(time.RFC3339), subject, role, action, result, storeID, machineID, ip, detail)
 }
 

@@ -4,6 +4,8 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: {
+    // 允许开发服务器加载仓库根 common/js/（ESM 公共前端库）
+    fs: { allow: ['../..'] },
     proxy: { '/api': 'http://127.0.0.1:21000' },
   },
   build: {

@@ -7,8 +7,9 @@
 
 ## 未发布
 
+- **目录与代码卫生（P0）**：清理遗留目录与 0.4.0 产物、孤立 `favicon.png` 与本地自签名证书；`.gitignore` 统一忽略各模块运行产物；新增 `common/js/` 跨界面共享格式化/状态/多语言库与 `scripts/sync-common-js.sh` 同步校验，IDC React 与 Wails renderer 接入并统一组件/构建规范；`common/go` 新增 `logx`、`httpx.Health/RegisterHealth`、`db.Store/OpenStore` 收敛日志、健康检查与 store 启动样板，CI 增加 JS 单测与副本一致性门禁。
 - **配置单一事实源**：新增 `common/go/config/spec.json` 与 `config.Defaults` / `config.Check`，11 个 Go 服务程序默认值改由 spec 驱动并支持 `--check-config`；生成 14 份 JSON Schema；新增 `common/go/cmd/configcheck` 与 `make check-config` 校验各端 JSON、Go 默认值、`docs/PORTS.md` 与文档/脚本示例端口，并接入 CI 与打包流程；新增 `docs/CONFIG-SPEC.md`。
-- **IDC 端 Docker 部署**：新增 `Dockerfile.idc`（多阶段构建，内嵌锁定依赖构建的前端，Alpine 非 root 运行时）、`.dockerignore` 与根目录 `docker-compose.yml`；`/data` 卷持久化存储、`NETBAR_IDC_ADDR` 与 `NETBAR_IDC_PORT` 控制监听端口，`NETBAR_DATA_DIR` / `NETBAR_DB_PATH` 等环境变量支持 Docker 化配置。
+- **IDC 端 Docker 部署**：新增 `docker/Dockerfile.idc`（多阶段构建，内嵌锁定依赖构建的前端，Alpine 非 root 运行时）、`.dockerignore` 与 `docker/docker-compose.yml`；`/data` 卷持久化存储、`NETBAR_IDC_ADDR` 与 `NETBAR_IDC_PORT` 控制监听端口，`NETBAR_DATA_DIR` / `NETBAR_DB_PATH` 等环境变量支持 Docker 化配置。
 - **GitHub Packages 镜像**：新增 `.github/workflows/docker.yml`，推送 `main` / `v*` 标签或手动触发时构建 `linux/amd64`、`linux/arm64` 多架构镜像并发布至 `ghcr.io/3ziye/3ygf-netbar/idc`。
 - **文档**：新增 `docker/README.md`（Docker 部署文档），并更新 README、DEPLOYMENT、PACKAGING、RELEASE_PACKAGING、RUNNING 的入口说明。
 

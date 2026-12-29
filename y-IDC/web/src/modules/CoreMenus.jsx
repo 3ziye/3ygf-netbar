@@ -7,12 +7,7 @@ import {
 } from '../api.js'
 import GamesMenu from './GamesMenu.jsx'
 import SpecialResources from './SpecialResources.jsx'
-
-function fmtTime(s) {
-  if (!s) return '—'
-  const d = new Date(s)
-  return isNaN(d.getTime()) ? s : d.toLocaleString('zh-CN')
-}
+import { fmtTime } from '../../../../common/js/index.mjs'
 
 function today(offsetDays = 0) {
   return new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10)

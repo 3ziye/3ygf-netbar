@@ -49,9 +49,9 @@ applyTheme(state.theme);
 // 拓扑端点：用于服务状态列表对齐（与 /api/connections 的端点集合一致）。
 const SERVICE_ENDPOINTS = ['idc', 'cashierd', 'clientmgrd', 'layer3d', 'disklessd', 'cashier'];
 
-function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-function fmtTime(s) { if (!s) return '-'; const d = new Date(s); return isNaN(d.getTime()) ? s : d.toLocaleTimeString('zh-CN', { hour12: false }); }
-function fmtBytes(n) { n = Number(n || 0); if (n >= 1 << 30) return (n / (1 << 30)).toFixed(1) + ' GB'; if (n >= 1 << 20) return (n / (1 << 20)).toFixed(1) + ' MB'; if (n >= 1 << 10) return (n / (1 << 10)).toFixed(1) + ' KB'; return n + ' B'; }
+const esc = globalThis.NetbarCommon.esc;
+const fmtTime = (s) => globalThis.NetbarCommon.fmtTime(s, { mode: 'time', empty: '-' });
+const fmtBytes = (n) => globalThis.NetbarCommon.fmtBytes(n);
 function onlineCount(machines) { return (machines || []).filter((m) => m && m.status === 'online').length; }
 function badStatus(status) { return status === 'up' || status === 'online' || status === 'done'; }
 

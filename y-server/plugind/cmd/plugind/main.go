@@ -56,11 +56,8 @@ func newServer(cfg pluginConfig) *server {
 
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		httpx.WriteJSON(w, 200, map[string]any{
-			"ok": true, "service": "plugind", "version": pluginver.Version,
-			"started_at": s.started,
-		})
+	httpx.RegisterHealth(mux, "plugind", pluginver.Version, map[string]any{
+		"service": "plugind", "started_at": s.started,
 	})
 	// 补丁配置代理：客户端补丁通道统一经 portal 取 IDC 配置，这里提供同源镜像便于营销统计。
 	mux.HandleFunc("GET /api/patches/config", func(w http.ResponseWriter, r *http.Request) {

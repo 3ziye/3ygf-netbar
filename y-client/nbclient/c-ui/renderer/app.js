@@ -1155,13 +1155,7 @@ function closeCallStaff() {
 }
 
 // ---------- 计费信息：标题栏图标 + 会话余额/时长 ----------
-function formatRemain(seconds) {
-  const n = Math.max(0, Number(seconds) || 0);
-  const h = Math.floor(n / 3600);
-  const m = Math.floor((n % 3600) / 60);
-  const s = n % 60;
-  return [h, m, s].map((v) => String(v).padStart(2, '0')).join(':');
-}
+const formatRemain = (seconds) => globalThis.NetbarCommon.fmtDuration(seconds);
 
 function renderBillingInfo() {
   const s = state.session || {};

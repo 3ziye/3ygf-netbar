@@ -128,49 +128,36 @@ CREATE TABLE IF NOT EXISTS auth_audit (
 `
 
 type Store struct {
-	db     *sql.DB
-	driver string
+	*db.Store
 }
 
 func Open(sqlitePath, mysqlDSN string) (*Store, error) {
-	d, driver, err := db.Open(sqlitePath, mysqlDSN)
+	// Upgrade old DB: add the command result column.
+	base, err := db.OpenStore(sqlitePath, mysqlDSN, schema, map[string]map[string]string{
+		"commands": {"result": "VARCHAR(255) NOT NULL DEFAULT ''"},
+	})
 	if err != nil {
 		return nil, err
 	}
-	if _, err := d.Exec(schema); err != nil {
-		d.Close()
-		return nil, err
-	}
-	// Upgrade old DB: add the command result column.
-	if err := db.EnsureColumns(d, driver, "commands", map[string]string{
-		"result": "VARCHAR(255) NOT NULL DEFAULT ''",
-	}); err != nil {
-		d.Close()
-		return nil, err
-	}
-	return &Store{db: d, driver: driver}, nil
+	return &Store{Store: base}, nil
 }
-
-func (s *Store) Mode() string { return s.driver }
-
-func (s *Store) Close() error { return s.db.Close() }
 
 // SaveEvent stores a client-reported event; a retried event with the same ID is not inserted twice.
 func (s *Store) SaveEvent(id, machineID, eventType, payload string) error {
 	now := time.Now().Format(time.RFC3339)
-	if s.driver == "sqlite" {
-		_, err := s.db.Exec(`INSERT INTO events (id, machine_id, type, payload, created_at)
+	if s.Driver() == "sqlite" {
+		_, err := s.DB().Exec(`INSERT INTO events (id, machine_id, type, payload, created_at)
 			VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, id, machineID, eventType, payload, now)
 		return err
 	}
-	_, err := s.db.Exec(`INSERT IGNORE INTO events (id, machine_id, type, payload, created_at)
+	_, err := s.DB().Exec(`INSERT IGNORE INTO events (id, machine_id, type, payload, created_at)
 		VALUES(?,?,?,?,?)`, id, machineID, eventType, payload, now)
 	return err
 }
 
 // Events returns recent events (up to 200).
 func (s *Store) Events() ([]map[string]any, error) {
-	rows, err := s.db.Query(`SELECT id, machine_id, type, payload, created_at FROM events ORDER BY created_at DESC, id DESC LIMIT 200`)
+	rows, err := s.DB().Query(`SELECT id, machine_id, type, payload, created_at FROM events ORDER BY created_at DESC, id DESC LIMIT 200`)
 	if err != nil {
 		return nil, err
 	}
@@ -199,7 +186,7 @@ func (s *Store) CreateCommand(machineID, action, payload string) (map[string]any
 		"status":     "pending",
 		"created_at": now.Format(time.RFC3339),
 	}
-	_, err := s.db.Exec(`INSERT INTO commands (id, machine_id, action, payload, status, created_at, acked_at)
+	_, err := s.DB().Exec(`INSERT INTO commands (id, machine_id, action, payload, status, created_at, acked_at)
 		VALUES(?,?,?,?,?,?,'')`,
 		cmd["id"], machineID, action, payload, cmd["status"], cmd["created_at"])
 	if err != nil {
@@ -215,7 +202,7 @@ func (s *Store) CreateCommand(machineID, action, payload string) (map[string]any
 // to guarantee "at-least-once delivery"; final termination is handled by ack (acknowledged) and done/failed (execution result).
 // The seat deduplicates by command ID, so redelivery does not cause duplicate execution.
 func (s *Store) PendingCommands(machineID string) ([]map[string]any, error) {
-	rows, err := s.db.Query(`SELECT id, machine_id, action, payload, status, result, created_at
+	rows, err := s.DB().Query(`SELECT id, machine_id, action, payload, status, result, created_at
 		FROM commands WHERE machine_id=? AND status IN ('pending','sent') ORDER BY created_at LIMIT 20`, machineID)
 	if err != nil {
 		return nil, err
@@ -235,14 +222,14 @@ func (s *Store) PendingCommands(machineID string) ([]map[string]any, error) {
 	}
 	rows.Close()
 	for _, c := range out {
-		_, _ = s.db.Exec(`UPDATE commands SET status='sent' WHERE id=?`, c["id"])
+		_, _ = s.DB().Exec(`UPDATE commands SET status='sent' WHERE id=?`, c["id"])
 	}
 	return out, nil
 }
 
 // AckCommand marks a command as acknowledged.
 func (s *Store) AckCommand(id string) error {
-	res, err := s.db.Exec(`UPDATE commands SET status='acked', acked_at=? WHERE id=?`,
+	res, err := s.DB().Exec(`UPDATE commands SET status='acked', acked_at=? WHERE id=?`,
 		time.Now().Format(time.RFC3339), id)
 	if err != nil {
 		return err
@@ -262,7 +249,7 @@ func (s *Store) CompleteCommand(id, result string, success bool) error {
 	if result == "" {
 		result = "已执行"
 	}
-	res, err := s.db.Exec(`UPDATE commands SET status=?, result=?, acked_at=? WHERE id=?`,
+	res, err := s.DB().Exec(`UPDATE commands SET status=?, result=?, acked_at=? WHERE id=?`,
 		status, result, time.Now().Format(time.RFC3339), id)
 	if err != nil {
 		return err
@@ -282,7 +269,7 @@ func (s *Store) Commands(machineID string) ([]map[string]any, error) {
 		args = append(args, machineID)
 	}
 	query += ` ORDER BY created_at DESC LIMIT 100`
-	rows, err := s.db.Query(query, args...)
+	rows, err := s.DB().Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -306,11 +293,11 @@ func (s *Store) Commands(machineID string) ([]map[string]any, error) {
 func (s *Store) MarkAlertDispatched(machineID, alertID string) (bool, error) {
 	var res sql.Result
 	var err error
-	if s.driver == "sqlite" {
-		res, err = s.db.Exec(`INSERT INTO alert_dispatches (machine_id, alert_id, created_at)
+	if s.Driver() == "sqlite" {
+		res, err = s.DB().Exec(`INSERT INTO alert_dispatches (machine_id, alert_id, created_at)
 			VALUES(?,?,?) ON CONFLICT(machine_id, alert_id) DO NOTHING`, machineID, alertID, time.Now().Format(time.RFC3339))
 	} else {
-		res, err = s.db.Exec(`INSERT IGNORE INTO alert_dispatches (machine_id, alert_id, created_at)
+		res, err = s.DB().Exec(`INSERT IGNORE INTO alert_dispatches (machine_id, alert_id, created_at)
 			VALUES(?,?,?)`, machineID, alertID, time.Now().Format(time.RFC3339))
 	}
 	if err != nil {
@@ -327,7 +314,7 @@ func (s *Store) CommandStats() (map[string]any, error) {
 		"by_status": map[string]int{}, "by_action": map[string]int{},
 		"failed": 0, "total": 0, "recent_failures": []map[string]any{},
 	}
-	rows, err := s.db.Query(`SELECT status, COUNT(*) FROM commands GROUP BY status`)
+	rows, err := s.DB().Query(`SELECT status, COUNT(*) FROM commands GROUP BY status`)
 	if err != nil {
 		return nil, err
 	}
@@ -347,7 +334,7 @@ func (s *Store) CommandStats() (map[string]any, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows, err = s.db.Query(`SELECT action, COUNT(*) FROM commands GROUP BY action`)
+	rows, err = s.DB().Query(`SELECT action, COUNT(*) FROM commands GROUP BY action`)
 	if err != nil {
 		return nil, err
 	}
@@ -365,7 +352,7 @@ func (s *Store) CommandStats() (map[string]any, error) {
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows, err = s.db.Query(`SELECT id, machine_id, action, result, created_at FROM commands
+	rows, err = s.DB().Query(`SELECT id, machine_id, action, result, created_at FROM commands
 		WHERE status='failed' ORDER BY created_at DESC LIMIT 20`)
 	if err != nil {
 		return nil, err
@@ -404,7 +391,7 @@ func (s *Store) UpsertGames(games []GameInfo) error {
 		if g.ID == "" {
 			continue
 		}
-		err := db.Upsert(s.db, s.driver, "games", "id", g.ID,
+		err := db.Upsert(s.DB(), s.Driver(), "games", "id", g.ID,
 			[]string{"name", "category"}, []any{g.Name, g.Category})
 		if err != nil {
 			return err
@@ -417,7 +404,7 @@ func (s *Store) UpsertGames(games []GameInfo) error {
 // An empty query returns the first page of the whole pool.
 func (s *Store) GroupGamesForSearch(query string) ([]map[string]any, error) {
 	like := "%" + query + "%"
-	rows, err := s.db.Query(`SELECT id, name, category FROM games
+	rows, err := s.DB().Query(`SELECT id, name, category FROM games
 		WHERE name LIKE ? OR id LIKE ? OR category LIKE ? ORDER BY name, id LIMIT 100`, like, like, like)
 	if err != nil {
 		return nil, err
@@ -438,7 +425,7 @@ func (s *Store) GroupGamesForSearch(query string) ([]map[string]any, error) {
 func (s *Store) CreateGroup(name, diskImage, description string) (map[string]any, error) {
 	id := fmt.Sprintf("GRP-%d-%d", time.Now().UnixMilli(), groupSeq.Add(1))
 	createdAt := time.Now().Format(time.RFC3339)
-	_, err := s.db.Exec(`INSERT INTO groups (id, name, disk_image, description, created_at)
+	_, err := s.DB().Exec(`INSERT INTO groups (id, name, disk_image, description, created_at)
 		VALUES(?,?,?,?,?)`, id, name, diskImage, description, createdAt)
 	if err != nil {
 		return nil, err
@@ -453,12 +440,12 @@ func (s *Store) EnsureDefaultGroup(gameIDs []string) error {
 	createdAt := time.Now().Format(time.RFC3339)
 	var res sql.Result
 	var err error
-	if s.driver == "sqlite" {
-		res, err = s.db.Exec(`INSERT INTO groups (id, name, disk_image, description, created_at)
+	if s.Driver() == "sqlite" {
+		res, err = s.DB().Exec(`INSERT INTO groups (id, name, disk_image, description, created_at)
 			VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING`,
 			allGroupID, "全部游戏", "default", "默认分组，包含全部游戏", createdAt)
 	} else {
-		res, err = s.db.Exec(`INSERT IGNORE INTO groups (id, name, disk_image, description, created_at)
+		res, err = s.DB().Exec(`INSERT IGNORE INTO groups (id, name, disk_image, description, created_at)
 			VALUES(?,?,?,?,?)`,
 			allGroupID, "全部游戏", "default", "默认分组，包含全部游戏", createdAt)
 	}
@@ -477,7 +464,7 @@ func (s *Store) EnsureDefaultGroup(gameIDs []string) error {
 // refresh here is intentional; manual trimming of its games is not preserved.
 func (s *Store) SyncAllGroupGames(gameIDs []string) error {
 	var exists int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM groups WHERE id=?`, allGroupID).Scan(&exists); err != nil {
+	if err := s.DB().QueryRow(`SELECT COUNT(*) FROM groups WHERE id=?`, allGroupID).Scan(&exists); err != nil {
 		return err
 	}
 	if exists == 0 {
@@ -488,7 +475,7 @@ func (s *Store) SyncAllGroupGames(gameIDs []string) error {
 
 // UpdateGroup edits a group's name, diskless image and description.
 func (s *Store) UpdateGroup(id, name, diskImage, description string) error {
-	res, err := s.db.Exec(`UPDATE groups SET name=?, disk_image=?, description=? WHERE id=?`,
+	res, err := s.DB().Exec(`UPDATE groups SET name=?, disk_image=?, description=? WHERE id=?`,
 		name, diskImage, description, id)
 	if err != nil {
 		return err
@@ -503,7 +490,7 @@ func (s *Store) UpdateGroup(id, name, diskImage, description string) error {
 // Child rows are deleted in one transaction because foreign-key cascades are not
 // guaranteed to be enabled on every deployment.
 func (s *Store) DeleteGroup(id string) error {
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		return err
 	}
@@ -529,7 +516,7 @@ func (s *Store) DeleteGroup(id string) error {
 
 // Groups lists all groups with their game and member counts.
 func (s *Store) Groups() ([]map[string]any, error) {
-	rows, err := s.db.Query(`SELECT g.id, g.name, g.disk_image, g.description, g.created_at,
+	rows, err := s.DB().Query(`SELECT g.id, g.name, g.disk_image, g.description, g.created_at,
 		(SELECT COUNT(*) FROM group_games gg WHERE gg.group_id=g.id),
 		(SELECT COUNT(*) FROM group_members gm WHERE gm.group_id=g.id)
 		FROM groups g ORDER BY g.created_at, g.id`)
@@ -568,7 +555,7 @@ func (s *Store) MachineGroup(machineID string) (map[string]any, error) {
 // groupBy loads a group using either a group-id or a machine-id predicate, then
 // fills in the game and member lists.
 func (s *Store) groupBy(predicate string, arg string) (map[string]any, error) {
-	row := s.db.QueryRow(`SELECT g.id, g.name, g.disk_image, g.description, g.created_at,
+	row := s.DB().QueryRow(`SELECT g.id, g.name, g.disk_image, g.description, g.created_at,
 		(SELECT COUNT(*) FROM group_games gg WHERE gg.group_id=g.id),
 		(SELECT COUNT(*) FROM group_members gm WHERE gm.group_id=g.id)
 		FROM groups g LEFT JOIN group_members gm ON gm.group_id=g.id WHERE `+predicate, arg)
@@ -595,7 +582,7 @@ func (s *Store) groupBy(predicate string, arg string) (map[string]any, error) {
 }
 
 func (s *Store) groupGames(groupID string) ([]map[string]any, error) {
-	rows, err := s.db.Query(`SELECT gg.game_id, COALESCE(g.name,''), COALESCE(g.category,''), gg.sort_order
+	rows, err := s.DB().Query(`SELECT gg.game_id, COALESCE(g.name,''), COALESCE(g.category,''), gg.sort_order
 		FROM group_games gg LEFT JOIN games g ON g.id=gg.game_id
 		WHERE gg.group_id=? ORDER BY gg.sort_order, gg.game_id`, groupID)
 	if err != nil {
@@ -617,7 +604,7 @@ func (s *Store) groupGames(groupID string) ([]map[string]any, error) {
 }
 
 func (s *Store) groupMembers(groupID string) ([]string, error) {
-	rows, err := s.db.Query(`SELECT machine_id FROM group_members WHERE group_id=? ORDER BY machine_id`, groupID)
+	rows, err := s.DB().Query(`SELECT machine_id FROM group_members WHERE group_id=? ORDER BY machine_id`, groupID)
 	if err != nil {
 		return nil, err
 	}
@@ -636,7 +623,7 @@ func (s *Store) groupMembers(groupID string) ([]string, error) {
 // SetGroupGames replaces a group's game list in the given order (duplicates and
 // empty IDs are ignored). The swap is atomic.
 func (s *Store) SetGroupGames(groupID string, gameIDs []string) error {
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		return err
 	}
@@ -673,7 +660,7 @@ func (s *Store) JoinGroup(machineID, groupID string) error {
 	if machineID == "" || groupID == "" {
 		return fmt.Errorf("machine_id 与 group_id 必填")
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		return err
 	}
@@ -698,7 +685,7 @@ func (s *Store) JoinGroup(machineID, groupID string) error {
 // LeaveGroup removes a machine from whichever group it belongs to. It is
 // idempotent: leaving a machine that is not in a group is not an error.
 func (s *Store) LeaveGroup(machineID string) error {
-	_, err := s.db.Exec(`DELETE FROM group_members WHERE machine_id=?`, machineID)
+	_, err := s.DB().Exec(`DELETE FROM group_members WHERE machine_id=?`, machineID)
 	return err
 }
 

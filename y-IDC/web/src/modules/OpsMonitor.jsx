@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { opsStatus, opsAlerts } from '../api.js'
+import { fmtTime, statusText } from '../../../../common/js/index.mjs'
 
 const HEALTH_TEXT = {
   online: '在线', offline: '离线', unknown: '未上报',
@@ -7,12 +8,6 @@ const HEALTH_TEXT = {
 }
 const LEVEL_TEXT = { critical: '严重', warn: '警告', info: '提示' }
 const COMPONENT_TEXT = { up: '正常', degraded: '降级', down: '离线' }
-
-function fmtTime(s) {
-  if (!s) return '—'
-  const d = new Date(s)
-  return isNaN(d.getTime()) ? s : d.toLocaleString('zh-CN')
-}
 
 export default function OpsMonitor() {
   const [ov, setOv] = useState(null)
@@ -50,12 +45,12 @@ export default function OpsMonitor() {
                   </td>
                   <td>
                     <span className={'badge ' + (s.health_status === 'online' ? 'badge-active' : '')}>
-                      {HEALTH_TEXT[s.health_status] || s.health_status}
+                      {statusText(s.health_status, HEALTH_TEXT)}
                     </span>
                   </td>
                   <td>{fmtTime(s.health?.reported_at || s.last_sync)}</td>
                   <td className="hint">
-                    {(s.health?.components || []).map((c) => `${c.name}:${COMPONENT_TEXT[c.status] || c.status}`).join(' · ') || '—'}
+                    {(s.health?.components || []).map((c) => `${c.name}:${statusText(c.status, COMPONENT_TEXT)}`).join(' · ') || '—'}
                   </td>
                   <td>{s.health?.disk_free_gb ? `${s.health.disk_free_gb.toFixed(1)} GB` : '—'}</td>
                   <td className="hint">
@@ -77,7 +72,7 @@ export default function OpsMonitor() {
             <tbody>
               {alerts.map((a, i) => (
                 <tr key={a.server_id + a.kind + i}>
-                  <td><span className={'badge ' + (a.level === 'critical' ? 'badge-active' : '')}>{LEVEL_TEXT[a.level] || a.level}</span></td>
+                  <td><span className={'badge ' + (a.level === 'critical' ? 'badge-active' : '')}>{statusText(a.level, LEVEL_TEXT)}</span></td>
                   <td><code>{a.kind}</code></td>
                   <td><code>{a.server_id}</code></td>
                   <td>{a.message}</td>

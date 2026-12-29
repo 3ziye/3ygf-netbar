@@ -48,9 +48,7 @@ func main() {
 	defer st.Close()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "module": "clientmgrd", "version": clientmgrver.Version, "store": st.Mode()})
-	})
+	httpx.RegisterHealth(mux, "clientmgrd", clientmgrver.Version, map[string]any{"store": st.Mode()})
 	mux.HandleFunc("GET /api/machines", func(w http.ResponseWriter, r *http.Request) {
 		list, err := st.Machines()
 		if err != nil {

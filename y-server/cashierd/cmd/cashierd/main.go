@@ -85,9 +85,7 @@ func main() {
 	defer st.Close()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "module": "cashierd", "version": billingver.Version, "store": st.Mode()})
-	})
+	httpx.RegisterHealth(mux, "cashierd", billingver.Version, map[string]any{"store": st.Mode()})
 	mux.HandleFunc("POST /api/checkin", handleCheckin)
 	mux.HandleFunc("GET /api/session", handleSession)
 	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) {

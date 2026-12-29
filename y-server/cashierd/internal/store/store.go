@@ -141,35 +141,24 @@ func scanSession(row rowScanner) (*Session, error) {
 }
 
 type Store struct {
-	db     *sql.DB
-	driver string
+	*db.Store
 }
 
 func Open(sqlitePath, mysqlDSN string) (*Store, error) {
-	d, driver, err := db.Open(sqlitePath, mysqlDSN)
+	// Upgrade old databases with the fields needed by rate locking / machine switch.
+	base, err := db.OpenStore(sqlitePath, mysqlDSN, schema+"\n"+cashierSchema, map[string]map[string]string{
+		"sessions": {
+			"member_level":    "VARCHAR(32) NOT NULL DEFAULT ''",
+			"room_type":       "VARCHAR(32) NOT NULL DEFAULT ''",
+			"rate_rule_id":    "VARCHAR(64) NOT NULL DEFAULT ''",
+			"daily_cap":       "DOUBLE NOT NULL DEFAULT 0",
+			"from_machine_id": "VARCHAR(64) NOT NULL DEFAULT ''",
+		},
+	})
 	if err != nil {
 		return nil, err
 	}
-	if _, err := d.Exec(schema); err != nil {
-		d.Close()
-		return nil, err
-	}
-	if _, err := d.Exec(cashierSchema); err != nil {
-		d.Close()
-		return nil, err
-	}
-	// Upgrade old databases with the fields needed by rate locking / machine switch.
-	if err := db.EnsureColumns(d, driver, "sessions", map[string]string{
-		"member_level":    "VARCHAR(32) NOT NULL DEFAULT ''",
-		"room_type":       "VARCHAR(32) NOT NULL DEFAULT ''",
-		"rate_rule_id":    "VARCHAR(64) NOT NULL DEFAULT ''",
-		"daily_cap":       "DOUBLE NOT NULL DEFAULT 0",
-		"from_machine_id": "VARCHAR(64) NOT NULL DEFAULT ''",
-	}); err != nil {
-		d.Close()
-		return nil, err
-	}
-	s := &Store{db: d, driver: driver}
+	s := &Store{Store: base}
 	// Default rate rule: 5 CNY/hour (inserted on first start, skipped if it already exists).
 	if err := s.UpsertRule(defaultRuleID, "标准时段", 5.0); err != nil {
 		return nil, err
@@ -177,18 +166,14 @@ func Open(sqlitePath, mysqlDSN string) (*Store, error) {
 	return s, nil
 }
 
-func (s *Store) Mode() string { return s.driver }
-
-func (s *Store) Close() error { return s.db.Close() }
-
 func (s *Store) UpsertRule(id, name string, hourly float64) error {
-	return db.Upsert(s.db, s.driver, "billing_rules", "id", id,
+	return db.Upsert(s.DB(), s.Driver(), "billing_rules", "id", id,
 		[]string{"name", "hourly_price", "active"}, []any{name, hourly, 1})
 }
 
 func (s *Store) defaultPrice() float64 {
 	var price float64
-	err := s.db.QueryRow(`SELECT hourly_price FROM billing_rules WHERE active=1 ORDER BY id LIMIT 1`).Scan(&price)
+	err := s.DB().QueryRow(`SELECT hourly_price FROM billing_rules WHERE active=1 ORDER BY id LIMIT 1`).Scan(&price)
 	if err != nil || price <= 0 {
 		return 5.0
 	}
@@ -239,14 +224,14 @@ func (s *Store) CheckinWithRate(machineID, account string, balance float64, rate
 	if rate.Price <= 0 {
 		rate.Price = s.defaultPrice()
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 	var existing string
 	q := `SELECT id FROM sessions WHERE machine_id=? AND status='active'`
-	if s.driver == "mysql" {
+	if s.Driver() == "mysql" {
 		q += ` FOR UPDATE`
 	}
 	err = tx.QueryRow(q, machineID).Scan(&existing)
@@ -296,7 +281,7 @@ func (s *Store) ActiveSession(machineID string) (*Session, error) {
 }
 
 func (s *Store) loadActive(machineID string) (*Session, error) {
-	return scanSession(s.db.QueryRow(`SELECT `+sessionColumns+`
+	return scanSession(s.DB().QueryRow(`SELECT `+sessionColumns+`
 		FROM sessions WHERE machine_id=? AND status='active'`, machineID))
 }
 
@@ -320,7 +305,7 @@ func (s *Store) live(sess *Session, now time.Time) {
 
 // ActiveSessions returns all active sessions (for probing / aggregation), each computed in real time.
 func (s *Store) ActiveSessions() ([]map[string]any, error) {
-	rows, err := s.db.Query(`SELECT ` + sessionColumns + ` FROM sessions WHERE status='active' ORDER BY start_at`)
+	rows, err := s.DB().Query(`SELECT ` + sessionColumns + ` FROM sessions WHERE status='active' ORDER BY start_at`)
 	if err != nil {
 		return nil, err
 	}
@@ -353,7 +338,7 @@ func (s *Store) ListTransactions(machineID string) ([]map[string]any, error) {
 		args = append(args, machineID)
 	}
 	query += ` ORDER BY created_at DESC LIMIT 100`
-	rows, err := s.db.Query(query, args...)
+	rows, err := s.DB().Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -388,7 +373,7 @@ const (
 // Tick is the billing tick: writes one detail row per minute for every active session,
 // and raises alerts when balance or remaining time runs low. Returns the number of detail and alert rows written.
 func (s *Store) Tick() (int, int, error) {
-	rows, err := s.db.Query(`SELECT ` + sessionColumns + ` FROM sessions WHERE status='active' ORDER BY start_at`)
+	rows, err := s.DB().Query(`SELECT ` + sessionColumns + ` FROM sessions WHERE status='active' ORDER BY start_at`)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -420,13 +405,13 @@ func (s *Store) Tick() (int, int, error) {
 	for _, ls := range sessions {
 		// Highest minute already persisted, to avoid duplicate writes.
 		var lastMinute int
-		_ = s.db.QueryRow(`SELECT COALESCE(MAX(minute_index), -1) FROM billing_details WHERE session_id=?`,
+		_ = s.DB().QueryRow(`SELECT COALESCE(MAX(minute_index), -1) FROM billing_details WHERE session_id=?`,
 			ls.sess.ID).Scan(&lastMinute)
 		if ls.minute > lastMinute {
 			for m := lastMinute + 1; m <= ls.minute; m++ {
 				amount := round2(ls.sess.HourlyPrice / 60)
 				balanceAfter := round2(ls.sess.InitialBalance - ls.sess.Charged)
-				if _, err := s.db.Exec(`INSERT INTO billing_details
+				if _, err := s.DB().Exec(`INSERT INTO billing_details
 					(id, session_id, machine_id, account, minute_index, amount, balance_after, created_at)
 					VALUES(?,?,?,?,?,?,?,?)`,
 					fmt.Sprintf("D-%s-%04d", ls.sess.ID, m), ls.sess.ID, ls.sess.MachineID,
@@ -462,7 +447,7 @@ func (s *Store) Tick() (int, int, error) {
 // raiseAlert creates an alert; only one alert per session and kind is ever created (idempotent).
 func (s *Store) raiseAlert(sess Session, kind, message string) (int, error) {
 	var n int
-	err := s.db.QueryRow(`SELECT COUNT(*) FROM alerts WHERE session_id=? AND kind=?`, sess.ID, kind).Scan(&n)
+	err := s.DB().QueryRow(`SELECT COUNT(*) FROM alerts WHERE session_id=? AND kind=?`, sess.ID, kind).Scan(&n)
 	if err != nil {
 		return 0, err
 	}
@@ -470,7 +455,7 @@ func (s *Store) raiseAlert(sess Session, kind, message string) (int, error) {
 		return 0, nil
 	}
 	now := time.Now()
-	if _, err := s.db.Exec(`INSERT INTO alerts (id, machine_id, session_id, kind, message, created_at)
+	if _, err := s.DB().Exec(`INSERT INTO alerts (id, machine_id, session_id, kind, message, created_at)
 		VALUES(?,?,?,?,?,?)`,
 		fmt.Sprintf("AL-%d-%s", now.UnixMilli(), sess.MachineID), sess.MachineID, sess.ID,
 		kind, message, now.Format(time.RFC3339)); err != nil {
@@ -492,7 +477,7 @@ func (s *Store) Details(sessionID, machineID string) ([]map[string]any, error) {
 		args = append(args, machineID)
 	}
 	query += ` ORDER BY created_at DESC, minute_index DESC LIMIT 200`
-	rows, err := s.db.Query(query, args...)
+	rows, err := s.DB().Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -523,7 +508,7 @@ func (s *Store) Alerts(machineID string) ([]map[string]any, error) {
 		args = append(args, machineID)
 	}
 	query += ` ORDER BY created_at DESC LIMIT 100`
-	rows, err := s.db.Query(query, args...)
+	rows, err := s.DB().Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -547,15 +532,15 @@ func (s *Store) Alerts(machineID string) ([]map[string]any, error) {
 func (s *Store) DailyStats(date string) (map[string]any, error) {
 	out := map[string]any{"date": date, "sessions": 0, "revenue": 0.0, "seat_hours": 0.0}
 	var sessions int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sessions WHERE start_at LIKE ?`, date+"%").Scan(&sessions); err != nil {
+	if err := s.DB().QueryRow(`SELECT COUNT(*) FROM sessions WHERE start_at LIKE ?`, date+"%").Scan(&sessions); err != nil {
 		return nil, err
 	}
 	var revenue float64
-	if err := s.db.QueryRow(`SELECT COALESCE(SUM(amount),0) FROM transactions WHERE created_at LIKE ?`, date+"%").Scan(&revenue); err != nil {
+	if err := s.DB().QueryRow(`SELECT COALESCE(SUM(amount),0) FROM transactions WHERE created_at LIKE ?`, date+"%").Scan(&revenue); err != nil {
 		return nil, err
 	}
 	var seatHours float64
-	rows, err := s.db.Query(`SELECT start_at, end_at FROM sessions WHERE start_at LIKE ? OR (end_at != '' AND end_at LIKE ?)`, date+"%", date+"%")
+	rows, err := s.DB().Query(`SELECT start_at, end_at FROM sessions WHERE start_at LIKE ? OR (end_at != '' AND end_at LIKE ?)`, date+"%", date+"%")
 	if err != nil {
 		return nil, err
 	}
@@ -592,13 +577,13 @@ func (s *Store) Switch(sessionID, newMachineID string) (*Session, error) {
 	if newMachineID == "" {
 		return nil, errors.New("new_machine_id 必填")
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 	lock := ""
-	if s.driver == "mysql" {
+	if s.Driver() == "mysql" {
 		lock = ` FOR UPDATE`
 	}
 	src, err := scanSession(tx.QueryRow(`SELECT `+sessionColumns+` FROM sessions WHERE id=?`+lock, sessionID))
@@ -673,14 +658,14 @@ func (s *Store) Renew(account string, amount float64, reference string) (map[str
 	if strings.TrimSpace(account) == "" || amount <= 0 {
 		return nil, fmt.Errorf("account 与 amount 必填")
 	}
-	tx, err := s.db.Begin()
+	tx, err := s.DB().Begin()
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
 	if reference != "" {
 		var res sql.Result
-		if s.driver == "sqlite" {
+		if s.Driver() == "sqlite" {
 			res, err = tx.Exec(`INSERT INTO renewals (reference, account, amount, created_at)
 				VALUES(?,?,?,?) ON CONFLICT(reference) DO NOTHING`, reference, account, amount, nowStr())
 		} else {
@@ -718,7 +703,7 @@ func (s *Store) Renew(account string, amount float64, reference string) (map[str
 
 // PricingRules returns all configured rate rules.
 func (s *Store) PricingRules() ([]pricing.Rule, error) {
-	rows, err := s.db.Query(`SELECT id, name, scope, match_value, hourly_price, daily_cap, priority, active
+	rows, err := s.DB().Query(`SELECT id, name, scope, match_value, hourly_price, daily_cap, priority, active
 		FROM pricing_rules ORDER BY priority DESC, id`)
 	if err != nil {
 		return nil, err
@@ -743,14 +728,14 @@ func (s *Store) UpsertPricingRule(r pricing.Rule) error {
 	if r.Active {
 		active = 1
 	}
-	return db.Upsert(s.db, s.driver, "pricing_rules", "id", r.ID,
+	return db.Upsert(s.DB(), s.Driver(), "pricing_rules", "id", r.ID,
 		[]string{"name", "scope", "match_value", "hourly_price", "daily_cap", "priority", "active"},
 		[]any{r.Name, r.Scope, r.Match, r.HourlyPrice, r.DailyCap, r.Priority, active})
 }
 
 // DeletePricingRule removes a rate rule (existing sessions keep their locked price).
 func (s *Store) DeletePricingRule(id string) error {
-	_, err := s.db.Exec(`DELETE FROM pricing_rules WHERE id=?`, id)
+	_, err := s.DB().Exec(`DELETE FROM pricing_rules WHERE id=?`, id)
 	return err
 }
 
@@ -776,13 +761,13 @@ func (s *Store) UpsertMember(account, name, level string) (map[string]any, error
 		level = "normal"
 	}
 	var err error
-	if s.driver == "mysql" {
-		_, err = s.db.Exec(`INSERT INTO members (account, name, level, balance, created_at, updated_at)
+	if s.Driver() == "mysql" {
+		_, err = s.DB().Exec(`INSERT INTO members (account, name, level, balance, created_at, updated_at)
 			VALUES(?,?,?,?,?,?)
 			ON DUPLICATE KEY UPDATE name=VALUES(name), level=VALUES(level), updated_at=VALUES(updated_at)`,
 			account, name, level, 0, now, now)
 	} else {
-		_, err = s.db.Exec(`INSERT INTO members (account, name, level, balance, created_at, updated_at)
+		_, err = s.DB().Exec(`INSERT INTO members (account, name, level, balance, created_at, updated_at)
 			VALUES(?,?,?,?,?,?)
 			ON CONFLICT(account) DO UPDATE SET name=excluded.name, level=excluded.level, updated_at=excluded.updated_at`,
 			account, name, level, 0, now, now)
@@ -795,7 +780,7 @@ func (s *Store) UpsertMember(account, name, level string) (map[string]any, error
 
 // Member queries one member.
 func (s *Store) Member(account string) (map[string]any, error) {
-	m, err := scanMember(s.db.QueryRow(`SELECT `+memberColumns+` FROM members WHERE account=?`, account))
+	m, err := scanMember(s.DB().QueryRow(`SELECT `+memberColumns+` FROM members WHERE account=?`, account))
 	if err != nil {
 		return nil, fmt.Errorf("member %s does not exist", account)
 	}
@@ -811,7 +796,7 @@ func (s *Store) SaveIdentity(machineID, account, realName, idMasked string, veri
 	if verified {
 		v = 1
 	}
-	if _, err := s.db.Exec(`INSERT INTO identity_logs (id, machine_id, account, real_name, id_masked, verified, created_at)
+	if _, err := s.DB().Exec(`INSERT INTO identity_logs (id, machine_id, account, real_name, id_masked, verified, created_at)
 		VALUES(?,?,?,?,?,?,?)`, id, machineID, account, realName, idMasked, v, nowStr()); err != nil {
 		return nil, err
 	}
@@ -827,9 +812,9 @@ func (s *Store) IdentityLogs(machineID string) ([]map[string]any, error) {
 	var rows *sql.Rows
 	var err error
 	if machineID == "" {
-		rows, err = s.db.Query(q + ` ORDER BY created_at DESC LIMIT 200`)
+		rows, err = s.DB().Query(q + ` ORDER BY created_at DESC LIMIT 200`)
 	} else {
-		rows, err = s.db.Query(q+` WHERE machine_id=? ORDER BY created_at DESC LIMIT 200`, machineID)
+		rows, err = s.DB().Query(q+` WHERE machine_id=? ORDER BY created_at DESC LIMIT 200`, machineID)
 	}
 	if err != nil {
 		return nil, err

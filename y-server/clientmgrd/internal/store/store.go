@@ -2,7 +2,6 @@
 package store
 
 import (
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -35,62 +34,44 @@ CREATE INDEX IF NOT EXISTS idx_commands_machine ON commands(machine_id, status);
 const heartbeatTimeout = 60 * time.Second
 
 type Store struct {
-	db     *sql.DB
-	driver string
+	*db.Store
 }
 
 func Open(sqlitePath, mysqlDSN string) (*Store, error) {
-	d, driver, err := db.Open(sqlitePath, mysqlDSN)
+	// Upgrade older databases: add the command result column and the machine client-version column.
+	base, err := db.OpenStore(sqlitePath, mysqlDSN, schema, map[string]map[string]string{
+		"commands": {"result": "VARCHAR(255) NOT NULL DEFAULT ''"},
+		"machines": {"version": "VARCHAR(32) NOT NULL DEFAULT ''"},
+	})
 	if err != nil {
 		return nil, err
 	}
-	if _, err := d.Exec(schema); err != nil {
-		d.Close()
-		return nil, err
-	}
-	s := &Store{db: d, driver: driver}
-	// Upgrade older databases: add the command result column and the machine client-version column.
-	if err := db.EnsureColumns(d, driver, "commands", map[string]string{
-		"result": "VARCHAR(255) NOT NULL DEFAULT ''",
-	}); err != nil {
-		d.Close()
-		return nil, err
-	}
-	if err := db.EnsureColumns(d, driver, "machines", map[string]string{
-		"version": "VARCHAR(32) NOT NULL DEFAULT ''",
-	}); err != nil {
-		d.Close()
-		return nil, err
-	}
+	s := &Store{Store: base}
 	// 客户机以机器名作为唯一 id，由心跳自动注册；清理历史演示机位号。
 	_ = s.removeDemoMachines()
 	return s, nil
 }
 
 func (s *Store) removeDemoMachines() error {
-	_, err := s.db.Exec(`DELETE FROM machines WHERE id IN ('A01','A02')`)
+	_, err := s.DB().Exec(`DELETE FROM machines WHERE id IN ('A01','A02')`)
 	return err
 }
 
-func (s *Store) Mode() string { return s.driver }
-
-func (s *Store) Close() error { return s.db.Close() }
-
 func (s *Store) countMachines() int {
 	var n int
-	_ = s.db.QueryRow(`SELECT COUNT(*) FROM machines`).Scan(&n)
+	_ = s.DB().QueryRow(`SELECT COUNT(*) FROM machines`).Scan(&n)
 	return n
 }
 
 func (s *Store) upsertMachine(id, ip, version, hb string) error {
-	return db.Upsert(s.db, s.driver, "machines", "id", id,
+	return db.Upsert(s.DB(), s.Driver(), "machines", "id", id,
 		[]string{"ip", "version", "last_heartbeat"}, []any{ip, version, hb})
 }
 
 // Heartbeat records a heartbeat and auto-registers unknown machines; ip/version only overwrite stored values when non-empty.
 func (s *Store) Heartbeat(machineID, ip, version string) error {
 	now := time.Now().Format(time.RFC3339)
-	res, err := s.db.Exec(`UPDATE machines SET last_heartbeat=?,
+	res, err := s.DB().Exec(`UPDATE machines SET last_heartbeat=?,
 		ip=CASE WHEN ?<>'' THEN ? ELSE ip END,
 		version=CASE WHEN ?<>'' THEN ? ELSE version END WHERE id=?`,
 		now, ip, ip, version, version, machineID)
@@ -105,7 +86,7 @@ func (s *Store) Heartbeat(machineID, ip, version string) error {
 
 // Machines lists machines; a heartbeat within 60 seconds counts as online.
 func (s *Store) Machines() ([]map[string]any, error) {
-	rows, err := s.db.Query(`SELECT id, ip, version, last_heartbeat FROM machines ORDER BY id`)
+	rows, err := s.DB().Query(`SELECT id, ip, version, last_heartbeat FROM machines ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -144,8 +125,8 @@ func (s *Store) CreateCommand(id, machineID, action, payload string) (map[string
 		"status":     "pending",
 		"created_at": now.Format(time.RFC3339),
 	}
-	if s.driver == "sqlite" {
-		_, err := s.db.Exec(`INSERT INTO commands (id, machine_id, action, payload, status, result, created_at, acked_at)
+	if s.Driver() == "sqlite" {
+		_, err := s.DB().Exec(`INSERT INTO commands (id, machine_id, action, payload, status, result, created_at, acked_at)
 			VALUES(?,?,?,?,?,'',?,'')
 			ON CONFLICT(id) DO UPDATE SET action=excluded.action, payload=excluded.payload`,
 			cmd["id"], machineID, action, payload, cmd["status"], cmd["created_at"])
@@ -154,7 +135,7 @@ func (s *Store) CreateCommand(id, machineID, action, payload string) (map[string
 		}
 		return cmd, nil
 	}
-	_, err := s.db.Exec(`INSERT INTO commands (id, machine_id, action, payload, status, result, created_at, acked_at)
+	_, err := s.DB().Exec(`INSERT INTO commands (id, machine_id, action, payload, status, result, created_at, acked_at)
 		VALUES(?,?,?,?,?,'',?,'')
 		ON DUPLICATE KEY UPDATE action=VALUES(action), payload=VALUES(payload)`,
 		cmd["id"], machineID, action, payload, cmd["status"], cmd["created_at"])
@@ -171,7 +152,7 @@ func (s *Store) CreateCommand(id, machineID, action, payload string) (map[string
 // are returned here to guarantee "at least once" delivery; terminal states are ack / done / failed,
 // and the client deduplicates by ID.
 func (s *Store) PendingCommands(machineID string) ([]map[string]any, error) {
-	rows, err := s.db.Query(`SELECT id, machine_id, action, payload, status, result, created_at
+	rows, err := s.DB().Query(`SELECT id, machine_id, action, payload, status, result, created_at
 		FROM commands WHERE machine_id=? AND status IN ('pending','sent') ORDER BY created_at LIMIT 20`, machineID)
 	if err != nil {
 		return nil, err
@@ -194,7 +175,7 @@ func (s *Store) PendingCommands(machineID string) ([]map[string]any, error) {
 
 // AckCommand marks a command as acknowledged.
 func (s *Store) AckCommand(id string) error {
-	res, err := s.db.Exec(`UPDATE commands SET status='acked', acked_at=? WHERE id=?`,
+	res, err := s.DB().Exec(`UPDATE commands SET status='acked', acked_at=? WHERE id=?`,
 		time.Now().Format(time.RFC3339), id)
 	if err != nil {
 		return err
@@ -214,7 +195,7 @@ func (s *Store) CompleteCommand(id, result string, success bool) error {
 	if result == "" {
 		result = "已执行"
 	}
-	res, err := s.db.Exec(`UPDATE commands SET status=?, result=?, acked_at=? WHERE id=?`,
+	res, err := s.DB().Exec(`UPDATE commands SET status=?, result=?, acked_at=? WHERE id=?`,
 		status, result, time.Now().Format(time.RFC3339), id)
 	if err != nil {
 		return err
@@ -237,7 +218,7 @@ func (s *Store) Commands(machineID, status string) ([]map[string]any, error) {
 		args = append(args, status)
 	}
 	query += ` ORDER BY created_at DESC LIMIT 100`
-	rows, err := s.db.Query(query, args...)
+	rows, err := s.DB().Query(query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -263,7 +244,7 @@ func (s *Store) CommandStats() (map[string]any, error) {
 		"by_status": map[string]int{}, "by_action": map[string]int{},
 		"failed": 0, "total": 0, "recent_failures": []map[string]any{},
 	}
-	rows, err := s.db.Query(`SELECT status, COUNT(*) FROM commands GROUP BY status`)
+	rows, err := s.DB().Query(`SELECT status, COUNT(*) FROM commands GROUP BY status`)
 	if err != nil {
 		return nil, err
 	}
@@ -280,7 +261,7 @@ func (s *Store) CommandStats() (map[string]any, error) {
 		total += n
 	}
 	rows.Close()
-	rows, err = s.db.Query(`SELECT action, COUNT(*) FROM commands GROUP BY action`)
+	rows, err = s.DB().Query(`SELECT action, COUNT(*) FROM commands GROUP BY action`)
 	if err != nil {
 		return nil, err
 	}
@@ -295,7 +276,7 @@ func (s *Store) CommandStats() (map[string]any, error) {
 		byAction[action] = n
 	}
 	rows.Close()
-	rows, err = s.db.Query(`SELECT id, machine_id, action, result, created_at FROM commands
+	rows, err = s.DB().Query(`SELECT id, machine_id, action, result, created_at FROM commands
 		WHERE status='failed' ORDER BY created_at DESC LIMIT 20`)
 	if err != nil {
 		return nil, err

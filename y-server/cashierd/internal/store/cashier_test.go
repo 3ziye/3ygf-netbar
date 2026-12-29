@@ -21,7 +21,7 @@ func TestCashierOrdersDiscountCreditRefund(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.db.Exec(`UPDATE sessions SET start_at=? WHERE machine_id=?`,
+	if _, err := s.DB().Exec(`UPDATE sessions SET start_at=? WHERE machine_id=?`,
 		time.Now().Add(-2*time.Hour).Format(time.RFC3339), "A01"); err != nil {
 		t.Fatal(err)
 	}

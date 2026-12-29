@@ -113,11 +113,7 @@ func main() {
 // newMux is exported to tests through the package's internal test package.
 func newMux() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
-		httpx.WriteJSON(w, 200, map[string]any{
-			"ok": true, "module": "cashier", "version": appVersion, "cashierd": cashierdURL,
-		})
-	})
+	httpx.RegisterHealth(mux, "cashier", appVersion, map[string]any{"cashierd": cashierdURL})
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		data, err := webFiles.ReadFile("web/index.html")
 		if err != nil {

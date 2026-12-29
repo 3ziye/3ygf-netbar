@@ -5,6 +5,7 @@
 ## v0.6.0（进行中，已落地）
 
 - [x] **配置单一事实源**：建立 `common/go/config/spec.json`（14 个模块的配置键、类型、默认值、环境变量与端口规则），`config.Defaults` 内嵌 spec 作为 Go 默认配置入口并统一环境变量覆盖；11 个 Go 服务程序接入 `--check-config`；生成 `config/schema/*.schema.json`（14 份 JSON Schema）；新增 `common/go/cmd/configcheck` 与 `make check-config`，校验各端 JSON、Go 默认值、`docs/PORTS.md` 默认端口表及文档/脚本示例端口；CI（`test.yml`）与 `scripts/package.sh` 接入门禁；新增 `docs/CONFIG-SPEC.md`。验证：`make check-config` 等价命令、全部 Go 单元测试、`scripts/e2e.sh` 120 项全部通过。
+- [x] **目录与代码卫生（P0，4 项）**：清理 `IDC/output/spider-assets`、根目录 `dist/` 0.4.0 产物、孤立 `favicon.png` 与本地 `certs/` 自签名证书（构建时自动生成），图标源统一指向 `tools/icongen/favicon.png`；`.gitignore` 统一忽略各模块 `node_modules/`、`bin/`、`data/`、`cache/`、`updates/`、`*.db`，并明确 `y-IDC/web/dist` 内嵌例外；新增 `common/js/`（`format.js` / `index.mjs` / 单测 / `README.md`）沉淀格式化、状态展示与多语言，Wails renderer 经 `scripts/sync-common-js.sh` 同步、IDC React 按 ESM 导入，CI 增加副本一致性与 JS 单测门禁；`common/go` 上提 `logx.InitFile`、`httpx.Health/RegisterHealth`、`db.Store/OpenStore`，接入 c-guardian、y-IDC、cashierd、clientmgrd、plugind、cashier 与 3 个业务 store。验证：configcheck、JS 单测、19 个 Go 模块测试、`scripts/e2e.sh` 全部通过。
 
 ## v0.5.0 及之后（2026-12-29）
 

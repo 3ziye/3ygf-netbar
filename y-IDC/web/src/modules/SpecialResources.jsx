@@ -4,6 +4,7 @@ import {
   listPatches, savePatch, deletePatch,
   listServerUpdates, syncClients,
 } from '../api.js'
+import { fmtTime, fmtBytes, statusText } from '../../../../common/js/index.mjs'
 
 const TARGETS = { idc: 'IDC', server: '服务端', client: '顾客客户端' }
 const emptyPkg = { id: '', name: '', target: 'client', version: '', description: '', enabled: true }
@@ -20,18 +21,8 @@ function toRFC3339(v) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:00${sign}${pad(Math.floor(Math.abs(off) / 60))}:${pad(Math.abs(off) % 60)}`
 }
 
-function fmtTime(s) {
-  if (!s) return '-'
-  const d = new Date(s)
-  return isNaN(d.getTime()) ? s : d.toLocaleString('zh-CN')
-}
-
-function fmtSize(n) {
-  if (!n) return '-'
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
-  return `${(n / 1024 / 1024).toFixed(2)} MB`
-}
+const fmtSize = (n) => fmtBytes(n, '-')
+const fmtEmptyTime = (s) => fmtTime(s, { empty: '-' })
 
 export default function SpecialResources() {
   const [tab, setTab] = useState('package')
@@ -175,7 +166,7 @@ export default function SpecialResources() {
                       <td><code>{p.id}</code></td>
                       <td><code>{p.code || '-'}</code></td>
                       <td>{p.name}</td>
-                      <td>{TARGETS[p.target] || p.target}</td>
+                      <td>{statusText(p.target, TARGETS)}</td>
                       <td>v{p.version}</td>
                       <td>{fmtSize(p.size)}</td>
                       <td><span className={'status-dot ' + (p.enabled ? 'on' : 'off')} /> {p.enabled ? '启用' : '停用'}</td>
@@ -200,7 +191,7 @@ export default function SpecialResources() {
                     <tr key={u.server_id}>
                       <td><code>{u.server_id}</code></td>
                       {Object.keys(TARGETS).map((k) => <td key={k}>{installed(u, k)}</td>)}
-                      <td>{fmtTime(u.updated_at)}</td>
+                      <td>{fmtEmptyTime(u.updated_at)}</td>
                     </tr>
                   ))}
                   {serverUpdates.length === 0 && <tr><td colSpan={Object.keys(TARGETS).length + 2} className="hint">暂无服务端上报</td></tr>}
@@ -246,7 +237,7 @@ export default function SpecialResources() {
                       <td><code>{p.id}</code></td>
                       <td>{p.name}</td>
                       <td>v{p.version}</td>
-                      <td>{p.effective_at ? fmtTime(p.effective_at) : '立即'}</td>
+                      <td>{p.effective_at ? fmtEmptyTime(p.effective_at) : '立即'}</td>
                       <td>{p.mode === 'force' ? '强制' : '按需'}</td>
                       <td><span className={'status-dot ' + (p.enabled ? 'on' : 'off')} /> {p.enabled ? '启用' : '停用'}</td>
                       <td className="ellipsis" title={p.description}>{p.description || '-'}</td>

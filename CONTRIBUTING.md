@@ -21,6 +21,8 @@
 make build             # 编译全部模块
 make test              # 运行全部单元测试（CI 同款）
 make check-config      # 校验配置单一事实源（spec / JSON / Go 默认值 / 端口文档）
+bash scripts/sync-common-js.sh -check # 校验 Wails renderer 前端公共库副本一致
+node --test common/js/format.test.mjs # 前端公共库单元测试
 bash scripts/e2e.sh    # 全链路端到端自检（约 2 分钟）
 bash tests/run-all.sh  # 分端单元与接口测试（13 个端）
 bash scripts/version.sh     # 查看各工程版本
@@ -60,7 +62,7 @@ bash scripts/set-version.sh 0.5.0 # 批量设置除 tools/ 外全部程序版本
 
 ## 不要提交的内容
 
-`dist/`、`*.syso`、`certs/` 与 `*.pfx` / `*.p12`、`**/node_modules/`、运行数据（`**/data/`、`*.db`、`cache/`）、`*.log` 已被 `.gitignore` 忽略，请勿强制加入版本库；任何密钥、密码、真实门店与个人信息都不得写入仓库或日志。
+源码目录与运行产物分离：各模块工作目录下的程序二进制（`**/bin/`）、`**/node_modules/`、`**/output/`、`dist/`、运行数据（`**/data/`、`**/cache/`、`**/updates/`、`*.db`）、`*.syso`、`certs/` 与 `*.pfx` / `*.p12`、`*.log` 均已由 `.gitignore` 统一忽略，请勿强制加入版本库；唯一例外是编译内嵌所需的 `y-IDC/web/dist`。任何密钥、密码、真实门店与个人信息都不得写入仓库或日志。
 
 ## 文档
 

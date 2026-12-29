@@ -113,7 +113,9 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /health", handleHealth)
+	mux.HandleFunc("GET /health", httpx.Health("idc", idcver.Version, map[string]any{
+		"role": "idc", "store": st.Mode(),
+	}))
 	mux.HandleFunc("GET /api/manifest", handleManifest)
 	mux.HandleFunc("POST /api/resources", handleUpload)
 	mux.HandleFunc("GET /api/resources", handleList)
@@ -306,10 +308,6 @@ func atoiOr(v string) int {
 		n = n*10 + int(c-'0')
 	}
 	return n
-}
-
-func handleHealth(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "role": "idc", "version": idcver.Version, "store": st.Mode()})
 }
 
 // ===== Menu tree API =====

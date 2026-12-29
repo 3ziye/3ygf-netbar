@@ -1,7 +1,7 @@
 // Command icongen 生成全站统一的品牌图标（PC 客户端、服务端看板、收银台、IDC、H5、Windows 任务栏、小程序头像）。
 //
 // 设计目标：
-//  1. 以根目录 favicon.png（实际是含 256px PNG 的 ICO）为唯一图形源，基于抗锯齿覆盖率重建矢量级轮廓，
+//  1. 以 tools/icongen/favicon.png（实际是含 256px PNG 的 ICO）为唯一图形源，基于抗锯齿覆盖率重建矢量级轮廓，
 //     输出 8bit 真彩+Alpha 的 PNG，不再使用调色板量化，彻底消除毛刺与色带。
 //  2. 图标自带渐变底板 + 三叶图形（默认白叶，可换叶色、可调叶片大小）：在浅色界面（白底/浅色任务栏）
 //     和深色界面（深色主题/深色任务栏/深色壁纸）上都有足够对比度，无需按主题切换。
@@ -12,7 +12,7 @@
 //
 //	go run ./tools/icongen                 # 生成到 icons/
 //	go run ./tools/icongen -sync           # 生成后同步到各应用图标目录
-//	go run ./tools/icongen -src favicon.png -out icons -sync
+//	(cd tools/icongen && go run . -src favicon.png -out icons -sync)
 package main
 
 import (
@@ -1843,7 +1843,7 @@ go build -o icongen.exe .
 <span class="c">icongen.exe</span> -list-themes
 
 <span class="cm"># 以指定主题生成图标到 -out 目录，并同步到各应用图标目录</span>
-<span class="c">icongen.exe</span> -theme ruby -sync [-out icons] [-src favicon.png]
+<span class="c">icongen.exe</span> -theme ruby -sync [-out icons] [-src tools/icongen/favicon.png]
 
 <span class="cm"># 按端分配主题一键同步：ruby 客户端 / royal 服务端 / slate IDC / amber 收银端（green 写入主副本 tools/icongen/icons/）</span>
 <span class="c">icongen.exe</span> -sync-apps
@@ -1861,7 +1861,7 @@ go build -o icongen.exe .
 <span class="cm"># 单主题对比预览图</span>
 <span class="c">icongen.exe</span> -preview-only -out preview.png</div>
   </section>
-  <footer>由 <code>tools/icongen</code> 生成 · 场景图保存在 tools/icongen/icon-themes/&lt;主题&gt;/ · 预览页 tools/icongen/icon-themes.html · 图形源为根目录 favicon.png</footer>
+  <footer>由 <code>tools/icongen</code> 生成 · 场景图保存在 tools/icongen/icon-themes/&lt;主题&gt;/ · 预览页 tools/icongen/icon-themes.html · 图形源为 tools/icongen/favicon.png</footer>
 </div>
 </body>
 </html>

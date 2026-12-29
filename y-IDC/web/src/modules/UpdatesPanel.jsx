@@ -1,19 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { gamePackageConfig, listGameProgress, listServers, fileURL } from '../api.js'
+import { fmtBytes, fmtTime, statusInfo } from '../../../../common/js/index.mjs'
 
-function fmtSize(n) {
-  if (!n) return '—'
-  if (n < 1024) return `${n} B`
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`
-  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`
-  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`
-}
-
-function fmtTime(s) {
-  if (!s) return '—'
-  const d = new Date(s)
-  return isNaN(d.getTime()) ? s : d.toLocaleString('zh-CN')
-}
+const fmtSize = (n) => fmtBytes(n, '—')
 
 const STATUS = {
   pending: ['待更新', '#64748b'], syncing: ['同步中', '#2563eb'],
@@ -93,14 +82,15 @@ export default function UpdatesPanel() {
             <thead><tr><th>服务端</th><th>资源编号</th><th>游戏</th><th>版本</th><th>状态</th><th>进度</th><th>来源</th><th>分块</th><th>更新时间</th><th>备注</th></tr></thead>
             <tbody>
               {shown.map((p, i) => {
-                const st = STATUS[p.status] || [p.status, '#64748b']
+                const st = statusInfo(p.status, STATUS)
+                const color = st.color || '#64748b'
                 return (
                   <tr key={`${p.server_id}-${p.game_id}-${i}`}>
                     <td><code>{p.server_id}</code></td>
                     <td><code>{p.game_code || '-'}</code></td>
                     <td>{p.game_name || p.game_id}</td>
                     <td>v{p.version}</td>
-                    <td><span className="status-dot" style={{ background: st[1], marginRight: 6 }} />{st[0]}</td>
+                    <td><span className="status-dot" style={{ background: color, marginRight: 6 }} />{st.label}</td>
                     <td>
                       <div className="progress-cell">
                         <div className="progress-track"><div className="progress-fill" style={{ width: `${Math.max(0, Math.min(100, p.percent || 0))}%` }} /></div>

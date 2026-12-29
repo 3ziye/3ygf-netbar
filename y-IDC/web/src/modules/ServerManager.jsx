@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { listServers, getServer } from '../api.js'
-
-function fmtTime(s) {
-  if (!s) return '—'
-  const d = new Date(s)
-  return isNaN(d.getTime()) ? s : d.toLocaleString('zh-CN')
-}
+import { fmtTime, statusText } from '../../../../common/js/index.mjs'
 
 const STATUS_TEXT = {
   online: '在线', offline: '离线', active: '上机中', locked: '锁定', ended: '已下机',
@@ -78,7 +73,7 @@ export default function ServerManager() {
                     <td>{m.name || '-'}</td>
                     <td>{m.ip || '-'}</td>
                     <td>{m.version || '-'}</td>
-                    <td>{STATUS_TEXT[m.status] || m.status}</td>
+                    <td>{statusText(m.status, STATUS_TEXT)}</td>
                     <td>{m.account || '-'}</td>
                     <td>{m.balance ? `￥${m.balance.toFixed(2)}` : '-'}</td>
                     <td>{m.remaining ? `${Math.floor(m.remaining / 60)}分${m.remaining % 60}秒` : '-'}</td>

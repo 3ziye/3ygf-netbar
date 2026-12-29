@@ -5,6 +5,12 @@
 
 ---
 
+## 未发布
+
+- **IDC 端 Docker 部署**：新增 `Dockerfile.idc`（多阶段构建，内嵌锁定依赖构建的前端，Alpine 非 root 运行时）、`.dockerignore` 与根目录 `docker-compose.yml`；`/data` 卷持久化存储、`NETBAR_IDC_ADDR` 与 `NETBAR_IDC_PORT` 控制监听端口，`NETBAR_DATA_DIR` / `NETBAR_DB_PATH` 等环境变量支持 Docker 化配置。
+- **GitHub Packages 镜像**：新增 `.github/workflows/docker.yml`，推送 `main` / `v*` 标签或手动触发时构建 `linux/amd64`、`linux/arm64` 多架构镜像并发布至 `ghcr.io/3ziye/3ygf-netbar/idc`。
+- **文档**：新增 `docs/DOCKER.md`，并更新 README、DEPLOYMENT、PACKAGING、RELEASE_PACKAGING、RUNNING 的入口说明。
+
 ## v0.5.0（2026-12-29）
 
 > 本版本全部工程版本统一为 **0.5.0**。最不兼容的变更是默认端口按端重新分段规划（`21` IDC、`22` 门店服务端、`23` 顾客机、`24` 收银端、`27` 测试/基准/调试），不保留旧端口兼容；同时补齐按角色部署指南、修复 macOS 发布打包与 CI 内嵌前端校验、无盘默认配置改用相对路径。

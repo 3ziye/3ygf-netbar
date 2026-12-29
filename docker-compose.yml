@@ -1,0 +1,37 @@
+# IDC 中心机房 Docker Compose 部署。
+# 启动：docker compose up -d     （拉取 GitHub Packages 已发布镜像）
+# 源码构建：docker compose up -d --build
+# 完整说明见 docs/DOCKER.md。
+services:
+  idc:
+    image: ghcr.io/3ziye/3ygf-netbar/idc:${NETBAR_VERSION:-0.5.0}
+    build:
+      context: .
+      dockerfile: Dockerfile.idc
+    container_name: netbar-idc
+    restart: unless-stopped
+    ports:
+      - "${NETBAR_IDC_PORT:-21000}:21000"
+    environment:
+      NETBAR_IDC_ADDR: ":21000"
+      NETBAR_DATA_DIR: "/data"
+      NETBAR_DB_PATH: "/data/idcd.db"
+      NETBAR_ADMIN_USER: "${NETBAR_ADMIN_USER:-admin}"
+      NETBAR_ADMIN_PASS: "${NETBAR_ADMIN_PASS:-admin123}"
+      NETBAR_SERVER_SECRETS: "${NETBAR_SERVER_SECRETS:-}"
+      NETBAR_MYSQL_DSN: "${NETBAR_MYSQL_DSN:-}"
+      NETBAR_WECHAT_APPID: "${NETBAR_WECHAT_APPID:-}"
+      NETBAR_WECHAT_SECRET: "${NETBAR_WECHAT_SECRET:-}"
+    volumes:
+      - idc-data:/data
+      # 需要完整自定义配置时，取消下行注释并挂载自己的 y-IDC.json（JSON 键会覆盖同名环境变量）
+      # - ./y-IDC.json:/app/y-IDC.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:21000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  idc-data:

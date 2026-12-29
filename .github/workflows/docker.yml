@@ -1,0 +1,64 @@
+name: Docker Package
+
+# 构建 IDC 镜像并发布到 GitHub Packages（GHCR）：
+# - 推送 main：更新 latest 与当前 VERSION 标签
+# - 推送 v* 标签：发布对应版本与标签名（如 0.5.0、v0.5.0）
+# - 手动触发：按当前分支/标签发布
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  idc:
+    name: 构建并发布 IDC 镜像
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: 计算镜像标签
+        id: meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}/idc"
+          VERSION="$(tr -d ' \r\n' < y-IDC/VERSION)"
+          TAGS="$IMAGE:$VERSION"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            TAGS="$TAGS,$IMAGE:${GITHUB_REF#refs/tags/}"
+          fi
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            TAGS="$TAGS,$IMAGE:latest"
+          fi
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tags=$TAGS" >> "$GITHUB_OUTPUT"
+          echo "镜像标签：$TAGS"
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.idc
+          push: true
+          platforms: linux/amd64,linux/arm64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: |
+            org.opencontainers.image.title=三叶芽 IDC
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.meta.outputs.version }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

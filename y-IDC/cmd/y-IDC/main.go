@@ -63,8 +63,11 @@ type idcConfig struct {
 }
 
 func main() {
+	dataDir := envOr("NETBAR_DATA_DIR", "data")
 	cfg := idcConfig{
-		Addr: ":21000", Data: "data", DB: "data/idcd.db", DSN: os.Getenv("NETBAR_MYSQL_DSN"),
+		Addr: envOr("NETBAR_IDC_ADDR", ":21000"), Data: dataDir,
+		DB: envOr("NETBAR_DB_PATH", filepath.Join(dataDir, "idcd.db")),
+		DSN: os.Getenv("NETBAR_MYSQL_DSN"),
 		AdminUser: envOr("NETBAR_ADMIN_USER", "admin"), AdminPass: envOr("NETBAR_ADMIN_PASS", "admin123"),
 		ServerSecrets: os.Getenv("NETBAR_SERVER_SECRETS"),
 		WechatAppID:   os.Getenv("NETBAR_WECHAT_APPID"), WechatSecret: os.Getenv("NETBAR_WECHAT_SECRET"),

@@ -1,0 +1,14 @@
+.git
+.github
+.run
+dist
+data
+**/data
+**/bin
+**/node_modules
+**/dist
+*.exe
+*.db
+*.log
+.env
+docs/images

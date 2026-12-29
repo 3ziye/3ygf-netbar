@@ -4,6 +4,8 @@
 
 > 0.4.0 起打包组件归并：`client + cashier` 合并为 `y-client`（顾客侧），`dashboard + server + layer3 + diskless` 合并为 `y-server`（门店侧）；顶层只保留与源码架构目录同名的 `y-IDC`、`y-client`、`y-server`、`y-wxapp` 四个组件，安装/部署时再按端区分。
 
+> IDC 端另提供 Docker 镜像作为补充发布形式，由 `.github/workflows/docker.yml` 推送至 GitHub Packages（`ghcr.io/3ziye/3ygf-netbar/idc`），不在 Release 附件清单内；镜像配合 `docker compose` 启动并挂载存储，详见 [DOCKER.md](./DOCKER.md)。
+
 ## 命名规则
 
 组件归档以架构目录名开头，格式如下（`component` 为 `IDC` / `client` / `server`）：

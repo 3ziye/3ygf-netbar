@@ -135,7 +135,7 @@ docker compose up -d
 # 3) 如需回滚：把 NETBAR_VERSION 改回旧版本后重复 pull + up -d，数据卷保持不变
 ```
 
-容器只负责程序，数据全部在 `/data` 卷中，因此升级与回滚不会改动业务数据。
+容器只负责程序，数据全部在 `/data` 卷中，因此升级与回滚不会改动业务数据。`docker-compose.yml` 顶层 `name: netbar` 固定了命名卷 `netbar_idc-data`；若使用 §3.1 的绑定挂载，直接备份宿主机 `./idc-data` 即可。
 
 ## 8. 常见问题
 

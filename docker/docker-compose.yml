@@ -2,6 +2,8 @@
 # 启动：docker compose up -d     （拉取 GitHub Packages 已发布镜像）
 # 源码构建：docker compose up -d --build
 # 完整说明见 docker/README.md。
+name: netbar
+
 services:
   idc:
     image: ghcr.io/3ziye/3ygf-netbar/idc:${NETBAR_VERSION:-0.5.0}

@@ -10,17 +10,21 @@
 
 ```mermaid
 flowchart LR
-    IDC["IDC 中心机房<br/>y-IDC :19000<br/>资源库 / 更新包 / 授权"]
-    SRV["门店服务器<br/>portal-ui :19001<br/>cashierd :9101 · clientmgrd :9103<br/>plugind :9106 · layer3d :19220 · disklessd :9105"]
-    CASHIER["收银机<br/>cashier :19300<br/>cashier-ui"]
-    CLIENT["顾客机<br/>c-guardian :19100<br/>c-patcher :19210<br/>c-ui（c-diskless :19110 可选）"]
-    WX["微信小程序<br/>y-wxapp 源码"]
+    IDC["IDC 中心机房<br/>附件：y-IDC-*（zip/tar.gz）<br/>y-IDC :19000 管理后台 / 资源库 / 授权 / 更新包"]
+    SRV["门店服务器<br/>附件：y-server-*（zip/tar.gz）<br/>portal-ui :19001 · cashierd :9101<br/>clientmgrd :9103 · plugind :9106 · layer3d :19220"]
+    DSK["无盘服务器（可选，可同门店服务器）<br/>附件：同 y-server-* 归档内 disklessd/<br/>disklessd :9105 · iSCSI :3260 · PXE/TFTP 67,69"]
+    CASHIER["收银机<br/>附件：y-client-* 归档内 cashier/<br/>+ cashier-ui-*-setup.exe/.deb/.dmg（可选）<br/>cashier :19300 + cashier-ui"]
+    CLIENT["顾客机<br/>附件：y-client-* 归档内 nbclient/<br/>+ c-ui-*-setup.exe/.deb/.dmg（可选）<br/>c-guardian :19100 · c-patcher :19210 · c-ui<br/>无盘另加 c-diskless :19110"]
+    WX["微信小程序<br/>附件：y-wxapp-*.zip 源码"]
 
-    IDC -->|"资源/更新包/授权/上报（HTTP）"| SRV
-    SRV -->|"登录/上机/补丁/游戏同步（HTTP）"| CASHIER
-    SRV -->|"菜单/会话/心跳/补丁（HTTP）"| CLIENT
-    SERVER_LAN["门店服务器"] -.->|"无盘 :9105 / iSCSI :3260 / PXE 67,69"| CLIENT
-    WX -.->|"扫码确认"| SRV
+    IDC -->|"资源/更新包下发（HTTP）"| SRV
+    SRV -->|"授权校验 / 机器与更新上报（HTTP）"| IDC
+    SRV -->|"cashierd :9101：计费/会员/指令代理（HTTP）"| CASHIER
+    SRV -->|"portal-ui :19001：菜单/登录/会话/心跳/补丁（HTTP）"| CLIENT
+    DSK -->|"挂载前授权 /api/diskless/auth（HTTP）"| SRV
+    SRV -->|"汇总 diskless 状态（HTTP）"| DSK
+    DSK -.->|"无盘引导/块协议：HTTP :9105 · iSCSI :3260 · PXE 67/69"| CLIENT
+    WX -.->|"扫码登录确认（经门店 portal-ui）"| SRV
 ```
 
 推荐安装顺序（后一步依赖前一步的地址与密钥）：

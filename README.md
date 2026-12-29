@@ -217,7 +217,8 @@ flowchart LR
 | [docs/ICONS.md](docs/ICONS.md) | 各端图标与主题色 |
 | [CHANGELOG](CHANGELOG) | 整体版本变更记录 |
 | [HISTORY.md](HISTORY.md) | 项目里程碑 |
-| [TODO.md](TODO.md) | 全项目统一待办 |
+| [TODO.md](TODO.md) | 全项目统一待办（按版本安排） |
+| [DONE.md](DONE.md) | 完成事项清单（历史交付与已完成待办归档） |
 
 ---
 

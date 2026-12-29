@@ -1,0 +1,47 @@
+# 完成事项清单（DONE）
+
+本文件记录已经完成并落地的事项，与 [TODO.md](TODO.md) 配套使用：**TODO.md 中的条目完成后，从待办移除并追加到本清单对应版本分组**（勾选 `- [x]`、写明版本/日期与简要交付物）；历史完成事项已按版本归档，便于按版本追溯交付内容与回归范围。更细的提交记录见 `git log`，版本说明见 [CHANGELOG](CHANGELOG) 与 [HISTORY.md](HISTORY.md)。
+
+## v0.5.0 及之后（2026-12-29）
+
+- [x] **默认端口按端分段重规划**：IDC `21000`；门店服务端 `22000`–`22005`；顾客机 `23000`–`23003`；收银端 `24000`；测试/基准/调试隔离到 `270xx`–`275xx`；标准协议端口（MySQL `3306`、iSCSI `3260`、ProxyDHCP `67`、TFTP `69`、Vite `5173`/`4173`）保持不变；109 个文件全局替换、旧端口零残留，`docs/PORTS.md` 重写。
+- [x] **按角色部署指南**：新增 `docs/DEPLOYMENT.md`（部署顺序与总览图、角色选包与必改配置、平台架构对应、详细步骤、Release 附件边界、升级流程），并在 README / RUNNING / PACKAGING / RELEASE_PACKAGING 建立索引。
+- [x] **macOS 发布打包与 CI 修复**：`.github/workflows/release.yml` 改用 `macos-15-intel` 交叉编译 `darwin/arm64`，`scripts/package.sh` 放开 macOS 同系统跨架构；用锁定依赖重建 `y-IDC/web/dist`，`.gitattributes` 固定 HTML/CSS 为 LF，修复内嵌前端校验。
+- [x] **无盘默认配置本地化**：`y-server/disklessd/disklessd.json` 的 `data`/`boot-dir` 改为相对路径、`boot-http` 留空自动推导，去掉开发机绝对路径。
+- [x] **发布 v0.5.0**：全部工程版本统一 `0.5.0`，`CHANGELOG` / `HISTORY.md` 与文档版本示例同步；GitHub Release 发布三平台 20 个附件（19 规范附件 + `SHA256SUMS.txt`）；修复 `tests/cashier/e2e.sh` 动态分页断言。
+- [x] **IDC Docker 部署与 GitHub Packages 镜像**：新增 `docker/Dockerfile.idc`、`docker/docker-compose.yml`、`docker/README.md`、`.dockerignore` 与 `.github/workflows/docker.yml`；IDC 支持 `NETBAR_IDC_ADDR` / `NETBAR_DATA_DIR` / `NETBAR_DB_PATH` 环境变量；`/data` 卷持久化存储、宿主机端口映射可配；GHCR 发布 `ghcr.io/3ziye/3ygf-netbar/idc:0.5.0` 与 `:latest`（`linux/amd64`、`linux/arm64`）。
+- [x] **README 定位与入口优化**：标题定为「三叶芽 · 软件分发与管控体系」，新增一句愿景定位说明与「项目优点」9 条，定位从网咖扩展到连锁场馆、企业机房与个人多设备。
+- [x] **TODO 清单重整**：按合理性与紧迫性将历史待办归并至 `TODO.md` 的 v0.6.0 / v0.7.0 / 暂不立项，已完成项移入本清单，消除多章节重复维护。
+
+## v0.4.0（2026-12-28）
+
+- [x] **无盘完整链路（原 TODO 已勾选 3 项）**：`y-client/nbclient/c-diskless` 消费 disklessd HTTP 块协议（母盘挂载、读缓存、写合并差分回写、会话失效自动重挂、秒级还原/解除挂载、本机 HTTP 块接口）；`disklessd` 内置 iSCSI target + ProxyDHCP + TFTP + HTTP 引导脚本，`c-diskless` 提供本机 iSCSI 虚拟盘；`tests/disklessd/vm-test.sh` 临时起 disklessd，用引导探针/真实母盘经 iSCSI 启动 QEMU 虚拟机并校验会话与还原（配套 `internal/vmtest`、`TestISCSIProbeBootSector`、`docs/DISKLESS-VM-TEST.md`）。
+- [x] **无盘虚拟机测试与加速对比**：新增 `tests/disklessd/vm-test.sh`（UEFI pflash、OVMF + virtio-blk、`iscsi`/`nbd`/`auto` 传输、`cmd/nbdproxy` NBD 适配）与 `benchmarks/disklessd/vm-accel.sh`；Ubuntu 24.04 实测 WHPX 16.8s vs TCG 55.4s（约 3.3 倍），补充 Windows 10/11 母盘构建与测试文档（`docs/DISKLESS-IMAGE.md`、`docs/DISKLESS-CONFIG.md`）。
+- [x] **扫雷桌面游戏与平台类型**：新增 `games/minesweeper`（Go + Wails 扫雷，打包 `minesweeper.zip`）；新增 `platform`（`windows`/`linux`/`mac`）贯穿 IDC 上传入口、`/api/game-packages/config`、layer3d `sync_progress`、portal-ui 游戏分发平台列、c-guardian 与 c-ui 卡片/详情标签；实测扫雷上传 IDC 并完成门店同步与客户端展示。
+- [x] **三层更新 IDC 中继 P2P**：IDC 新增 `/api/server/relay/*` 中继接口，`resource-layer3d` 分块来源直连 peers → IDC 中继 → IDC Range；新增 `tests/resource-layer3d/p2p-e2e.sh`（18 项 PASS）、`docs/THREE-LAYER-P2P.md`、`benchmarks/p2p/p2p-bench.sh`（16MB/64MB 实测 `idc`/`relay`/`peer`）。
+- [x] **收银端布局与动态分页**：收银台整页固定视口无滚动条、内容区独立滚动，订单/现场服务/交接班按内容区高度动态分页，窄窗口隐藏次要列。
+- [x] **文档与基准**：初版 `docs/PORTS.md`、`benchmarks/README.md`，同步更新 `docs/THREE-LAYER-P2P.md`、`docs/GAME-RESOURCE-FORMAT.md` 与各模块 README。
+
+## v0.3.0（已并入 v0.4.0，未单独发布）
+
+- [x] **目录与命名最终重整**：顶层统一 `y-` 前缀（`y-IDC / y-client / y-server / y-wxapp`）；服务端目录去前缀加 `d`（`cashierd / clientmgrd / disklessd / plugind / resource-layer3d`）；`portal` 与 `portal-ui` 合并；跨端公共代码收进 `common/go/`；发布产物归并为 `y-IDC / y-client / y-server / y-wxapp` 四大目录；安装包按端细分；IDC 更新包 target 收敛为 `idc / server / client`。
+- [x] **发布架构与工具**：`scripts/package.sh`、`tools/testdata` 测试数据模拟工具、`tools/winres` 版本资源注入、桌面端主题图标与品牌统一。
+- [x] **上报体系**：`c-guardian` → `portal-ui` → `clientmgrd` 心跳（含 `version` 字段与旧库迁移）→ IDC 客户机列表；服务端看板与 IDC「查看客户机」展示客户端版本（`docs/REPORTING.md`）。
+
+## v0.2.0（2026-12-23）
+
+- [x] **登录认证与扫码登录**：portal↔IDC 签名通道、PC + 手机 + 小程序扫码确认流程（`docs/PORTAL-AUTH.md`、`docs/QR-LOGIN.md`）。
+- [x] **客户机分组与菜单**：无盘镜像 + 有序游戏列表的分组模型、菜单/布局格式（`docs/MENU-FORMAT.md`）。
+- [x] **内容工具**：`tools/idcspider`（4399 / 17yoo 双源，5654 条资源全本地化素材）、`tools/icongen`（21 主题按端分配）。
+
+## v0.1.0（2026-12-22）
+
+- [x] **GitHub 平台化**：`.github/workflows/`（`ci.yml`、`test.yml`、`build.yml`、`release.yml`、`deploy.yml`、`security.yml`）、`setup-env` 复合 Action、`dependabot.yml`、`CODEOWNERS`、Issue / Discussion / PR 模板；`CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md`、`LICENSE`（MIT）、`AUTHORS`、`CONTRIBUTORS`、`HISTORY.md`。
+- [x] **跨平台与跨架构打包**：`scripts/package.sh` 支持 Windows / Linux / macOS 与 amd64 / arm64（另有 Windows 386 / arm64 Go 交叉编译）；NSIS / AppImage / deb / dmg 安装包；`Makefile` 覆盖全部模块。
+- [x] **文档与截图**：`docs/images/` 8 张实际运行界面截图、重写后的 README 与 `docs/PACKAGING.md`。
+
+## 早期基础（2026-12-20 及更早）
+
+- [x] **配置化启动与内嵌前端**：程序与同名 JSON 配置同目录，`-config` 覆盖；`y-IDC` 内嵌管理后台 `web/dist`、`cashier` 内嵌收银台页面；各工程 `VERSION` 文件与 `scripts/version.sh`。
+- [x] **收银台控制台与看板**：工作台、呼叫提醒、订单、支付方式、折扣/挂账、退款、押金、交接班、会员流水、日报；服务端看板主题切换与连接拓扑。
+- [x] **第一阶段闭环**：IDC → portald → guardiand → UI 资源编码透传、计费与费率规则、跨程序互联闭环、SQLite 兜底与 MySQL 可切换、分端单元/e2e 测试（`tests/run-all.sh`）。

@@ -4,7 +4,7 @@ IDC、顾客侧（客户端 + 收银端）、门店侧（服务端 + 看板 + �
 
 顶层保留 4 个大目录（与源码架构目录一一对应）：`y-IDC/`、`y-client/`（内含 `nbclient/`、`cashier/`）、`y-server/`（内含 `portal-ui/`、`cashierd/`、`clientmgrd/`、`plugind/`、`resource-layer3d/`、`disklessd/`）、`y-wxapp/`。每个目录的输出程序与 JSON 配置均与目录同名。每个端子目录都是可直接拷贝部署的程序 + 同目录 JSON 配置，不包含 GTK/WebKitGTK 等 Linux 系统运行环境文件（运行时由目标系统提供）。Windows 下 Go exe 与界面 exe 都带版本资源，右键 → 属性 → 详细信息可见版本号；另有 `dist/installers/` 下的分端安装包（Windows NSIS / Linux deb / macOS dmg，按界面程序名 `c-ui` / `cashier-ui` / `portal-ui` 命名）与 `dist/packages/` 下按组件大目录整包的更新包 zip（更新目标 `target` = idc / client / server）。
 
-GitHub Release 最终附件的命名、格式、内容清单、校验和与 IDC 部署约定见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。
+GitHub Release 最终附件的命名、格式、内容清单、校验和与 IDC 部署约定见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)；按部署角色选包、改配置与安装顺序见 [DEPLOYMENT.md](./DEPLOYMENT.md)。
 
 ## 1. 一键打包
 
@@ -16,8 +16,8 @@ bash scripts/package.sh
 
 | 变量 | 默认 | 说明 |
 |---|---|---|
-| `TARGET_OS` | 本机（`uname -s`） | `windows` / `linux` / `darwin`。Go 程序可交叉编译到任意目标；**桌面界面只能在目标系统本机打包**（`SKIP_INSTALLERS=1` 时无此限制） |
-| `GOARCH` | 本机架构 | `amd64` / `arm64`（windows 另支持 `386`）。交叉架构需 `SKIP_INSTALLERS=1` |
+| `TARGET_OS` | 本机（`uname -s`） | `windows` / `linux` / `darwin`。Go 程序可交叉编译到任意目标；**桌面界面只能在目标系统本机打包**（macOS 允许在 Intel/ARM 主机间交叉编译；其他跨系统/跨架构需 `SKIP_INSTALLERS=1`） |
+| `GOARCH` | 本机架构 | `amd64` / `arm64`（windows 另支持 `386`）。除 macOS 同系统跨架构外，交叉架构需 `SKIP_INSTALLERS=1` |
 | `DIST_DIR` | `dist` | 输出目录（交叉验证时可指到别处，避免覆盖 `dist/`） |
 | `SKIP_WEB` | `0` | 设为 `1` 跳过 `npm run build`，直接使用现有 `y-IDC/web/dist` |
 | `SKIP_INSTALLERS` | `0` | 设为 `1` 跳过桌面界面打包（只出 Go 程序 + 配置 + 4 个组件归档；不生成便携版或分端安装包） |
@@ -189,7 +189,7 @@ curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
 
 - **Windows**：Wails 生成单 exe 便携版与可选择安装目录的 NSIS 安装包；WebView2 Runtime 可由安装包引导安装。`package.sh` 使用 Windows SDK SignTool 对便携 exe 与安装包签名，并以 `Get-AuthenticodeSignature` 校验，不请求外部时间戳服务器。本机时钟不是可信时间戳；没有可信时间戳时，Windows 会按验证时的本机时间检查签名证书有效期，证书过期后签名不再具有时间戳提供的过期后验证能力。开发自签名证书由 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sign-cert.ps1 [-Force]` 创建，证书密码取 `NETBAR_CERT_PASSWORD`（默认 `netbar-dev`）；生产环境设置 `NETBAR_CERT_FILE` 与 `NETBAR_CERT_PASSWORD`。证书与密码不入库；自签名证书未导入「受信任的根证书颁发机构」前会提示未知发布者。
 - **Linux**：三个 UI 均生成原生可执行文件 + deb。组件归档内只带可执行文件和 JSON 配置，不携带 GTK/WebKitGTK 等运行库；目标机必须安装兼容的 GTK4/WebKitGTK 系统包。deb 可用 `sudo apt install ./<安装包>.deb` 安装。
-- **macOS**：三个 UI 均生成 `.app` + dmg，`.app` 另压成便携 zip。macOS 打包需在目标架构的 Mac 本机完成。
+- **macOS**：三个 UI 均生成 `.app` + dmg，`.app` 另压成便携 zip。可使用 `WAILS_EXP_USE_WAKE=1` 的纯 Go 后端在 Intel/ARM Mac 间交叉构建（Release 工作流用 `macos-15-intel` 构建 `darwin/arm64`）。
 
 ## 6. 跨平台 / 跨架构与 CI
 
@@ -200,8 +200,8 @@ curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
 | Windows ARM64（`windows/arm64`） | ✅（带版本资源） | 仅 `SKIP_INSTALLERS=1` | Go 交叉编译（CI 验证） |
 | Linux x64（`linux/amd64`） | ✅ | 原生可执行文件 + deb（在 Linux 本机） | Go 交叉编译实测通过；Release 工作流由 ubuntu-latest 原生打包 |
 | Linux ARM64（`linux/arm64`） | ✅ | 需在 ARM64 Linux 本机打包 | Go 交叉编译实测通过 |
-| macOS x64（`darwin/amd64`） | ✅ | dmg + 便携 zip（在 Intel Mac 本机） | Go 交叉编译实测通过；需在 Intel Mac 验证桌面打包 |
-| macOS ARM64（`darwin/arm64`） | ✅ | dmg + 便携 zip（在 Apple Silicon 本机） | Go 交叉编译实测通过；Release 工作流由 macos-15 原生打包 |
+| macOS x64（`darwin/amd64`） | ✅ | dmg + 便携 zip（在 Intel Mac 本机；Go 交叉编译亦通过） | Go 交叉编译实测通过；桌面打包需在 Mac 验证 |
+| macOS ARM64（`darwin/arm64`） | ✅ | dmg + 便携 zip（macOS 本机，支持 Intel/ARM 主机交叉构建） | Go 交叉编译实测通过；Release 工作流由 `macos-15-intel` 构建 |
 
 `.github/workflows/`（GitHub Actions）：
 

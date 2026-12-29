@@ -111,7 +111,7 @@ flowchart LR
 
 ## 安装
 
-推荐从 [GitHub Releases](https://github.com/3ziye/3ygf-netbar/releases) 下载对应平台与系统的发布包，解压即可运行，无需安装额外环境。
+推荐从 [GitHub Releases](https://github.com/3ziye/3ygf-netbar/releases) 下载对应平台与系统的发布包，解压即可运行，无需安装额外环境。**不知道哪台机器该下哪个包、改什么配置、按什么顺序装？** 先看 **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**（按 IDC / 门店服务器 / 收银机 / 顾客机 / 小程序角色列出下载附件、配置项与安装顺序）。
 
 每个发布目录都是绿色版：程序与同名配置文件放在同一目录，按需部署到总部机房、门店服务器、顾客机与收银机。Linux 桌面界面只带程序本身，目标机需自行安装配套桌面运行库（见 [docs/PACKAGING.md](docs/PACKAGING.md)）。
 
@@ -184,6 +184,7 @@ flowchart LR
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 技术架构：模块划分、通信链路与技术约定 |
 | [docs/RUNNING.md](docs/RUNNING.md) | 本机运行、配置、端口与各程序说明 |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | 按角色部署：从 Release 选包、部署到哪台机器、改哪些配置、安装顺序、升级与常见问题 |
 | [docs/PORTS.md](docs/PORTS.md) | 端口与监听地址总览：默认端口、配置键、调用关系、调试端口、测试/基准隔离端口与冲突提示 |
 | [docs/PACKAGING.md](docs/PACKAGING.md) | 打包、产物结构、桌面界面打包与签名、跨平台与 CI（技术） |
 | [docs/RELEASE_PACKAGING.md](docs/RELEASE_PACKAGING.md) | 发布打包规范（技术） |

@@ -124,6 +124,10 @@ Release 附件必须满足以下条件：
 5. Release 附件齐全后再生成 `SHA256SUMS.txt`，并检查清单中的每个文件都存在且校验通过。
 6. 同一 Release 重发时，应移除不符合本规范命名的附件，避免同一产物以多个文件名并存。
 
+## 按角色使用附件
+
+不同角色（IDC 运维、门店服务器运维、收银机、顾客机、小程序维护、升级运维）应下载哪些附件、部署到哪台机器、修改哪些配置以及安装顺序，见 [DEPLOYMENT.md](./DEPLOYMENT.md)。
+
 ## 发布流程说明
 
 `docs/PACKAGING.md` 说明本地 `dist/` 的构建结构和运行方式；本文件定义 GitHub Release 的最终附件契约。Release 与 Deploy workflow 按本规范筛选、命名和上传文件，不能直接将所有构建目录内容复制到 Release。

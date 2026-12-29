@@ -1,6 +1,6 @@
 # TODO — 统一待办清单
 
-> 规则：全项目待办只维护在本文件。只保留近期可落地的接口与功能项；远期设想（gRPC/WebSocket、驱动级防护、真实支付等）不在本文件维护，启动前再立项。
+> 规则：全项目待办只维护在本文件。只保留近期可落地的接口与功能项；远期设想在启动前先立项，立项后纳入对应版本章节（v0.6.0 已将 WebSocket/SSE 实时推送纳入范围）。
 >
 > 2026-12-21 简化约定：删除商城（shopd）、运维（opsd）、审计（auditd）、游戏库（gamed）四个服务；会员钱包与实名核验并入 cashierd（计费服务，后续对接公安身份体系）；游戏更新统一走 resource-layer3d 三层分发；补丁服务（y-client/nbclient/c-patcher）保留代码、设计见 `docs/PATCH-SERVICE.md`。
 >
@@ -17,6 +17,54 @@
 - **内容**：idcspider 双源爬虫（4399/17yoo，5654 条资源全本地化素材）+ icongen 图标工具（21 主题按端分配）。
 - **验证**：`bash scripts/e2e.sh` 全链路检查（含 diskless 挂载/写读/还原）；`tests/<端>/e2e.sh` 覆盖全部端点；各模块单元测试通过；`tools/testdata` 模拟产生各端测试数据。
 - **发布架构（v0.3.0 已落地）**：打包组件归并为 `y-IDC / y-client / y-server / y-wxapp` 四大目录；跨端公共代码迁移到 `common/go/`；安装包按端细分命名（`{c-ui,cashier-ui,portal-ui}-...`）；`tools/testdata` 测试数据模拟工具；IDC 更新包 target 收敛为 idc/server/client。
+
+## v0.6.0 规划（下一个版本目标）
+
+> 2026-12-29 立项：基于 v0.5.0 发布后的目录结构与工程差距分析整理，作为 v0.6.0 的完成事项。下列条目同时收纳本文件原有待办中的对应项；完成后以本章勾选为准，旧章节保留历史背景。
+
+### 目录与代码卫生（P0）
+
+- [ ] 清理遗留目录与产物：移除旧目录 `IDC/output/spider-assets`、根目录 `dist/` 中的 0.4.0 旧产物与孤立 `favicon.png`；将开发自签名证书 `certs/netbar-codesign.pfx` 移出版本库并改为构建时生成
+- [ ] 源码目录与运行产物分离：统一忽略各模块 `node_modules/`、`bin/`、`data/`、`cache/`、`updates/`、`*.db` 等，避免与源码混放
+- [ ] 前端技术栈收敛：新增 `common/js/` 沉淀跨界面共享的格式化、多语言与展示逻辑；统一 Wails renderer 与 IDC React 前端的组件/构建规范
+- [ ] 配置单一事实源：提供配置 schema 与校验命令（`--check-config`），保证各模块 JSON、Go 默认值、`docs/PORTS.md` 与文档示例一致
+- [ ] 公共启动样板收敛：将日志初始化、健康检查、store 抽象上提到 `common/go`
+
+### 安全与生产可用性（P0）
+
+- [ ] portal-ui 客户端 API 鉴权：bootstrap、session/login、文件下载补机器级 token 或签名
+- [ ] IDC 上传与 `/assets/*` 路由鉴权补齐，并补操作日志
+- [ ] 收银端操作员账号与权限分级；生产环境强制替换默认口令 `admin123`（启动校验或强制变更）
+- [ ] 授权校验失败阻断启动（当前仅记录日志，不阻断本地服务）
+- [ ] portal-ui 离线回退：IDC 不可用时用本地缓存继续服务菜单与资源
+- [ ] SQLite WAL 定时快照备份策略与 SQLite → MySQL 生产切换演练（`common/go/cmd/dbmigrate` 已备）
+
+### 可观测性与运维（P1）
+
+- [ ] 统一结构化日志：格式、级别、轮转、请求 ID 与审计日志
+- [ ] 增加 metrics（Prometheus `/metrics`）、tracing 与告警规则
+- [ ] 标准化健康检查契约与 `.env.example` 配置样例，补齐 `--check-config` 使用说明
+- [ ] 补齐门店服务端、顾客机、收银端的容器化或 Ansible/Helm 编排，完善 `deploy/` 目录内容
+- [ ] 编写升级与回滚 Runbook（含 Docker 卷、SQLite/MySQL 数据与版本回退）
+
+### 测试与质量门禁（P1）
+
+- [ ] 为 `c-guardian`、`c-patcher`、`plugind`、`clientmgrd/cmd` 等当前 `no test files` 的模块补单元测试
+- [ ] 前端引入组件/UI 测试（Vitest / Playwright），不再仅限 `node --check` 语法校验
+- [ ] CI 接入 `golangci-lint`、测试覆盖率报告、镜像漏洞扫描（Trivy）与 API 契约测试
+- [ ] 将 `scripts/e2e.sh` 与 `tests/run-all.sh` 纳入 CI 门禁，建立固定 fixture 与性能回归基线
+
+### API 与架构演进（P2）
+
+- [ ] 统一 REST 契约并生成 OpenAPI 文档，补 API 版本化与客户端 SDK
+- [ ] 引入 WebSocket/SSE 实时推送与任务队列，替代 30 秒轮询心跳
+- [ ] 在 `common/go` 抽象统一仓储层与事务边界，解耦 SQLite/MySQL 业务代码
+
+### 文档与社区体验（P2）
+
+- [ ] 新增 5 分钟快速上手、故障排查手册（Runbook）、架构决策记录（ADR）与 v0.4→v0.5 端口迁移指南
+- [ ] 补充公开 Roadmap/里程碑、示例部署拓扑与 good-first-issue / 翻译协作流程
+- [ ] 面向「个人多设备」定位提供单机轻量模式与对应的入门包/配置模板
 
 ## v0.3.0 规划（下个版本）
 

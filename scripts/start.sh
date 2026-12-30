@@ -143,5 +143,6 @@ echo
 echo "==> 完成。"
 echo "    状态页    : http://127.0.0.1:22000/status"
 echo "    守护服务  : http://127.0.0.1:23000/health"
+echo "    收银端演示账号: admin / ${NETBAR_OPERATOR_PASS:-netbar-demo}"
 echo "    日志目录  : $LOG"
 echo "    停止服务  : bash scripts/stop.sh"

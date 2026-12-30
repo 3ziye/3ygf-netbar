@@ -477,28 +477,6 @@ zip_dir "$DIST/y-IDC"    "$DIST/packages/y-IDC-$IDC_VERSION.zip"
 zip_dir "$DIST/y-client" "$DIST/packages/y-client-$CLIENT_VERSION.zip"
 zip_dir "$DIST/y-server" "$DIST/packages/y-server-$SERVER_VERSION.zip"
 
-# 单机轻量模式入门包：最小 7 个 Go 程序 + 配置模板 + 一键启停脚本 + 文档（独立归档，不作为 Release 附件）。
-echo "==> 生成单机轻量模式入门包（dist/netbar-lite-$SERVER_VERSION.zip）"
-LITE_STAGE="$DIST/lite"
-rm -rf "$LITE_STAGE"
-mkdir -p "$LITE_STAGE/bin"
-cp "$DIST/y-IDC/y-IDC$BIN_EXT" "$LITE_STAGE/bin/"
-for spec in "y-server/cashierd|cashierd" "y-server/clientmgrd|clientmgrd" \
-            "y-server/plugind|plugind" "y-client/nbclient/c-guardian|c-guardian" \
-            "y-client/cashier|cashier"; do
-  dir="${spec%%|*}"
-  name="${spec#*|}"
-  cp "$DIST/$dir/$name$BIN_EXT" "$LITE_STAGE/bin/"
-done
-# portal-ui 目录中的同名可执行文件在 Windows 全量打包时可能是 Wails 看板，轻量模式需 Go 门户中心后端。
-(cd "$ROOT/y-server/portal-ui" && GOOS="$TARGET_OS" GOARCH="$ARCH" CGO_ENABLED=0 \
-  go build -trimpath -ldflags "-s -w" -o "$LITE_STAGE/bin/portal-ui$BIN_EXT" .) || exit 1
-cp -r "$ROOT/deploy/lite/config" "$LITE_STAGE/"
-cp "$ROOT/scripts/start-lite.sh" "$ROOT/scripts/stop-lite.sh" "$LITE_STAGE/"
-cp "$ROOT/docs/LITE-MODE.md" "$LITE_STAGE/README.md"
-zip_dir "$LITE_STAGE" "$DIST/netbar-lite-$SERVER_VERSION.zip"
-rm -rf "$LITE_STAGE"
-
 echo "==> 生成规范化发布文件（dist/ 根目录；4 个组件包 + 分端安装包）"
 tar_gz_dir() { # $1 源目录  $2 输出 tar.gz
   "$PYTHON" - "$1" "$2" <<'PY'
@@ -738,10 +716,6 @@ for spec in \
 done
 [ -s "$DIST/y-wxapp-$WXAPP_VERSION.zip" ] || { echo "缺少 wxapp 源码包: dist/y-wxapp-$WXAPP_VERSION.zip"; exit 1; }
 check_zip_has "$DIST/y-wxapp-$WXAPP_VERSION.zip" app.json
-[ -s "$DIST/netbar-lite-$SERVER_VERSION.zip" ] || { echo "缺少单机轻量入门包: dist/netbar-lite-$SERVER_VERSION.zip"; exit 1; }
-check_zip_has "$DIST/netbar-lite-$SERVER_VERSION.zip" "start-lite.sh"
-check_zip_has "$DIST/netbar-lite-$SERVER_VERSION.zip" "config/y-IDC.json"
-check_zip_has "$DIST/netbar-lite-$SERVER_VERSION.zip" "bin/y-IDC$BIN_EXT"
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   case "$TARGET_OS" in
     windows)

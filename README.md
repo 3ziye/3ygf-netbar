@@ -198,7 +198,7 @@ flowchart LR
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | 故障排查手册：启动/鉴权/数据/无盘/更新/测试症状与处理 |
 | [docs/PORT-MIGRATION.md](docs/PORT-MIGRATION.md) | v0.4→v0.5 端口迁移指南：旧→新映射、配置与防火墙升级步骤 |
 | [docs/DEPLOYMENT-TOPOLOGIES.md](docs/DEPLOYMENT-TOPOLOGIES.md) | 示例部署拓扑：单机轻量、单门店、连锁多门店 P2P 与无盘门店 |
-| [docs/LITE-MODE.md](docs/LITE-MODE.md) | 个人多设备单机轻量模式：最小服务组合、入门包与一键启停 |
+| [docs/LITE-MODE.md](docs/LITE-MODE.md) | 个人多设备单机轻量模式：按场景选择组件与配置 |
 | [docs/DESKTOP-UPDATE.md](docs/DESKTOP-UPDATE.md) | 桌面端自动更新通道：Ed25519 清单签名、SHA-256 校验与发布流程 |
 | [docs/ADR/README.md](docs/ADR/README.md) | 架构决策记录（ADR）：核心架构背景、决策与取舍 |
 | [docs/RUNNING.md](docs/RUNNING.md) | 本机运行、配置、端口与各程序说明 |

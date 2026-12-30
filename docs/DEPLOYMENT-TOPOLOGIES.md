@@ -4,16 +4,14 @@
 
 ## 1. 单机轻量 / 个人多设备（1 台机器）
 
-适合个人多设备、实验室与 5 分钟体验：IDC + 门户中心 + 计费/客户机/营销 + 守护服务全部在一台机器上，使用 SQLite，无需 MySQL/Docker/无盘。
+按实际用途只运行所需组件，使用 SQLite 与相对路径，无需 MySQL/Docker；各场景组件与配置见 [LITE-MODE.md](LITE-MODE.md)。
 
 ```mermaid
 flowchart LR
-    HOST["个人主机 / 小型服务器<br/>IDC :21000 · portal-ui :22000<br/>cashierd :22001 · clientmgrd :22002 · plugind :22003<br/>c-guardian :23000 · cashier :24000（可选）"]
-    DEVS["手机 / 平板 / 其他电脑<br/>浏览器访问管理后台或小程序"]
+    HOST["个人主机 / 小型服务器<br/>按场景选择 y-IDC :21000 / portal-ui :22000<br/>disklessd :22005 / resource-layer3d :22004 / cashierd :22001"]
+    DEVS["手机 / 平板 / 其他电脑<br/>按场景访问对应服务"]
     HOST -->|"HTTP 局域网"| DEVS
 ```
-
-启动：`bash scripts/start-lite.sh`（详见 [LITE-MODE.md](LITE-MODE.md)）。仅监听局域网所需端口，所有数据落在 `data/`。
 
 ## 2. 单门店标准拓扑（推荐起步）
 

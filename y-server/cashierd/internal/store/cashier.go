@@ -1,12 +1,15 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"netbar-common/repo"
 )
 
 // cashierSchema holds P1 front-desk tables: orders, member ledger, deposits,
@@ -221,32 +224,30 @@ func (s *Store) consumeWithOperator(account string, amount float64, memo, operat
 	if amount <= 0 {
 		return nil, fmt.Errorf("deduction amount must be greater than 0")
 	}
-	tx, err := s.DB().Begin()
+	err := repo.New(s).WithTx(context.Background(), func(tx *sql.Tx) error {
+		var bal float64
+		if err := tx.QueryRow(`SELECT balance FROM members WHERE account=?`, account).Scan(&bal); err != nil {
+			return fmt.Errorf("member %s does not exist", account)
+		}
+		if bal+0.0001 < amount {
+			return fmt.Errorf("insufficient balance")
+		}
+		now := time.Now().Format(time.RFC3339)
+		newBal := round2(bal - amount)
+		if _, err := tx.Exec(`UPDATE members SET balance=?, updated_at=? WHERE account=?`, newBal, now, account); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO member_ledger (id, account, kind, amount, balance_after, memo, operator, created_at)
+			VALUES(?,?,?,?,?,?,?,?)`, genID("L"), account, "consume", -amount, newBal, memo, operator, now); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(`INSERT INTO transactions (id, session_id, machine_id, kind, amount, created_at)
+			VALUES(?,?,?,?,?,?)`, fmt.Sprintf("C-%d", time.Now().UnixNano()), "", "", "consume", -amount, now); err != nil {
+			return err
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	var bal float64
-	if err := tx.QueryRow(`SELECT balance FROM members WHERE account=?`, account).Scan(&bal); err != nil {
-		return nil, fmt.Errorf("member %s does not exist", account)
-	}
-	if bal+0.0001 < amount {
-		return nil, fmt.Errorf("insufficient balance")
-	}
-	now := time.Now().Format(time.RFC3339)
-	newBal := round2(bal - amount)
-	if _, err := tx.Exec(`UPDATE members SET balance=?, updated_at=? WHERE account=?`, newBal, now, account); err != nil {
-		return nil, err
-	}
-	if _, err := tx.Exec(`INSERT INTO member_ledger (id, account, kind, amount, balance_after, memo, operator, created_at)
-		VALUES(?,?,?,?,?,?,?,?)`, genID("L"), account, "consume", -amount, newBal, memo, operator, now); err != nil {
-		return nil, err
-	}
-	if _, err := tx.Exec(`INSERT INTO transactions (id, session_id, machine_id, kind, amount, created_at)
-		VALUES(?,?,?,?,?,?)`, fmt.Sprintf("C-%d", time.Now().UnixNano()), "", "", "consume", -amount, now); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return s.Member(account)

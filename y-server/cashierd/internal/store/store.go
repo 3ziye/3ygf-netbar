@@ -2,6 +2,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 
 	"cashierd/internal/pricing"
 	"netbar-common/db"
+	"netbar-common/repo"
 )
 
 const schema = `
@@ -658,45 +660,42 @@ func (s *Store) Renew(account string, amount float64, reference string) (map[str
 	if strings.TrimSpace(account) == "" || amount <= 0 {
 		return nil, fmt.Errorf("account 与 amount 必填")
 	}
-	tx, err := s.DB().Begin()
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if reference != "" {
-		var res sql.Result
-		if s.Driver() == "sqlite" {
-			res, err = tx.Exec(`INSERT INTO renewals (reference, account, amount, created_at)
-				VALUES(?,?,?,?) ON CONFLICT(reference) DO NOTHING`, reference, account, amount, nowStr())
-		} else {
-			res, err = tx.Exec(`INSERT IGNORE INTO renewals (reference, account, amount, created_at)
-				VALUES(?,?,?,?)`, reference, account, amount, nowStr())
+	duplicate := false
+	var extended int64
+	err := repo.New(s).WithTx(context.Background(), func(tx *sql.Tx) error {
+		ctx := context.Background()
+		if reference != "" {
+			inserted, err := repo.InsertIgnore(ctx, tx, s.Driver(), "renewals", "reference",
+				[]string{"reference", "account", "amount", "created_at"},
+				[]any{reference, account, amount, nowStr()})
+			if err != nil {
+				return err
+			}
+			if !inserted {
+				duplicate = true
+				return nil
+			}
 		}
+		res, err := tx.Exec(`UPDATE sessions SET initial_balance=initial_balance+?
+			WHERE account=? AND status='active'`, amount, account)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return map[string]any{"ok": true, "duplicate": true, "extended": int64(0)}, nil
+		extended, _ = res.RowsAffected()
+		if extended > 0 {
+			now := nowStr()
+			if _, err := tx.Exec(`INSERT INTO transactions (id, session_id, machine_id, kind, amount, created_at)
+				SELECT ?, id, machine_id, 'renewal', ?, ? FROM sessions WHERE account=? AND status='active'`,
+				fmt.Sprintf("T-%d-RENEW", time.Now().UnixMilli()), amount, now, account); err != nil {
+				return err
+			}
 		}
-	}
-	res, err := tx.Exec(`UPDATE sessions SET initial_balance=initial_balance+?
-		WHERE account=? AND status='active'`, amount, account)
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	extended, _ := res.RowsAffected()
-	if extended > 0 {
-		now := nowStr()
-		if _, err := tx.Exec(`INSERT INTO transactions (id, session_id, machine_id, kind, amount, created_at)
-			SELECT ?, id, machine_id, 'renewal', ?, ? FROM sessions WHERE account=? AND status='active'`,
-			fmt.Sprintf("T-%d-RENEW", time.Now().UnixMilli()), amount, now, account); err != nil {
-			return nil, err
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return map[string]any{"ok": true, "duplicate": false, "extended": extended}, nil
+	return map[string]any{"ok": true, "duplicate": duplicate, "extended": extended}, nil
 }
 
 // ---------------------------------------------------------------- Pricing rules

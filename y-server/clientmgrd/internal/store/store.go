@@ -2,12 +2,14 @@
 package store
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
 	"netbar-common/db"
+	"netbar-common/repo"
 )
 
 const schema = `
@@ -125,20 +127,10 @@ func (s *Store) CreateCommand(id, machineID, action, payload string) (map[string
 		"status":     "pending",
 		"created_at": now.Format(time.RFC3339),
 	}
-	if s.Driver() == "sqlite" {
-		_, err := s.DB().Exec(`INSERT INTO commands (id, machine_id, action, payload, status, result, created_at, acked_at)
-			VALUES(?,?,?,?,?,'',?,'')
-			ON CONFLICT(id) DO UPDATE SET action=excluded.action, payload=excluded.payload`,
-			cmd["id"], machineID, action, payload, cmd["status"], cmd["created_at"])
-		if err != nil {
-			return nil, err
-		}
-		return cmd, nil
-	}
-	_, err := s.DB().Exec(`INSERT INTO commands (id, machine_id, action, payload, status, result, created_at, acked_at)
-		VALUES(?,?,?,?,?,'',?,'')
-		ON DUPLICATE KEY UPDATE action=VALUES(action), payload=VALUES(payload)`,
-		cmd["id"], machineID, action, payload, cmd["status"], cmd["created_at"])
+	err := repo.Upsert(context.Background(), s.DB(), s.Driver(), "commands", "id",
+		[]string{"id", "machine_id", "action", "payload", "status", "result", "created_at", "acked_at"},
+		[]any{cmd["id"], machineID, action, payload, cmd["status"], "", cmd["created_at"], ""},
+		[]string{"action", "payload"})
 	if err != nil {
 		return nil, err
 	}

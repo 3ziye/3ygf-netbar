@@ -1,8 +1,11 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"time"
+
+	"netbar-common/repo"
 )
 
 // ===== Grants: the single authorization table (user × store × role) =====
@@ -268,35 +271,5 @@ func (s *Store) Audit(subject, role, action, result, storeID, machineID, ip, det
 func dbUpsert(d *sql.DB, driver, table, pkCols string, pkKeys []string, pkVals []any, setCols []string, setVals []any) error {
 	cols := append(append([]string{}, pkKeys...), setCols...)
 	vals := append(append([]any{}, pkVals...), setVals...)
-	ph := make([]string, len(cols))
-	for i := range cols {
-		ph[i] = "?"
-	}
-	if driver == "sqlite" {
-		update := make([]string, len(setCols))
-		for i, c := range setCols {
-			update[i] = c + "=excluded." + c
-		}
-		_, err := d.Exec(`INSERT INTO `+table+` (`+joinComma(cols)+`) VALUES(`+joinComma(ph)+`)
-			ON CONFLICT(`+pkCols+`) DO UPDATE SET `+joinComma(update), vals...)
-		return err
-	}
-	update := make([]string, len(setCols))
-	for i, c := range setCols {
-		update[i] = c + "=VALUES(" + c + ")"
-	}
-	_, err := d.Exec(`INSERT INTO `+table+` (`+joinComma(cols)+`) VALUES(`+joinComma(ph)+`)
-		ON DUPLICATE KEY UPDATE `+joinComma(update), vals...)
-	return err
-}
-
-func joinComma(parts []string) string {
-	out := ""
-	for i, p := range parts {
-		if i > 0 {
-			out += ","
-		}
-		out += p
-	}
-	return out
+	return repo.Upsert(context.Background(), d, driver, table, pkCols, cols, vals, setCols)
 }

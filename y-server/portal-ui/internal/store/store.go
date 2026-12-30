@@ -3,6 +3,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"netbar-common/db"
+	"netbar-common/repo"
 )
 
 // groupSeq guarantees unique group IDs even on platforms with coarse clocks.
@@ -145,13 +147,9 @@ func Open(sqlitePath, mysqlDSN string) (*Store, error) {
 // SaveEvent stores a client-reported event; a retried event with the same ID is not inserted twice.
 func (s *Store) SaveEvent(id, machineID, eventType, payload string) error {
 	now := time.Now().Format(time.RFC3339)
-	if s.Driver() == "sqlite" {
-		_, err := s.DB().Exec(`INSERT INTO events (id, machine_id, type, payload, created_at)
-			VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING`, id, machineID, eventType, payload, now)
-		return err
-	}
-	_, err := s.DB().Exec(`INSERT IGNORE INTO events (id, machine_id, type, payload, created_at)
-		VALUES(?,?,?,?,?)`, id, machineID, eventType, payload, now)
+	_, err := repo.InsertIgnore(context.Background(), s.DB(), s.Driver(), "events", "id",
+		[]string{"id", "machine_id", "type", "payload", "created_at"},
+		[]any{id, machineID, eventType, payload, now})
 	return err
 }
 
@@ -291,20 +289,10 @@ func (s *Store) Commands(machineID string) ([]map[string]any, error) {
 // MarkAlertDispatched records a billing alert push. It returns true only for the
 // first delivery of (machine, alert), so dedup survives a portal-ui restart.
 func (s *Store) MarkAlertDispatched(machineID, alertID string) (bool, error) {
-	var res sql.Result
-	var err error
-	if s.Driver() == "sqlite" {
-		res, err = s.DB().Exec(`INSERT INTO alert_dispatches (machine_id, alert_id, created_at)
-			VALUES(?,?,?) ON CONFLICT(machine_id, alert_id) DO NOTHING`, machineID, alertID, time.Now().Format(time.RFC3339))
-	} else {
-		res, err = s.DB().Exec(`INSERT IGNORE INTO alert_dispatches (machine_id, alert_id, created_at)
-			VALUES(?,?,?)`, machineID, alertID, time.Now().Format(time.RFC3339))
-	}
-	if err != nil {
-		return false, err
-	}
-	n, _ := res.RowsAffected()
-	return n > 0, nil
+	return repo.InsertIgnore(context.Background(), s.DB(), s.Driver(), "alert_dispatches",
+		"machine_id,alert_id",
+		[]string{"machine_id", "alert_id", "created_at"},
+		[]any{machineID, alertID, time.Now().Format(time.RFC3339)})
 }
 
 // CommandStats returns command counts by status/action and the recent failures,
@@ -490,28 +478,26 @@ func (s *Store) UpdateGroup(id, name, diskImage, description string) error {
 // Child rows are deleted in one transaction because foreign-key cascades are not
 // guaranteed to be enabled on every deployment.
 func (s *Store) DeleteGroup(id string) error {
-	tx, err := s.DB().Begin()
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	var exists int
-	if err := tx.QueryRow(`SELECT COUNT(*) FROM groups WHERE id=?`, id).Scan(&exists); err != nil {
-		return err
-	}
-	if exists == 0 {
-		return fmt.Errorf("分组 %s 不存在", id)
-	}
-	if _, err := tx.Exec(`DELETE FROM group_games WHERE group_id=?`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`DELETE FROM group_members WHERE group_id=?`, id); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`DELETE FROM groups WHERE id=?`, id); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return repo.New(s).WithTx(context.Background(), func(tx *sql.Tx) error {
+		ctx := context.Background()
+		var exists int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM groups WHERE id=?`, id).Scan(&exists); err != nil {
+			return err
+		}
+		if exists == 0 {
+			return fmt.Errorf("分组 %s 不存在", id)
+		}
+		if _, err := repo.Delete(ctx, tx, "group_games", "group_id=?", id); err != nil {
+			return err
+		}
+		if _, err := repo.Delete(ctx, tx, "group_members", "group_id=?", id); err != nil {
+			return err
+		}
+		if _, err := repo.Delete(ctx, tx, "groups", "id=?", id); err != nil {
+			return err
+		}
+		return nil
+	})
 }
 
 // Groups lists all groups with their game and member counts.

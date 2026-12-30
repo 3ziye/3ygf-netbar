@@ -1,6 +1,7 @@
 package downloader
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"os"
@@ -10,6 +11,8 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 	_ "modernc.org/sqlite"
+
+	"netbar-common/repo"
 )
 
 const schemaSQLite = `
@@ -118,16 +121,10 @@ func (s *PatchStore) MarkApplied(a AppliedPatch) error {
 	if a.AppliedAt == "" {
 		a.AppliedAt = time.Now().UTC().Format(time.RFC3339)
 	}
-	if s.driver == "sqlite" {
-		_, err := s.db.Exec(`INSERT INTO applied_patches(id,code,hash,zip_id,applied_at,extract_to) VALUES(?,?,?,?,?,?)
-			ON CONFLICT(id) DO UPDATE SET code=excluded.code, hash=excluded.hash, zip_id=excluded.zip_id, applied_at=excluded.applied_at, extract_to=excluded.extract_to`,
-			a.ID, a.Code, a.Hash, a.ZipID, a.AppliedAt, a.ExtractTo)
-		return err
-	}
-	_, err := s.db.Exec(`INSERT INTO applied_patches(id,code,hash,zip_id,applied_at,extract_to) VALUES(?,?,?,?,?,?)
-		ON DUPLICATE KEY UPDATE code=VALUES(code), hash=VALUES(hash), zip_id=VALUES(zip_id), applied_at=VALUES(applied_at), extract_to=VALUES(extract_to)`,
-		a.ID, a.Code, a.Hash, a.ZipID, a.AppliedAt, a.ExtractTo)
-	return err
+	return repo.Upsert(context.Background(), s.db, s.driver, "applied_patches", "id",
+		[]string{"id", "code", "hash", "zip_id", "applied_at", "extract_to"},
+		[]any{a.ID, a.Code, a.Hash, a.ZipID, a.AppliedAt, a.ExtractTo},
+		[]string{"code", "hash", "zip_id", "applied_at", "extract_to"})
 }
 
 // jsonString is used for status output (kept for diagnostics).

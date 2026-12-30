@@ -42,10 +42,6 @@
 - [ ] 桌面安装包自动启动验证（图标/版本信息已完成，分端命名 c-ui / cashier-ui / portal-ui）
 - [ ] 修复 IDC 演示游戏资源 3/12 整包 hash 校验失败（重建 `y-IDC/data/files` 与 manifest，使其一致）
 
-### API 与架构演进（P2）
-
-- [ ] 在 `common/go` 抽象统一仓储层与事务边界，解耦 SQLite/MySQL 业务代码
-
 ### 文档与社区体验（P2）
 
 - [ ] 新增 5 分钟快速上手、故障排查手册（Runbook）、架构决策记录（ADR）与 v0.4→v0.5 端口迁移指南

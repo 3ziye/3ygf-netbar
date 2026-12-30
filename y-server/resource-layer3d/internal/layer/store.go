@@ -1,12 +1,14 @@
 package layer
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"sort"
 	"time"
 
 	"netbar-common/db"
+	"netbar-common/repo"
 )
 
 const schemaSQLite = `
@@ -186,14 +188,8 @@ func (s *Store) ChunkDone(gameID string, idx int) bool {
 
 // MarkChunk marks a chunk as done.
 func (s *Store) MarkChunk(gameID string, idx int) error {
-	if s.driver == "sqlite" {
-		_, err := s.db.Exec(`INSERT INTO game_chunks(game_id,idx,done) VALUES(?,?,1)
-			ON CONFLICT(game_id,idx) DO UPDATE SET done=1`, gameID, idx)
-		return err
-	}
-	_, err := s.db.Exec(`INSERT INTO game_chunks(game_id,idx,done) VALUES(?,?,1)
-		ON DUPLICATE KEY UPDATE done=1`, gameID, idx)
-	return err
+	return repo.Upsert(context.Background(), s.db, s.driver, "game_chunks", "game_id,idx",
+		[]string{"game_id", "idx", "done"}, []any{gameID, idx, 1}, []string{"done"})
 }
 
 // ClearChunks resets a game's chunk records (re-download when version/hash changes).

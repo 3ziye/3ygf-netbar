@@ -1,12 +1,16 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
+
+	"netbar-common/repo"
 )
 
 // This file implements get/put/list/delete for the generic idc_kv table.
@@ -20,14 +24,9 @@ func (s *Store) kvPut(key string, value any) error {
 		return err
 	}
 	if s.db != nil {
-		if s.driver == "sqlite" {
-			_, err = s.db.Exec(`INSERT INTO idc_kv(k,v,updated_at) VALUES(?,?,datetime('now'))
-				ON CONFLICT(k) DO UPDATE SET v=excluded.v, updated_at=datetime('now')`, key, data)
-		} else {
-			_, err = s.db.Exec(`INSERT INTO idc_kv(k,v,updated_at) VALUES(?,?,CURRENT_TIMESTAMP)
-				ON DUPLICATE KEY UPDATE v=VALUES(v), updated_at=CURRENT_TIMESTAMP`, key, data)
-		}
-		return err
+		now := time.Now().UTC().Format(time.RFC3339)
+		return repo.Upsert(context.Background(), s.db, s.driver, "idc_kv", "k",
+			[]string{"k", "v", "updated_at"}, []any{key, data, now}, []string{"v", "updated_at"})
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

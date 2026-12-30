@@ -12,6 +12,7 @@
 - `apisdk.Client`：REST API v1 客户端 SDK（管理员/机器签名/操作员/守护令牌、`Health`/`Metrics`/`IDCLogin`/`IDCOpsAudit`/`PortalBootstrap`/`CashierOperatorLogin` 与通用 `Do`/`GetJSON`/`PostJSON`），契约见 `docs/OPENAPI.md`。
 - `httpx.SSEBroker`：进程内 SSE 主题广播与 `text/event-stream` 处理器（心跳、非阻塞丢弃慢订阅者），portal-ui `/api/events/stream` 使用。
 - `taskqueue.Queue`：SQLite/MySQL 通用的任务队列（`Register` / `Enqueue` / `RunOnce` / `Start` / `Stats`，指数退避重试与死信标记），portal-ui 指令结果回写使用。
+- `repo.Repo`：统一仓储层与事务边界。`repo.New(store).WithTx(ctx, fn)` 负责 Begin/Commit/Rollback（含 panic 回滚）；`repo.Upsert` / `repo.InsertIgnore` / `repo.Insert` / `repo.Update` / `repo.Delete` / `repo.Count` 同时接受 `*sql.DB` 与 `*sql.Tx`，内部按 `sqlite`（`ON CONFLICT ... DO UPDATE/DO NOTHING`）与 `mysql`（`ON DUPLICATE KEY UPDATE` / `INSERT IGNORE`）选择方言，业务 store 不再手写 `Driver() == "sqlite"` 分支与重复事务样板。
 - `logx.InitFile(dir, name, teeStdout)`：统一进程日志初始化（标准库 `log` 带微秒时间戳，输出到文件或同时 tee 标准输出），服务进程不再各自写 `log.SetOutput`。
 - `db.Store` / `db.OpenStore(sqlitePath, mysqlDSN, schema, ensure)`：各模块 store 的公共底座，统一打开双驱动、建表与补列；业务 store 嵌入 `*db.Store` 后获得 `DB()`、`Driver()`、`Mode()`、`Close()`。
 - `db.Open(sqlitePath, mysqlDSN)`：双驱动打开。

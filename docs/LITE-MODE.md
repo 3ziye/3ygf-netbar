@@ -65,7 +65,7 @@
      http://127.0.0.1:22005/api/images
    ```
 
-   仅做块协议冒烟可用 `{"name":"test-img","size_gb":8}` 建空白稀疏母盘（不可引导）。
+   母盘必须是 raw 整盘镜像（文件首字节即磁盘 0 扇区）；`swvdfile` 等私有容器及 ISO/VHDX/qcow2 需先用原软件导出或转换为 raw，参见 [DISKLESS-IMAGE.md](DISKLESS-IMAGE.md)。仅做块协议冒烟可用 `{"name":"test-img","size_gb":8}` 建空白稀疏母盘（不可引导）。
 
 5. **启动 `disklessd`**：
 

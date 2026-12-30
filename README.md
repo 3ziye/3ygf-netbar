@@ -128,6 +128,13 @@ flowchart LR
 
 想从源码构建，请见 [CONTRIBUTING.md](CONTRIBUTING.md) 中的开发环境与技术文档索引。
 
+### 单机轻量模式（重点）
+
+个人多设备与小型机房按用途只启动所需程序；以下两种模式附有目的、下载包清单与可执行分步操作：
+
+- **仅使用无盘**：`disklessd`（可选 `c-diskless`），PXE/iPXE + iSCSI 启动，母盘只读共享、每机位差分回写与秒级还原，不依赖 IDC、门户或收银。见 [docs/LITE-MODE.md §1](docs/LITE-MODE.md#1-仅使用无盘)。
+- **仅使用三层更新**：`y-IDC` + `resource-layer3d`，把 IDC 游戏整包按分块缓存到本机，支持断点续传、SHA-256 校验与 P2P 分发，不需要门户、无盘或收银。见 [docs/LITE-MODE.md §2](docs/LITE-MODE.md#2-仅使用三层更新)。
+
 ---
 
 ## 快速开始

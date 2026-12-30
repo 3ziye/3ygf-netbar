@@ -106,7 +106,7 @@ echo "==> 构建并启动收银端 cashier (:24000)"
 build_bin y-client/cashier ./cmd/cashier cashier || { echo "    cashier 构建失败，跳过"; }
 if [ -x "$ROOT/y-client/cashier/bin/cashier.exe" ]; then
   mkdir -p "$ROOT/y-client/cashier/bin/data"
-  (cd "$ROOT/y-client/cashier" && ./bin/cashier.exe > "$LOG/cashier.log" 2>&1 &)
+  (cd "$ROOT/y-client/cashier" && NETBAR_OPERATOR_PASS="${NETBAR_OPERATOR_PASS:-netbar-demo}" ./bin/cashier.exe > "$LOG/cashier.log" 2>&1 &)
 fi
 
 echo "==> 构建并启动顾客机无盘引导代理、守护与补丁通道"

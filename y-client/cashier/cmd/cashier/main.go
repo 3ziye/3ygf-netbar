@@ -691,8 +691,6 @@ func handleOrderRefund(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "退款失败: " + err.Error()})
 		return
 	}
-	if status == 200 {
-	}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -716,8 +714,6 @@ func handleOrderSettle(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "挂账收款失败: " + err.Error()})
 		return
-	}
-	if status == 200 {
 	}
 	httpx.WriteJSON(w, status, out)
 }
@@ -760,8 +756,6 @@ func handleCreateDeposit(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "押金收取失败: " + err.Error()})
 		return
 	}
-	if status == 200 {
-	}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -798,8 +792,6 @@ func handleRefundDeposit(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "押金退还失败: " + err.Error()})
 		return
 	}
-	if status == 200 {
-	}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -831,8 +823,6 @@ func handleOpenShift(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "开班失败: " + err.Error()})
 		return
 	}
-	if status == 200 {
-	}
 	httpx.WriteJSON(w, status, out)
 }
 
@@ -856,8 +846,6 @@ func handleCloseShift(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httpx.WriteJSON(w, 502, map[string]any{"error": "交班失败: " + err.Error()})
 		return
-	}
-	if status == 200 {
 	}
 	httpx.WriteJSON(w, status, out)
 }

@@ -110,7 +110,19 @@ func TestMySQLSwitchDrill(t *testing.T) {
 	}
 
 	// 6) 目标缺表时返回错误（CLI 非零退出码）。
-	if err := run(ctx, options{From: srcPath, DSN: dsn, Tables: "drill_extra", Out: &out}); err == nil {
+	missing := filepath.Join(t.TempDir(), "missing.db")
+	md, err := sql.Open("sqlite", missing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := md.Exec(`CREATE TABLE drill_missing (id TEXT PRIMARY KEY, v TEXT NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := md.Exec(`INSERT INTO drill_missing (id, v) VALUES ('x1', 'only-source')`); err != nil {
+		t.Fatal(err)
+	}
+	_ = md.Close()
+	if err := run(ctx, options{From: missing, DSN: dsn, Out: &out}); err == nil {
 		t.Fatal("目标缺表时应返回错误")
 	}
 }
@@ -136,7 +148,6 @@ func seedDrillSource(t *testing.T) string {
 	stmts := []string{
 		`CREATE TABLE drill_members (id TEXT PRIMARY KEY, name TEXT NOT NULL, balance REAL NOT NULL, status TEXT NOT NULL DEFAULT '')`,
 		`CREATE TABLE drill_orders (id TEXT PRIMARY KEY, member_id TEXT NOT NULL, amount REAL NOT NULL, note TEXT NOT NULL DEFAULT '')`,
-		`CREATE TABLE drill_extra (id TEXT PRIMARY KEY, v TEXT NOT NULL)`,
 		`INSERT INTO drill_members (id, name, balance, status) VALUES ('m1', '张三', 100.5, 'active')`,
 		`INSERT INTO drill_members (id, name, balance, status) VALUES ('m2', '李四', 0, '')`,
 		`INSERT INTO drill_members (id, name, balance, status) VALUES ('m3', 'Alice', 88.25, 'active')`,
@@ -144,7 +155,6 @@ func seedDrillSource(t *testing.T) string {
 		`INSERT INTO drill_orders (id, member_id, amount, note) VALUES ('o2', 'm1', 20.5, '')`,
 		`INSERT INTO drill_orders (id, member_id, amount, note) VALUES ('o3', 'm2', 5, '退款')`,
 		`INSERT INTO drill_orders (id, member_id, amount, note) VALUES ('o4', 'm3', 30, '充值')`,
-		`INSERT INTO drill_extra (id, v) VALUES ('x1', 'only-source')`,
 	}
 	for _, s := range stmts {
 		if _, err := d.Exec(s); err != nil {

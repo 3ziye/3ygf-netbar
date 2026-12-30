@@ -91,7 +91,14 @@ jobs:
         shell: bash
         env:
           NETBAR_MYSQL_DSN: root:drill@tcp(127.0.0.1:3306)/netbar_drill?charset=utf8mb4&parseTime=true
-        run: bash scripts/mysql-switch-drill.sh
+        run: |
+          set +e
+          bash scripts/mysql-switch-drill.sh 2>&1 | tee /tmp/mysql-drill.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            grep -E 'FAIL|Error|error|错误|失败' /tmp/mysql-drill.log | head -30 | while IFS= read -r l; do echo "::error::$l"; done
+          fi
+          exit "$rc"
 
   e2e:
     name: 全链路、API 契约与性能基线
@@ -103,8 +110,22 @@ jobs:
       - name: 全链路 e2e + API 契约 + 性能基线 + 端点套件
         shell: bash
         run: |
-          bash scripts/e2e.sh
-          bash tests/run-all.sh
+          set +e
+          mkdir -p /tmp/netbar
+          bash scripts/e2e.sh > /tmp/netbar/e2e-step.log 2>&1
+          rc=$?
+          tail -80 /tmp/netbar/e2e-step.log
+          if [ "$rc" -ne 0 ]; then
+            grep -E '^  FAIL|^==> 结果|失败' /tmp/netbar/e2e-step.log | head -30 | while IFS= read -r l; do echo "::error::$l"; done
+            exit "$rc"
+          fi
+          bash tests/run-all.sh > /tmp/netbar/runall-step.log 2>&1
+          rc=$?
+          tail -80 /tmp/netbar/runall-step.log
+          if [ "$rc" -ne 0 ]; then
+            grep -E 'FAIL|ERROR|SKIP' /tmp/netbar/runall-step.log | head -30 | while IFS= read -r l; do echo "::error::$l"; done
+            exit "$rc"
+          fi
 
       - name: 上传 e2e 日志与性能报告
         if: always()

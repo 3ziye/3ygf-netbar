@@ -64,6 +64,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Trivy 扫描 IDC 镜像漏洞
+        id: trivy
         uses: aquasecurity/trivy-action@v0.33.0
         env:
           TRIVY_USERNAME: ${{ github.actor }}
@@ -71,6 +72,17 @@ jobs:
         with:
           image-ref: ${{ steps.meta.outputs.image }}:${{ steps.meta.outputs.version }}
           format: table
+          output: trivy-report.txt
           exit-code: '1'
           ignore-unfixed: true
           severity: HIGH,CRITICAL
+
+      - name: 输出 Trivy 扫描摘要
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f trivy-report.txt ]; then
+            grep -E 'CVE-|Total|Target|---' trivy-report.txt | head -30 | while IFS= read -r l; do echo "::error::$l"; done
+          else
+            echo "::error::Trivy 未生成报告（可能拉取镜像或执行失败，见上方步骤日志）"
+          fi

@@ -30,6 +30,15 @@
 [![Ctrl C](https://img.shields.io/badge/Tech-Ctrl%2BC%20%2F%20Ctrl%2BV-9C46C4)](https://github.com/3ziye/3ygf-netbar/graphs/contributors)
 [![Made With](https://img.shields.io/badge/Made%20With-%E2%9D%A4%EF%B8%8F%20and%20%E4%B8%89%E5%8F%B6%E8%8A%BD-red)](https://github.com/3ziye/3ygf-netbar)
 
+[![OpenAPI](https://img.shields.io/badge/API-OpenAPI%203.0-85EA2D?logo=openapiinitiative&logoColor=black)](docs/openapi/netbar.json)
+[![Metrics](https://img.shields.io/badge/Metrics-Prometheus-E6522C?logo=prometheus&logoColor=white)](docs/OBSERVABILITY.md)
+[![Realtime](https://img.shields.io/badge/Realtime-SSE-4EA6EA)](docs/OBSERVABILITY.md)
+[![Signed Updates](https://img.shields.io/badge/Updates-Ed25519%20Signed-9C46C4)](docs/DESKTOP-UPDATE.md)
+[![Installer](https://img.shields.io/badge/Windows-NSIS%20Installer-0078D6?logo=windows&logoColor=white)](docs/RELEASE_PACKAGING.md)
+[![Docker](https://img.shields.io/badge/Docker-GHCR-2496ED?logo=docker&logoColor=white)](docker/README.md)
+[![Ansible](https://img.shields.io/badge/Deploy-Ansible-EE0000?logo=ansible&logoColor=white)](deploy/ansible/)
+[![Database](https://img.shields.io/badge/Database-SQLite%20%7C%20MySQL-003B57?logo=sqlite&logoColor=white)](docs/RUNBOOK.md)
+
 ---
 
 ## 简介

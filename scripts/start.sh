@@ -65,6 +65,23 @@ build_bin y-IDC ./cmd/y-IDC y-IDC || { echo "    y-IDC 构建失败，终止"; e
 (cd "$ROOT/y-IDC" && ./bin/y-IDC.exe > "$LOG/y-IDC.log" 2>&1 &)
 sleep 3
 
+# portal-ui 启动时会做 IDC 授权校验，缺授权会阻断 :22000，导致 c-guardian/c-ui 拿不到游戏菜单。
+# 本机演示链路为 portal-ui.json 的 server-id 自动补齐长期授权（与 e2e.sh 的授权引导一致）。
+PORTAL_IDC_ID=$(python -X utf8 -c 'import json,sys; print(json.load(open(sys.argv[1],encoding="utf-8")).get("server-id",""))' "$ROOT/y-server/portal-ui/portal-ui.json" 2>/dev/null || true)
+if [ -n "$PORTAL_IDC_ID" ]; then
+  IDC_TOKEN=$(curl -s -m 10 --noproxy '*' -X POST -H 'Content-Type: application/json' \
+    -d '{"username":"admin","password":"admin123"}' http://127.0.0.1:21000/api/login \
+    | python -X utf8 -c 'import sys,json; print(json.load(sys.stdin).get("token",""))' 2>/dev/null)
+  HAS_LIC=$(curl -s -m 10 --noproxy '*' -H "X-Admin-Token: $IDC_TOKEN" http://127.0.0.1:21000/api/licenses \
+    | python -X utf8 -c 'import sys,json; print(1 if any(x.get("server_id")==sys.argv[1] for x in json.load(sys.stdin).get("licenses",[])) else 0)' "$PORTAL_IDC_ID" 2>/dev/null)
+  if [ "$HAS_LIC" != "1" ]; then
+    echo "==> 为演示门店 $PORTAL_IDC_ID 签发 IDC 授权"
+    curl -s -m 10 --noproxy '*' -X POST -H "X-Admin-Token: $IDC_TOKEN" -H 'Content-Type: application/json' \
+      -d "{\"server_id\":\"$PORTAL_IDC_ID\",\"seats\":200,\"valid_until\":\"2099-12-31\"}" \
+      http://127.0.0.1:21000/api/licenses > /dev/null
+  fi
+fi
+
 echo "==> 构建并启动服务端业务模块"
 for name in cashierd clientmgrd plugind resource-layer3d disklessd; do
   build_bin "y-server/$name" "./cmd/$name" "$name" \

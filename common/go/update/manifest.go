@@ -165,10 +165,7 @@ func (r Release) ResolveURL(manifestURL string) (string, error) {
 		return r.URL, nil
 	}
 	u := mustParseURL(manifestURL)
-	base := strings.TrimSuffix(u.Path, "/")
-	if strings.HasSuffix(base, "/manifest.json") {
-		base = strings.TrimSuffix(base, "/manifest.json")
-	}
+	base := strings.TrimSuffix(strings.TrimSuffix(u.Path, "/"), "/manifest.json")
 	u.Path = base + "/files/" + url.PathEscape(r.File)
 	u.RawQuery = ""
 	u.Fragment = ""

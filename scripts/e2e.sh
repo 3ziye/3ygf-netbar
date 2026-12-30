@@ -263,6 +263,7 @@ TMP_CODE="WEB-E2E02-$TAG"
 TMP_CAT="E2E临时分类$TAG"
 TMP_NAME="E2E同步改名$TAG"
 IDC="http://127.0.0.1:21000"
+check "IDC 整包资源 hash 与 manifest 一致" "$(python -X utf8 "$ROOT/scripts/check-idc-hashes.py" --idc "$IDC" >/dev/null 2>&1 && echo 1 || echo 0)"
 
 # 菜单 增：在「游戏大全」(all) 下新增二级菜单（中文 JSON 走 stdin，避开 Windows 命令行 ANSI 编码）
 printf '%s' "{\"id\":\"$TMP_NODE\",\"parent_id\":\"all\",\"type\":\"list\",\"label\":\"$TMP_CAT\",\"sort_order\":98,\"enabled\":true,\"filter_cats\":[\"休闲\"],\"display\":\"grid\"}" | \

@@ -704,6 +704,20 @@ body.big-font .footer-text { font-size: 13px; }
   display: block; width: 100%; height: min(620px, calc(100vh - 140px));
   border: 0; background: #111b2e;
 }
+.login-tabs { display: flex; border-bottom: 1px solid var(--border); }
+.login-tab {
+  flex: 1; padding: 10px 0; border: 0; background: transparent; cursor: pointer;
+  color: var(--sub); font-size: 14px; font-weight: 600;
+}
+.login-tab.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+.login-pane { padding: 18px 20px 20px; }
+.login-form { display: flex; flex-direction: column; gap: 10px; }
+.login-form label { font-size: 13px; color: var(--sub); }
+.login-err, .login-qr-state { min-height: 18px; font-size: 12px; color: var(--sub); }
+.login-err { color: var(--danger); }
+.login-qr-box { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 12px; }
+.login-qr-box img { width: 208px; height: 208px; object-fit: contain; background: #fff; border-radius: 8px; }
+#loginPaneQr > button { width: 100%; }
 
 /* ---------- 挂机锁：全屏覆盖，锁住当前界面 ---------- */
 .lock-screen {

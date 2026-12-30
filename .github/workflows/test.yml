@@ -30,6 +30,9 @@ jobs:
       - name: 版本一致性校验
         run: make check-version
 
+      - name: 桌面安装包自动启动验证
+        run: bash scripts/verify-desktop-autostart.sh
+
       - name: 前端公共库与 OpenAPI 契约校验
         run: |
           bash scripts/sync-common-js.sh -check

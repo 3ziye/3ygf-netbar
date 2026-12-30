@@ -1145,14 +1145,89 @@ function openAbout() {
 }
 function closeAbout() { $('aboutMask').hidden = true; }
 
-// ---------- 扫码登录（应用内弹窗，不跳浏览器） ----------
-function openQr() {
-  $('qrFrame').src = 'http://127.0.0.1:22000/qrshow?scene=seat_login&embed=1';
-  $('qrMask').hidden = false;
+// ---------- 会员登录：会员账号 + 手机扫码（扫码票据通道） ----------
+const LOGIN = { ticket: '', timer: null, machineID: '' };
+function setLoginQrState(msg, isErr) {
+  const el = $('loginQrState');
+  el.textContent = msg || '';
+  el.style.color = isErr ? 'var(--danger)' : 'var(--sub)';
 }
-function closeQr() {
+function stopLoginQr() {
+  if (LOGIN.timer) { clearInterval(LOGIN.timer); LOGIN.timer = null; }
+  LOGIN.ticket = '';
+}
+function switchLoginTab(tab) {
+  const isQr = tab === 'qr';
+  $('loginPaneAccount').hidden = isQr;
+  $('loginPaneQr').hidden = !isQr;
+  document.querySelectorAll('.login-tab').forEach((b) => {
+    b.classList.toggle('active', b.dataset.loginTab === tab);
+  });
+  if (isQr) startLoginQr(); else stopLoginQr();
+}
+function openLogin(tab) {
+  $('qrMask').hidden = false;
+  $('loginAccountErr').textContent = '';
+  switchLoginTab(tab || 'account');
+  if (!tab || tab === 'account') setTimeout(() => $('loginAccount').focus(), 0);
+}
+function closeLogin() {
+  stopLoginQr();
   $('qrMask').hidden = true;
-  $('qrFrame').src = 'about:blank';
+}
+async function loginAccount(account) {
+  const acc = String(account || '').trim();
+  if (!acc) { $('loginAccountErr').textContent = '请输入会员账号'; return; }
+  const r = await apiPost('/api/session/login', { account: acc });
+  if (!r.ok || !r.data) { $('loginAccountErr').textContent = r.error || '登录失败'; return; }
+  state.session = r.data;
+  state.loggedIn = true;
+  renderBillingInfo();
+  await pollSession();
+  closeLogin();
+  toast('会员登录成功：' + acc);
+}
+async function startLoginQr() {
+  stopLoginQr();
+  $('loginQrImg').removeAttribute('src');
+  setLoginQrState('正在生成二维码…');
+  const h = await apiGet('/health');
+  LOGIN.machineID = (h && h.ok && h.data && h.data.machine_id) ? String(h.data.machine_id) : 'client';
+  const r = await NET.qr('create', { scene: 'mobile_entry', end_ref: 'seat-login-' + LOGIN.machineID });
+  if (!r || !r.ok || !r.data || !r.data.ticket) {
+    setLoginQrState('出码失败：' + ((r && r.error) || '服务未就绪'), true);
+    return;
+  }
+  LOGIN.ticket = r.data.ticket;
+  const portal = ((state.cfg && state.cfg.portal) || 'http://127.0.0.1:22000').replace(/\/$/, '');
+  $('loginQrImg').src = portal + (r.data.qr_image || ('/api/auth/qr/png?ticket=' + encodeURIComponent(LOGIN.ticket)));
+  setLoginQrState('待手机扫码确认 · 120 秒有效');
+  const deadline = Date.now() + 120000;
+  let done = false;
+  LOGIN.timer = setInterval(async () => {
+    if ($('qrMask').hidden || done || !LOGIN.ticket) { stopLoginQr(); return; }
+    if (Date.now() > deadline) { setLoginQrState('二维码已过期，请刷新', true); stopLoginQr(); return; }
+    const p = await NET.qr('poll', { ticket: LOGIN.ticket });
+    if (!p || !p.ok || !p.data) return;
+    if (p.data.status === 'approved') {
+      done = true;
+      const ticket = LOGIN.ticket;
+      stopLoginQr();
+      const lr = await apiPost('/api/session/login', {
+        machine_id: LOGIN.machineID, account: p.data.user_id || 'guest', ticket: ticket,
+      });
+      if (!lr.ok) { setLoginQrState('登录失败：' + lr.error, true); return; }
+      state.session = lr.data;
+      state.loggedIn = true;
+      renderBillingInfo();
+      await pollSession();
+      closeLogin();
+      toast('扫码登录成功');
+    } else if (p.data.status === 'expired' || p.data.status === 'consumed') {
+      setLoginQrState('二维码已失效，请刷新', true);
+      stopLoginQr();
+    }
+  }, 2000);
 }
 
 // ---------- 呼叫网管：标题栏图标 + 应用内弹窗 ----------
@@ -1472,10 +1547,18 @@ function bindEvents() {
     b.addEventListener('click', () => switchLockMode(b.dataset.lockMode));
   });
 
-  // 扫码登录 / 扫码上机：应用内弹窗展示二维码。
-  $('qrBtn').addEventListener('click', openQr);
-  $('qrClose').addEventListener('click', closeQr);
-  $('qrMask').addEventListener('click', (e) => { if (e.target === $('qrMask')) closeQr(); });
+  // 会员登录：账号登录 + 手机扫码登录（票据通道）。
+  $('qrBtn').addEventListener('click', () => openLogin());
+  $('qrClose').addEventListener('click', closeLogin);
+  $('qrMask').addEventListener('click', (e) => { if (e.target === $('qrMask')) closeLogin(); });
+  document.querySelectorAll('.login-tab').forEach((b) => {
+    b.addEventListener('click', () => switchLoginTab(b.dataset.loginTab));
+  });
+  $('loginAccountForm').addEventListener('submit', (e) => {
+    e.preventDefault(); loginAccount($('loginAccount').value);
+  });
+  $('loginQrRefresh').addEventListener('click', startLoginQr);
+  $('billingLogin').addEventListener('click', () => { $('billingMask').hidden = true; openLogin(); });
   // 关于 / 产品说明
   $('infoBtn').addEventListener('click', openAbout);
   $('aboutClose').addEventListener('click', closeAbout);
@@ -1543,7 +1626,7 @@ function bindEvents() {
     }
     if (e.key === 'Escape' && !$('lockSetupMask').hidden) { cancelLockSetup(); return; }
     if (e.key === 'Escape') {
-      if (!$('qrMask').hidden) closeQr();
+      if (!$('qrMask').hidden) closeLogin();
       else       if (!$('callStaffMask').hidden) closeCallStaff();
       else if (!$('billingMask').hidden) closeBilling();
       else if (!$('aboutMask').hidden) closeAbout();

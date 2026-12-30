@@ -251,19 +251,38 @@
         </div>
         <div class="billing-foot">
           <button class="ghost-btn" id="billingRefresh">刷新</button>
+          <button class="ghost-btn" id="billingLogin">切换会员</button>
           <button class="primary-btn" id="billingDone">知道了</button>
         </div>
       </div>
     </div>
 
-    <!-- 扫码登录：应用内弹窗展示二维码（不跳浏览器） -->
+    <!-- 会员登录：账号登录 + 手机扫码登录（扫码票据通道） -->
     <div class="modal-mask" id="qrMask" hidden>
-      <div class="qr-dialog" role="dialog" aria-modal="true" aria-label="扫码登录">
+      <div class="qr-dialog" role="dialog" aria-modal="true" aria-label="会员登录">
         <div class="qr-head">
-          <span>扫码登录</span>
+          <span>会员登录</span>
           <button class="qr-close" id="qrClose" aria-label="关闭">×</button>
         </div>
-        <iframe class="qr-frame" id="qrFrame" title="扫码登录"></iframe>
+        <div class="login-tabs">
+          <button class="login-tab active" data-login-tab="account">账号登录</button>
+          <button class="login-tab" data-login-tab="qr">扫码登录</button>
+        </div>
+        <div class="login-pane" id="loginPaneAccount">
+          <form class="login-form" id="loginAccountForm">
+            <label for="loginAccount">会员账号</label>
+            <input id="loginAccount" class="lock-input" placeholder="输入会员账号" autocomplete="username" required />
+            <button class="lock-primary" type="submit">登录上机</button>
+            <div class="login-err" id="loginAccountErr"></div>
+          </form>
+        </div>
+        <div class="login-pane" id="loginPaneQr" hidden>
+          <div class="login-qr-box">
+            <img id="loginQrImg" alt="扫码登录二维码" />
+            <div class="login-qr-state" id="loginQrState">点击「刷新二维码」后使用手机扫码确认</div>
+          </div>
+          <button class="ghost-btn" id="loginQrRefresh">刷新二维码</button>
+        </div>
       </div>
     </div>
 

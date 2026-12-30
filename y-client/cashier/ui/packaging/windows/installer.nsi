@@ -17,8 +17,11 @@ ManifestDPIAware true
 !define MUI_ICON "..\icon.ico"
 !define MUI_UNICON "..\icon.ico"
 !define MUI_FINISHPAGE_NOAUTOCLOSE
+!define MUI_FINISHPAGE_RUN "$INSTDIR\${PRODUCT_EXECUTABLE}"
+!define MUI_FINISHPAGE_RUN_TEXT "启动 ${INFO_PRODUCTNAME}"
 !define MUI_ABORTWARNING
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -38,7 +41,8 @@ Function .onInit
     !insertmacro wails.checkArchitecture
 FunctionEnd
 
-Section
+Section "Main program" SEC_MAIN
+    SectionIn RO
     !insertmacro wails.setShellContext
     !insertmacro wails.webview2runtime
     SetOutPath $INSTDIR
@@ -51,8 +55,13 @@ Section
     !insertmacro wails.writeUninstaller
 SectionEnd
 
+Section "Start at Windows login" SEC_AUTOSTART
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${INFO_PRODUCTNAME}" '"$INSTDIR\${PRODUCT_EXECUTABLE}"'
+SectionEnd
+
 Section "uninstall"
     !insertmacro wails.setShellContext
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${INFO_PRODUCTNAME}"
     RMDir /r "$AppData\${PRODUCT_EXECUTABLE}"
     RMDir /r "$INSTDIR"
     Delete "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk"

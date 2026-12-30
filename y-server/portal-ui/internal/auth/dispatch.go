@@ -45,12 +45,13 @@ func (m *Manager) dispatchQR(msgType string, p map[string]any) (any, error) {
 	if userID == "" {
 		return nil, errors.New("缺少 user_id")
 	}
-	if c.Scene == "seat_login" || c.Scene == "mobile_entry" {
+	switch c.Scene {
+	case "seat_login", "mobile_entry":
 		g, _ := m.st.Grant(userID, c.StoreID)
 		if g == nil || g.Role != "customer" {
 			return map[string]any{"ok": false, "error": "游客不能扫码上机，请先绑定会员"}, nil
 		}
-	} else if c.Scene == "staff_login" {
+	case "staff_login":
 		g, _ := m.st.Grant(userID, c.StoreID)
 		if g == nil || (g.Role != "manager" && g.Role != "cashier") {
 			return map[string]any{"ok": false, "error": "未开通员工权限"}, nil

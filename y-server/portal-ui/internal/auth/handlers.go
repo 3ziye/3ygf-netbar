@@ -365,13 +365,14 @@ func (m *Manager) handleQRApprove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Role check per scene, from the single grants table.
-	if c.Scene == "seat_login" || c.Scene == "mobile_entry" {
+	switch c.Scene {
+	case "seat_login", "mobile_entry":
 		g, _ := m.st.Grant(actor, c.StoreID)
 		if g == nil || g.Role != "customer" {
 			httpx.WriteJSON(w, 403, map[string]any{"ok": false, "error": "游客不能扫码上机，请先绑定会员"})
 			return
 		}
-	} else if c.Scene == "staff_login" {
+	case "staff_login":
 		g, _ := m.st.Grant(actor, c.StoreID)
 		if g == nil || (g.Role != "manager" && g.Role != "cashier") {
 			httpx.WriteJSON(w, 403, map[string]any{"ok": false, "error": "未开通员工权限，请联系店长"})

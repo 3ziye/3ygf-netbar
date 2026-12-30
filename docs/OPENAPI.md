@@ -1,6 +1,6 @@
 # REST API 契约、版本化与客户端 SDK
 
-本文件是跨端 HTTP 接口的统一入口。机器可读契约维护在 [docs/openapi/netbar.json](openapi/netbar.json)（OpenAPI 3.0.3），覆盖 8 个 HTTP 服务的 54 条路径 / 61 个 operation；默认端口与 `config/spec.json` 保持单一事实源一致。
+本文件是跨端 HTTP 接口的统一入口。机器可读契约维护在 [docs/openapi/netbar.json](openapi/netbar.json)（OpenAPI 3.0.3），覆盖 8 个 HTTP 服务的 56 条路径 / 63 个 operation；默认端口与 `config/spec.json` 保持单一事实源一致。
 
 ## 1. 版本化约定
 

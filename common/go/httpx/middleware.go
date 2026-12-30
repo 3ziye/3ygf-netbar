@@ -76,6 +76,19 @@ func (s *statusRecorder) Write(p []byte) (int, error) {
 	return n, err
 }
 
+// Flush 透传底层 http.Flusher，使 SSE 流经中间件包装后仍可逐帧刷新。
+func (s *statusRecorder) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		if s.status == 0 {
+			s.WriteHeader(http.StatusOK)
+		}
+		f.Flush()
+	}
+}
+
+// Unwrap 暴露底层 ResponseWriter，供 http.ResponseController 等按需取回原始接口。
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
 // AccessLog 以结构化 JSON 记录每次 HTTP 访问，包含 request_id、method、path、status、duration_ms 与 ip。
 func AccessLog(logger *logx.Logger, module string, next http.Handler) http.Handler {
 	if logger == nil {

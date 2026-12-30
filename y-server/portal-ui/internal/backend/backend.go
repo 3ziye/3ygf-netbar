@@ -4,6 +4,7 @@ package backend
 
 import (
 	"bytes"
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"flag"
@@ -26,6 +27,7 @@ import (
 	"netbar-common/config"
 	"netbar-common/httpclient"
 	"netbar-common/httpx"
+	"netbar-common/taskqueue"
 	"portal-ui/internal/auth"
 	"portal-ui/internal/idcreport"
 	"portal-ui/internal/portal"
@@ -206,6 +208,33 @@ func Start(ver string) error {
 	// Forwarder delivers client events to business modules (best-effort; failures do not affect persistence or report acknowledgment).
 	fw := &forwarder{cashier: cfg.Cashier, clientmgr: cfg.Clientmgr, st: st}
 
+	// SSE 实时推送与持久化任务队列：客户端可经 /api/events/stream 立即收到新指令，
+	// 回写 clientmgr 等异步动作由 task_queue 持久化并在失败时指数退避重试。
+	broker := httpx.NewSSEBroker(32)
+	fw.broker = broker
+	qctx, qcancel := context.WithCancel(context.Background())
+	defer qcancel()
+	queue, qerr := taskqueue.New(st, taskqueue.Options{Poll: 2 * time.Second, Workers: 2, MaxAttempts: 4})
+	if qerr != nil {
+		log.Printf("[queue] 初始化任务队列失败（降级为同步执行）: %v", qerr)
+		queue = nil
+	} else {
+		fw.queue = queue
+		queue.Register("command.result_sync", func(ctx context.Context, payload string) error {
+			var p struct {
+				CommandID string `json:"command_id"`
+				Result    string `json:"result"`
+				Success   bool   `json:"success"`
+			}
+			if err := json.Unmarshal([]byte(payload), &p); err != nil || p.CommandID == "" {
+				return err
+			}
+			fw.syncCommandResult(p.CommandID, p.Result, p.Success)
+			return nil
+		})
+		queue.Start(qctx)
+	}
+
 	// IDC server login + periodic client status reporting (degraded mode: failures do not affect the main flow).
 	reporter := idcreport.New(cfg.IDC, cfg.ServerID, cfg.ServerName, ver, cfg.ServerSecret, cfg.Clientmgr)
 	reporter.SetDispatcher(portalDispatch{p: p, st: st, am: am, rep: reporter}) // IDC channel -> 同步 / 鉴权（qr.lookup/approve, mobile.call）
@@ -265,6 +294,7 @@ func Start(ver string) error {
 			if n, err := p.Sync(); err == nil {
 				if n > 0 {
 					log.Printf("增量同步 %d 个资源", n)
+					broker.Publish("events", "sync", map[string]any{"updated": n})
 				}
 				// Refresh the group game pool on every successful sync, even when the
 				// manifest changed without new downloads (resources already cached).
@@ -272,7 +302,7 @@ func Start(ver string) error {
 				reportUpdates(p, reporter)
 			}
 			// Push billing alerts (low balance / low time) proactively to seats.
-			pushCashierAlerts(fw, st)
+			pushCashierAlerts(fw, st, broker)
 		}
 	}()
 
@@ -282,6 +312,23 @@ func Start(ver string) error {
 	// 机器级令牌签发：HMAC 签名换取短期 nbp_e_ machine 令牌。
 	mux.HandleFunc("POST /api/auth/machine/token", am.HandleMachineToken(cfg.ServerSecret))
 	httpx.RegisterMetrics(mux, "portal-ui", ver)
+	// SSE 实时推送：新指令/同步/指令结果立即推送，客户端无需等待下一轮轮询。
+	// 鉴权沿用机器级令牌或 HMAC 签名（action=events），compat 模式下允许匿名连接。
+	mux.HandleFunc("GET /api/events/stream", am.MachineGuard(cfg.ServerSecret, func(r *http.Request) string {
+		return "events"
+	}, broker.Handle("events", 15*time.Second)))
+	mux.HandleFunc("GET /api/queue/stats", func(w http.ResponseWriter, r *http.Request) {
+		if queue == nil {
+			httpx.WriteJSON(w, 200, map[string]any{"enabled": false})
+			return
+		}
+		stats, err := queue.Stats()
+		if err != nil {
+			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+			return
+		}
+		httpx.WriteJSON(w, 200, map[string]any{"enabled": true, "stats": stats})
+	})
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		stt := p.Status()
 		stt["idc_report"] = reporter.Status()
@@ -705,6 +752,9 @@ func Start(ver string) error {
 		fw.forwardCommandResult(map[string]any{
 			"command_id": r.PathValue("id"), "result": req.Result, "success": req.Success,
 		})
+		broker.Publish("events", "command_result", map[string]any{
+			"command_id": r.PathValue("id"), "result": req.Result, "success": req.Success,
+		})
 		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
 	})
 	// Command history query (by seat, includes results). Note: clients fetch pending commands via /api/agent/commands.
@@ -747,6 +797,7 @@ func Start(ver string) error {
 			httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
 			return
 		}
+		broker.Publish("events", "command", map[string]any{"machine_id": req.MachineID, "command": cmd})
 		// Also sync a copy to clientmgr (admin backend queries history by seat; IDs match this program).
 		if _, err := fw.postJSON(fw.clientmgr+"/api/commands", map[string]any{
 			"id": cmd["id"], "machine_id": req.MachineID, "action": req.Action, "payload": req.Payload,
@@ -936,6 +987,8 @@ type forwarder struct {
 	clientmgr string
 	st        *store.Store
 	client    http.Client
+	queue     *taskqueue.Queue
+	broker    *httpx.SSEBroker
 }
 
 // dispatch routes events by type. checkin/checkout need the return value for cross-module coordination,
@@ -962,6 +1015,8 @@ func (f *forwarder) dispatch(eventType string, payload map[string]any) {
 }
 
 // forwardCommandResult writes client-reported command results to clientmgr.
+// When the task queue is available the forward is persisted and retried on failure;
+// otherwise it falls back to a synchronous best-effort POST.
 func (f *forwarder) forwardCommandResult(payload map[string]any) {
 	commandID, _ := payload["command_id"].(string)
 	if commandID == "" {
@@ -969,6 +1024,18 @@ func (f *forwarder) forwardCommandResult(payload map[string]any) {
 	}
 	result, _ := payload["result"].(string)
 	success, _ := payload["success"].(bool)
+	if f.queue != nil {
+		raw, _ := json.Marshal(map[string]any{"command_id": commandID, "result": result, "success": success})
+		if _, err := f.queue.Enqueue(context.Background(), "command.result_sync", string(raw), time.Time{}, 0); err != nil {
+			log.Printf("指令结果入队失败（降级同步）: %v", err)
+			f.syncCommandResult(commandID, result, success)
+		}
+		return
+	}
+	f.syncCommandResult(commandID, result, success)
+}
+
+func (f *forwarder) syncCommandResult(commandID, result string, success bool) {
 	if _, err := f.postJSON(fmt.Sprintf("%s/api/commands/%s/result", f.clientmgr, url.PathEscape(commandID)),
 		map[string]any{"result": result, "success": success}); err != nil {
 		log.Printf("回写指令执行结果失败（command=%s）: %v", commandID, err)
@@ -976,7 +1043,7 @@ func (f *forwarder) forwardCommandResult(payload map[string]any) {
 }
 
 // pushCashierAlerts fetches cashier alerts and delivers them to the target seats (each alert pushed once).
-func pushCashierAlerts(fw *forwarder, st *store.Store) {
+func pushCashierAlerts(fw *forwarder, st *store.Store, broker *httpx.SSEBroker) {
 	resp, err := fw.getJSON(fw.cashier + "/api/alerts")
 	if err != nil {
 		return
@@ -1002,10 +1069,15 @@ func pushCashierAlerts(fw *forwarder, st *store.Store) {
 		if !first {
 			continue
 		}
-		// Deliver via this program's command queue (c-guardian polls to fetch).
-		if _, err := st.CreateCommand(machineID, "billing_alert",
-			fmt.Sprintf(`{"message":%q}`, message)); err != nil {
+		// Deliver via this program's command queue (c-guardian polls or receives SSE).
+		cmd, err := st.CreateCommand(machineID, "billing_alert",
+			fmt.Sprintf(`{"message":%q}`, message))
+		if err != nil {
 			log.Printf("下发计费预警失败: %v", err)
+			continue
+		}
+		if broker != nil {
+			broker.Publish("events", "command", map[string]any{"machine_id": machineID, "command": cmd})
 		}
 	}
 }
@@ -1111,6 +1183,9 @@ func (f *forwarder) callStaff(machineID, message string) {
 	if err != nil {
 		log.Printf("呼叫指令落库失败: %v", err)
 		return
+	}
+	if f.broker != nil {
+		f.broker.Publish("events", "command", map[string]any{"machine_id": machineID, "command": cmd})
 	}
 	if _, err := f.postJSON(f.clientmgr+"/api/commands", map[string]any{
 		"id": cmd["id"], "machine_id": machineID, "action": "call_staff", "payload": map[string]any{"message": message},

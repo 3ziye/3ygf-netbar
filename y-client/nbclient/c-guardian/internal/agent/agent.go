@@ -3,6 +3,7 @@
 package agent
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -935,11 +936,77 @@ func (a *Agent) ReportMachine() error {
 	return nil
 }
 
+// ListenEvents subscribes to portal-ui's SSE stream and pulls commands immediately when a
+// command event arrives, instead of waiting for the next poll tick. It reconnects with
+// capped backoff until ctx is cancelled; the 5s polling loop in Run remains the fallback.
+func (a *Agent) ListenEvents(ctx context.Context) {
+	stream := httpclient.NoProxy(0)
+	backoff := 2 * time.Second
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		connected, _ := a.consumeEventStream(ctx, stream)
+		if connected {
+			backoff = 2 * time.Second
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(backoff):
+		}
+		if backoff < 30*time.Second {
+			backoff *= 2
+		}
+	}
+}
+
+func (a *Agent) consumeEventStream(ctx context.Context, client *http.Client) (bool, error) {
+	target := fmt.Sprintf("%s/api/events/stream?machine_id=%s", a.portal, url.QueryEscape(a.machineID))
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return false, err
+	}
+	req.Header.Set("Accept", "text/event-stream")
+	if a.machineSecret != "" {
+		ts := time.Now().Unix()
+		req.Header.Set("X-NB-Machine-ID", a.machineID)
+		req.Header.Set("X-NB-Timestamp", strconv.FormatInt(ts, 10))
+		req.Header.Set("X-NB-Signature", authkit.MachineSign(a.machineSecret, "events", a.machineID, ts))
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return false, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return false, fmt.Errorf("事件流返回 HTTP %d", resp.StatusCode)
+	}
+	sc := bufio.NewScanner(resp.Body)
+	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
+	event := ""
+	for sc.Scan() {
+		line := sc.Text()
+		switch {
+		case strings.HasPrefix(line, "event: "):
+			event = strings.TrimPrefix(line, "event: ")
+		case strings.HasPrefix(line, "data: "):
+			if event == "command" {
+				_ = a.PollCommands()
+			}
+			event = ""
+		}
+	}
+	return true, sc.Err()
+}
+
 // Run is the background loop: warm up the whitelist at startup, then every 5 seconds poll commands, flush events, and refresh billing.
 // The machine presence + version report goes out at startup and every 30 seconds (6 ticks).
 func (a *Agent) Run(ctx context.Context) {
 	_, _ = a.Bootstrap("")
 	_ = a.ReportMachine()
+	go a.ListenEvents(ctx)
 	ticker := time.NewTicker(5 * time.Second)
 	defer ticker.Stop()
 	ticks := 0

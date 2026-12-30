@@ -34,6 +34,23 @@ done
 code="$(curl -s -m 8 --noproxy '*' -H 'X-NB-API-Version: 99' -o /dev/null -w '%{http_code}' http://127.0.0.1:21000/health 2>/dev/null)"
 [ "$code" = "400" ] && pass "IDC 不支持的 X-NB-API-Version 返回 400" || fail "不支持的 API 版本应返回 400，实际 $code"
 
+# 1c) SSE 实时推送与任务队列契约（portal-ui）
+sse_hdr="$LOG/contract-sse.hdr"
+sse_body="$(curl -s -m 2 --noproxy '*' -D "$sse_hdr" "http://127.0.0.1:22000/api/events/stream?machine_id=CONTRACT01" 2>/dev/null || true)"
+sse_ct="$(header "$sse_hdr" 'Content-Type')"
+case "$sse_ct" in
+  text/event-stream*) sse_ok=1 ;;
+  *) sse_ok=0 ;;
+esac
+if [ "$sse_ok" = "1" ] && printf '%s' "$sse_body" | grep -q ': connected'; then
+  pass "portal-ui /api/events/stream 返回 text/event-stream 且发送 connected 帧"
+else
+  fail "portal-ui /api/events/stream contract (ct=$sse_ct body=$(printf '%s' "$sse_body" | head -c 120))"
+fi
+qbody="$(curl -s -m 8 --noproxy '*' http://127.0.0.1:22000/api/queue/stats 2>/dev/null)"
+qok="$(printf '%s' "$qbody" | python -c "import sys,json; d=json.load(sys.stdin); print(1 if d.get('enabled') is True and isinstance(d.get('stats'),dict) else 0)" 2>/dev/null)"
+[ "$qok" = "1" ] && pass "portal-ui /api/queue/stats 返回任务队列统计" || fail "portal-ui /api/queue/stats contract (body=$qbody)"
+
 # 2) Prometheus 指标契约
 for port in 21000 22000 22001 22002 22003 22004 22005 24000; do
   body="$(curl -s -m 8 --noproxy '*' "http://127.0.0.1:$port/metrics" 2>/dev/null)"

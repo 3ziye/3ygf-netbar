@@ -10,7 +10,7 @@ MAX_P95_MS="${MAX_P95_MS:-800}"
 OUT="${NETBAR_LOG:-/tmp/netbar}/perf-baseline.json"
 RAW="$(mktemp)"
 mkdir -p "$(dirname "$OUT")"
-trap 'rm -f "$RAW"' EXIT
+trap 'rm -f "$RAW" 2>/dev/null || true' EXIT
 
 # 固定 fixture：端点、机位与语言，保证各次回归可比
 FIXTURES=(

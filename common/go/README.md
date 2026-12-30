@@ -10,6 +10,8 @@
 - `httpx.WriteJSON(w, code, v)` / `httpx.Health(module, version, extra)` / `httpx.RegisterHealth(mux, ...)`：统一 JSON 与 `/health` 响应（`ok`、`module`、`version` 及端级扩展字段）。
 - `httpx.Wrap(module, next)`：统一 `RequestID` / `AccessLog` / `APIVersionGuard`（`X-NB-API-Version` 版本协商）/ Prometheus 指标。
 - `apisdk.Client`：REST API v1 客户端 SDK（管理员/机器签名/操作员/守护令牌、`Health`/`Metrics`/`IDCLogin`/`IDCOpsAudit`/`PortalBootstrap`/`CashierOperatorLogin` 与通用 `Do`/`GetJSON`/`PostJSON`），契约见 `docs/OPENAPI.md`。
+- `httpx.SSEBroker`：进程内 SSE 主题广播与 `text/event-stream` 处理器（心跳、非阻塞丢弃慢订阅者），portal-ui `/api/events/stream` 使用。
+- `taskqueue.Queue`：SQLite/MySQL 通用的任务队列（`Register` / `Enqueue` / `RunOnce` / `Start` / `Stats`，指数退避重试与死信标记），portal-ui 指令结果回写使用。
 - `logx.InitFile(dir, name, teeStdout)`：统一进程日志初始化（标准库 `log` 带微秒时间戳，输出到文件或同时 tee 标准输出），服务进程不再各自写 `log.SetOutput`。
 - `db.Store` / `db.OpenStore(sqlitePath, mysqlDSN, schema, ensure)`：各模块 store 的公共底座，统一打开双驱动、建表与补列；业务 store 嵌入 `*db.Store` 后获得 `DB()`、`Driver()`、`Mode()`、`Close()`。
 - `db.Open(sqlitePath, mysqlDSN)`：双驱动打开。

@@ -1,9 +1,12 @@
 package agent
 
 import (
+	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -70,6 +73,34 @@ func TestBootstrapAndFileUseMachineSignature(t *testing.T) {
 	}
 	if seen["/api/bootstrap"] != "bootstrap" || seen["/api/files/game-1"] != "file:game-1" {
 		t.Fatalf("unexpected signed actions: %+v", seen)
+	}
+}
+
+func TestSSECommandTriggersImmediatePoll(t *testing.T) {
+	var polls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/events/stream":
+			w.Header().Set("Content-Type", "text/event-stream")
+			_, _ = fmt.Fprint(w, "event: command\ndata: {\"machine_id\":\"A01\"}\n\n")
+		case "/api/agent/commands":
+			polls.Add(1)
+			_, _ = w.Write([]byte(`{"commands":[]}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+
+	a := New(srv.URL, "A01", t.TempDir(), "", "")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// consumeEventStream 在流结束后返回；收到 command 事件应立即触发一次拉取。
+	if connected, _ := a.consumeEventStream(ctx, a.client); !connected {
+		t.Fatal("expected stream to connect")
+	}
+	if polls.Load() != 1 {
+		t.Fatalf("expected immediate command poll, got %d", polls.Load())
 	}
 }
 

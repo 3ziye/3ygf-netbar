@@ -70,3 +70,10 @@
   go run ./common/go/cmd/configcheck          # 全仓库配置与端口一致性
   cd y-server/portal-ui && ./portal-ui --check-config   # 单程序生效配置自检
   ```
+
+## 7. 实时推送（SSE）与任务队列
+
+- **SSE 广播**：`common/go/httpx.SSEBroker` 提供进程内按主题发布/订阅；`portal-ui` 在 `GET /api/events/stream`（`text/event-stream`，15 秒注释心跳）推送 `command`、`sync`、`command_result` 事件，鉴权沿用机器令牌或 HMAC 签名（action=`events`，compat 模式允许匿名）。
+- **客户端订阅**：`c-guardian` 的 `ListenEvents` 在后台订阅该流，收到 `command` 事件立即 `PollCommands`（指数退避重连，5 秒轮询保留为降级兜底）；新指令与计费预警无需等待下一轮轮询。
+- **持久化任务队列**：`common/go/taskqueue` 基于 `SQLite/MySQL` 的 `task_queue` 表，支持 `Register` / `Enqueue` / `RunOnce` / `Start` / `Stats`，失败按指数退避重试（5s 起，最长 5 分钟），超过 `max_attempts` 标记 `dead`。`portal-ui` 用其异步回写指令执行结果到 `clientmgr`（失败自动重试），并提供 `GET /api/queue/stats` 观测各状态数量。
+- 契约见 `docs/openapi/netbar.json` 的 `/api/events/stream` 与 `/api/queue/stats`；`tests/api-contract.sh` 校验 SSE 连接帧与队列统计。

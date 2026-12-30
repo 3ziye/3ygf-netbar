@@ -7,6 +7,7 @@
 
 ## 未发布
 
+- **`y-wxapp` 纳入版本发布流程与 CI 校验**：`scripts/version.sh` 的 `wxapp` 同步写入 `y-wxapp/config.js` 版本，新增 `scripts/check-versions.sh` 与 `make check-version`（CI 测试作业调用）校验各工程 `VERSION` 与 `rc/info.json`、`wails.yaml`、IDC `package.json`、小程序 `config.js` 一致。
 - **SQLite WAL 定时快照备份与 SQLite→MySQL 切换演练（P0）**：新增 `common/go/db.BackupSQLiteTo` / `BackupScheduler`（`VACUUM INTO` 一致快照 + 定时按数量保留）与命令行工具 `common/go/cmd/dbbackup`（`-db -out -every -keep -once`）；`common/go/cmd/dbmigrate` 新增失败非零退出码、`-verify`（行数与各列去重计数核对）与 `-drill`（源库一致快照 + `-truncate -verify` 全量重放）；新增 `scripts/mysql-switch-drill.sh` 与 CI `mysql-drill` 作业（MySQL 8 service）；`docs/RUNBOOK.md` 新增 §2.1/§2.2 备份策略与切换演练，`docs/RUNNING.md` 与 `common/go/README.md` 同步更新。
 - **统一仓储层与事务边界（P2）**：新增 `common/go/repo`（`WithTx` 事务模板与跨 SQLite/MySQL 的 `Upsert`/`InsertIgnore`/`Insert`/`Update`/`Delete`/`Count`），迁移 portal-ui、cashierd、clientmgrd、resource-layer3d、c-patcher、y-IDC 的方言分支与重复事务样板。
 - **SSE 实时推送与持久化任务队列（P2）**：`common/go/httpx.SSEBroker` 新增事件广播与 SSE 处理器，portal-ui `GET /api/events/stream` 推送 `command`/`sync`/`command_result`，c-guardian 订阅后即时拉取指令并保留 5 秒轮询兜底；新增 `common/go/taskqueue`（SQLite/MySQL `task_queue` 持久化队列、指数退避与死信），portal-ui 用其回写指令结果并提供 `GET /api/queue/stats`；契约与文档同步更新。

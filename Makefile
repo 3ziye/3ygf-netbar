@@ -13,7 +13,7 @@ AUX_MODULES := tools/testdata tools/uisnap
 ALL_MODULES := $(IDC_MODULES) $(COMMON_MODULES) $(SERVER_MODULES) $(LAYER_MODULES) \
                $(CLIENT_MODULES) $(CASHIER_MODULES) $(TOOLS_MODULES) $(AUX_MODULES)
 
-.PHONY: help sync build build-idc build-server build-client build-cashier build-layer build-tools test check-config package e2e tidy clean icons icons-preview icons-banner readme-images
+.PHONY: help sync build build-idc build-server build-client build-cashier build-layer build-tools test check-config check-version package e2e tidy clean icons icons-preview icons-banner readme-images
 
 help:
 	@echo "可用任务："
@@ -27,6 +27,7 @@ help:
 	@echo "  make build-tools   - 编译 idcspider、icongen、winres"
 	@echo "  make test          - 对全部模块执行 go test"
 	@echo "  make check-config  - 校验配置单一事实源（spec、各端 JSON/Go 默认值、docs/PORTS.md 与示例端口）"
+	@echo "  make check-version - 校验各工程 VERSION 与 rc/info.json、wails.yaml、package.json、wxapp config.js 一致"
 	@echo "  make package       - 打包全部分发层到 dist/（scripts/package.sh，可选 TARGET_OS/GOARCH）"
 	@echo "  make e2e           - 执行端到端测试（scripts/e2e.sh）"
 	@echo "  make tidy          - 对全部模块执行 go mod tidy"
@@ -76,6 +77,9 @@ test:
 
 check-config:
 	$(GO) run ./common/go/cmd/configcheck
+
+check-version:
+	bash scripts/check-versions.sh
 
 package:
 	bash scripts/package.sh

@@ -99,6 +99,8 @@ portal-ui-0.5.0-windows-amd64-setup.exe
 | `y-IDC` | `y-IDC/VERSION` |
 | `y-wxapp` | `y-wxapp/VERSION` |
 
+版本号统一由 `bash scripts/version.sh set <工程> <版本>` / `bash scripts/set-version.sh <版本>` 修改：`y-wxapp` 会同步写入 `y-wxapp/config.js` 的 `version`，`package.sh` 以该版本生成 `y-wxapp-<版本>.zip`。CI 通过 `make check-version`（`scripts/check-versions.sh`）校验各工程 `VERSION` 与 `rc/info.json`、`wails.yaml`、`y-IDC/web/package.json`、`y-wxapp/config.js` 一致，不一致将阻断合并。
+
 ### 校验和
 
 `SHA256SUMS.txt` 使用标准 `sha256sum` 文本格式，按文件名排序，逐一列出本次 Release 上传的所有最终附件；不对 `SHA256SUMS.txt` 自身计算校验和。下载后可在包含这些文件的目录执行：

@@ -1,6 +1,6 @@
 # 打包（dist 发布产物）
 
-IDC、顾客侧（客户端 + 收银端）、门店侧（服务端 + 看板 + 游戏同步 + 无盘）与移动端扩展的发布产物由一条命令打包到仓库根目录 `dist/`（`dist/` 已被 `.gitignore` 忽略，不入库）。当前各工程版本统一为 **0.5.0**。
+IDC、顾客侧（客户端 + 收银端）、门店侧（服务端 + 看板 + 游戏同步 + 无盘）与移动端扩展的发布产物由一条命令打包到仓库根目录 `dist/`（`dist/` 已被 `.gitignore` 忽略，不入库）。当前各工程版本统一为 **0.5.0**，修改版本用 `bash scripts/version.sh set <工程> <版本>` 或 `bash scripts/set-version.sh <版本>`，`make check-version`（CI 同步执行）校验版本与各端元数据一致。
 
 顶层保留 4 个大目录（与源码架构目录一一对应）：`y-IDC/`、`y-client/`（内含 `nbclient/`、`cashier/`）、`y-server/`（内含 `portal-ui/`、`cashierd/`、`clientmgrd/`、`plugind/`、`resource-layer3d/`、`disklessd/`）、`y-wxapp/`。每个目录的输出程序与 JSON 配置均与目录同名。每个端子目录都是可直接拷贝部署的程序 + 同目录 JSON 配置，不包含 GTK/WebKitGTK 等 Linux 系统运行环境文件（运行时由目标系统提供）。Windows 下 Go exe 与界面 exe 都带版本资源，右键 → 属性 → 详细信息可见版本号；另有 `dist/installers/` 下的分端安装包（Windows NSIS / Linux deb / macOS dmg，按界面程序名 `c-ui` / `cashier-ui` / `portal-ui` 命名）与 `dist/packages/` 下按组件大目录整包的更新包 zip（更新目标 `target` = idc / client / server）。
 

@@ -32,7 +32,7 @@ projects() {
 }
 ALL="y-IDC portal-ui cashierd clientmgrd plugind resource-layer3d disklessd c-guardian c-patcher c-diskless cashier wxapp"
 
-# 界面元数据跟随各自模块版本（wails.yaml / package.json / 界面工程的 rc/info.json）。
+# 界面元数据跟随各自模块版本（wails.yaml / package.json / wxapp config.js / 界面工程的 rc/info.json）。
 sync_rc_version() { # $1 rc/info.json 相对仓库根  $2 版本
   local f="$ROOT/$1"
   [ -f "$f" ] || return 1
@@ -67,22 +67,23 @@ sync_ui_version() { # $1 工程名  $2 版本
     portal-ui)  dir="y-server/portal-ui"; file="wails.yaml" ;;
     c-guardian) dir="y-client/nbclient/c-ui"; file="wails.yaml" ;;
     cashier)    dir="y-client/cashier/ui"; file="wails.yaml" ;;
+    wxapp)      dir="y-wxapp"; file="config.js" ;;
     *) return 0 ;;
   esac
   local f="$ROOT/$dir/$file"
   [ -f "$f" ] || return 0
   if [ "$(uname -s)" = "Darwin" ]; then
-    if [ "$file" = "wails.yaml" ]; then
-      sed -i '' -E "s/^(  version:[[:space:]]*).*/\1$2/" "$f"
-    else
-      sed -i '' -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f"
-    fi
+    case "$file" in
+      wails.yaml) sed -i '' -E "s/^(  version:[[:space:]]*).*/\1$2/" "$f" ;;
+      config.js)  sed -i '' -E "s/^(  version:[[:space:]]*')[^']*'/\1$2'/" "$f" ;;
+      *)          sed -i '' -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f" ;;
+    esac
   else
-    if [ "$file" = "wails.yaml" ]; then
-      sed -i -E "s/^(  version:[[:space:]]*).*/\1$2/" "$f"
-    else
-      sed -i -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f"
-    fi
+    case "$file" in
+      wails.yaml) sed -i -E "s/^(  version:[[:space:]]*).*/\1$2/" "$f" ;;
+      config.js)  sed -i -E "s/^(  version:[[:space:]]*')[^']*'/\1$2'/" "$f" ;;
+      *)          sed -i -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f" ;;
+    esac
   fi
   case "$1" in
     c-guardian) sync_rc_version "y-client/nbclient/c-ui/rc/info.json" "$2" || true ;;

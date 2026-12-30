@@ -80,8 +80,11 @@ curl --noproxy '*' -X POST -H 'Content-Type: application/json' \
 # 2) 启动 resource-layer3d
 (cd y-server/resource-layer3d && go build -o bin/resource-layer3d ./cmd/resource-layer3d && ./bin/resource-layer3d)
 
-# 3) 上传桌面游戏整包（zip 根目录含可执行程序与同名 .json；示例为仓库内扫雷）
-curl -s -X POST \
+# 3) 管理员登录并上传桌面游戏整包（zip 根目录含可执行程序与同名 .json；示例为仓库内扫雷）
+TOKEN=$(curl -s -X POST -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"你的admin-pass"}' \
+  http://127.0.0.1:21000/api/login | python -c 'import sys,json; print(json.load(sys.stdin).get("token",""))')
+curl -s -X POST -H "X-Admin-Token: $TOKEN" \
   -F kind=game -F name=Minesweeper -F version=0.2.0 -F category=Games \
   -F code=GAME-MINESWEEPER -F platform=windows -F launch_type=file \
   -F file=@games/minesweeper/dist/minesweeper.zip \
@@ -106,6 +109,7 @@ curl --noproxy '*' -X POST http://127.0.0.1:22004/api/retry  # 重置失败分�
 
 | 日志 / 症状 | 原因与处理 |
 |---|---|
+| 上传返回 `未登录或会话已过期` | 先 `POST /api/login` 获取 `token`，上传时带 `X-Admin-Token` 头；或在 IDC 管理后台页面上传 |
 | `登录 IDC 失败: ...` / `HTTP 401` | `server-id` 或 `secret` 与 IDC `server-secrets` 不一致；确认 IDC 已启动、`demo: false` 时不能用任意 secret |
 | `首次拉取游戏清单失败` / `游戏清单 HTTP 401/500` | 检查 `idc` 地址与 `/api/game-packages/config`；IDC 未登录成功或网络不通时 layer3d 会周期重试 |
 | `游戏 <id> 同步失败: 分块 X 下载失败` / `IDC Range HTTP 4xx` | IDC `/api/files/{id}` 文件缺失或中断；重传资源，再用 `POST /api/retry` 重试（已完成分块在 `data/parts/` 续传） |

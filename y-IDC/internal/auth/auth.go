@@ -10,7 +10,6 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	"netbar-common/authkit"
@@ -35,7 +34,6 @@ type Server struct {
 	loginTTL    time.Duration
 	mobileTTL   time.Duration
 
-	mu      sync.Mutex
 	nonces  map[string]time.Time // server login nonce dedup (in-process, 10 min)
 	hub     *ChannelHub
 }

@@ -190,7 +190,7 @@ func (s *Service) handlePiece(w http.ResponseWriter, r *http.Request) {
 	}
 	start := int64(idx) * chunk
 	if start >= int64(len(data)) {
-		http.Error(w, "chunk out of range", 416)
+		http.Error(w, "chunk out of range", http.StatusRequestedRangeNotSatisfiable)
 		return
 	}
 	end := start + chunk
@@ -582,7 +582,6 @@ func (s *Service) syncPackage(p GamePackage, peerCache map[string]string, relayC
 		if err := s.store.MarkChunk(p.ID, i); err != nil {
 			return err
 		}
-		source = used
 		pb.Source = used
 		s.incDownload(used)
 		pb.BytesDone += int64(len(block))
@@ -682,7 +681,7 @@ func (s *Service) fetchChunk(p GamePackage, peer string, relayOK bool, start, en
 	if resp.StatusCode == http.StatusOK && int64(len(b)) > end-start+1 {
 		// When IDC does not support Range it returns the whole package: slice it locally.
 		if start >= int64(len(b)) {
-			return nil, "", fmt.Errorf("Range 起点越界")
+			return nil, "", fmt.Errorf("range 起点越界")
 		}
 		stop := end + 1
 		if stop > int64(len(b)) {

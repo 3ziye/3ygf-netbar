@@ -36,9 +36,7 @@ func (r *dhcpReq) uuidString() string {
 		return ""
 	}
 	s := strings.ToUpper(strings.TrimPrefix(strings.TrimSpace(string(r.uuid)), "\x00"))
-	if strings.HasPrefix(s, "0X") {
-		s = s[2:]
-	}
+	s = strings.TrimPrefix(s, "0X")
 	return s
 }
 

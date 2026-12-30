@@ -76,7 +76,7 @@ func NormalizeCode(code string) (string, error) {
 		return "", fmt.Errorf("资源编号格式非法: %s", code)
 	}
 	for _, r := range code {
-		if !(r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-') {
+		if (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '-' {
 			return "", fmt.Errorf("资源编号仅允许大写字母/数字/连字符: %s", code)
 		}
 	}

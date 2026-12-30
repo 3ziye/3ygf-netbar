@@ -1150,16 +1150,6 @@ func (f *forwarder) member(account string) (map[string]any, error) {
 	return m, nil
 }
 
-// memberBalance is kept for callers that only need the balance.
-func (f *forwarder) memberBalance(account string) (float64, error) {
-	m, err := f.member(account)
-	if err != nil {
-		return 0, err
-	}
-	balance, _ := m["balance"].(float64)
-	return balance, nil
-}
-
 func (f *forwarder) markHeartbeat(machineID string) {
 	f.reportMachine(machineID, "", "")
 }

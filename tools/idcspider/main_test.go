@@ -246,20 +246,6 @@ func TestExtract17yooImagesIgnoresAds(t *testing.T) {
 	}
 }
 
-func containsWithSuffix(list []string, suffix string) bool {
-	return countSuffix(list, suffix) > 0
-}
-
-func countSuffix(list []string, suffix string) int {
-	n := 0
-	for _, v := range list {
-		if strings.HasSuffix(v, suffix) {
-			n++
-		}
-	}
-	return n
-}
-
 func TestAssetExt(t *testing.T) {
 	cases := []struct {
 		name, rawURL, contentType, want string

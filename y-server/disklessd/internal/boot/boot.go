@@ -18,7 +18,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 )
 
 // Config configures the PXE/iPXE boot services.
@@ -352,18 +351,4 @@ func udpAddrFromString(addr string) (*net.UDPAddr, error) {
 		return nil, fmt.Errorf("地址非法: %s", addr)
 	}
 	return &net.UDPAddr{IP: ip, Port: port}, nil
-}
-
-func sleepCtx(ctx context.Context, d time.Duration) bool {
-	if d <= 0 {
-		return true
-	}
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return false
-	case <-t.C:
-		return true
-	}
 }

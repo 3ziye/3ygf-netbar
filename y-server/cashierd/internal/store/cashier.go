@@ -569,11 +569,9 @@ func (s *Store) RefundOrder(orderID string, amount float64, reason, paymentMetho
 		return nil, fmt.Errorf("不支持的支付方式: %s", refundPM)
 	}
 	newRefunded := round2(o.RefundedAmount + amount)
-	newStatus := o.Status
+	newStatus := "partially_refunded"
 	if newRefunded >= o.Paid-0.0001 {
 		newStatus = "refunded"
-	} else {
-		newStatus = "partially_refunded"
 	}
 	if _, err := tx.Exec(`UPDATE orders SET refunded_amount=?, status=?, updated_at=? WHERE id=?`,
 		newRefunded, newStatus, now, o.ID); err != nil {

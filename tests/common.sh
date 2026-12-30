@@ -236,6 +236,7 @@ nb_guardian_token() {
   fi
   if [ -z "$f" ]; then
     f="${APPDATA:-}/netbar/c-guardian.token"
+    [ -f "$f" ] || f="${HOME:-}/.config/netbar/c-guardian.token"
     [ -f "$f" ] || f="/c/Users/jacky/AppData/Roaming/netbar/c-guardian.token"
   fi
   [ -f "$f" ] && tr -d ' \r\n\t' < "$f" 2>/dev/null

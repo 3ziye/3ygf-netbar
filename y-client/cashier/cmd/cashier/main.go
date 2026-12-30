@@ -362,10 +362,6 @@ func handleCard(w http.ResponseWriter, r *http.Request) {
 			log.Printf("开卡后预存失败: status=%d err=%v", status, err)
 		}
 	}
-	op := req.Operator
-	if op == "" {
-		op = "cashier"
-	}
 	httpx.WriteJSON(w, 200, map[string]any{
 		"ok": true, "member": out["member"], "recharge": renewal, "verified_by": v.RealName,
 	})

@@ -72,14 +72,6 @@ func putUint16(b []byte, off int, v uint16) {
 	binary.BigEndian.PutUint16(b[off:off+2], v)
 }
 
-func appendUint32(b []byte, v uint32) []byte {
-	return append(b, byte(v>>24), byte(v>>16), byte(v>>8), byte(v))
-}
-
-func appendUint16(b []byte, v uint16) []byte {
-	return append(b, byte(v>>8), byte(v))
-}
-
 // readPDU reads one iSCSI PDU (BHS + optional AHS + data segment + padding).
 func readPDU(r io.Reader) (*pdu, error) {
 	p := &pdu{}

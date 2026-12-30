@@ -87,7 +87,6 @@ func inquiryData(cdb []byte, size int64) ([]byte, byte, []byte) {
 
 func modeSenseData(cdb []byte, ten bool) ([]byte, byte, []byte) {
 	pageCode := cdb[2] & 0x3f
-	dbd := cdb[1]&0x08 != 0
 	var pages []byte
 	if pageCode == 0x08 || pageCode == 0x3f {
 		p := make([]byte, 20) // caching mode page
@@ -99,9 +98,6 @@ func modeSenseData(cdb []byte, ten bool) ([]byte, byte, []byte) {
 	if ten {
 		out := make([]byte, 8)
 		out = append(out, pages...)
-		if dbd {
-			// no block descriptor
-		}
 		binary.BigEndian.PutUint16(out[0:2], uint16(len(out)-2))
 		var alloc int
 		if len(cdb) >= 9 {

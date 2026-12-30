@@ -198,6 +198,7 @@ curlx -X POST -H 'Content-Type: application/json' \
   http://127.0.0.1:22001/api/pricing-rules > /dev/null
 
 TOKEN_FILE="$APPDATA/netbar/c-guardian.token"
+[ -f "$TOKEN_FILE" ] || TOKEN_FILE="$HOME/.config/netbar/c-guardian.token"
 [ -f "$TOKEN_FILE" ] || TOKEN_FILE="/c/Users/jacky/AppData/Roaming/netbar/c-guardian.token"
 GTOKEN=$(cat "$TOKEN_FILE" 2>/dev/null || true)
 

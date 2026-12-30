@@ -35,8 +35,6 @@ import (
 	"golang.org/x/image/math/fixed"
 )
 
-const srcSize = 256
-
 // glyph 保存 256×256 图形源的覆盖率与"纯叶色"（边缘像素已还原为内部颜色，避免缩放时出现白边）。
 type glyph struct {
 	n       int
@@ -665,29 +663,6 @@ func sampleCubic(f []float32, n int, fx, fy float32, clamp01 bool) float32 {
 	return v
 }
 
-func sampleBilinear(f []float32, n int, fx, fy float32) float32 {
-	x := fx - 0.5
-	y := fy - 0.5
-	ix, iy := int(math.Floor(float64(x))), int(math.Floor(float64(y)))
-	tx, ty := x-float32(ix), y-float32(iy)
-	at := func(xx, yy int) float32 {
-		if xx < 0 {
-			xx = 0
-		} else if xx >= n {
-			xx = n - 1
-		}
-		if yy < 0 {
-			yy = 0
-		} else if yy >= n {
-			yy = n - 1
-		}
-		return f[yy*n+xx]
-	}
-	a := at(ix, iy)*(1-tx) + at(ix+1, iy)*tx
-	b := at(ix, iy+1)*(1-tx) + at(ix+1, iy+1)*tx
-	return a*(1-ty) + b*ty
-}
-
 // glyphAlpha 计算画布坐标 (u,v) 处的图形覆盖率（0..1），边缘做锐化重建，得到矢量级抗锯齿轮廓。
 // frac 为图形宽度占画布的比例；grow 为轮廓外扩量（小尺寸加粗用）。
 func glyphAlpha(g *glyph, u, v, frac, grow float64) float32 {
@@ -1118,17 +1093,6 @@ func renderIcon(g *glyph, size int, mode iconMode) *image.NRGBA {
 }
 
 // ---------- 三叶芽横幅（GitHub README） ----------
-
-// roundedRectAlphaRect 任意宽高比的圆角矩形覆盖（u/v 为 0..1 归一化坐标，radius 单位为像素）。
-func roundedRectAlphaRect(u, v float64, w, h int, radius float64) float64 {
-	px := (u - 0.5) * float64(w)
-	py := (v - 0.5) * float64(h)
-	hw, hh := float64(w)/2, float64(h)/2
-	qx, qy := math.Abs(px)-(hw-radius), math.Abs(py)-(hh-radius)
-	ox, oy := math.Max(qx, 0), math.Max(qy, 0)
-	dist := math.Sqrt(ox*ox+oy*oy) + math.Min(math.Max(qx, qy), 0) - radius
-	return clamp01(0.5 - dist)
-}
 
 // loadCJKFonts 依次尝试系统中文字体，返回 (常规, 粗体) 字体；找不到返回 nil（横幅退化为纯图形）。
 func loadCJKFonts() (regular, bold *opentype.Font) {

@@ -59,12 +59,6 @@ func (s *Store) removeDemoMachines() error {
 	return err
 }
 
-func (s *Store) countMachines() int {
-	var n int
-	_ = s.DB().QueryRow(`SELECT COUNT(*) FROM machines`).Scan(&n)
-	return n
-}
-
 func (s *Store) upsertMachine(id, ip, version, hb string) error {
 	return db.Upsert(s.DB(), s.Driver(), "machines", "id", id,
 		[]string{"ip", "version", "last_heartbeat"}, []any{ip, version, hb})

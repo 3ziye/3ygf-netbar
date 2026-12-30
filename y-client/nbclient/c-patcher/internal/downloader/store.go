@@ -3,7 +3,6 @@ package downloader
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"sort"
@@ -125,10 +124,4 @@ func (s *PatchStore) MarkApplied(a AppliedPatch) error {
 		[]string{"id", "code", "hash", "zip_id", "applied_at", "extract_to"},
 		[]any{a.ID, a.Code, a.Hash, a.ZipID, a.AppliedAt, a.ExtractTo},
 		[]string{"code", "hash", "zip_id", "applied_at", "extract_to"})
-}
-
-// jsonString is used for status output (kept for diagnostics).
-func jsonString(v any) string {
-	b, _ := json.Marshal(v)
-	return string(b)
 }

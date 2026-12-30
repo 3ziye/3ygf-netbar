@@ -4,7 +4,6 @@ package winsvc
 
 import (
 	"fmt"
-	"strings"
 
 	"golang.org/x/sys/windows"
 )
@@ -54,12 +53,4 @@ func LaunchInUserSession(exe string, args []string, workDir string) error {
 	_ = windows.CloseHandle(pi.Process)
 	_ = windows.CloseHandle(pi.Thread)
 	return nil
-}
-
-// quoteArg is reserved for future GUI targets that need arguments (LaunchInUserSession currently inlines them).
-func quoteArg(s string) string {
-	if strings.ContainsAny(s, " \t\"") {
-		return `"` + strings.ReplaceAll(s, `"`, `\"`) + `"`
-	}
-	return s
 }

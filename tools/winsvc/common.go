@@ -10,18 +10,6 @@ func buildServiceArgs(name, exe string, args []string) []string {
 	return append(out, args...)
 }
 
-func usage() string {
-	return "用法：\n" +
-		"  winsvc install <服务名> <程序路径> [程序参数...]\n" +
-		"  winsvc uninstall <服务名>\n" +
-		"  winsvc start|stop|status <服务名>\n" +
-		"  winsvc run <服务名> <程序路径> [程序参数...]   (由 SCM 调用)\n"
-}
-
-func errf(format string, args ...any) error {
-	return fmt.Errorf(format, args...)
-}
-
 func stateName(state uint32) string {
 	switch state {
 	case 1:

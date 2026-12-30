@@ -15,6 +15,18 @@ import (
 	"golang.org/x/sys/windows/svc/mgr"
 )
 
+func usage() string {
+	return "用法：\n" +
+		"  winsvc install <服务名> <程序路径> [程序参数...]\n" +
+		"  winsvc uninstall <服务名>\n" +
+		"  winsvc start|stop|status <服务名>\n" +
+		"  winsvc run <服务名> <程序路径> [程序参数...]   (由 SCM 调用)\n"
+}
+
+func errf(format string, args ...any) error {
+	return fmt.Errorf(format, args...)
+}
+
 func main() {
 	if len(os.Args) < 3 {
 		fmt.Print(usage())

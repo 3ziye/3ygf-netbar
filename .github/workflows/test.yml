@@ -116,14 +116,15 @@ jobs:
           rc=$?
           tail -80 /tmp/netbar/e2e-step.log
           if [ "$rc" -ne 0 ]; then
-            tail -40 /tmp/netbar/e2e-step.log | while IFS= read -r l; do echo "::error::e2e: $l"; done
+            grep -E 'FAIL|error|Error|构建失败|失败|cannot|undefined|no such' /tmp/netbar/e2e-step.log | tail -10 | while IFS= read -r l; do echo "::error::e2e: $l"; done
+            tail -10 /tmp/netbar/e2e-step.log | while IFS= read -r l; do echo "::error::e2e-tail: $l"; done
             exit "$rc"
           fi
           bash tests/run-all.sh > /tmp/netbar/runall-step.log 2>&1
           rc=$?
           tail -80 /tmp/netbar/runall-step.log
           if [ "$rc" -ne 0 ]; then
-            tail -40 /tmp/netbar/runall-step.log | while IFS= read -r l; do echo "::error::run-all: $l"; done
+            grep -E 'FAIL|ERROR|SKIP' /tmp/netbar/runall-step.log | tail -10 | while IFS= read -r l; do echo "::error::run-all: $l"; done
             exit "$rc"
           fi
 

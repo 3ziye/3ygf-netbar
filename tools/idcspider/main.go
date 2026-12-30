@@ -1399,7 +1399,7 @@ func repair17yoo(s *spider, dataRoot string) error {
 	}
 	jobs := []job{}
 	for i, g := range existing {
-		if !(valid(g.Icon) && len(g.Screenshots) == 1 && valid(g.Screenshots[0])) {
+		if !valid(g.Icon) || len(g.Screenshots) != 1 || !valid(g.Screenshots[0]) {
 			id := strings.TrimPrefix(g.Code, "GAME-17YOO")
 			jobs = append(jobs, job{i, gameItem{ID: id, Source: "17yoo"}})
 		}

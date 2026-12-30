@@ -126,15 +126,11 @@ func TestBackupSchedulerStart(t *testing.T) {
 		}
 		return n
 	}
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		if full() >= 2 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("定时备份未生成足够快照")
-		}
+	for i := 0; i < 200 && full() < 2; i++ {
 		time.Sleep(10 * time.Millisecond)
+	}
+	if full() < 2 {
+		t.Fatal("定时备份未生成足够快照")
 	}
 	cancel()
 	select {

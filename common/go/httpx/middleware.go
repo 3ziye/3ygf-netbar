@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	requestIDHeader    = "X-Request-ID"
-	apiVersionHeader   = "X-NB-API-Version"
+	requestIDHeader  = "X-Request-ID"
+	apiVersionHeader = "X-NB-API-Version"
 	// APIVersion 是 REST 契约的当前主版本，通过响应头声明并校验客户端请求头。
 	APIVersion = "1"
 )
@@ -109,13 +109,13 @@ func AccessLog(logger *logx.Logger, module string, next http.Handler) http.Handl
 				level = logx.Warn
 			}
 			logger.Log(level, "http access", map[string]any{
-				"request_id":   RequestIDFrom(r),
-				"method":       r.Method,
-				"path":         r.URL.Path,
-				"status":       status,
-				"duration_ms":  float64(time.Since(start).Microseconds()) / 1000,
+				"request_id":     RequestIDFrom(r),
+				"method":         r.Method,
+				"path":           r.URL.Path,
+				"status":         status,
+				"duration_ms":    float64(time.Since(start).Microseconds()) / 1000,
 				"response_bytes": rec.bytes,
-				"ip":           clientIP(r),
+				"ip":             clientIP(r),
 			})
 		}()
 		next.ServeHTTP(rec, r)
@@ -162,7 +162,7 @@ func sanitizeRequestID(s string) string {
 	}
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '-' && c != '_' {
 			return ""
 		}
 	}

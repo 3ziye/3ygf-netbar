@@ -431,7 +431,7 @@ func (a *Agent) LaunchMenu(id string) (protocol.LaunchResult, error) {
 	entry, ok := a.menu[id]
 	a.mu.RUnlock()
 	if !ok {
-		return protocol.LaunchResult{OK: false}, fmt.Errorf("条目 %s 不在白名单中", id)
+		return protocol.LaunchResult{OK: false}, protocol.NewLaunchError(protocol.CodeNotFound, "条目 %s 不在白名单中", id)
 	}
 	if entry.LaunchType == "url" {
 		return a.openURL(entry)
@@ -444,7 +444,7 @@ func (a *Agent) LaunchMenu(id string) (protocol.LaunchResult, error) {
 func (a *Agent) OpenURL(target string) (protocol.LaunchResult, error) {
 	target = strings.TrimSpace(target)
 	if !strings.HasPrefix(target, "http://") && !strings.HasPrefix(target, "https://") {
-		return protocol.LaunchResult{OK: false}, fmt.Errorf("网页地址必须以 http:// 或 https:// 开头")
+		return protocol.LaunchResult{OK: false}, protocol.NewLaunchError(protocol.CodeBadURL, "网页地址必须以 http:// 或 https:// 开头")
 	}
 	entry := protocol.MenuEntry{ID: "layout_url", Name: target, LaunchType: "url", Target: target}
 	return a.openURL(entry)
@@ -454,16 +454,16 @@ func (a *Agent) OpenURL(target string) (protocol.LaunchResult, error) {
 func (a *Agent) openURL(entry protocol.MenuEntry) (protocol.LaunchResult, error) {
 	target := strings.TrimSpace(entry.Target)
 	if target == "" {
-		return protocol.LaunchResult{OK: false}, fmt.Errorf("网页条目 %s 缺少地址", entry.ID)
+		return protocol.LaunchResult{OK: false}, protocol.NewLaunchError(protocol.CodeBadURL, "网页条目 %s 缺少地址", entry.ID)
 	}
 	if !strings.HasPrefix(target, "http://") && !strings.HasPrefix(target, "https://") {
-		return protocol.LaunchResult{OK: false}, fmt.Errorf("网页地址必须以 http:// 或 https:// 开头")
+		return protocol.LaunchResult{OK: false}, protocol.NewLaunchError(protocol.CodeBadURL, "网页地址必须以 http:// 或 https:// 开头")
 	}
 	a.mu.Lock()
 	if a.session.Status != StatusActive && a.session.Status != StatusLocked {
 		status := a.session.Status
 		a.mu.Unlock()
-		return protocol.LaunchResult{OK: false}, fmt.Errorf("当前会话状态为 %s，不能打开网页", status)
+		return protocol.LaunchResult{OK: false}, protocol.NewLaunchError(protocol.CodeSession, "当前会话状态为 %s，不能打开网页", status)
 	}
 	// Windows uses rundll32 to invoke the default browser; other platforms use xdg-open.
 	var cmd *exec.Cmd
@@ -474,7 +474,7 @@ func (a *Agent) openURL(entry protocol.MenuEntry) (protocol.LaunchResult, error)
 	}
 	if err := cmd.Start(); err != nil {
 		a.mu.Unlock()
-		return protocol.LaunchResult{OK: false}, fmt.Errorf("打开网页失败: %w", err)
+		return protocol.LaunchResult{OK: false}, protocol.NewLaunchError(protocol.CodeStartFailed, "打开网页失败: %v", err)
 	}
 	a.enqueueLocked("url_open", map[string]any{
 		"entry_id": entry.ID, "name": entry.Name, "target": target,
@@ -500,7 +500,7 @@ func (a *Agent) Launch(gameID string) (protocol.LaunchResult, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if a.session.Status != StatusActive {
-		return protocol.LaunchResult{OK: false}, fmt.Errorf("当前会话状态为 %s，不能启动程序", a.session.Status)
+		return protocol.LaunchResult{OK: false}, protocol.NewLaunchError(protocol.CodeSession, "当前会话状态为 %s，不能启动程序", a.session.Status)
 	}
 	item, ok := a.games[gameID]
 	name := item.Name
@@ -516,13 +516,13 @@ func (a *Agent) Launch(gameID string) (protocol.LaunchResult, error) {
 		// If not in the games table, look in the menu table (software packages).
 		entry, ok2 := a.menu[gameID]
 		if !ok2 {
-			return protocol.LaunchResult{OK: false}, fmt.Errorf("条目 %s 不在白名单中", gameID)
+			return protocol.LaunchResult{OK: false}, protocol.NewLaunchError(protocol.CodeNotFound, "条目 %s 不在白名单中", gameID)
 		}
 		name = entry.Name
 		source = entry.Source
 	}
 	if _, busy := a.running[gameID]; busy {
-		return protocol.LaunchResult{OK: false}, fmt.Errorf("%s 正在运行，禁止多开", name)
+		return protocol.LaunchResult{OK: false}, protocol.NewLaunchError(protocol.CodeRunning, "%s 正在运行，禁止多开", name)
 	}
 
 	exe := a.entryExePath(gameID, source)
@@ -535,21 +535,26 @@ func (a *Agent) Launch(gameID string) (protocol.LaunchResult, error) {
 	}
 	if _, err := os.Stat(exe); err != nil {
 		a.enqueueLocked("launch_failed", map[string]any{
-			"game_id": gameID, "error": "程序文件不存在: " + exe,
+			"game_id": gameID, "code": protocol.CodeFileMissing, "error": "程序文件不存在: " + exe,
 		})
 		a.persistLocked()
-		return protocol.LaunchResult{OK: false}, fmt.Errorf("程序文件不存在: %s", exe)
+		return protocol.LaunchResult{OK: false}, protocol.NewLaunchError(protocol.CodeFileMissing, "程序文件不存在: %s", exe)
 	}
 
 	args := strings.Fields(launchArgs)
-	cmd := exec.Command(exe, args...)
-	cmd.Dir = filepath.Dir(exe)
+	// cmd.Dir 会先于相对 exe 生效，必须用绝对路径，否则 Windows 下会在子目录内二次拼接相对路径。
+	absExe, err := filepath.Abs(exe)
+	if err != nil {
+		return protocol.LaunchResult{OK: false}, protocol.NewLaunchError(protocol.CodeStartFailed, "解析程序路径失败: %v", err)
+	}
+	cmd := exec.Command(absExe, args...)
+	cmd.Dir = filepath.Dir(absExe)
 	if err := cmd.Start(); err != nil {
 		a.enqueueLocked("launch_failed", map[string]any{
-			"game_id": gameID, "error": err.Error(),
+			"game_id": gameID, "code": protocol.CodeStartFailed, "error": err.Error(),
 		})
 		a.persistLocked()
-		return protocol.LaunchResult{OK: false}, fmt.Errorf("拉起进程失败: %w", err)
+		return protocol.LaunchResult{OK: false}, protocol.NewLaunchError(protocol.CodeStartFailed, "拉起进程失败: %v", err)
 	}
 
 	proc := &runningProc{

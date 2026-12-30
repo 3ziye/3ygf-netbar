@@ -124,3 +124,21 @@ func TestHealthAndStatePersistence(t *testing.T) {
 		t.Fatalf("session state was not persisted: %+v", sess)
 	}
 }
+
+func TestLaunchFailureCodes(t *testing.T) {
+	a := New("", "A01", t.TempDir(), t.TempDir(), "")
+	_, err := a.Launch("g1")
+	if got := protocol.ErrorCode(err); got != protocol.CodeSession {
+		t.Fatalf("offline session code = %s, want %s", got, protocol.CodeSession)
+	}
+	a.session.Status = StatusActive
+	_, err = a.Launch("g1")
+	if got := protocol.ErrorCode(err); got != protocol.CodeNotFound {
+		t.Fatalf("missing whitelist code = %s, want %s", got, protocol.CodeNotFound)
+	}
+	a.games["g1"] = protocol.GameItem{ID: "g1", Name: "Demo"}
+	_, err = a.Launch("g1")
+	if got := protocol.ErrorCode(err); got != protocol.CodeFileMissing {
+		t.Fatalf("missing exe code = %s, want %s", got, protocol.CodeFileMissing)
+	}
+}

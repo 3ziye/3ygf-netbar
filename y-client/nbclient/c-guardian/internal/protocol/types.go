@@ -2,6 +2,11 @@
 // Fields map one-to-one to protocol.md and serve as the protobuf contract source for a future gRPC upgrade.
 package protocol
 
+import (
+	"errors"
+	"fmt"
+)
+
 // Session is the current session state.
 type Session struct {
 	SessionID        string  `json:"session_id"`
@@ -136,6 +141,39 @@ type Health struct {
 // APIError is the standard error response.
 type APIError struct {
 	Error string `json:"error"`
+	Code  string `json:"code,omitempty"`
+}
+
+// Launch error codes: stable identifiers for the client UI to display and decide retries.
+const (
+	CodeBadRequest  = "E_BAD_REQUEST"
+	CodeSession     = "E_SESSION"
+	CodeNotFound    = "E_NOT_FOUND"
+	CodeRunning     = "E_RUNNING"
+	CodeFileMissing = "E_FILE_MISSING"
+	CodeStartFailed = "E_START_FAILED"
+	CodeBadURL      = "E_BAD_URL"
+	CodeInternal    = "E_INTERNAL"
+)
+
+// LaunchError attaches a stable error code to a launch failure.
+type LaunchError struct {
+	Code    string
+	Message string
+}
+
+func (e *LaunchError) Error() string { return e.Message }
+
+func NewLaunchError(code, format string, args ...any) error {
+	return &LaunchError{Code: code, Message: fmt.Sprintf(format, args...)}
+}
+
+func ErrorCode(err error) string {
+	var le *LaunchError
+	if errors.As(err, &le) && le.Code != "" {
+		return le.Code
+	}
+	return CodeInternal
 }
 
 // PersistedState is the daemon state written to disk (session + event queue + sequence + acknowledged commands).

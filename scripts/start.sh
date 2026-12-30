@@ -110,6 +110,15 @@ if [ -x "$ROOT/y-client/cashier/bin/cashier.exe" ]; then
 fi
 
 echo "==> 构建并启动顾客机无盘引导代理、守护与补丁通道"
+# 演示：把仓库内的扫雷整包部署到 c-guardian 的 games/<id>/game.exe（id 从 IDC 按 code 获取）
+MW_ID=$(curl -s -m 10 --noproxy '*' 'http://127.0.0.1:21000/api/resources/by-code?code=GAME-MINESWEEPER' \
+  | python -X utf8 -c 'import sys,json; rs=json.load(sys.stdin).get("resources",[]); print(rs[0].get("id","") if rs else "")' 2>/dev/null || true)
+if [ -n "$MW_ID" ] && [ -f "$ROOT/games/minesweeper/dist/minesweeper.zip" ]; then
+  MW_DIR="$ROOT/y-client/nbclient/c-guardian/games/$MW_ID"
+  mkdir -p "$MW_DIR"
+  python -X utf8 -c 'import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); open(sys.argv[2],"wb").write(z.read("minesweeper.exe"))' \
+    "$ROOT/games/minesweeper/dist/minesweeper.zip" "$MW_DIR/game.exe"
+fi
 for name in c-diskless c-guardian c-patcher; do
   build_bin "y-client/nbclient/$name" "./cmd/$name" "$name" || continue
   (cd "$ROOT/y-client/nbclient/$name" && ./bin/$name.exe > "$LOG/$name.log" 2>&1 &)

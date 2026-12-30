@@ -290,15 +290,23 @@ func (ui *clientUI) request(base, method, requestPath string, body any, token st
 	}
 	result := map[string]any{"ok": resp.StatusCode >= 200 && resp.StatusCode < 300, "status": resp.StatusCode, "data": decoded}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		message := ""
+		message, code := "", ""
 		if fields, ok := decoded.(map[string]any); ok {
 			if value, ok := fields["error"].(string); ok {
 				message = value
 			} else if value, ok := fields["message"].(string); ok {
 				message = value
 			}
+			if value, ok := fields["code"].(string); ok {
+				code = value
+				result["code"] = code
+			}
 		}
-		result["error"] = fmt.Sprintf("HTTP %d%s", resp.StatusCode, withMessage(message))
+		if code != "" {
+			result["error"] = fmt.Sprintf("[%s] HTTP %d%s", code, resp.StatusCode, withMessage(message))
+		} else {
+			result["error"] = fmt.Sprintf("HTTP %d%s", resp.StatusCode, withMessage(message))
+		}
 	}
 	return result
 }

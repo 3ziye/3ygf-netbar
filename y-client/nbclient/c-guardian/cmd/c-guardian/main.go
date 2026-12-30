@@ -254,7 +254,7 @@ func runServer(ctx context.Context, o options, inService bool) error {
 	mux.HandleFunc("POST /api/games/launch", withToken(token, func(w http.ResponseWriter, r *http.Request) {
 		var req protocol.LaunchRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			fail(w, http.StatusBadRequest, err)
+			fail(w, http.StatusBadRequest, protocol.NewLaunchError(protocol.CodeBadRequest, "请求格式错误"))
 			return
 		}
 		result, err := a.Launch(req.GameID)
@@ -274,7 +274,7 @@ func runServer(ctx context.Context, o options, inService bool) error {
 			GameID  string `json:"game_id"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-			fail(w, http.StatusBadRequest, err)
+			fail(w, http.StatusBadRequest, protocol.NewLaunchError(protocol.CodeBadRequest, "请求格式错误"))
 			return
 		}
 		id := req.EntryID
@@ -415,7 +415,7 @@ func withToken(token string, next http.HandlerFunc) http.HandlerFunc {
 }
 
 func fail(w http.ResponseWriter, code int, err error) {
-	httpx.WriteJSON(w, code, protocol.APIError{Error: err.Error()})
+	httpx.WriteJSON(w, code, protocol.APIError{Error: err.Error(), Code: protocol.ErrorCode(err)})
 }
 
 func defaultTokenFile() string {

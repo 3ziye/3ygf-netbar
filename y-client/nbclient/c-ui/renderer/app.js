@@ -964,6 +964,8 @@ function openDetail(item) {
 function closeDetail() { state.detailItem = null; $('detailMask').hidden = true; }
 
 // ---------- 启动 / 打开网页 ----------
+const LAUNCH_RETRY_CODES = new Set(['E_START_FAILED', 'E_INTERNAL', 'E_PORTAL']);
+const LAUNCH_MAX_RETRIES = 2;
 async function launchCurrent() {
   const item = state.detailItem;
   if (!item) return;
@@ -971,9 +973,21 @@ async function launchCurrent() {
   const isGame = item.source === 'game' || String(item.id).startsWith('game_');
   const path = isGame ? '/api/games/launch' : '/api/menu/launch';
   const body = isGame ? { game_id: item.id } : { entry_id: item.id };
-  const r = await NET.api('POST', path, body);
-  if (r.ok) toast('已启动：' + (item.name || item.id));
-  else toast('启动失败：' + (r.error || '未知错误'), true);
+  for (let attempt = 0; attempt <= LAUNCH_MAX_RETRIES; attempt++) {
+    let r;
+    try { r = await NET.api('POST', path, body); }
+    catch (err) { r = { ok: false, code: 'E_PORTAL', error: String(err.message || err) }; }
+    if (r.ok) { toast('已启动：' + (item.name || item.id)); return; }
+    const retryable = LAUNCH_RETRY_CODES.has(r.code);
+    if (!retryable || attempt === LAUNCH_MAX_RETRIES) {
+      const code = r.code || '';
+      const msg = String(r.error || '未知错误').replace(/^\[[A-Z_]+\]\s*/, '');
+      const hint = retryable ? '（已重试 ' + LAUNCH_MAX_RETRIES + ' 次仍失败）' : '';
+      toast('启动失败：' + (code ? '[' + code + '] ' : '') + msg + hint, true);
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
+  }
 }
 
 async function openTarget(target) {

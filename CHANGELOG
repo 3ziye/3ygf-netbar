@@ -7,6 +7,7 @@
 
 ## 未发布
 
+- **游戏启动失败错误码展示与有限重试**：`c-guardian` 启动失败统一返回稳定错误码（`E_SESSION` / `E_NOT_FOUND` / `E_RUNNING` / `E_FILE_MISSING` / `E_START_FAILED` / `E_BAD_URL` / `E_BAD_REQUEST` / `E_INTERNAL`），`c-ui` 展示 `[CODE]` 与原因并对可恢复错误有限重试 2 次；修复相对 `games-root` 在 Windows 下因 `cmd.Dir` 二次拼接导致游戏无法拉起，`scripts/start.sh` 自动部署扫雷示例包。
 - **服务端程序原生多端选择安装器（NSIS）**：新增 `deploy/windows/server-installer.nsi`，单安装包按组件勾选安装 `portal-ui` / `cashierd` / `clientmgrd` / `resource-layer3d` / `disklessd`，通过 `winsvc.exe` 注册 Windows 服务并添加防火墙入站规则，卸载时完整清理；`scripts/package.sh` 与 `.github/workflows/release.yml` 接入交叉构建、签名与发布（`netbar-server-<版本>-windows-<架构>-setup.exe`，Release 规范附件增至 20 个），`docs/RELEASE_PACKAGING.md`、`deploy/windows/README.md` 同步更新。Windows 原生安装器选用 NSIS，未单独提供 MSI。
 - **桌面端自动更新通道与签名校验**：新增 `common/go/update`（Ed25519 清单签名/验签、版本比较、只读 HTTP 更新通道、SHA-256/大小校验与原子替换）与 `common/go/cmd/updatesign`、`common/go/cmd/desktop-update`；`y-IDC` 挂载 `/api/desktop-updates/` 通道，`scripts/publish-desktop-updates.sh` 生成并验签发布清单，`deploy/keys/update.pub` 提供演示公钥，`docs/DESKTOP-UPDATE.md` 记录完整流程。
 - **文档与社区体验**：新增 `docs/QUICKSTART.md`（5 分钟快速上手）、`docs/TROUBLESHOOTING.md`（排障手册）、`docs/ADR/`（5 条架构决策记录）、`docs/PORT-MIGRATION.md`（v0.4→v0.5 端口迁移）、`ROADMAP.md`、`docs/DEPLOYMENT-TOPOLOGIES.md`，`CONTRIBUTING.md` 补充 good-first-issue 与翻译协作流程，`README.md` 更新文档索引。

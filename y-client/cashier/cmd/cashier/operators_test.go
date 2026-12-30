@@ -63,3 +63,33 @@ func TestOperatorRolesAndLogin(t *testing.T) {
 		t.Fatal("plaintext password must not be stored")
 	}
 }
+
+func TestOperatorStoreUpgradesDefaultAdminPass(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "operators.json")
+	old, err := newOperatorStore(file, "admin123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := old.Login("admin", "admin123"); !ok {
+		t.Fatal("default admin login failed")
+	}
+	updated, err := newOperatorStore(file, "netbar-demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := updated.Login("admin", "admin123"); ok {
+		t.Fatal("old default password must stop working after upgrade")
+	}
+	if _, _, ok := updated.Login("admin", "netbar-demo"); !ok {
+		t.Fatal("configured admin password must work after upgrade")
+	}
+	// A custom password must not be overwritten by a later env change.
+	custom, err := newOperatorStore(file, "other-pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := custom.Login("admin", "netbar-demo"); !ok {
+		t.Fatal("custom admin password must be preserved")
+	}
+}

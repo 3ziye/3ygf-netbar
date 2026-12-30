@@ -496,7 +496,9 @@ function toast(msg, type) {
 }
 let operatorToken = sessionStorage.getItem('nb_operator_token') || '';
 function showOperatorLogin(msg) {
-  $('operator-login-mask').hidden = false;
+  const mask = $('operator-login-mask');
+  if (!mask.hidden) return;
+  mask.hidden = false;
   $('op-login-err').textContent = msg || '';
   setTimeout(() => $('op-pass').focus(), 0);
 }
@@ -508,13 +510,13 @@ $('operator-login-form').addEventListener('submit', async e => {
       body: JSON.stringify({ username: $('op-user').value, password: $('op-pass').value }),
     });
     const d = await r.json();
-    if (!r.ok) { showOperatorLogin(d.error || '登录失败'); return; }
+    if (!r.ok) { $('op-login-err').textContent = d.error || '登录失败'; return; }
     operatorToken = d.token;
     sessionStorage.setItem('nb_operator_token', operatorToken);
     $('operator-login-mask').hidden = true;
     $('op-pass').value = '';
     location.reload();
-  } catch (err) { showOperatorLogin(err.message); }
+  } catch (err) { $('op-login-err').textContent = err.message; }
 });
 async function api(method, path, body, opts) {
   opts = opts || {};
@@ -527,9 +529,10 @@ async function api(method, path, body, opts) {
   let data = {};
   try { data = await resp.json(); } catch (_) { data = {}; }
   if (resp.status === 401 && !path.startsWith('/api/auth/login')) {
+    const expired = !!operatorToken;
     operatorToken = '';
     sessionStorage.removeItem('nb_operator_token');
-    showOperatorLogin(data.error || '会话已过期，请重新登录');
+    showOperatorLogin(expired ? (data.error || '会话已过期，请重新登录') : '');
     throw new Error(data.error || '需要登录');
   }
   if (!resp.ok) throw new Error(data.error || ('HTTP ' + resp.status));

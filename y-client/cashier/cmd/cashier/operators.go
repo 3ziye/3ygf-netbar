@@ -72,6 +72,17 @@ func newOperatorStore(file, adminPass string) (*operatorStore, error) {
 		if err := s.saveLocked(); err != nil {
 			return nil, err
 		}
+	} else if adminPass != "" && adminPass != "admin123" {
+		// 存量操作员文件若仍是默认口令，按新配置的 admin-pass / NETBAR_OPERATOR_PASS 升级，
+		// 避免启动时口令已改、登录却仍校验旧哈希。
+		if op, ok := s.ops["admin"]; ok && op.Role == roleAdmin && op.Hash == authkit.Hash(op.Salt+":admin123") {
+			salt := authkit.RandomHex(16)
+			op.Salt, op.Hash = salt, authkit.Hash(salt+":"+adminPass)
+			s.ops["admin"] = op
+			if err := s.saveLocked(); err != nil {
+				return nil, err
+			}
+		}
 	}
 	return s, nil
 }

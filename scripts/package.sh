@@ -526,7 +526,7 @@ fi
 "$PYTHON" - "$DIST" <<'PY'
 import hashlib, os, sys
 root = sys.argv[1]
-prefixes = ("y-IDC-", "y-client-", "y-server-", "y-wxapp-", "c-ui-", "cashier-ui-", "portal-ui-")
+prefixes = ("y-IDC-", "y-client-", "y-server-", "y-wxapp-", "c-ui-", "cashier-ui-", "portal-ui-", "netbar-server-")
 names = sorted(
     name for name in os.listdir(root)
     if name.startswith(prefixes) and os.path.isfile(os.path.join(root, name))
@@ -673,7 +673,10 @@ for pat in "y-IDC-*" "y-client-*" "y-server-*" "y-wxapp-*" "c-ui-*" "cashier-ui-
 done
 [ ${#release_files[@]} -gt 0 ] || { echo "缺少规范化发布文件: dist/{y-IDC-*,y-client-*,y-server-*,c-ui-*,cashier-ui-*,portal-ui-*}" >&2; exit 1; }
 expected_release_count=4   # idc / client / server 组件包 + wxapp 源码包
-if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then expected_release_count=8; fi   # 另加 3 个界面程序分端安装包 + 1 个服务端多端安装器
+if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
+  expected_release_count=7 # 另加 3 个界面程序分端安装包
+  if [ "$TARGET_OS" = "windows" ]; then expected_release_count=8; fi # 另加服务端多端选择安装器
+fi
 [ ${#release_files[@]} -eq "$expected_release_count" ] || {
   echo "规范化发布文件数量错误: ${#release_files[@]}（期望 $expected_release_count）" >&2
   exit 1

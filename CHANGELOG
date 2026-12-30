@@ -31,6 +31,7 @@
 - **GitHub Packages 镜像**：新增 `.github/workflows/docker.yml`，推送 `main` / `v*` 标签或手动触发时构建 `linux/amd64`、`linux/arm64` 多架构镜像并发布至 `ghcr.io/3ziye/3ygf-netbar/idc`。
 - **文档**：新增 `docker/README.md`（Docker 部署文档），并更新 README、DEPLOYMENT、PACKAGING、RELEASE_PACKAGING、RUNNING 的入口说明。
 - **README 能力徽章与发布说明**：`README.md` 徽章区新增 OpenAPI 3.0 / Prometheus / SSE / Ed25519 签名更新 / NSIS / Docker / Ansible / SQLite|MySQL 能力徽章；新增 `docs/release-notes/v0.6.0.md` 作为 Release 页面正文（含附件清单、选包与打包/升级说明），`release.yml` 创建或更新 Release 时优先使用对应版本说明文件。
+- **打包脚本修复**：`scripts/package.sh` 按平台区分规范化发布文件期望数量（Windows 含服务端多端安装器为 8 个，Linux/macOS 为 7 个），并在生成 `SHA256SUMS.txt` 时纳入 `netbar-server-` 前缀，修复三平台 Release 打包在最终自检失败的问题。
 - **验证**：`configcheck`、`scripts/check-versions.sh`、`python scripts/check-openapi.py`、`bash scripts/verify-desktop-autostart.sh` 通过；全部 Go 模块单测、c-guardian/c-ui 单测、全链路 e2e 与 API 契约通过；v0.6.0 Release 由发布工作流打包三平台 20 个附件并随附 `SHA256SUMS.txt`。
 
 ## v0.5.0（2026-12-29）

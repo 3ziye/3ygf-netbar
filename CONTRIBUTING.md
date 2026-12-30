@@ -9,7 +9,8 @@
 ## 从哪里开始
 
 - 先阅读 [README.md](README.md) 了解项目结构与运行方式。
-- 待办事项集中在 [TODO.md](TODO.md)，标注为待实现或未完成的事项是很好的切入点。
+- 待办事项集中在 [TODO.md](TODO.md)，标注为待实现或未完成的事项是很好的切入点；首次参与建议从带 `good first issue` 标签的 Issue 开始（见下文）。
+- 公开版本节奏见 [ROADMAP.md](ROADMAP.md)，已落地事项见 [DONE.md](DONE.md)。
 - 想讨论还不太成熟的想法，请使用 [GitHub Discussions（创意 / 问答）](https://github.com/3ziye/3ygf-netbar/discussions)。
 - 提交 Bug 或功能需求前请先搜索已有 Issues；安全漏洞请勿公开提交，按 [SECURITY.md](SECURITY.md) 私下报告。
 
@@ -21,6 +22,8 @@
 make build             # 编译全部模块
 make test              # 运行全部单元测试（CI 同款）
 make check-config      # 校验配置单一事实源（spec / JSON / Go 默认值 / 端口文档）
+make check-version     # 校验各工程 VERSION 与 rc/info.json、wails.yaml、package.json、wxapp config.js 一致
+python scripts/check-openapi.py # 校验 OpenAPI 契约与端口一致
 bash scripts/sync-common-js.sh -check # 校验 Wails renderer 前端公共库副本一致
 node --test common/js/format.test.mjs # 前端公共库单元测试
 bash scripts/e2e.sh    # 全链路端到端自检（约 2 分钟）
@@ -68,6 +71,31 @@ bash scripts/set-version.sh 0.5.0 # 批量设置除 tools/ 外全部程序版本
 
 - 用户与开发者文档位于 `docs/`（索引见 [README.md](README.md#文档)）。接口、配置键、打包方式或版本策略变化时，请在同一个 PR 中更新对应文档。
 - 新文档请使用中文与相对链接，确保在 GitHub 上可直接浏览。
+
+## Good First Issue（入门任务）
+
+维护者用 `good first issue` 标签标记范围明确、无需外部资质或专用硬件的任务，适合首次贡献：
+
+| 类型 | 示例 | 主要涉及 |
+|---|---|---|
+| 文档 | 补充端点 curl 示例、完善 [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) 排障条目 | `docs/*.md` |
+| 翻译 | 增补程序显示名中英文映射、校对文档术语 | `docs/translations.json`、`docs/TRANSLATIONS.md` |
+| 单测 | 为纯函数/HTTP handler 补边界与错误路径单测 | 各模块 `*_test.go` |
+| 校验 | 为 `scripts/check-openapi.py`、`common/go/cmd/configcheck` 补检查项 | `scripts/`、`common/go/cmd/` |
+| 前端 | 修复菜单/看板小组件样式与可访问性 | `y-IDC/web/src/`、`*/renderer/` |
+
+认领流程：在 Issue 下留言「我来认领」→ 从最新 `main` 建分支 → 完成改动与本地验证（见上文命令）→ 按提交规范提交 PR 并关联 `Closes #<issue>`。范围不明确时先在 Issue 中确认验收标准。
+
+## 翻译协作流程
+
+程序显示名的唯一事实源是 [`docs/translations.json`](docs/translations.json)（规则见 [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md)）：
+
+1. 仅编辑 `docs/translations.json` 中对应程序 id 的 `zh` / `en` 字段；**不要修改**主进程内置副本、后端标识、API 路径、配置键或文件名，界面的「中 / EN」切换只改变显示名称。
+2. 键名与程序 id 保持一致；新增程序时同时补齐 `zh` 与 `en`，避免渲染层出现空名称。
+3. 用 `python -m json.tool docs/translations.json >/dev/null` 校验格式，并运行 `bash scripts/e2e.sh` 确认看板拓扑显示正常。
+4. 提交标题使用 `docs(i18n): ...`，PR 中说明新增/修改的键与显示效果（可附截图）。
+
+界面文案（菜单、按钮、提示）位于各端前端资源中；改动时保持已有术语一致，不改动接口字段名与协议常量。
 
 ## 许可
 

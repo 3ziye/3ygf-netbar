@@ -22,6 +22,7 @@ import (
 
 	"netbar-common/config"
 	"netbar-common/httpx"
+	"netbar-common/update"
 	idcver "y-IDC"
 	"y-IDC/internal/auth"
 	"y-IDC/internal/store"
@@ -114,6 +115,13 @@ func main() {
 	}
 
 	mux := http.NewServeMux()
+	// 桌面端签名更新通道：<data>/desktop-updates/<channel>/manifest.json 与 files/。
+	// 可用 NETBAR_DESKTOP_UPDATES_DIR 覆盖发布目录；未发布清单时返回 404，不影响其它接口。
+	desktopUpdatesDir := os.Getenv("NETBAR_DESKTOP_UPDATES_DIR")
+	if desktopUpdatesDir == "" {
+		desktopUpdatesDir = filepath.Join(cfg.Data, "desktop-updates")
+	}
+	update.Register(mux, desktopUpdatesDir)
 	httpx.RegisterMetrics(mux, "idc", idcver.Version)
 	mux.HandleFunc("GET /health", httpx.Health("idc", idcver.Version, map[string]any{
 		"role": "idc", "store": st.Mode(),

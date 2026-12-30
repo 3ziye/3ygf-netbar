@@ -1,0 +1,5 @@
+{
+  "addr": "127.0.0.1:22002",
+  "db": "data/clientmgrd.db",
+  "dsn": ""
+}

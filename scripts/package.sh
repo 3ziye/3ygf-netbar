@@ -376,6 +376,59 @@ build_wails_ui() { # $1 UI 目录  $2 程序名  $3 安装包基础名  $4 版�
   rm -f "$log"
 }
 
+# 服务端多端选择安装器（Windows NSIS）：同一安装包内按端勾选 portal-ui / cashierd /
+# clientmgrd / resource-layer3d / disklessd；内置 winsvc.exe 注册与防火墙规则。
+build_server_installer() {
+  local base="$DIST/installers/server"
+  local stage="$base/stage"
+  local nsi="$base/build.nsi"
+  local out="$base/netbar-server-$SERVER_VERSION-windows-$ARCH-setup.exe"
+  local portal="$DIST/netbar-server-$SERVER_VERSION-windows-$ARCH-setup.exe"
+  rm -rf "$base"
+  mkdir -p "$stage"
+  echo "==> 构建服务端多端选择安装器（NSIS，5 个可选端）"
+  local spec dir name target
+  for spec in "y-server/portal-ui|portal-ui" "y-server/cashierd|cashierd" \
+              "y-server/clientmgrd|clientmgrd" "y-server/resource-layer3d|resource-layer3d" \
+              "y-server/disklessd|disklessd"; do
+    dir="${spec%%|*}"
+    name="${spec#*|}"
+    mkdir -p "$stage/$name"
+    if [ "$name" = "portal-ui" ]; then target="."; else target="./cmd/$name"; fi
+    (cd "$ROOT/$dir" && GOOS=windows GOARCH="$ARCH" CGO_ENABLED=0 \
+      go build -trimpath -ldflags "-s -w" -o "$stage/$name/$name.exe" "$target") || {
+      echo "服务端安装器构建失败：$dir" >&2; exit 1;
+    }
+    cp "$ROOT/$dir/$name.json" "$stage/$name/$name.json"
+  done
+  (cd "$ROOT" && GOOS=windows GOARCH="$ARCH" CGO_ENABLED=0 \
+    go build -trimpath -ldflags "-s -w" -o "$stage/winsvc.exe" ./tools/winsvc) || {
+    echo "服务端安装器构建失败：tools/winsvc" >&2; exit 1;
+  }
+  "$PYTHON" - "$ROOT/deploy/windows/server-installer.nsi" "$stage" "$out" "$SERVER_VERSION" <<'PY'
+import subprocess, sys
+tpl, stage, out, version = sys.argv[1:5]
+def win(p):
+    return subprocess.check_output(["cygpath", "-w", p], text=True).strip()
+src = open(tpl, encoding="utf-8-sig").read()
+src = src.replace("__NETBAR_VERSION__", version)
+src = src.replace("__NETBAR_STAGE__", win(stage)).replace("__NETBAR_OUTFILE__", win(out))
+nsi = stage + ".nsi"
+with open(nsi, "w", encoding="utf-8-sig") as f:
+    f.write(src)
+PY
+  command -v makensis.exe >/dev/null 2>&1 || { echo "缺少 NSIS（makensis.exe）" >&2; exit 1; }
+  local log="$base/build.log"
+  MSYS2_ARG_CONV_EXCL='*' makensis.exe "$(cygpath -w "$stage.nsi")" > "$log" 2>&1 || {
+    echo "服务端安装器 NSIS 编译失败，日志末尾：" >&2; tail -25 "$log" >&2; exit 1;
+  }
+  [ -s "$out" ] || { echo "缺少服务端安装器产物: $out" >&2; exit 1; }
+  sign_wails_binary "$out"
+  [ "$(verify_signed "$out")" = "OK" ] || { echo "服务端安装器签名校验失败" >&2; exit 1; }
+  cp -f "$out" "$portal"
+  rm -f "$log"
+}
+
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   for spec in "y-client/nbclient/c-ui|$CLIENT_VERSION" "y-server/portal-ui|$SERVER_VERSION" "y-client/cashier/ui|$CASHIER_VERSION"; do
     check_wails_ui_version "${spec%%|*}" "${spec##*|}"
@@ -398,6 +451,9 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   build_wails_ui y-client/nbclient/c-ui c-ui c-ui "$CLIENT_VERSION" y-client/nbclient/c-ui/c-ui.json
   build_wails_ui y-client/cashier/ui cashier-ui cashier-ui "$CASHIER_VERSION" y-client/cashier/ui/cashier-ui.json
   build_wails_ui y-server/portal-ui portal-ui portal-ui "$SERVER_VERSION" y-server/portal-ui/portal-ui.json
+  if [ "$TARGET_OS" = "windows" ]; then
+    build_server_installer
+  fi
 else
   echo "==> 跳过桌面界面打包（SKIP_INSTALLERS=1：不生成便携产物与安装包）"
 fi
@@ -420,6 +476,28 @@ PY
 zip_dir "$DIST/y-IDC"    "$DIST/packages/y-IDC-$IDC_VERSION.zip"
 zip_dir "$DIST/y-client" "$DIST/packages/y-client-$CLIENT_VERSION.zip"
 zip_dir "$DIST/y-server" "$DIST/packages/y-server-$SERVER_VERSION.zip"
+
+# 单机轻量模式入门包：最小 7 个 Go 程序 + 配置模板 + 一键启停脚本 + 文档（独立归档，不作为 Release 附件）。
+echo "==> 生成单机轻量模式入门包（dist/netbar-lite-$SERVER_VERSION.zip）"
+LITE_STAGE="$DIST/lite"
+rm -rf "$LITE_STAGE"
+mkdir -p "$LITE_STAGE/bin"
+cp "$DIST/y-IDC/y-IDC$BIN_EXT" "$LITE_STAGE/bin/"
+for spec in "y-server/cashierd|cashierd" "y-server/clientmgrd|clientmgrd" \
+            "y-server/plugind|plugind" "y-client/nbclient/c-guardian|c-guardian" \
+            "y-client/cashier|cashier"; do
+  dir="${spec%%|*}"
+  name="${spec#*|}"
+  cp "$DIST/$dir/$name$BIN_EXT" "$LITE_STAGE/bin/"
+done
+# portal-ui 目录中的同名可执行文件在 Windows 全量打包时可能是 Wails 看板，轻量模式需 Go 门户中心后端。
+(cd "$ROOT/y-server/portal-ui" && GOOS="$TARGET_OS" GOARCH="$ARCH" CGO_ENABLED=0 \
+  go build -trimpath -ldflags "-s -w" -o "$LITE_STAGE/bin/portal-ui$BIN_EXT" .) || exit 1
+cp -r "$ROOT/deploy/lite/config" "$LITE_STAGE/"
+cp "$ROOT/scripts/start-lite.sh" "$ROOT/scripts/stop-lite.sh" "$LITE_STAGE/"
+cp "$ROOT/docs/LITE-MODE.md" "$LITE_STAGE/README.md"
+zip_dir "$LITE_STAGE" "$DIST/netbar-lite-$SERVER_VERSION.zip"
+rm -rf "$LITE_STAGE"
 
 echo "==> 生成规范化发布文件（dist/ 根目录；4 个组件包 + 分端安装包）"
 tar_gz_dir() { # $1 源目录  $2 输出 tar.gz
@@ -612,12 +690,12 @@ for f in "y-IDC/y-IDC$BIN_EXT" y-IDC/y-IDC.json \
   [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
 done
 release_files=()
-for pat in "y-IDC-*" "y-client-*" "y-server-*" "y-wxapp-*" "c-ui-*" "cashier-ui-*" "portal-ui-*"; do
+for pat in "y-IDC-*" "y-client-*" "y-server-*" "y-wxapp-*" "c-ui-*" "cashier-ui-*" "portal-ui-*" "netbar-server-*"; do
   for f in "$DIST"/$pat; do [ -f "$f" ] && release_files+=("$f"); done
 done
 [ ${#release_files[@]} -gt 0 ] || { echo "缺少规范化发布文件: dist/{y-IDC-*,y-client-*,y-server-*,c-ui-*,cashier-ui-*,portal-ui-*}" >&2; exit 1; }
 expected_release_count=4   # idc / client / server 组件包 + wxapp 源码包
-if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then expected_release_count=7; fi   # 另加 3 个界面程序分端安装包
+if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then expected_release_count=8; fi   # 另加 3 个界面程序分端安装包 + 1 个服务端多端安装器
 [ ${#release_files[@]} -eq "$expected_release_count" ] || {
   echo "规范化发布文件数量错误: ${#release_files[@]}（期望 $expected_release_count）" >&2
   exit 1
@@ -660,6 +738,10 @@ for spec in \
 done
 [ -s "$DIST/y-wxapp-$WXAPP_VERSION.zip" ] || { echo "缺少 wxapp 源码包: dist/y-wxapp-$WXAPP_VERSION.zip"; exit 1; }
 check_zip_has "$DIST/y-wxapp-$WXAPP_VERSION.zip" app.json
+[ -s "$DIST/netbar-lite-$SERVER_VERSION.zip" ] || { echo "缺少单机轻量入门包: dist/netbar-lite-$SERVER_VERSION.zip"; exit 1; }
+check_zip_has "$DIST/netbar-lite-$SERVER_VERSION.zip" "start-lite.sh"
+check_zip_has "$DIST/netbar-lite-$SERVER_VERSION.zip" "config/y-IDC.json"
+check_zip_has "$DIST/netbar-lite-$SERVER_VERSION.zip" "bin/y-IDC$BIN_EXT"
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   case "$TARGET_OS" in
     windows)
@@ -670,7 +752,8 @@ if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
                "installers/portal-ui/portal-ui-$SERVER_VERSION-windows-$ARCH-setup.exe" \
                "c-ui-$CLIENT_VERSION-windows-$ARCH-setup.exe" \
                "cashier-ui-$CASHIER_VERSION-windows-$ARCH-setup.exe" \
-               "portal-ui-$SERVER_VERSION-windows-$ARCH-setup.exe"; do
+               "portal-ui-$SERVER_VERSION-windows-$ARCH-setup.exe" \
+               "netbar-server-$SERVER_VERSION-windows-$ARCH-setup.exe"; do
         [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
       done
       check_zip_has "$DIST/packages/y-client-$CLIENT_VERSION.zip" "nbclient/c-ui/c-ui.exe"

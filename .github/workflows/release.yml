@@ -69,7 +69,7 @@ jobs:
           INCLUDE_WXAPP: ${{ matrix.target == 'linux' }}
         run: |
           mkdir -p release-assets
-          find dist -maxdepth 1 -type f \( -name 'y-IDC-*' -o -name 'y-client-*' -o -name 'y-server-*' -o -name 'c-ui-*' -o -name 'cashier-ui-*' -o -name 'portal-ui-*' \) -exec cp {} release-assets/ \;
+          find dist -maxdepth 1 -type f \( -name 'y-IDC-*' -o -name 'y-client-*' -o -name 'y-server-*' -o -name 'c-ui-*' -o -name 'cashier-ui-*' -o -name 'portal-ui-*' -o -name 'netbar-server-*' \) -exec cp {} release-assets/ \;
           if [ "$INCLUDE_WXAPP" = "true" ]; then
             cp dist/y-wxapp-*.zip release-assets/
           fi
@@ -100,7 +100,7 @@ jobs:
           set -euo pipefail
           cd assets
           artifact_count=$(find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' | wc -l)
-          expected_artifact_count=19
+          expected_artifact_count=20
           [ "$artifact_count" -eq "$expected_artifact_count" ] || {
             echo "::error::Release 附件数量异常：$artifact_count（期望 $expected_artifact_count）"
             exit 1

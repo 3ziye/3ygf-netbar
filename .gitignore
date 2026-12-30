@@ -51,6 +51,7 @@ boot2.json
 
 # Local runtime / tooling artifacts
 .run/
+deploy/lite/run/           # 单机轻量模式运行目录（配置副本、程序、SQLite 与 PID 文件）
 *.miora
 tools/icongen/icon-themes/
 tools/icongen/icon-themes.html

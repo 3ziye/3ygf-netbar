@@ -30,7 +30,7 @@ y-wxapp-<version>.zip
 约定：
 
 - 组件名与源码架构目录名一致：`y-IDC` / `y-client` / `y-server` / `y-wxapp`，不带 `netbar-` 前缀，也不使用 `idc` / `ui` / `cashier` / `dashboard` 等别名。
-- 界面程序名与界面目录名及配置文件名一致：`c-ui` / `cashier-ui` / `portal-ui`；Go 服务端（portal-ui / 游戏同步 / 无盘）当前通过组件归档 + 配置部署，安装器在规划中（见 TODO）。
+- 界面程序名与界面目录名及配置文件名一致：`c-ui` / `cashier-ui` / `portal-ui`；Windows 另提供 `netbar-server-<版本>-windows-<arch>-setup.exe` 服务端多端选择 NSIS 安装器（按端勾选 portal-ui / cashierd / clientmgrd / resource-layer3d / disklessd），绿色归档部署仍可用。
 - IDC 更新包的 `target` 仍是 `idc`、`server`、`client` 三个逻辑端点（见「IDC 更新包格式」），与归档文件名的 `y-IDC` / `y-server` / `y-client` 一一对应。
 - `version` 使用对应组件源码中的版本，不从 Release tag 推导。Release tag 与组件版本通常一致，但两者是独立值。
 - `os` 使用 `linux`、`windows`、`darwin`；macOS 不使用 `mac` 或 `macos`。
@@ -88,7 +88,7 @@ portal-ui-0.5.0-windows-amd64-setup.exe
 ### 分端安装包
 
 - `.deb`、`-setup.exe`、`.dmg` 是可安装的桌面界面安装包，不替代同组件的完整运行目录归档。
-- 服务端程序（门户中心 / 游戏同步 / 无盘）为绿色目录部署；为其提供带端选择的原生安装器在后续版本规划中（见 `TODO.md`）。
+- 服务端程序（门户中心 / 计费 / 客户机 / 游戏同步 / 无盘）可用绿色目录部署，也可用 Windows 服务端多端选择 NSIS 安装器 `netbar-server-<版本>-windows-<arch>-setup.exe` 按端勾选安装（自动注册 Windows 服务与防火墙规则，见 `deploy/windows/README.md`）。
 
 版本来源：
 
@@ -136,7 +136,7 @@ Release 附件必须满足以下条件：
 
 `docs/PACKAGING.md` 说明本地 `dist/` 的构建结构和运行方式；本文件定义 GitHub Release 的最终附件契约。Release 与 Deploy workflow 按本规范筛选、命名和上传文件，不能直接将所有构建目录内容复制到 Release。
 
-Release workflow 从每个平台构建产生的 `dist/` 根目录收集规范化文件：每个平台收集 3 份组件归档和 3 份分端安装包；平台无关的 wxapp 源码包只收集一次。合并后共有 19 个规范附件（9 份组件归档、9 份安装包、1 份 wxapp），再生成唯一的 `SHA256SUMS.txt`，检查附件数量及重复内容后上传。更新已有 Release 时会覆盖同名规范附件并移除不符合本规范命名的附件。
+Release workflow 从每个平台构建产生的 `dist/` 根目录收集规范化文件：每个平台收集 3 份组件归档和 3 份分端安装包；平台无关的 wxapp 源码包只收集一次，Windows 平台额外收集 1 份服务端多端选择安装器。合并后共有 20 个规范附件（9 份组件归档、9 份界面安装包、1 份 wxapp、1 份服务端安装器），再生成唯一的 `SHA256SUMS.txt`，检查附件数量及重复内容后上传。更新已有 Release 时会覆盖同名规范附件并移除不符合本规范命名的附件。
 
 macOS 作业使用 `macos-15-intel`（Intel 托管池）交叉编译 `darwin/arm64`：macOS arm64 托管 runner 容量紧张，经常排队后被取消（`The job was not acquired by Runner of type hosted`）；`scripts/package.sh` 对 macOS 放开了同系统跨架构打包。资源允许时也可临时改回 `macos-15` 做原生 arm64 构建。
 

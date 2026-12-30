@@ -1,0 +1,42 @@
+# 公开 Roadmap / 里程碑
+
+本文件面向用户与贡献者公开版本节奏。近期可落地条目维护在 [TODO.md](TODO.md)，已完成条目归档在 [DONE.md](DONE.md)，版本变更明细见 [CHANGELOG](CHANGELOG) 与 [HISTORY.md](HISTORY.md)。
+
+## 已完成里程碑
+
+### v0.3.0（已并入 v0.4.0）
+
+目录与发布架构重整：顶层 `y-IDC / y-client / y-server / y-wxapp` 四大目录，跨端公共代码收进 `common/`，安装包按端细分，IDC 更新包 target 收敛为 `idc / server / client`。
+
+### v0.4.0（2026-12-28）
+
+无盘完整链路（`c-diskless` 引导代理、`disklessd` iSCSI/PXE/TFTP/HTTP 引导、QEMU 虚拟机测试）、扫雷桌面游戏与 `platform` 字段、三层更新 IDC 中继 P2P、收银台布局与动态分页、初版端口与基准文档。
+
+### v0.5.0（2026-12-29）
+
+按端分段重新规划默认端口（不兼容变更，见 [PORT-MIGRATION.md](docs/PORT-MIGRATION.md)）、按角色部署指南、三平台 Release 20 个规范附件、IDC GHCR 多架构镜像与 Docker Compose、README 定位与入口优化。
+
+## v0.6.0（工程治理与体验补齐，进行中）
+
+聚焦「可运维、可验证、易上手」：
+
+- **已落地**：配置单一事实源与 `--check-config`、目录与代码卫生、可观测性（结构化日志/请求 ID/指标/告警）、安全与生产可用性（机器签名/操作审计/操作员分级/授权门禁/离线回退）、测试与质量门禁（覆盖率/lint/Trivy/API 契约/性能基线/e2e 入 CI）、REST OpenAPI 契约与 Go/JS SDK、SSE 实时推送与持久化任务队列、统一仓储层与事务边界、SQLite WAL 定时快照备份与 SQLite→MySQL 切换演练、服务端多端选择 NSIS 安装器、桌面端签名更新通道、`y-wxapp` 版本流程与 CI 校验、快速上手/排障/ADR/端口迁移/Roadmap/单机轻量模式文档与工具。
+- **待完成**：桌面端自动更新接入界面入口、登录界面与游戏启动失败重试、演示游戏资源整包 hash 对齐等（详见 [TODO.md](TODO.md)）。
+
+## v0.7.0（业务闭环与内容运营，规划中）
+
+依赖真实外部资质/设备或属于体验增强：
+
+- 公安身份体系对接（实名读卡与上报）
+- 微信/支付宝真实支付回调（签名/金额校验/退款）
+- 会员等级折扣规则与会员密码体系打通
+- 顾客自助下机/结账、收藏与最近玩过列表入口
+- 分端安装包组件选择页细化、游戏封面离线缓存
+
+## 暂不立项（保留结论）
+
+媒体资源播放链路、广告位与活动位运营化、客户端「最近玩过」跨机器同步：与「软件分发与管控体系」定位相关性较弱或属刻意设计取舍；如需运营化能力再单独立项。
+
+## 参与贡献
+
+欢迎从 [CONTRIBUTING.md](CONTRIBUTING.md) 的 good-first-issue 与翻译协作流程入手；提交前请按 [docs/QUICKSTART.md](docs/QUICKSTART.md) 跑通本地链路。

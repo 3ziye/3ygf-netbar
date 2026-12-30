@@ -122,7 +122,7 @@ flowchart LR
 
 ## 安装
 
-推荐从 [GitHub Releases](https://github.com/3ziye/3ygf-netbar/releases) 下载对应平台与系统的发布包，解压即可运行，无需安装额外环境；IDC 中心机房也支持通过 GitHub Packages 镜像配合 `docker compose up -d` 一键启动，挂载存储并保留监听端口（见 **[docker/README.md](docker/README.md)**）。**不知道哪台机器该下哪个包、改什么配置、按什么顺序装？** 先看 **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**（按 IDC / 门店服务器 / 收银机 / 顾客机 / 小程序角色列出下载附件、配置项与安装顺序）。
+推荐从 [GitHub Releases](https://github.com/3ziye/3ygf-netbar/releases) 下载对应平台与系统的发布包，解压即可运行，无需安装额外环境；IDC 中心机房也支持通过 GitHub Packages 镜像配合 `docker compose up -d` 一键启动，挂载存储并保留监听端口（见 **[docker/README.md](docker/README.md)**）。**只想 5 分钟在本机跑通？** 先看 **[docs/QUICKSTART.md](docs/QUICKSTART.md)**；**不知道哪台机器该下哪个包、改什么配置、按什么顺序装？** 先看 **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**（按 IDC / 门店服务器 / 收银机 / 顾客机 / 小程序角色列出下载附件、配置项与安装顺序）。
 
 每个发布目录都是绿色版：程序与同名配置文件放在同一目录，按需部署到总部机房、门店服务器、顾客机与收银机。Linux 桌面界面只带程序本身，目标机需自行安装配套桌面运行库（见 [docs/PACKAGING.md](docs/PACKAGING.md)）。
 
@@ -194,6 +194,13 @@ flowchart LR
 | 文档 | 内容 |
 | --- | --- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 技术架构：模块划分、通信链路与技术约定 |
+| [docs/QUICKSTART.md](docs/QUICKSTART.md) | 5 分钟快速上手：一键启动、健康验收与首次操作 |
+| [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | 故障排查手册：启动/鉴权/数据/无盘/更新/测试症状与处理 |
+| [docs/PORT-MIGRATION.md](docs/PORT-MIGRATION.md) | v0.4→v0.5 端口迁移指南：旧→新映射、配置与防火墙升级步骤 |
+| [docs/DEPLOYMENT-TOPOLOGIES.md](docs/DEPLOYMENT-TOPOLOGIES.md) | 示例部署拓扑：单机轻量、单门店、连锁多门店 P2P 与无盘门店 |
+| [docs/LITE-MODE.md](docs/LITE-MODE.md) | 个人多设备单机轻量模式：最小服务组合、入门包与一键启停 |
+| [docs/DESKTOP-UPDATE.md](docs/DESKTOP-UPDATE.md) | 桌面端自动更新通道：Ed25519 清单签名、SHA-256 校验与发布流程 |
+| [docs/ADR/README.md](docs/ADR/README.md) | 架构决策记录（ADR）：核心架构背景、决策与取舍 |
 | [docs/RUNNING.md](docs/RUNNING.md) | 本机运行、配置、端口与各程序说明 |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | 按角色部署：从 Release 选包、部署到哪台机器、改哪些配置、安装顺序、升级与常见问题 |
 | [docker/README.md](docker/README.md) | IDC 端 Docker 部署：GHCR 镜像、docker compose 启动、存储挂载、端口映射与升级 |
@@ -220,6 +227,8 @@ flowchart LR
 | [docs/TRANSLATIONS.md](docs/TRANSLATIONS.md) / [docs/translations.json](docs/translations.json) | 程序名中英文对照 |
 | [docs/ICONS.md](docs/ICONS.md) | 各端图标与主题色 |
 | [CHANGELOG](CHANGELOG) | 整体版本变更记录 |
+| [ROADMAP.md](ROADMAP.md) | 公开 Roadmap / 里程碑与版本节奏 |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 贡献指南：提交规范、good-first-issue 与翻译协作流程 |
 | [HISTORY.md](HISTORY.md) | 项目里程碑 |
 | [TODO.md](TODO.md) | 全项目统一待办（按版本安排） |
 | [DONE.md](DONE.md) | 完成事项清单（历史交付与已完成待办归档） |

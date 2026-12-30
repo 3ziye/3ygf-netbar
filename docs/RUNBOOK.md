@@ -24,6 +24,55 @@
 
 > SQLite WAL 模式下不要直接复制正在写入的 `.db` 文件；使用 `.backup` 或停服后复制 `-wal`/`-shm` 一并保存。
 
+### 2.1 SQLite 定时快照备份（`cmd/dbbackup`）
+
+`dbbackup` 用 `VACUUM INTO` 为 WAL 库生成一致快照（先写临时文件再原子重命名），并按数量只保留最近 N 份，无需停服：
+
+```bash
+cd common/go
+# 单次快照（适合 cron / Windows 任务计划程序）
+go run ./cmd/dbbackup -db /data/portal-ui/portal-ui.db -out /backups/portal-ui -once
+# 进程内定时：启动时立即备份一次，之后每 6h 一份，保留 14 份
+go run ./cmd/dbbackup -db /data/portal-ui/portal-ui.db -out /backups/portal-ui -every 6h -keep 14
+```
+
+- 覆盖模块：`portal-ui/portal-ui.db`、`cashierd/cashierd.db`、`clientmgrd/clientmgrd.db`、`plugind/plugind.db`、`resource-layer3d/resource-layer3d.db`、IDC 的 `idcd.db`；每个库建议独立输出目录。
+- 建议策略：每 6 小时一份 + 每日低峰期一份独立异地目录，保留 7~14 份；备份目录与数据盘分离。
+- cron 示例：`0 */6 * * * /usr/local/bin/dbbackup -db /data/portal-ui/portal-ui.db -out /backups/portal-ui -once`（先 `cd common/go && go build -o /usr/local/bin/dbbackup ./cmd/dbbackup` 编译一次）。
+- Windows 任务计划程序：程序 `dbbackup.exe`，参数 `-db C:\netbar\server\data\portal-ui.db -out C:\netbar\backups\portal-ui -once`，触发器每 6 小时。
+- 恢复：停服 → 用最新快照覆盖 `*.db`（同时删除旧 `-wal`/`-shm`）→ 启动并核对 `/health`；快照本身即完整 SQLite 库，也可用 `sqlite3` 直接查看。
+
+### 2.2 SQLite → MySQL 生产切换演练
+
+演练在真实 MySQL 8 上验证全量迁移、校验与源库快照重放：
+
+```bash
+# 本地：自动启动临时 docker MySQL 容器
+bash scripts/mysql-switch-drill.sh
+# CI / 已有 MySQL：
+NETBAR_MYSQL_DSN="root:pass@tcp(127.0.0.1:3306)/netbar_drill?charset=utf8mb4&parseTime=true" \
+  bash scripts/mysql-switch-drill.sh
+```
+
+正式切换步骤（每个模块一个库，先停写或低峰执行）：
+
+```bash
+# 1) 先用 -drill 演练：对源库做一致快照后全量重放并校验，不触碰线上源库
+cd common/go
+go run ./cmd/dbmigrate -from ../../y-server/cashierd/data/cashierd.db \
+  -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true" -drill
+
+# 2) 目标库需先用对应程序以 -dsn 启动一次建好表（或用 -drill 前已建表）
+
+# 3) 正式迁移：清空目标表 + 行数/列去重校验，失败时非零退出码
+go run ./cmd/dbmigrate -from ../../y-server/cashierd/data/cashierd.db \
+  -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true" -truncate -verify
+
+# 4) 备份源 SQLite（dbbackup -once）→ 在程序 JSON 配置中填写 "dsn" → 重启并跑 scripts/e2e.sh
+```
+
+迁移前备份目标 MySQL 库；`-verify` 对比源表与目标表的行数及各同名列去重计数，`-truncate` 模式要求完全一致。回滚到 SQLite：停服 → 去掉配置中的 `dsn` → 用 §2.1 快照覆盖源 `*.db` → 启动。
+
 ## 3. 升级步骤
 
 ### 3.1 IDC（Docker Compose）

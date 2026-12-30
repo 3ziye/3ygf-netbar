@@ -68,6 +68,31 @@ jobs:
       - name: 校验内嵌前端与仓库一致
         run: git diff --exit-code -- y-IDC/web/dist
 
+  mysql-drill:
+    name: SQLite→MySQL 切换演练
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: drill
+          MYSQL_DATABASE: netbar_drill
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pdrill"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-env
+      - name: 演练迁移、校验与快照重放
+        shell: bash
+        env:
+          NETBAR_MYSQL_DSN: root:drill@tcp(127.0.0.1:3306)/netbar_drill?charset=utf8mb4&parseTime=true
+        run: bash scripts/mysql-switch-drill.sh
+
   e2e:
     name: 全链路、API 契约与性能基线
     runs-on: ubuntu-latest

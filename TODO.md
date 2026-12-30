@@ -28,10 +28,6 @@
 >
 > 2026-12-29 追加：可观测性与运维、测试与质量门禁、API 与架构演进三组均确认纳入 v0.6.0 实施范围。Windows 端不做容器化（顾客机/收银机依赖 Wails GUI、Windows 服务与无盘驱动，门店服务器启用 Hyper-V/WSL2 会与 PXE/iSCSI 冲突），改为「Linux Docker Compose + Windows 原生服务/NSIS 安装包 + Ansible 批量编排」，Helm 暂不立项。
 
-### 安全与生产可用性（P0）
-
-- [ ] SQLite WAL 定时快照备份策略与 SQLite → MySQL 生产切换演练（`common/go/cmd/dbmigrate` 已备）
-
 ### 打包与客户端体验（P1）
 
 - [ ] 服务端程序原生安装器（NSIS/MSI）：单安装包内按端选择安装（portal-ui 门户中心与看板 / cashierd 收银台服务端 / clientmgrd 客户机 / resource-layer3d 游戏同步 / disklessd 无盘），独立机器可只装所需端

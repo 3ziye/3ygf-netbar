@@ -20,7 +20,8 @@
   - 否则在 `sqlitePath` 打开 SQLite（modernc.org/sqlite 纯 Go 驱动，无 CGO；WAL + busy_timeout + 单连接写入）。
 - `db.Upsert(d, driver, table, keyCol, keyVal, cols, vals)`：跨方言 upsert（SQLite `ON CONFLICT DO UPDATE` / MySQL `ON DUPLICATE KEY UPDATE`）。
 - `db.EnsureColumns(d, driver, table, cols)`：**列补齐**。升级时给已有库补字段（SQLite 用 `PRAGMA table_info`、MySQL 用 `SHOW COLUMNS` 检测，再 `ALTER TABLE ADD COLUMN`），无需重建数据库。
-- `cmd/dbmigrate/`：**SQLite→MySQL 迁移工具**（生产切换用）。`go run ./cmd/dbmigrate -from data/cashierd.db -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true"`；按源表与目标表同名列的交集逐行插入。`-tables` 限定表，`-truncate` 先清空目标表，`-dry-run` 只统计不写入。目标库需先用对应程序以 `-dsn` 启动一次建好表。
+- `db.BackupSQLiteTo(ctx, sqlDB, dest)` / `db.BackupScheduler`：SQLite WAL 一致性快照备份（`VACUUM INTO` 临时文件 + 原子重命名）与定时保留调度（`Every`/`Keep`/`Prefix`，按文件名时间倒序只保留最近 N 份）；`cmd/dbbackup/` 是对应命令行工具（`-db -out -every -keep -once`），`-once` 适合 cron / Windows 任务计划程序。
+- `cmd/dbmigrate/`：**SQLite→MySQL 迁移工具**（生产切换用）。`go run ./cmd/dbmigrate -from data/cashierd.db -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true"`；按源表与目标表同名列的交集逐行插入。`-tables` 限定表，`-truncate` 先清空目标表，`-dry-run` 只统计不写入，`-verify` 核对行数与各列去重计数，`-drill` 先对源库做一致快照再以 `-truncate -verify` 全量重放；任意表失败或校验不通过进程返回非零退出码。目标库需先用对应程序以 `-dsn` 启动一次建好表。演练脚本 `scripts/mysql-switch-drill.sh`（本地自动起 docker MySQL 8，CI 用 mysql service）。
 - **SQL 方言约定**：所有模块建表使用 MySQL 兼容语法——`VARCHAR(n)`/`DOUBLE`/`BIGINT` 类型、主键为 Go 生成的字符串 ID（不自增）、时间存 RFC3339 字符串。同一份 `CREATE TABLE` 可直接在 SQLite 与 MySQL 上执行；后续切 MySQL 只需改 `-dsn` 参数。
 
 ## 引用
@@ -38,5 +39,6 @@ replace netbar-common => ../common/go
 - 不含业务逻辑；只放跨模块基础设施。
 - 新增服务统一使用 `config.Defaults` + `--check-config`、`httpx.RegisterHealth` 与 `logx.InitFile`；数据库 store 优先嵌入 `*db.Store`，不重复实现双驱动与补列。
 - SQLite 仅作过渡（本地无 MySQL）；生产部署切换 MySQL。
+- 生产 SQLite 库启用 `cmd/dbbackup` 定时快照（WAL 下不可直接复制 `.db` 文件）。
 - 迁移前备份目标 MySQL 库；工具只搬数据，不改表结构。
-- 迁移后人工核对行数与关键字段（余额、订单金额）。
+- 迁移后使用 `-verify`（或 `-drill` 演练）核对行数与关键字段（余额、订单金额）。

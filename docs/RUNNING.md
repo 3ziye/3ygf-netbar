@@ -250,16 +250,20 @@ curl -s -H "X-Admin-Token: $TOKEN" http://127.0.0.1:21000/api/ops/alerts   # 告
 ```bash
 # 1. 用目标 DSN 启动各程序一次，在 MySQL 中自动建表（每个模块一个库）
 
-# 2. 用迁移工具迁移 SQLite 数据
+# 2. 先演练：对源 SQLite 做一致快照（VACUUM INTO）后以 -truncate -verify 全量重放并校验
 cd common/go
 go run ./cmd/dbmigrate -from ../cashierd/data/cashierd.db \
-  -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true"
-# 可选：-tables 限制表、-truncate 先清空目标表、-dry-run 只统计不写入
+  -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true" -drill
 
-# 3. 生产环境在各程序 JSON 配置中设置 "dsn"
+# 3. 正式迁移
+go run ./cmd/dbmigrate -from ../cashierd/data/cashierd.db \
+  -dsn "root:pass@tcp(127.0.0.1:3306)/netbar_billing?charset=utf8mb4&parseTime=true" -truncate -verify
+# 可选：-tables 限制表、-truncate 先清空目标表、-dry-run 只统计不写入、-verify 核对行数与各列去重计数
+
+# 4. 生产环境在各程序 JSON 配置中设置 "dsn"
 ```
 
-迁移前务必备份目标 MySQL 库，迁移后人工核对行数与关键字段（会员余额、订单金额）。
+迁移前务必备份目标 MySQL 库与源库快照（`go run ./cmd/dbbackup -db <sqlite.db> -out <备份目录> -once`）；迁移后 `-verify` 自动核对行数与各列去重计数，失败时进程返回非零退出码，并人工复核会员余额、订单金额等关键字段。一键演练脚本：`bash scripts/mysql-switch-drill.sh`。
 
 `portal-ui` 启动时并行连接各模块（2 秒超时）；单个模块不可用仅标记 `offline`，不影响 bootstrap。无盘程序 `disklessd`（Go 版 `y-server/disklessd`，独立部署在无盘服务器）监听 `:22005`，挂载会话前反向调用 `portal-ui POST /api/diskless/auth?machine_id=A01` 校验机位授权；各端点地址均可用 `NETBAR_<module>_URL`（如 `NETBAR_DISKLESSD_URL=http://<无盘机>:22005`）覆盖以支持多机部署。无盘的完整配置实践（母盘/分组/协议验证/平台支持）见 [`docs/DISKLESS-CONFIG.md`](./DISKLESS-CONFIG.md)。
 

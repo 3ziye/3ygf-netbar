@@ -197,7 +197,7 @@ curlx -X POST -H 'Content-Type: application/json' \
   -d '{"id":"e2e-vip","name":"VIP \u6d4b\u8bd5\u4ef7","scope":"member","match":"vip","hourly_price":2,"daily_cap":100,"priority":9}' \
   http://127.0.0.1:22001/api/pricing-rules > /dev/null
 
-TOKEN_FILE="$APPDATA/netbar/c-guardian.token"
+TOKEN_FILE="${APPDATA:-}/netbar/c-guardian.token"
 [ -f "$TOKEN_FILE" ] || TOKEN_FILE="$HOME/.config/netbar/c-guardian.token"
 [ -f "$TOKEN_FILE" ] || TOKEN_FILE="/c/Users/jacky/AppData/Roaming/netbar/c-guardian.token"
 GTOKEN=$(cat "$TOKEN_FILE" 2>/dev/null || true)

@@ -10,7 +10,7 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/portal-ui ./y-serv
  && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/resource-layer3d ./y-server/resource-layer3d/cmd/resource-layer3d
 
 FROM alpine:3.25
-RUN apk add --no-cache ca-certificates wget \
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates wget \
  && adduser -D -u 10001 netbar
 COPY --from=build /out/ /app/bin/
 COPY docker/entrypoint-server.sh /app/entrypoint.sh

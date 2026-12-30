@@ -27,16 +27,16 @@ import (
 )
 
 type options struct {
-	target      string
-	count       int
-	prefix      string
-	idcURL      string
-	cashierdURL string
-	clientmgrURL string
-	pluginURL   string
+	target            string
+	count             int
+	prefix            string
+	idcURL            string
+	cashierdURL       string
+	clientmgrURL      string
+	pluginURL         string
 	yClientCashierURL string
-	adminUser   string
-	adminPass   string
+	adminUser         string
+	adminPass         string
 }
 
 func main() {
@@ -298,14 +298,15 @@ func seedCashier(o *options) error {
 func seedPlugin(o *options) error {
 	for i := 1; i <= o.count; i++ {
 		placement := "client_desktop"
-		if i%3 == 2 {
+		switch i % 3 {
+		case 2:
 			placement = "client_login"
-		} else if i%3 == 0 {
+		case 0:
 			placement = "game_menu"
 		}
 		if _, err := postJSON(o.pluginURL+"/api/marketing/ad-slots", map[string]any{
-			"id": fmt.Sprintf("%s-banner-%02d", o.prefix, i),
-			"name": fmt.Sprintf("测试广告位%02d", i),
+			"id":        fmt.Sprintf("%s-banner-%02d", o.prefix, i),
+			"name":      fmt.Sprintf("测试广告位%02d", i),
 			"placement": placement, "content": "testdata-banner.png", "status": "active",
 		}, nil); err != nil {
 			return err

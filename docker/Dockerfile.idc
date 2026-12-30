@@ -24,7 +24,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
     go build -trimpath -ldflags="-s -w" -o /out/y-IDC ./cmd/y-IDC
 
 FROM alpine:3.25 AS runtime
-RUN apk add --no-cache ca-certificates tzdata && \
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates tzdata && \
     addgroup -S netbar && adduser -S -G netbar -u 10001 netbar && \
     mkdir -p /data && chown -R netbar:netbar /data
 WORKDIR /app

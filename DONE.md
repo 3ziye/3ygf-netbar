@@ -2,7 +2,10 @@
 
 本文件记录已经完成并落地的事项，与 [TODO.md](TODO.md) 配套使用：**TODO.md 中的条目完成后，从待办移除并追加到本清单对应版本分组**（勾选 `- [x]`、写明版本/日期与简要交付物）；历史完成事项已按版本归档，便于按版本追溯交付内容与回归范围。更细的提交记录见 `git log`，版本说明见 [CHANGELOG](CHANGELOG) 与 [HISTORY.md](HISTORY.md)。
 
-## v0.6.0（进行中，已落地）
+## v0.6.0（2026-12-30）
+
+- [x] **发布 v0.6.0**：全部工程版本统一为 `0.6.0`（`scripts/version.sh set all 0.6.0`），同步 `CHANGELOG` / `HISTORY.md` / `ROADMAP.md` 与文档版本示例、OpenAPI 示例、Docker 默认镜像标签；新增 Release 页面说明 `docs/release-notes/v0.6.0.md`（亮点、附件清单、角色选包与打包/升级说明），`release.yml` 创建或更新 Release 时自动写入对应版本说明；推送 `v0.6.0` 标签由发布工作流构建三平台 20 个附件与 `SHA256SUMS.txt`。
+
 
 - [x] **顾客机会员登录界面**：`c-ui` 将标题栏扫码弹窗升级为「会员登录」对话框，提供「账号登录」（会员账号 → `POST /api/session/login` 上机）与「扫码登录」（`NET.qr('create'/'poll')` 经 portal-ui `mobile_entry` 票据通道确认后带 `user_id`/`ticket` 上机）双入口，计费弹窗新增「切换会员」；验证账号登录与 `/api/auth/qr/console` 出码通过。
 - [x] **桌面安装包自动启动验证**：`c-ui` / `cashier-ui` / `portal-ui` 三端 NSIS 模板统一增加完成页自动运行（`MUI_FINISHPAGE_RUN`）、可选「Start at Windows login」（写入/卸载清理 `HKCU\...\Run`）与必选主程序段；新增 `scripts/verify-desktop-autostart.sh`（静态检查 + `makensis.exe` 桩编译，`--live` 支持静默安装/注册表/进程/卸载实测）并接入 CI `test.yml`。验证：12 项静态检查与 3 个模板 NSIS 编译全部通过。

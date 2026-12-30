@@ -10,7 +10,7 @@ x-server-build: &server-build
 services:
   portal-ui:
     build: *server-build
-    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.5.0}
+    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.6.0}
     container_name: netbar-portal-ui
     restart: unless-stopped
     environment:
@@ -29,7 +29,7 @@ services:
 
   cashierd:
     build: *server-build
-    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.5.0}
+    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.6.0}
     container_name: netbar-cashierd
     restart: unless-stopped
     environment:
@@ -41,7 +41,7 @@ services:
 
   clientmgrd:
     build: *server-build
-    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.5.0}
+    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.6.0}
     container_name: netbar-clientmgrd
     restart: unless-stopped
     environment:
@@ -53,7 +53,7 @@ services:
 
   plugind:
     build: *server-build
-    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.5.0}
+    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.6.0}
     container_name: netbar-plugind
     restart: unless-stopped
     environment:
@@ -65,7 +65,7 @@ services:
 
   resource-layer3d:
     build: *server-build
-    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.5.0}
+    image: ghcr.io/3ziye/3ygf-netbar/server:${NETBAR_VERSION:-0.6.0}
     container_name: netbar-resource-layer3d
     restart: unless-stopped
     environment:

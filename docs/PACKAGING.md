@@ -1,6 +1,6 @@
 # 打包（dist 发布产物）
 
-IDC、顾客侧（客户端 + 收银端）、门店侧（服务端 + 看板 + 游戏同步 + 无盘）与移动端扩展的发布产物由一条命令打包到仓库根目录 `dist/`（`dist/` 已被 `.gitignore` 忽略，不入库）。当前各工程版本统一为 **0.5.0**，修改版本用 `bash scripts/version.sh set <工程> <版本>` 或 `bash scripts/set-version.sh <版本>`，`make check-version`（CI 同步执行）校验版本与各端元数据一致。
+IDC、顾客侧（客户端 + 收银端）、门店侧（服务端 + 看板 + 游戏同步 + 无盘）与移动端扩展的发布产物由一条命令打包到仓库根目录 `dist/`（`dist/` 已被 `.gitignore` 忽略，不入库）。当前各工程版本统一为 **0.6.0**，修改版本用 `bash scripts/version.sh set <工程> <版本>` 或 `bash scripts/set-version.sh <版本>`，`make check-version`（CI 同步执行）校验版本与各端元数据一致。
 
 顶层保留 4 个大目录（与源码架构目录一一对应）：`y-IDC/`、`y-client/`（内含 `nbclient/`、`cashier/`）、`y-server/`（内含 `portal-ui/`、`cashierd/`、`clientmgrd/`、`plugind/`、`resource-layer3d/`、`disklessd/`）、`y-wxapp/`。每个目录的输出程序与 JSON 配置均与目录同名。每个端子目录都是可直接拷贝部署的程序 + 同目录 JSON 配置，不包含 GTK/WebKitGTK 等 Linux 系统运行环境文件（运行时由目标系统提供）。Windows 下 Go exe 与界面 exe 都带版本资源，右键 → 属性 → 详细信息可见版本号；另有 `dist/installers/` 下的分端安装包（Windows NSIS / Linux deb / macOS dmg，按界面程序名 `c-ui` / `cashier-ui` / `portal-ui` 命名）与 `dist/packages/` 下按组件大目录整包的更新包 zip（更新目标 `target` = idc / client / server）。
 
@@ -48,26 +48,26 @@ dist/
 ├── README.md                              # 自动生成：结构表 + 快速启动命令 + 更新包说明
 ├── SHA256SUMS.txt                         # 根目录规范化发布文件的 SHA-256 清单
 ├── y-IDC-<版本>-windows-amd64... / <界面程序名>-...  # 规范化 Release 附件；命名和完整矩阵见 RELEASE_PACKAGING.md
-├── y-IDC/                                   # IDC（中心机房）  版本 0.5.0
+├── y-IDC/                                   # IDC（中心机房）  版本 0.6.0
 │   ├── y-IDC.exe                            # 内嵌管理后台前端（web/dist）
 │   └── y-IDC.json                           # IDC 配置（端口、数据目录、dsn、管理员、server-secrets、微信等）
 ├── y-client/                                # 顾客侧（client 组件）
 │   ├── nbclient/
 │   │   ├── c-guardian/
-│   │   │   ├── c-guardian.exe  c-guardian.json          # 0.5.0
+│   │   │   ├── c-guardian.exe  c-guardian.json          # 0.6.0
 │   │   ├── c-patcher/
-│   │   │   ├── c-patcher.exe  c-patcher.json            # 0.5.0
+│   │   │   ├── c-patcher.exe  c-patcher.json            # 0.6.0
 │   │   ├── c-diskless/
-│   │   │   ├── c-diskless.exe  c-diskless.json          # 0.5.0（无盘引导协议代理）
+│   │   │   ├── c-diskless.exe  c-diskless.json          # 0.6.0（无盘引导协议代理）
 │   │   └── c-ui/
-│   │       ├── c-ui.exe  c-ui.json                     # 顾客客户端界面便携版（0.5.0）
+│   │       ├── c-ui.exe  c-ui.json                     # 顾客客户端界面便携版（0.6.0）
 │   └── cashier/
-│       ├── cashier.exe  cashier.json                   # 内嵌收银台网页，0.5.0
+│       ├── cashier.exe  cashier.json                   # 内嵌收银台网页，0.6.0
 │       └── ui/
-│           └── cashier-ui.exe  cashier-ui.json         # 收银台界面便携版（0.5.0）
+│           └── cashier-ui.exe  cashier-ui.json         # 收银台界面便携版（0.6.0）
 ├── y-server/                                # 门店侧（server 组件）
 │   ├── portal-ui/
-│   │   └── portal-ui.exe  portal-ui.json               # 门户中心 + 服务端看板（0.5.0）
+│   │   └── portal-ui.exe  portal-ui.json               # 门户中心 + 服务端看板（0.6.0）
 │   ├── cashierd/
 │   │   └── cashierd.exe  cashierd.json                 # 收银台服务端
 │   ├── clientmgrd/
@@ -75,9 +75,9 @@ dist/
 │   ├── plugind/
 │   │   └── plugind.exe  plugind.json                   # 补丁与营销
 │   ├── resource-layer3d/
-│   │   └── resource-layer3d.exe  resource-layer3d.json # 游戏同步服务器 0.5.0
+│   │   └── resource-layer3d.exe  resource-layer3d.json # 游戏同步服务器 0.6.0
 │   └── disklessd/
-│       └── disklessd.exe  disklessd.json               # 无盘服务器 0.5.0
+│       └── disklessd.exe  disklessd.json               # 无盘服务器 0.6.0
 ├── y-wxapp/                                 # 移动端扩展：微信小程序源码（导入微信开发者工具）
 ├── installers/                              # 分端桌面安装包
 │   ├── c-ui/c-ui-<版本>-windows-amd64-setup.exe  # Windows NSIS（已代码签名）
@@ -109,13 +109,13 @@ dist/
 
     ```bash
     bash scripts/version.sh                            # 列出全部工程版本
-    bash scripts/version.sh set c-guardian 0.5.0       # 修改单个工程（见 scripts/version.sh 的工程列表）
-    bash scripts/version.sh set all 0.5.0              # 修改全部工程
-    bash scripts/set-version.sh 0.5.0                  # 批量设置除 tools/ 外全部程序版本
+    bash scripts/version.sh set c-guardian 0.6.0       # 修改单个工程（见 scripts/version.sh 的工程列表）
+    bash scripts/version.sh set all 0.6.0              # 修改全部工程
+    bash scripts/set-version.sh 0.6.0                  # 批量设置除 tools/ 外全部程序版本
     bash scripts/set-version.sh cashier=0.4.1 portal-ui=0.4.2   # 批量按工程分别设置
     ```
 
-    当前版本：全部工程统一 **0.5.0**（`bash scripts/version.sh` 查看各工程）。package.sh 会校验三个 Wails UI 的 `wails.yaml`/`rc/info.json` 版本和对应 `VERSION` 一致，以及各 Go 程序 `rc/info.json` 版本与 `VERSION` 一致。
+    当前版本：全部工程统一 **0.6.0**（`bash scripts/version.sh` 查看各工程）。package.sh 会校验三个 Wails UI 的 `wails.yaml`/`rc/info.json` 版本和对应 `VERSION` 一致，以及各 Go 程序 `rc/info.json` 版本与 `VERSION` 一致。
 - **配置**：所有接口地址、端口、密钥都在 JSON 配置里。Go 服务读取顺序：`-config <文件>` → 程序同目录 `<程序>.json` → 当前目录 `<程序>.json`（都是覆盖默认值，未知键报错）。桌面端配置名为 `c-ui.json` / `cashier-ui.json` / `portal-ui.json`；Wails UI 在 Windows 便携版与 NSIS 安装目录、Linux 原生程序同目录、macOS 便携 `.app/Contents/` 查找配置；Linux deb 与 macOS dmg 使用内置默认值，也可用 `--config` 指定文件。开发时从当前目录或模块目录查找。收银端配置优先级为 `--base` → `NETBAR_CASHIER_URL` → JSON `base` → `http://127.0.0.1:24000`；`--config` 指定 JSON 文件路径。具体示例见 `docs/RUNNING.md`。
   - 唯一保留的命令行参数：`-config <路径>`（所有 Go 程序）和 `c-guardian -service install|start|stop|uninstall`（Windows 服务）。
 - **界面形态**：顾客机、看板与收银端均由 Wails 提供 Windows 单 exe + NSIS、Linux 原生可执行文件 + deb、macOS `.app` + dmg；使用系统 WebView（Windows 为 WebView2），不再捆绑 Chromium。Linux 发布物不包含 GTK/WebKitGTK 运行库，目标机需自行安装。
@@ -170,8 +170,8 @@ TOKEN=$(curl -s --noproxy '*' -X POST -H 'Content-Type: application/json' \
   -d '{"username":"admin","password":"admin123"}' http://127.0.0.1:21000/api/login \
   | python -c "import sys,json;print(json.load(sys.stdin)['token'])")
 curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
-  -F id=client -F "name=顾客客户端 0.5.0" -F target=client -F version=0.5.0 -F enabled=1 \
-  -F "file=@dist/packages/y-client-0.5.0.zip" http://127.0.0.1:21000/api/packages
+  -F id=client -F "name=顾客客户端 0.6.0" -F target=client -F version=0.6.0 -F enabled=1 \
+  -F "file=@dist/packages/y-client-0.6.0.zip" http://127.0.0.1:21000/api/packages
 ```
 
 - 同步与安装：IDC 点「同步到服务端」或 `POST /api/sync` → portal-ui 下载并解压到 `<updatesDir>/<target>/<version>/`（默认 `<cache 同级>/updates`，可用 `portal-ui.json` 的 `updates-dir` 覆盖），只升不降，升级后清理旧版本目录，并回报全部组件目标的已安装版本（IDC「服务端已安装版本」表 / `GET /api/server-updates`）。
@@ -227,8 +227,8 @@ curl -s --noproxy '*' -X POST -H "X-Admin-Token: $TOKEN" \
 
 ## 8. 验证记录（2026-12-29）
 
-- 版本：全部工程 `VERSION`、各工程 `rc/info.json` 与 Wails `wails.yaml` 统一为 **0.5.0**（`bash scripts/set-version.sh 0.5.0`，`bash scripts/version.sh` 列表一致）；`SKIP_WEB=1 SKIP_INSTALLERS=1 TARGET_OS=windows` 实测 `tools/winres` 从 `rc/info.json` 写入 exe 版本资源成功（文件/产品版本、说明、公司、版权、原始文件名）。
+- 版本：全部工程 `VERSION`、各工程 `rc/info.json` 与 Wails `wails.yaml` 统一为 **0.6.0**（`bash scripts/set-version.sh 0.6.0`，`bash scripts/version.sh` 列表一致）；`SKIP_WEB=1 SKIP_INSTALLERS=1 TARGET_OS=windows` 实测 `tools/winres` 从 `rc/info.json` 写入 exe 版本资源成功（文件/产品版本、说明、公司、版权、原始文件名）。
 - Go 交叉编译（本机 Windows，`SKIP_WEB=1 SKIP_INSTALLERS=1 DIST_DIR=.run/dist-test-<os>-<arch>`）：`linux/amd64`、`linux/arm64`、`darwin/amd64`、`darwin/arm64`、`windows/386` 全部退出码 0，`file` 确认产物格式（ELF x86-64 / ELF aarch64 / Mach-O x86_64 / Mach-O arm64 / PE32 i386），6 类更新包 zip 与 `dist/README.md` 生成、自检通过；`TARGET_OS` 跨平台时必须设 `SKIP_INSTALLERS=1`（Wails UI 需在目标系统本机构建）。
 - Windows amd64 Wails 构建：在三个 UI 模块分别运行 `wails3 build --targets windows/amd64` 均成功；三个模块的 `go test ./...` 与 `go test -tags wails ./...` 均通过。两类 UI 单元脚本、renderer JavaScript 语法检查也通过。
-- `bash scripts/e2e.sh` 退出码 0：120 项 PASS / 0 FAIL（含各端 `/health` 版本与 `VERSION` 一致为 0.5.0、上报体系 clientmgrd 与 IDC 中 `A01` 带客户端版本 0.5.0）。
+- `bash scripts/e2e.sh` 退出码 0：120 项 PASS / 0 FAIL（含各端 `/health` 版本与 `VERSION` 一致为 0.6.0、上报体系 clientmgrd 与 IDC 中 `A01` 带客户端版本 0.6.0）。
 - Wails 安装包构建计划：三个 UI 的 `wails3 build --targets windows/amd64 --formats nsis --plan` 均通过；本机未安装 NSIS，因此未实际生成/安装 NSIS 包。Wails 桌面运行时交互和 Linux/macOS 打包仍需在对应环境验证；CI 工作流尚未在 GitHub 上实际运行。

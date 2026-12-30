@@ -7,12 +7,12 @@
 | 项目 | 值 |
 | --- | --- |
 | 镜像仓库 | `ghcr.io/3ziye/3ygf-netbar/idc` |
-| 版本标签 | `0.5.0`、`latest`（main 分支最新） |
+| 版本标签 | `0.6.0`、`latest`（main 分支最新） |
 | 支持架构 | `linux/amd64`、`linux/arm64` |
 | 构建文件 | `docker/Dockerfile.idc`（构建上下文为仓库根目录） |
 | 发布工作流 | `../.github/workflows/docker.yml` |
 
-工作流在推送 `main`、`v*` 标签或手动触发时，构建多架构镜像并推送到 GHCR；推送 `v*` 标签时会同时打上版本号与标签名（如 `0.5.0`、`v0.5.0`）。镜像内已内嵌与锁定依赖一致构建的 IDC 管理后台前端，无需运行时安装 Node.js。
+工作流在推送 `main`、`v*` 标签或手动触发时，构建多架构镜像并推送到 GHCR；推送 `v*` 标签时会同时打上版本号与标签名（如 `0.6.0`、`v0.6.0`）。镜像内已内嵌与锁定依赖一致构建的 IDC 管理后台前端，无需运行时安装 Node.js。
 
 若仓库包为私有，先登录 GitHub Container Registry（需要含 `read:packages` 权限的 Personal Access Token）：
 
@@ -98,7 +98,7 @@ NETBAR_IDC_PORT=22100
 配置优先级：`-config <路径>` > 挂载的 `/app/y-IDC.json` > 环境变量 > 程序内建默认值。建议在 `.env` 中设置敏感变量（`docker compose` 自动读取同目录 `.env`），不要写死在 `docker-compose.yml` 中：
 
 ```dotenv
-NETBAR_VERSION=0.5.0
+NETBAR_VERSION=0.6.0
 NETBAR_IDC_PORT=21000
 NETBAR_ADMIN_PASS=改成强口令
 NETBAR_SERVER_SECRETS=portal-01:改成强密钥,layer3-01:改成强密钥
@@ -128,7 +128,7 @@ docker run --rm -v netbar_idc-data:/data -v "$PWD":/backup alpine \
   tar -czf /backup/idc-data-backup.tgz -C /data .
 
 # 2) 切换到目标版本（.env 中修改 NETBAR_VERSION）并拉取
-echo "NETBAR_VERSION=0.5.0" >> .env
+echo "NETBAR_VERSION=0.6.0" >> .env
 docker compose pull
 docker compose up -d
 

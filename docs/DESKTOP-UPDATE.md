@@ -32,10 +32,10 @@
 
    ```bash
    # 仅检查是否有新版本（输出 JSON：update/product/version/sha256/url）
-   desktop-update -idc http://127.0.0.1:21000 -product c-ui -version 0.5.0
+   desktop-update -idc http://127.0.0.1:21000 -product c-ui -version 0.6.0
 
    # 下载并校验 SHA-256，再静默安装（NSIS 默认 /S）
-   desktop-update -idc http://127.0.0.1:21000 -product c-ui -version 0.5.0 \
+   desktop-update -idc http://127.0.0.1:21000 -product c-ui -version 0.6.0 \
      -download C:\Temp\c-ui-setup.exe -apply
    ```
 

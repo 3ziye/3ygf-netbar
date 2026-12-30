@@ -3,7 +3,7 @@ project:
   name: portal-ui
   product_name: portal-ui
   identifier: com.netbar.dashboard
-  version: 0.5.0
+  version: 0.6.0
   company: 三叶工坊
   description: 门户中心 + 服务端看板
   copyright: Copyright © 三叶芽 · 3ziye（开源）

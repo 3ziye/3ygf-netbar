@@ -55,22 +55,22 @@ y-wxapp-<version>.zip
 | `cashier-ui`（收银台界面） | `y-client` | `.deb` | `-setup.exe` | `.dmg` |
 | `portal-ui`（门户中心 + 服务端看板） | `y-server` | `.deb` | `-setup.exe` | `.dmg` |
 
-例如，版本为 `0.5.0` 时，附件包括：
+例如，版本为 `0.6.0` 时，附件包括：
 
 ```text
-y-IDC-0.5.0-linux-amd64.tar.gz
-y-IDC-0.5.0-windows-amd64.zip
-y-IDC-0.5.0-darwin-arm64.zip
-y-client-0.5.0-linux-amd64.tar.gz
-y-client-0.5.0-windows-amd64.zip
-y-client-0.5.0-darwin-arm64.zip
-y-server-0.5.0-linux-amd64.tar.gz
-y-server-0.5.0-windows-amd64.zip
-y-server-0.5.0-darwin-arm64.zip
-y-wxapp-0.5.0.zip
-c-ui-0.5.0-windows-amd64-setup.exe
-cashier-ui-0.5.0-windows-amd64-setup.exe
-portal-ui-0.5.0-windows-amd64-setup.exe
+y-IDC-0.6.0-linux-amd64.tar.gz
+y-IDC-0.6.0-windows-amd64.zip
+y-IDC-0.6.0-darwin-arm64.zip
+y-client-0.6.0-linux-amd64.tar.gz
+y-client-0.6.0-windows-amd64.zip
+y-client-0.6.0-darwin-arm64.zip
+y-server-0.6.0-linux-amd64.tar.gz
+y-server-0.6.0-windows-amd64.zip
+y-server-0.6.0-darwin-arm64.zip
+y-wxapp-0.6.0.zip
+c-ui-0.6.0-windows-amd64-setup.exe
+cashier-ui-0.6.0-windows-amd64-setup.exe
+portal-ui-0.6.0-windows-amd64-setup.exe
 ```
 
 每个平台的组件归档为 3 份（`y-IDC` / `y-client` / `y-server`），加上平台无关的 `y-wxapp` 与该平台的 3 份分端安装包；此外只发布一份 `SHA256SUMS.txt`。
@@ -137,6 +137,8 @@ Release 附件必须满足以下条件：
 `docs/PACKAGING.md` 说明本地 `dist/` 的构建结构和运行方式；本文件定义 GitHub Release 的最终附件契约。Release 与 Deploy workflow 按本规范筛选、命名和上传文件，不能直接将所有构建目录内容复制到 Release。
 
 Release workflow 从每个平台构建产生的 `dist/` 根目录收集规范化文件：每个平台收集 3 份组件归档和 3 份分端安装包；平台无关的 wxapp 源码包只收集一次，Windows 平台额外收集 1 份服务端多端选择安装器。合并后共有 20 个规范附件（9 份组件归档、9 份界面安装包、1 份 wxapp、1 份服务端安装器），再生成唯一的 `SHA256SUMS.txt`，检查附件数量及重复内容后上传。更新已有 Release 时会覆盖同名规范附件并移除不符合本规范命名的附件。
+
+Release 页面正文支持按版本维护：在 `docs/release-notes/<标签>.md`（如 `docs/release-notes/v0.6.0.md`）编写版本亮点、附件清单、角色选包、打包复现与升级须知；发布工作流创建或更新 Release 时优先使用该文件作为正文（已存在 Release 时执行 `gh release edit --notes-file` 覆盖），缺省时退回 `--generate-notes`。
 
 macOS 作业使用 `macos-15-intel`（Intel 托管池）交叉编译 `darwin/arm64`：macOS arm64 托管 runner 容量紧张，经常排队后被取消（`The job was not acquired by Runner of type hosted`）；`scripts/package.sh` 对 macOS 放开了同系统跨架构打包。资源允许时也可临时改回 `macos-15` 做原生 arm64 构建。
 

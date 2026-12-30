@@ -2,6 +2,16 @@
 
 三叶芽（三叶工坊软件套件）的关键里程碑（更细的历史提交记录见 `git log`，提交信息均为中文）。
 
+## 0.6.0（2026-12-30）
+
+全部工程版本统一为 **0.6.0**，工程治理、可观测性与客户端体验全面发展；端口沿用 0.5.0 分段规划。
+
+- **安全与生产可用性**：机器级 HMAC 签名保护 portal-ui bootstrap/资源下载，IDC 资源与排行接口鉴权及操作审计，收银端操作员分级与默认口令启动阻断，portal-ui 授权门禁与离线 manifest 回退、本地文件路径穿越防护。
+- **可观测性与运维**：结构化 JSON 日志与轮转、请求 ID、W3C `traceparent`、统一 `/metrics` 与 8 端 `/health` 契约、Prometheus 抓取与告警规则；Linux 服务端 Docker Compose、Windows 原生命令服务宿主 `winsvc`、Ansible 批量编排与 RUNBOOK。
+- **架构与质量门禁**：配置单一事实源与 JSON Schema、`common/go/repo` 统一仓储与事务边界、SSE 实时推送与持久化任务队列、SQLite WAL 定时快照备份与 MySQL 切换演练、OpenAPI 3.0.3 契约与 Go/JS SDK、全模块覆盖率/lint/Trivy/API 契约/性能基线门禁。
+- **客户端与发布**：会员账号/扫码登录界面、游戏启动失败错误码展示与有限重试（含 Windows 扫雷拉起修复）、三端 NSIS 安装包自动运行与开机自启、服务端多端选择安装器、桌面端 Ed25519 签名自动更新通道、`y-wxapp` 版本纳入发布与 CI 校验、IDC 整包资源 hash 校验工具。
+- **文档与验证**：快速上手、故障排查、ADR、端口迁移、公开 Roadmap、部署拓扑与单机轻量模式文档，README 增加能力徽章；全量模块单测、configcheck、版本/OpenAPI/安装包校验与全链路 e2e 通过，GitHub Release 发布三平台 20 个附件。
+
 ## 0.5.0（2026-12-29）
 
 全部工程版本统一为 **0.5.0**，不保留旧端口兼容。

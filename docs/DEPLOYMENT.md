@@ -2,7 +2,7 @@
 
 本文回答一个实际问题：**从 GitHub Release 下载哪些文件、放到哪台机器、改哪些配置、按什么顺序启动**。附件命名与校验规范见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)，本地打包与产物结构见 [PACKAGING.md](./PACKAGING.md)，各程序配置与接口细节见 [RUNNING.md](./RUNNING.md)，默认端口与防火墙见 [PORTS.md](./PORTS.md)。
 
-> 以 0.5.0 发布产物为例；实际下载时把版本号替换为 Release 标签版本。
+> 以 0.6.0 发布产物为例；实际下载时把版本号替换为 Release 标签版本。
 
 ## 1. 部署总览与先后顺序
 
@@ -69,11 +69,11 @@ flowchart LR
 
 ### 3.1 IDC 中心机房
 
-> **容器化部署（可选）**：IDC 也可直接使用 GitHub Packages 发布的镜像 `ghcr.io/3ziye/3ygf-netbar/idc:0.5.0`，通过 `docker/docker-compose.yml` 执行 `docker compose up -d` 启动；数据卷挂在 `/data`，宿主机端口默认映射 `21000`，环境变量与备份升级见 **[docker/README.md](../docker/README.md)**。以下为绿色归档部署方式。
+> **容器化部署（可选）**：IDC 也可直接使用 GitHub Packages 发布的镜像 `ghcr.io/3ziye/3ygf-netbar/idc:0.6.0`，通过 `docker/docker-compose.yml` 执行 `docker compose up -d` 启动；数据卷挂在 `/data`，宿主机端口默认映射 `21000`，环境变量与备份升级见 **[docker/README.md](../docker/README.md)**。以下为绿色归档部署方式。
 
 ```bash
 # 例：Linux x64（Windows 解压 zip 到 D:\netbar\y-IDC，运行 y-IDC.exe）
-mkdir -p /opt/netbar/idc && tar -xzf y-IDC-0.5.0-linux-amd64.tar.gz -C /opt/netbar/idc
+mkdir -p /opt/netbar/idc && tar -xzf y-IDC-0.6.0-linux-amd64.tar.gz -C /opt/netbar/idc
 cd /opt/netbar/idc && ./y-IDC -config y-IDC.json
 ```
 
@@ -110,7 +110,7 @@ curl -s -H "X-Admin-Token: $TOKEN" -H 'Content-Type: application/json' \
 ### 3.2 门店服务器
 
 ```bash
-mkdir -p /opt/netbar/server && tar -xzf y-server-0.5.0-linux-amd64.tar.gz -C /opt/netbar/server
+mkdir -p /opt/netbar/server && tar -xzf y-server-0.6.0-linux-amd64.tar.gz -C /opt/netbar/server
 cd /opt/netbar/server     # 子目录：portal-ui/ cashierd/ clientmgrd/ plugind/ resource-layer3d/ disklessd/
 ```
 
@@ -154,7 +154,7 @@ curl http://127.0.0.1:22000/api/modules   # 各模块连接状态
 
 ### 3.3 收银机
 
-只需 `y-client` 归档中的 `cashier/` 目录（Linux 解压 `tar -xzf y-client-0.5.0-linux-amd64.tar.gz cashier`；Windows 解压 zip 后保留 `y-client\cashier\`）：
+只需 `y-client` 归档中的 `cashier/` 目录（Linux 解压 `tar -xzf y-client-0.6.0-linux-amd64.tar.gz cashier`；Windows 解压 zip 后保留 `y-client\cashier\`）：
 
 ```json
 // cashier/cashier.json（收银机本机业务进程）
@@ -254,7 +254,7 @@ cd nbclient/c-ui && ./c-ui.exe    # 便携版；未注册服务时手动启动
 
 `y-wxapp-<v>.zip` 是微信小程序源码包，用微信开发者工具导入，按需填写 AppID、后端服务地址，上传体验版/正式版发布。它不是 PC 程序，不需要解压到门店服务器运行；扫码登录链路配置见 [QR-LOGIN.md](./QR-LOGIN.md)。
 
-## 4. Release 附件合理性评估与使用边界（0.5.0）
+## 4. Release 附件合理性评估与使用边界（0.6.0）
 
 当前 Release 共 19 个规范附件 + `SHA256SUMS.txt`（20 个文件）：
 

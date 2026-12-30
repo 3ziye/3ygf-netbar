@@ -5,7 +5,9 @@
 
 ---
 
-## 未发布
+## v0.6.0（2026-12-30）
+
+> 本版本全部工程版本统一为 **0.6.0**。聚焦工程治理、可观测性与客户端体验补齐：配置单一事实源、结构化日志/请求 ID/指标与告警、机器级 HMAC 签名与收银端操作员分级、SSE 实时推送与持久化任务队列、OpenAPI 契约与 Go/JS SDK、统一仓储层与事务边界、SQLite WAL 备份与 MySQL 切换演练、服务端多端 NSIS 安装器、桌面端签名更新通道、会员账号/扫码登录界面与游戏启动失败错误码有限重试；默认端口沿用 v0.5.0 分段规划，配置与数据表向后兼容自动升级。
 
 - **顾客机会员登录界面**：`c-ui` 新增会员账号登录与手机扫码登录（portal-ui `mobile_entry` 票据通道）双入口，登录成功后直接完成机位会话上机，计费弹窗支持切换会员。
 - **桌面安装包自动启动验证**：`c-ui` / `cashier-ui` / `portal-ui` NSIS 模板增加完成页自动运行与可选开机自启（卸载清理），新增 `scripts/verify-desktop-autostart.sh` 静态检查/桩编译并接入 CI。
@@ -28,6 +30,8 @@
 - **IDC 端 Docker 部署**：新增 `docker/Dockerfile.idc`（多阶段构建，内嵌锁定依赖构建的前端，Alpine 非 root 运行时）、`.dockerignore` 与 `docker/docker-compose.yml`；`/data` 卷持久化存储、`NETBAR_IDC_ADDR` 与 `NETBAR_IDC_PORT` 控制监听端口，`NETBAR_DATA_DIR` / `NETBAR_DB_PATH` 等环境变量支持 Docker 化配置。
 - **GitHub Packages 镜像**：新增 `.github/workflows/docker.yml`，推送 `main` / `v*` 标签或手动触发时构建 `linux/amd64`、`linux/arm64` 多架构镜像并发布至 `ghcr.io/3ziye/3ygf-netbar/idc`。
 - **文档**：新增 `docker/README.md`（Docker 部署文档），并更新 README、DEPLOYMENT、PACKAGING、RELEASE_PACKAGING、RUNNING 的入口说明。
+- **README 能力徽章与发布说明**：`README.md` 徽章区新增 OpenAPI 3.0 / Prometheus / SSE / Ed25519 签名更新 / NSIS / Docker / Ansible / SQLite|MySQL 能力徽章；新增 `docs/release-notes/v0.6.0.md` 作为 Release 页面正文（含附件清单、选包与打包/升级说明），`release.yml` 创建或更新 Release 时优先使用对应版本说明文件。
+- **验证**：`configcheck`、`scripts/check-versions.sh`、`python scripts/check-openapi.py`、`bash scripts/verify-desktop-autostart.sh` 通过；全部 Go 模块单测、c-guardian/c-ui 单测、全链路 e2e 与 API 契约通过；v0.6.0 Release 由发布工作流打包三平台 20 个附件并随附 `SHA256SUMS.txt`。
 
 ## v0.5.0（2026-12-29）
 

@@ -6,7 +6,7 @@ name: netbar
 
 services:
   idc:
-    image: ghcr.io/3ziye/3ygf-netbar/idc:${NETBAR_VERSION:-0.5.0}
+    image: ghcr.io/3ziye/3ygf-netbar/idc:${NETBAR_VERSION:-0.6.0}
     build:
       context: ..
       dockerfile: docker/Dockerfile.idc

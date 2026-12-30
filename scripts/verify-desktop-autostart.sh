@@ -68,7 +68,7 @@ open(dst,"w",encoding="utf-8").write(t)
     touch "$tmp/work/dummy.exe" "$tmp/work/MicrosoftEdgeWebview2Setup.exe" "$tmp/work/config.json"
     (cd "$tmp/work" && NETBAR_UI_CONFIG="$(cygpath -w "$tmp/work/config.json")" MSYS2_ARG_CONV_EXCL='*' \
       "$MAKENSIS" /NOCONFIG /V1 \
-      -DINFO_PRODUCTVERSION=0.5.0 -DINFO_COMPANYNAME=3ziye -DINFO_PRODUCTNAME="$name" \
+      -DINFO_PRODUCTVERSION=0.6.0 -DINFO_COMPANYNAME=3ziye -DINFO_PRODUCTNAME="$name" \
       -DINFO_COPYRIGHT=MIT -DINFO_PROJECTNAME="$name" -DPRODUCT_EXECUTABLE="$name.exe" \
       -DARG_WAILS_AMD64_BINARY="$(cygpath -w "$tmp/work/dummy.exe")" installer.nsi > "$tmp/build.log" 2>&1)
     rc=$?

@@ -113,7 +113,14 @@ jobs:
             exit 1
           }
           cd ..
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
+          notes_file="docs/release-notes/$TAG.md"
+          if [ -f "$notes_file" ]; then
+            if ! gh release view "$TAG" >/dev/null 2>&1; then
+              gh release create "$TAG" --title "三叶芽 $TAG" --notes-file "$notes_file"
+            else
+              gh release edit "$TAG" --notes-file "$notes_file"
+            fi
+          elif ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "三叶芽 $TAG" --generate-notes
           fi
           gh release upload "$TAG" assets/* --clobber

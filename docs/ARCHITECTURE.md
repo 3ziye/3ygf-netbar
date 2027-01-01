@@ -10,7 +10,7 @@
 - 通信：端到端 HTTP/JSON；`portal-ui` 的 `/status` 页面实时展示连接拓扑与连接计数。
 - `Makefile` 提供 `make build` / `make test` / `make package` / `make e2e`。
 
-**命名约定**：顶层目录统一以 `y-` 开头（`y-IDC`、`y-server`、`y-client`、`y-wxapp`）；`y-server/` 下的常驻服务目录统一以 `d` 结尾（`portal-ui`、`cashierd`、`clientmgrd`、`plugind`、`resource-layer3d`、`disklessd`）；`y-client/` 下为 `nbclient/`（`c-guardian`、`c-patcher`、`c-diskless`、`c-ui`）与 `cashier/`（含 `ui/cashier-ui`）。**每个目录的输出程序名与 JSON 配置文件名均与该目录同名（仅后缀不同）**。
+**命名约定**：顶层目录统一以 `y-` 开头（`y-IDC`、`y-server`、`y-client`、`y-mobile`）；`y-server/` 下的常驻服务目录统一以 `d` 结尾（`portal-ui`、`cashierd`、`clientmgrd`、`plugind`、`resource-layer3d`、`disklessd`）；`y-client/` 下为 `nbclient/`（`c-guardian`、`c-patcher`、`c-diskless`、`c-ui`）与 `cashier/`（含 `ui/cashier-ui`）。**每个目录的输出程序名与 JSON 配置文件名均与该目录同名（仅后缀不同）**。
 
 ```text
 IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
@@ -41,7 +41,7 @@ IDC(y-IDC)（资源中心/客户机/收银/无盘/营销）
 | 顾客机 | `y-client/nbclient/c-patcher` | `c-patcher` / `c-patcher.json` | 定时下载补丁、zip 校验解压、P2P 共享 |
 | 顾客机 | `y-client/nbclient/c-diskless` | `c-diskless` / `c-diskless.json` | 无盘引导协议代理：HTTP 块协议挂载/读写、读缓存、写合并回写、自动重挂；本机 iSCSI target 虚拟盘供系统发起端接入 |
 | 收银台 | `y-client/cashier` | `cashier` / `cashier.json`；`cashier-ui` / `cashier-ui.json` | `cashier`（内嵌收银台网页）与 `y-client/cashier/ui` Wails 界面 |
-| 小程序 | `y-wxapp` | — | 微信小程序（扫码登录手机确认端） |
+| 移动端 | `y-mobile` | — | Taro 4 多端工程（微信小程序 / H5 / Capacitor Android 壳）：扫码登录手机确认、门店/机位控制 |
 | 工具 | `tools/` | — | `idcspider` 爬虫、`icongen` 图标、`testdata` 测试数据模拟、`winres` 读取各工程 `rc/` 资源生成版本资源 |
 
 ## 核心机制（技术细节）

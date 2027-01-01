@@ -66,12 +66,12 @@ jobs:
       - name: 归档发布产物
         shell: bash
         env:
-          INCLUDE_WXAPP: ${{ matrix.target == 'linux' }}
+          INCLUDE_MOBILE: ${{ matrix.target == 'linux' }}
         run: |
           mkdir -p release-assets
           find dist -maxdepth 1 -type f \( -name 'y-IDC-*' -o -name 'y-client-*' -o -name 'y-server-*' -o -name 'c-ui-*' -o -name 'cashier-ui-*' -o -name 'portal-ui-*' -o -name 'netbar-server-*' \) -exec cp {} release-assets/ \;
-          if [ "$INCLUDE_WXAPP" = "true" ]; then
-            cp dist/y-wxapp-*.zip release-assets/
+          if [ "$INCLUDE_MOBILE" = "true" ]; then
+            cp dist/y-mobile-*.zip release-assets/
           fi
           test -n "$(find release-assets -maxdepth 1 -type f -print -quit)"
           ls -la release-assets

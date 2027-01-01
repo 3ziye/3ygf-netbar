@@ -36,7 +36,7 @@
    → <img src="/api/auth/qr/png?ticket=...">      显示二维码（服务端渲染，前端零依赖）
    → 每 2s GET /api/auth/qr/info/{ticket}         轮询状态
 
-[手机] 扫二维码 → 打开 qr_payload（默认 <portal-ui>/qrlogin?scene=&ticket=&store=）
+[手机] 扫二维码 → 打开 qr_payload（默认 <portal-ui>/m/scan?scene=&ticket=&store=，H5 确认页由 y-IDC 公网托管兜底）
    → GET /api/auth/qr/info/{ticket}               显示门店/目标/场景
    → POST /api/auth/qr/approve/{ticket} {confirm:true, user_id}  确认
        （user_id 由 IDC 按手机号派生；生产由微信小程序经 IDC 中继带入，演示页可手填）
@@ -59,7 +59,7 @@
 | 方法 | 路径 | 鉴权 | 说明 |
 | --- | --- | --- | --- |
 | GET | `/qrshow` | 无 | 屏幕端统一出码页（`&embed=1` 为各端弹窗 iframe 嵌入模式） |
-| GET | `/qrlogin?scene=&ticket=&store=` | 无 | 手机端扫码确认页 |
+| GET | `/m/scan?scene=&ticket=&store=` | 无 | 手机端扫码确认页（`/qrlogin` 保留为兼容别名，同一页面） |
 | POST | `/api/auth/qr/console` | 无 | 匿名出码（仅 staff_login / mobile_entry / store_enroll） |
 | POST | `/api/auth/qr/challenges` | `end_token` | 端点出码（seat_login 等需机器令牌） |
 | GET | `/api/auth/qr/png?ticket=` | 无 | 把 payload 渲染成 PNG 图片，返回 `image/png` + `X-QR-Scene` |
@@ -67,7 +67,7 @@
 | POST | `/api/auth/qr/approve/{ticket}` | `nbp_u_` 或中继 user_id | 手机确认 |
 | GET | `/api/auth/qr/challenges/{ticket}` | `end_token` | 屏幕端轮询取令牌（一次性） |
 
-**payload 根地址**：默认随请求 Host 生成（局域网演示开箱即用，如 `http://192.168.1.10:22000/qrlogin?...`）。公网部署用 `-qr-base https://idc.example.com` 指定合法域名（微信小程序扫普通链接二维码要求已配置的域名）。
+**payload 根地址**：默认随请求 Host 生成（局域网演示开箱即用，如 `http://192.168.1.10:22000/m/scan?...`；门店局域网可达 portal-ui，公网兜底页由 IDC 托管 `/m/`）。公网部署用 `-qr-base https://idc.example.com` 指定合法域名（微信小程序扫普通链接二维码要求已配置的域名）。
 
 ## 5. e2e 测试：各端互相登录
 
@@ -79,10 +79,10 @@ ONLY=auth bash tests/run-all.sh        # 通过 run-all 纳管（unit + e2e）
 覆盖内容（实测 33 项）：
 
 1. **各端 end 登录**：machine / cashier / board / module 四类 `end_id` 用 HMAC 登录，均换发 `nbp_e_`。
-2. **四场景 QR 全流程**：出码 → payload 可扫（指向 `/qrlogin`，非占位域名）→ PNG 图片 → info → approve → 轮询拿令牌 → 一次性消费；`seat_login` 额外校验令牌绑定 `machine_id`。
+2. **四场景 QR 全流程**：出码 → payload 可扫（指向 `/m/scan`，非占位域名）→ PNG 图片 → info → approve → 轮询拿令牌 → 一次性消费；`seat_login` 额外校验令牌绑定 `machine_id`。
 3. **越权拒绝**：顾客确认 `staff_login` 被拒（403）。
 4. **换码失效**：同一 `end_ref` 重新出码使旧票失效。
-5. **页面可达**：`/qrshow`、`/qrlogin` 返回 200。
+5. **页面可达**：`/qrshow`、`/qrlogin`、`/m/scan` 返回 200。
 
 单测（Go）：`go test ./internal/auth/...`（在 `y-server/portal-ui`），含 PNG 渲染、payload 根地址、QR 状态机、令牌吊销、角色校验。
 

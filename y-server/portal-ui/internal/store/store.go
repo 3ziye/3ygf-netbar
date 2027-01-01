@@ -286,6 +286,26 @@ func (s *Store) Commands(machineID string) ([]map[string]any, error) {
 	return out, rows.Err()
 }
 
+// CommandByID returns one command and its execution result, or nil when absent.
+func (s *Store) CommandByID(id string) (map[string]any, error) {
+	if id == "" {
+		return nil, nil
+	}
+	var mid, action, payload, status, result, createdAt, ackedAt string
+	err := s.DB().QueryRow(`SELECT machine_id, action, payload, status, result, created_at, acked_at
+		FROM commands WHERE id=?`, id).Scan(&mid, &action, &payload, &status, &result, &createdAt, &ackedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{
+		"id": id, "machine_id": mid, "action": action, "payload": rawJSON(payload),
+		"status": status, "result": result, "created_at": createdAt, "acked_at": ackedAt,
+	}, nil
+}
+
 // MarkAlertDispatched records a billing alert push. It returns true only for the
 // first delivery of (machine, alert), so dedup survives a portal-ui restart.
 func (s *Store) MarkAlertDispatched(machineID, alertID string) (bool, error) {

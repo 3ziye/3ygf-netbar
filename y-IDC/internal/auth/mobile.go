@@ -175,9 +175,93 @@ func (s *Server) handleOTPSend(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteJSON(w, 200, map[string]any{"ok": true, "demo_code": code})
 		return
 	}
+	// 配置了短信 Webhook（NETBAR_SMS_WEBHOOK）时 POST {phone, code}；未配置时仅记日志，
+	// 由部署方用短信服务商自己的回调对接（Webhook 失败返回 502，避免用户收不到码还以为已发送）。
+	if s.smsWebhook != "" {
+		body, _ := json.Marshal(map[string]any{"phone": phone, "code": code, "ttl_s": 300})
+		client := &http.Client{Timeout: 5 * time.Second}
+		resp, err := client.Post(s.smsWebhook, "application/json", strings.NewReader(string(body)))
+		if err != nil {
+			httpx.WriteJSON(w, 502, map[string]any{"error": "短信服务不可用: " + err.Error()})
+			return
+		}
+		defer resp.Body.Close()
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			httpx.WriteJSON(w, 502, map[string]any{"error": fmt.Sprintf("短信服务返回 HTTP %d", resp.StatusCode)})
+			return
+		}
+		log.Printf("[auth] 短信验证码已通过 Webhook 下发 -> %s", maskPhone(phone))
+		httpx.WriteJSON(w, 200, map[string]any{"ok": true})
+		return
+	}
 	// Real SMS sending is provider-specific; log that it was dispatched.
 	log.Printf("[auth] 已下发短信验证码 -> %s", maskPhone(phone))
 	httpx.WriteJSON(w, 200, map[string]any{"ok": true})
+}
+
+// issueMobileLogin normalizes the phone, derives the user_id and issues the
+// mobile token — the common tail of every phone-based login (OTP / one-tap).
+func (s *Server) issueMobileLogin(w http.ResponseWriter, phone string) {
+	phone = authkit.NormalizePhone(phone)
+	if len(phone) != 11 {
+		httpx.WriteJSON(w, 400, map[string]any{"error": "手机号无效"})
+		return
+	}
+	realID := authkit.UserID(phone)
+	_ = s.st.SaveIDCUser(store.IDCUser{UserID: realID, Phone: phone})
+	tok, expT, err := s.issueMobile(realID)
+	if err != nil {
+		httpx.WriteJSON(w, 500, map[string]any{"error": err.Error()})
+		return
+	}
+	httpx.WriteJSON(w, 200, map[string]any{
+		"user_id": realID, "phone": maskPhone(phone), "token": tok, "expires_at": expT.Format(time.RFC3339),
+	})
+}
+
+// handleOneTapLogin：本机号码一键登录（运营商网关取号）。
+// 手机端 SDK（Android 原生 / 聚合服务）向运营商网关换取 access_token 后，
+// IDC 用服务端配置的换号服务（NETBAR_ONETAP_URL）POST {token} 换 {phone}；
+// 之后与短信 OTP 登录同路径（手机号派生 user_id + nbi_u_）。
+// 未配置换号服务返回 503，手机端降级短信 OTP；demo 模式 token 即手机号（本地联调）。
+func (s *Server) handleOneTapLogin(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token string `json:"token"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Token == "" {
+		httpx.WriteJSON(w, 400, map[string]any{"error": "token 必填"})
+		return
+	}
+	if s.demo {
+		// Demo: the token itself is a phone number so the flow works offline.
+		s.issueMobileLogin(w, req.Token)
+		return
+	}
+	if s.onetapURL == "" {
+		httpx.WriteJSON(w, 503, map[string]any{"error": "一键登录未配置（NETBAR_ONETAP_URL），请使用短信验证码登录"})
+		return
+	}
+	body, _ := json.Marshal(map[string]any{"token": req.Token})
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Post(s.onetapURL, "application/json", strings.NewReader(string(body)))
+	if err != nil {
+		httpx.WriteJSON(w, 502, map[string]any{"error": "取号服务不可用: " + err.Error()})
+		return
+	}
+	defer resp.Body.Close()
+	out := map[string]any{}
+	_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		httpx.WriteJSON(w, 502, map[string]any{"error": fmt.Sprintf("取号服务返回 HTTP %d", resp.StatusCode)})
+		return
+	}
+	phone, _ := out["phone"].(string)
+	if phone == "" {
+		httpx.WriteJSON(w, 502, map[string]any{"error": "取号服务未返回手机号"})
+		return
+	}
+	s.issueMobileLogin(w, phone)
 }
 
 func (s *Server) handleOTPVerify(w http.ResponseWriter, r *http.Request) {

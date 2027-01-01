@@ -5,6 +5,18 @@
 
 ---
 
+## v0.7.0（开发中）
+
+> 规划见 [TODO.md](TODO.md) 与 [ROADMAP.md](ROADMAP.md)，已完成事项见 [DONE.md](DONE.md)。
+
+- **移动端本机号码一键登录**：IDC 新增 `POST /api/mobile/onetap/login {token}`（手机端 SDK 运营商取号 token → 换号服务 `NETBAR_ONETAP_URL` POST `{token}` 换 `{phone}` → 手机号派生 user_id 签发 `nbi_u_`；未配置 503 前端降级 OTP，demo 模式 token 即手机号）；y-mobile 平台层新增 `oneTapAvailable/oneTapToken`（原生壳可装 Capacitor 取号插件 `OneTapLogin`），登录页自动出现一键登录按钮并失败降级；`common/js` 端点表同步。验证：IDC 单测（换号/503/502/400/demo）与移动端 e2e（demo 一键登录与 OTP 同一 user_id）通过。
+- **移动端品牌图标与 Android 发布签名**：全端统一品牌图标（三叶芽「三叶青」绿系三叶图形，源 `tools/icongen/favicon.png`）：`tools/icongen` 扩展 Android 启动图标生成（各密度 ic_launcher / 圆形 / 自适应图标前景 + 品牌底色，遵循官方 48dp/108dp 规范）并同步 H5 favicon 集到 `y-mobile/src/icons`（`src/index.html` 引用，Taro h5 copy 拷贝到产物根）；小程序头像为后台上传同一图形。Android 发布签名内置：`scripts/android-keystore.sh` 按项目信息（CN=Sanye Netbar Mobile (y-mobile), O=3ziye）生成 `certs/android-release.jks`，`android/keystore.properties`（不入库）+ `app/build.gradle` signingConfigs，release 回退 debug 签名；`version.sh set mobile` 同步 `versionName/versionCode` 并由 `check-versions.sh` 校验。
+- **移动端 v0.7.0 功能落地**：`mobile.call` 真实中继（portal-ui `mobileService` 角色门禁/二次确认/幂等/审计 + IDC 白名单透传，动作分组见 `docs/PORTAL-AUTH.md` §3.5）；平台适配层三路扫码与门店/机位控制页（`pages/stores`、`pages/store`）；二维码兜底入口统一 `/m/scan`（portal-ui 兜底页 + y-IDC `/m/*` H5 托管 + `scripts/build-mobile-h5.sh`）；短信 Webhook `NETBAR_SMS_WEBHOOK`；Capacitor 9 Android 壳（`android/` 工程 + 原生扫码 + `netbar://` 深链）；共享逻辑沉淀 `common/js/mobile.mjs`（node --test）；测试补齐 portal-ui/IDC 单测、`tests/mobile/{unit,e2e}.sh` 与 CI y-mobile 构建作业。
+- **移动端工程 `y-mobile` 重写为 Taro 4 多端源码**：工程名与发布包为 `mobile` / `y-mobile-<版本>.zip`（`scripts/version.sh`、`scripts/set-version.sh`、`scripts/check-versions.sh`、`scripts/package.sh`、CI 与文档）；工程已改写为 Taro 4（React 18 + TypeScript + webpack5）单源码多端，构建 `weapp`（`dist/weapp/`）与 `h5`（`dist/h5/`），版本同步 `src/config.ts` 与 `package.json`，y-IDC CORS 允许 `Authorization` 头；后续可加 Capacitor 打包 Android/iOS，并继续补齐平台适配层与 IDC 中继（见 `TODO.md`）。
+- **v0.7.0 规划补充**：无盘鉴权与机位绑定、无盘会话生命周期与容量治理、更新包应用/备份/回滚、客户端组件更新通道、移动端与微信端统一；母盘/还原点导出与跨店同步、补丁自动打点与分组灰度、门店数据定时备份界面、原生无盘内核态驱动列入暂不立项。
+
+---
+
 ## v0.6.0（2026-12-30）
 
 > 本版本全部工程版本统一为 **0.6.0**。聚焦工程治理、可观测性与客户端体验补齐：配置单一事实源、结构化日志/请求 ID/指标与告警、机器级 HMAC 签名与收银端操作员分级、SSE 实时推送与持久化任务队列、OpenAPI 契约与 Go/JS SDK、统一仓储层与事务边界、SQLite WAL 备份与 MySQL 切换演练、服务端多端 NSIS 安装器、桌面端签名更新通道、会员账号/扫码登录界面与游戏启动失败错误码有限重试；默认端口沿用 v0.5.0 分段规划，配置与数据表向后兼容自动升级。
@@ -17,7 +29,7 @@
 - **桌面端自动更新通道与签名校验**：新增 `common/go/update`（Ed25519 清单签名/验签、版本比较、只读 HTTP 更新通道、SHA-256/大小校验与原子替换）与 `common/go/cmd/updatesign`、`common/go/cmd/desktop-update`；`y-IDC` 挂载 `/api/desktop-updates/` 通道，`scripts/publish-desktop-updates.sh` 生成并验签发布清单，`deploy/keys/update.pub` 提供演示公钥，`docs/DESKTOP-UPDATE.md` 记录完整流程。
 - **文档与社区体验**：新增 `docs/QUICKSTART.md`（5 分钟快速上手）、`docs/TROUBLESHOOTING.md`（排障手册）、`docs/ADR/`（5 条架构决策记录）、`docs/PORT-MIGRATION.md`（v0.4→v0.5 端口迁移）、`ROADMAP.md`、`docs/DEPLOYMENT-TOPOLOGIES.md`，`CONTRIBUTING.md` 补充 good-first-issue 与翻译协作流程，`README.md` 更新文档索引。
 - **单机轻量模式场景文档**：`docs/LITE-MODE.md` 按「仅无盘 / 仅三层更新 / 仅 IDC / 仅门户 / 仅客户端 / 仅计费收银 / 仅客户机管理 / 仅广告补丁代理」列出各场景完整组件、配置与启动排错。
-- **`y-wxapp` 纳入版本发布流程与 CI 校验**：`scripts/version.sh` 的 `wxapp` 同步写入 `y-wxapp/config.js` 版本，新增 `scripts/check-versions.sh` 与 `make check-version`（CI 测试作业调用）校验各工程 `VERSION` 与 `rc/info.json`、`wails.yaml`、IDC `package.json`、小程序 `config.js` 一致。
+- **`y-mobile` 纳入版本发布流程与 CI 校验**：`scripts/version.sh` 的 `mobile` 同步写入 `y-mobile/src/config.ts` 与 `y-mobile/package.json` 版本，新增 `scripts/check-versions.sh` 与 `make check-version`（CI 测试作业调用）校验各工程 `VERSION` 与 `rc/info.json`、`wails.yaml`、IDC `package.json`、移动端 `config.ts` 一致。
 - **SQLite WAL 定时快照备份与 SQLite→MySQL 切换演练（P0）**：新增 `common/go/db.BackupSQLiteTo` / `BackupScheduler`（`VACUUM INTO` 一致快照 + 定时按数量保留）与命令行工具 `common/go/cmd/dbbackup`（`-db -out -every -keep -once`）；`common/go/cmd/dbmigrate` 新增失败非零退出码、`-verify`（行数与各列去重计数核对）与 `-drill`（源库一致快照 + `-truncate -verify` 全量重放）；新增 `scripts/mysql-switch-drill.sh` 与 CI `mysql-drill` 作业（MySQL 8 service）；`docs/RUNBOOK.md` 新增 §2.1/§2.2 备份策略与切换演练，`docs/RUNNING.md` 与 `common/go/README.md` 同步更新。
 - **统一仓储层与事务边界（P2）**：新增 `common/go/repo`（`WithTx` 事务模板与跨 SQLite/MySQL 的 `Upsert`/`InsertIgnore`/`Insert`/`Update`/`Delete`/`Count`），迁移 portal-ui、cashierd、clientmgrd、resource-layer3d、c-patcher、y-IDC 的方言分支与重复事务样板。
 - **SSE 实时推送与持久化任务队列（P2）**：`common/go/httpx.SSEBroker` 新增事件广播与 SSE 处理器，portal-ui `GET /api/events/stream` 推送 `command`/`sync`/`command_result`，c-guardian 订阅后即时拉取指令并保留 5 秒轮询兜底；新增 `common/go/taskqueue`（SQLite/MySQL `task_queue` 持久化队列、指数退避与死信），portal-ui 用其回写指令结果并提供 `GET /api/queue/stats`；契约与文档同步更新。
@@ -125,14 +137,14 @@
 
 > 本节为当前最终命名约定；下方「发布架构归并」等小节记录本版本开发过程中的中间调整，涉及旧目录名/程序名的描述以本节为准。
 
-1. **顶层目录统一 `y-` 前缀**：`3zy-IDC / 3zy-client / 3zy-server / 3zy-wxapp` → `y-IDC / y-client / y-server / y-wxapp`。
+1. **顶层目录统一 `y-` 前缀**：`3zy-IDC / 3zy-client / 3zy-server / 3zy-mobile` → `y-IDC / y-client / y-server / y-mobile`。
 2. **服务端目录去前缀加 `d`**：`y-server/y-server-{cashier,clientmgr,diskless,plugin,resource-layer3}` →
    `y-server/{cashierd,clientmgrd,disklessd,plugind,resource-layer3d}`；`portal` 与 `portal-ui` 合并为
    `y-server/portal-ui`，门户中心后端迁入 `internal/backend`，与看板共用一份 `portal-ui.json` 与 `VERSION`。
 3. **顾客机目录重整**：`y-client/y-client-netbar-user` → `y-client/nbclient`，子目录 `guardian / patcher / ui` →
    `c-guardian / c-patcher / c-ui`；`y-client/y-client-cashier` → `y-client/cashier`（界面在 `ui/`）。
 4. **输出与配置同名**：`cmd/` 目录、输出程序、JSON 配置与所在目录同名（如 `y-server/cashierd/cashierd.exe` +
-   `cashierd.json`）；`dist/` 目录树与源码架构目录一一对应，Release 附件按 `y-IDC / y-client / y-server / y-wxapp`
+   `cashierd.json`）；`dist/` 目录树与源码架构目录一一对应，Release 附件按 `y-IDC / y-client / y-server / y-mobile`
    及 `c-ui / cashier-ui / portal-ui` 命名。
 5. **测试、打包与文档同步**：`tests/` 按新目录重排并合并 portal 测试到 `portal-ui`；e2e 数据完全隔离到 `e2e-*` 目录，
    修复事件序号冲突与补丁上报等待竞态（107 项 PASS / 0 FAIL）；`tests/run-all.sh` 13 个端全部 PASS；
@@ -144,7 +156,7 @@
 ### 发布架构归并
 
 1. **发布产物收敛为四大目录**：`scripts/package.sh` 重写，dist 顶层只保留
-   `3zy-IDC/ 3zy-client/ 3zy-server/ 3zy-wxapp/`（子目录名与工程目录名一致，参考 `tests/` 组织），
+   `3zy-IDC/ 3zy-client/ 3zy-server/ 3zy-mobile/`（子目录名与工程目录名一致，参考 `tests/` 组织），
    服务端各业务程序（billingd/clientmgrd/plugind）统一放进 `3zy-server/portal/`；
    规范文档 `docs/RELEASE_PACKAGING.md` 按新结构重写，`docs/PACKAGING.md`、README 与相关引用同步更新。
 2. **跨端公共代码提取到 `common/`**：原 `3zy-server/common` 迁移为顶层 `common/go/`（模块名 `netbar-common` 不变），
@@ -153,8 +165,8 @@
 3. **安装包按端细分**：客户端拆分为 client-ui（顾客端）与 client-cashier（收银端）两个安装包，
    服务端为 server-dashboard（看板），命名 `netbar-<component>-<端>-<version>-<os>-<arch>-setup(.exe/.deb/.dmg)`；
    electron-builder artifactName 同步更新。
-4. **移动端扩展纳入打包**：新增 `3zy-wxapp/` 工程（含 `VERSION`），
-   `scripts/version.sh` 注册 wxapp，打包产出平台无关 `netbar-wxapp-<version>.zip`。
+4. **移动端扩展纳入打包**：新增 `3zy-mobile/` 工程（含 `VERSION`），
+   `scripts/version.sh` 注册 mobile，打包产出平台无关 `netbar-mobile-<version>.zip`。
 5. **IDC 更新包 target 收敛**：`packageTargets` 由 6 个收敛为 `idc / server / client` 三种
    （与四大发布目录对应），`SpecialResources.jsx` 目标端选项与 `deploy.yml` target 解析同步更新。
 6. **Linux 界面产物只带程序本身的文件**：Wails 界面放弃自带 GTK/WebKitGTK 运行环境的 AppImage，
@@ -185,7 +197,7 @@
 - 服务端看板「连接拓扑」改版：「游戏更新」更名「游戏更新服务」、「收银台」更名「收银台服务端」并
   与「无盘服务」对调位置；底部新增收银台（橙红）、移动端（自然绿系品牌图标）两组，
   与客户机一同用虚线分组框包住并连到门户中心；拓扑标签接入中英文翻译
-  （`docs/translations.json` 新增 cashierui / wxapp / clients，修正 disklessd / cashierd / layer3d 英文名），
+  （`docs/translations.json` 新增 cashierui / clients，修正 disklessd / cashierd / layer3d 英文名），
   随界面语言切换。
 - `tools/testdata`：测试数据模拟工具——向 IDC / 计费 / 客户机管理 / 收银 / 营销各服务
   的 HTTP API 批量灌入带统一前缀的演示数据（资源、会员、实名、计费会话、在线客户机、
@@ -374,6 +386,6 @@
 
 - **2026-12-21 简化约定**：删除商城（shopd）、运维（opsd）、审计（auditd）、游戏库（gamed）四个服务；会员钱包与实名核验并入 cashierd（计费服务，后续对接公安身份体系）；游戏更新统一走 resource-layer3d 三层分发；补丁服务（y-client/nbclient/c-patcher）保留代码，设计见 `docs/PATCH-SERVICE.md`。
 - **2026-12-21 多机部署约定**：根目录 `IDC` 改名 `y-IDC`；`y-server/resource-layer3d`（游戏同步服务器）与 `y-server/disklessd`（无盘服务器，母盘共享/差分回写/秒级还原）为独立工程，分别部署到独立机器；收银台同样单独一台收银机；门户中心侧端点地址全部支持 `NETBAR_<模块>_URL` 环境变量覆盖。
-- **2026-12-23 发布架构约定**：发布产物只保留四大目录 `y-IDC/ y-client/ y-server/ y-wxapp/`（移动端扩展后续继续追加）；跨端公用代码收进顶层 `common/`（按语言分目录）；安装包按端细分（c-ui / cashier-ui / portal-ui）；IDC 更新包 target 收敛为 `idc / server / client` 三种。规范见 `docs/RELEASE_PACKAGING.md`。
+- **2026-12-23 发布架构约定**：发布产物只保留四大目录 `y-IDC/ y-client/ y-server/ y-mobile/`（移动端扩展后续继续追加）；跨端公用代码收进顶层 `common/`（按语言分目录）；安装包按端细分（c-ui / cashier-ui / portal-ui）；IDC 更新包 target 收敛为 `idc / server / client` 三种。规范见 `docs/RELEASE_PACKAGING.md`。
 - **2026-12-29 部署形态约定**：Windows 端不做容器化（顾客机/收银机依赖 Wails GUI、Windows 服务与无盘驱动，门店服务器启用 Hyper-V/WSL2 会与 PXE/iSCSI 冲突），采用「Linux Docker Compose + Windows 原生服务/NSIS 安装包 + Ansible 批量编排」；Helm 暂不立项。
 - **2026-12-29 清单重整约定**：待办按合理性与紧迫性归并至对应版本或「暂不立项」；不再多章节重复维护，条目完成后移入 DONE.md，版本明细写入 CHANGELOG，能力与里程碑写入 HISTORY.md，历史版本见 `git log`。

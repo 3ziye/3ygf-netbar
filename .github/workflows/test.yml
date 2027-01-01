@@ -74,6 +74,29 @@ jobs:
       - name: 校验内嵌前端与仓库一致
         run: git diff --exit-code -- y-IDC/web/dist
 
+  mobile:
+    name: 移动端（y-mobile）类型检查与双端构建
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 安装依赖
+        working-directory: y-mobile
+        run: npm ci
+      - name: TypeScript 类型检查
+        working-directory: y-mobile
+        run: npm run typecheck
+      - name: 构建微信小程序
+        working-directory: y-mobile
+        run: npm run build:weapp
+      - name: 构建 H5（/m/ 公网入口）
+        working-directory: y-mobile
+        run: npm run build:h5
+      - name: 校验 H5 产物同步脚本可运行（SKIP_BUILD 复用现有产物）
+        run: bash scripts/build-mobile-h5.sh
+
   mysql-drill:
     name: SQLite→MySQL 切换演练
     runs-on: ubuntu-latest

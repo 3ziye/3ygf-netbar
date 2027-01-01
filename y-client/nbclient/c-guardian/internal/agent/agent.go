@@ -677,6 +677,20 @@ func (a *Agent) Ack(id string) error {
 		case "broadcast":
 			message := fmt.Sprint(c.Payload["message"])
 			result = "已收到广播: " + message
+		case "reboot", "shutdown":
+			// 60 秒延迟执行，给收银台/店长留取消窗口（Windows: shutdown /a）。
+			flag := "/r"
+			label := "重启"
+			if c.Action == "shutdown" {
+				flag = "/s"
+				label = "关机"
+			}
+			if err := exec.Command("shutdown", flag, "/t", "60").Start(); err != nil {
+				success = false
+				result = label + "指令执行失败: " + err.Error()
+			} else {
+				result = "将在 60 秒后" + label + "（可用 shutdown /a 取消）"
+			}
 		case "billing_alert":
 			message := fmt.Sprint(c.Payload["message"])
 			result = message

@@ -22,7 +22,7 @@
 make build             # 编译全部模块
 make test              # 运行全部单元测试（CI 同款）
 make check-config      # 校验配置单一事实源（spec / JSON / Go 默认值 / 端口文档）
-make check-version     # 校验各工程 VERSION 与 rc/info.json、wails.yaml、package.json、wxapp config.js 一致
+make check-version     # 校验各工程 VERSION 与 rc/info.json、wails.yaml、package.json、mobile src/config.ts 一致
 python scripts/check-openapi.py # 校验 OpenAPI 契约与端口一致
 bash scripts/sync-common-js.sh -check # 校验 Wails renderer 前端公共库副本一致
 node --test common/js/format.test.mjs # 前端公共库单元测试

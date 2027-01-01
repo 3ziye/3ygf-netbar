@@ -25,11 +25,13 @@ const (
 // Server holds auth state and dependencies. It is intentionally standalone so
 // it can be unit-tested without the rest of idcd.
 type Server struct {
-	st          *store.Store
-	appID       string
-	appSecret   string
-	demo        bool // accept unconfigured WeChat codes / phone in dev
-	secrets     map[string]string // server_id -> configured secret (compat)
+	st         *store.Store
+	appID      string
+	appSecret  string
+	smsWebhook string            // 可选：POST {phone, code} 的短信服务商 Webhook（NETBAR_SMS_WEBHOOK）
+	onetapURL  string            // 可选：一键登录换号服务（NETBAR_ONETAP_URL），POST {token} -> {phone}
+	demo       bool              // accept unconfigured WeChat codes / phone in dev
+	secrets    map[string]string // server_id -> configured secret (compat)
 	withAdmin   func(http.HandlerFunc) http.HandlerFunc
 	loginTTL    time.Duration
 	mobileTTL   time.Duration
@@ -39,8 +41,14 @@ type Server struct {
 }
 
 type Config struct {
-	AppID     string
-	AppSecret string
+	AppID      string
+	AppSecret  string
+	SMSWebhook string
+	// OneTapURL 是「本机号码一键登录」的换号服务地址（NETBAR_ONETAP_URL）：
+	// IDC POST {token}（手机端 SDK 从运营商网关取到的 access_token），
+	// 服务方返回 {phone}。可为聚合认证服务或运营商直连的适配器；空 = 未启用，
+	// 手机端降级短信 OTP。
+	OneTapURL string
 	Demo      bool
 	Secrets   map[string]string
 	// WithAdmin wraps super-admin-only endpoints (enroll approve / list). idcd
@@ -51,8 +59,9 @@ type Config struct {
 
 func New(st *store.Store, cfg Config) *Server {
 	s := &Server{
-		st: st, appID: cfg.AppID, appSecret: cfg.AppSecret, demo: cfg.Demo,
-		secrets: cfg.Secrets, loginTTL: time.Hour, mobileTTL: 24 * time.Hour,
+		st: st, appID: cfg.AppID, appSecret: cfg.AppSecret, smsWebhook: cfg.SMSWebhook,
+		onetapURL: cfg.OneTapURL,
+		demo: cfg.Demo, secrets: cfg.Secrets, loginTTL: time.Hour, mobileTTL: 24 * time.Hour,
 		nonces: map[string]time.Time{},
 	}
 	if cfg.WithAdmin == nil {
@@ -70,6 +79,7 @@ func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/mobile/wechat/phone", s.handleWechatPhone)
 	mux.HandleFunc("POST /api/mobile/otp/send", s.handleOTPSend)
 	mux.HandleFunc("POST /api/mobile/otp/verify", s.handleOTPVerify)
+	mux.HandleFunc("POST /api/mobile/onetap/login", s.handleOneTapLogin)
 	mux.HandleFunc("POST /api/mobile/qr/redeem", s.withMobile(s.handleQRRedeem))
 	mux.HandleFunc("POST /api/mobile/store/{server}/{action}", s.withMobile(s.handleStoreAction))
 	mux.HandleFunc("POST /api/mobile/logout", s.withMobile(s.handleMobileLogout))

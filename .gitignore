@@ -18,6 +18,7 @@ coverage.txt
 # Node.js
 **/node_modules/
 **/dist/
+**/.swc/
 # y-IDC 内嵌的 IDC 管理后台构建产物（web/embed.go 编译需要，随仓库提交）
 !y-IDC/web/dist/
 !y-IDC/web/dist/**
@@ -54,7 +55,8 @@ boot2.json
 *.miora
 tools/icongen/icon-themes/
 tools/icongen/icon-themes.html
-y-wxapp/project.private.config.json
+y-mobile/project.private.config.json
+y-mobile/android/keystore.properties
 
 # 桌面 UI 代码签名证书（私有，scripts/sign-cert.ps1 生成；生产证书走环境变量注入）
 certs/

@@ -1,9 +1,9 @@
 # Portal 登录与 IDC 连接认证设计
 
-> 状态：核心已实现（2026-12-19），四端扫码出码界面已接线并实测，部分能力待外部资质/下游接线（见 §9 与 y-wxapp/README.md）；v0.6.0 机器级鉴权、IDC 操作审计、收银端操作员权限、启动授权阻断与离线回退已落地（见 §10）
+> 状态：核心已实现（2026-12-19），四端扫码出码界面已接线并实测，部分能力待外部资质/下游接线（见 §9 与 y-mobile/README.md）；v0.6.0 机器级鉴权、IDC 操作审计、收银端操作员权限、启动授权阻断与离线回退已落地（见 §10）
 > 扫码落地细节（QR 在哪、各端入口、e2e）：见 `docs/QR-LOGIN.md`
 > 适用：`portal-ui`（门店服务端）、`c-guardian` + 顾客机 UI、`cashier`、服务端看板、移动端 H5、微信小程序、`y-IDC`（IDC）
-> 已落地：`y-server/portal-ui/internal/auth`（令牌/授权/QR/端点/分发）、`y-IDC/internal/auth`（手机身份/enroll/HMAC 登录/签名通道）、`y-wxapp/`（微信小程序，导入微信开发者工具即可跑）
+> 已落地：`y-server/portal-ui/internal/auth`（令牌/授权/QR/端点/分发）、`y-IDC/internal/auth`（手机身份/enroll/HMAC 登录/签名通道）、`y-mobile/`（Taro 4 多端：微信小程序 / H5，`npm run build:weapp` 后用微信开发者工具导入即可跑）
 > 关联模块：`y-server/portal-ui`、`y-client/nbclient/c-guardian`、`y-client/cashier`、`IDC`、`y-server/resource-layer3d`
 
 ## 设计思想
@@ -242,6 +242,7 @@ POST /api/auth/qr/approve/{ticket}   { confirm: true }                   校验�
 | --- | --- | --- |
 | 微信小程序 | `wx.login()` → `POST https://idc/api/mobile/wechat/login {code}` → `POST /api/mobile/wechat/phone {phone_code}` 取手机号 | `user_id`（手机号派生）+ `nbi_u_` |
 | H5 手机号 | `POST /api/mobile/otp/send {phone}` → `verify` | 同上，`nbi_u_` 放 `HttpOnly` cookie |
+| 本机号码一键登录 | 手机端 SDK 向运营商网关取 `access_token` → `POST /api/mobile/onetap/login {token}` → IDC 调换号服务（`NETBAR_ONETAP_URL`）POST `{token}` 换 `{phone}` | 同上；Android 原生壳可用（Capacitor 插件 `OneTapLogin.getToken`），未配置换号服务返回 503 前端降级 OTP，demo 模式 token 即手机号 |
 | H5 会员密码（店内兜底） | 店内 Wi-Fi 直连 portal-ui `POST /api/auth/user/login` | portal-ui 直接发 `nbp_u_`，不经 IDC |
 
 - 微信必须授权手机号才给 `user_id`；不授权即 `guest`（只能看公开页、不能扫码上机/充值）。这样 `user_id` 全系统只有一种来源、不需要合并/别名表。
@@ -264,10 +265,21 @@ POST /api/auth/qr/approve/{ticket}   { confirm: true }                   校验�
 | --- | --- | --- |
 | `qr.approve` | 代手机确认扫码（`seat_login` / `staff_login`） | 本店 customer 或 manager/cashier |
 | `member.balance` / `member.recharge` | 查余额 / 充值入账（支付单号幂等） | 本人 customer；充值再过 license |
-| `session.status` / `session.renew` | 查上机状态 / 续费 | 本人 |
+| `session.status` / `session.renew` | 查上机状态 / 续费（续费金额 `amount>0`，`reference` 取 `request_id`） | 本人 customer；员工可代查任意 `machine_id` |
 | `order.create` / `order.pay` | 扫码点单 | 本人 |
 
-- 每个中继请求带 `request_id`，portal-ui 按它幂等缓存 5 分钟；超时 10s 返回 504。
+**`mobile.call` 真实中继（v0.7.0，IDC `POST /api/mobile/store/{server}/{action}`）**
+
+IDC 侧只做动作白名单（`request_id`/`confirm` 透传，超时 15s 返回 504）；portal-ui `mobileService` 做真实实现：按本店 `auth_grants` 校验角色（customer=1、cashier=2、manager=3，员工= cashier 及以上）、控制动作必须 `confirm=true`、按 `request_id` 幂等缓存 5 分钟（重放返回 `idempotent:true`）、每笔写 `auth_audit`。动作分组：
+
+| 分组 | action | 说明 |
+| --- | --- | --- |
+| member | `member.balance` / `member.recharge` / `session.status` / `session.renew` / `order.create` / `order.pay` | 本人数据；`member.recharge` / `order.*` 待支付商户接入，返回提示性失败 |
+| read | `store.overview` / `machines.list` / `sessions.list` / `events.list` / `updates.status` / `patches.status` / `commands.list` / `command.status` | 门店内容查看（`command.status` 按指令 ID 查执行结果） |
+| control | `command.lock` / `command.unlock` / `command.logoff` / `command.reset_session` / `command.reboot` / `command.shutdown` / `command.broadcast` | 机位控制（`machine_id` 必填；`broadcast` 需 `message`；`logoff`/`reset_session` 映射 guardian `logout`）；写指令、SSE 推送并同步 clientmgr |
+
+- 控制结果经 `command.status` 查询；`c-guardian` 的 `reboot`/`shutdown` 以 60 秒延迟执行（`shutdown /a` 可取消）。
+- 每个中继请求带 `request_id`，portal-ui 按它幂等缓存 5 分钟。
 - 支付回调（微信支付）→ IDC 验签 → 同一通道 `member.recharge`（带支付单号做幂等键）。
 
 ### 3.6 portal-ui ↔ IDC 连接与登录

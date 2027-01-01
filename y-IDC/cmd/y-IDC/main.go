@@ -195,6 +195,8 @@ func main() {
 	// ===== Auth: mobile identity, enrollment, HMAC server login, signed channel =====
 	authServer := auth.New(st, auth.Config{
 		AppID: cfg.WechatAppID, AppSecret: cfg.WechatSecret,
+		SMSWebhook: os.Getenv("NETBAR_SMS_WEBHOOK"),
+		OneTapURL:  os.Getenv("NETBAR_ONETAP_URL"),
 		Demo: cfg.MobileDemo, Secrets: serverSecrets, WithAdmin: withAdmin,
 	})
 	authServer.Register(mux)
@@ -241,12 +243,12 @@ func withAdmin(next http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-// withCORS allows the Node.js dev server (Vite) to call the backend API cross-origin.
+// withCORS allows the Node.js dev server (Vite) and the H5 mobile dev server to call the backend API cross-origin.
 func withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Admin-Token, X-Server-Token")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Admin-Token, X-Server-Token")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -302,8 +304,22 @@ func serveEmbedded(w http.ResponseWriter, r *http.Request, name string) bool {
 }
 
 // handleWeb serves the embedded frontend build: static assets directly, all other paths fall back to index.html.
+// /m/* 是移动端 H5（y-mobile build:h5 同步到 web/dist/m）的 SPA：静态文件直出，其余路径回退 m/index.html。
 func handleWeb(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" && serveEmbedded(w, r, strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")) {
+	p := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
+	if p == "m" || strings.HasPrefix(p, "m/") {
+		if serveEmbedded(w, r, p) {
+			return
+		}
+		if serveEmbedded(w, r, "m/index.html") {
+			return
+		}
+		httpx.WriteJSON(w, http.StatusNotFound, map[string]any{
+			"error": "移动端 H5 未构建：cd y-mobile && npm install && npm run build:h5，再执行 bash scripts/build-mobile-h5.sh 同步到 y-IDC/web/dist/m",
+		})
+		return
+	}
+	if r.URL.Path != "/" && serveEmbedded(w, r, p) {
 		return
 	}
 	if !serveEmbedded(w, r, "index.html") {
@@ -879,7 +895,7 @@ func handleDeletePatch(w http.ResponseWriter, r *http.Request) {
 // ===== Special resources: update packages (idc / server / client) =====
 
 // packageTargets is the set of ends an update package can target（组件大目录：idc / server / client；
-// wxapp 等移动端扩展走微信平台发布，不作为 IDC 更新目标）.
+// mobile 等移动端扩展走微信平台发布，不作为 IDC 更新目标）.
 var packageTargets = map[string]bool{"idc": true, "server": true, "client": true}
 
 func handleListPackages(w http.ResponseWriter, r *http.Request) {

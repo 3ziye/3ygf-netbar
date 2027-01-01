@@ -1,0 +1,47 @@
+{
+  "name": "y-mobile",
+  "version": "0.6.0",
+  "private": true,
+  "description": "三叶芽移动端（微信小程序 / H5，Taro 4 + React + TypeScript）",
+  "scripts": {
+    "build:weapp": "taro build --type weapp",
+    "dev:weapp": "taro build --type weapp --watch",
+    "build:h5": "taro build --type h5",
+    "dev:h5": "taro build --type h5 --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@babel/runtime": "^7.24.4",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/preferences": "^9.0.3",
+    "@capacitor-mlkit/barcode-scanning": "^9.0.0",
+    "@tarojs/components": "4.4.0",
+    "@tarojs/helper": "4.4.0",
+    "@tarojs/plugin-framework-react": "4.4.0",
+    "@tarojs/plugin-platform-h5": "4.4.0",
+    "@tarojs/plugin-platform-weapp": "4.4.0",
+    "@tarojs/react": "4.4.0",
+    "@tarojs/runtime": "4.4.0",
+    "@tarojs/shared": "4.4.0",
+    "@tarojs/taro": "4.4.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.24.4",
+    "@babel/preset-react": "^7.24.1",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@tarojs/cli": "4.4.0",
+    "@tarojs/taro-loader": "4.4.0",
+    "@tarojs/webpack5-runner": "4.4.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.1",
+    "@types/react-dom": "^18.3.1",
+    "babel-preset-taro": "4.4.0",
+    "postcss": "^8.4.38",
+    "typescript": "^5.4.5",
+    "webpack": "5.104.1"
+  }
+}

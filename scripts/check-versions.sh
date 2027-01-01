@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 校验各工程版本号一致性：各模块 VERSION 为唯一事实源，
-# rc/info.json、wails.yaml、y-IDC/web/package.json、y-wxapp/config.js 等伴随元数据必须与之一致。
+# rc/info.json、wails.yaml、y-IDC/web/package.json、y-mobile/src/config.ts、y-mobile/package.json 等伴随元数据必须与之一致。
 # CI（测试作业）与 make check-version 调用；修改版本统一走 scripts/version.sh / scripts/set-version.sh。
 set -euo pipefail
 
@@ -26,7 +26,7 @@ PY
 yaml_version() { # wails.yaml 中 `  version:` 行
   sed -n -E 's/^  version:[[:space:]]*([^[:space:]]+).*/\1/p' "$1" | head -1
 }
-js_version() { # y-wxapp/config.js 中 `  version: 'x.y.z',`
+js_version() { # y-mobile/src/config.ts 中 `  version: 'x.y.z',`
   sed -n -E "s/^  version:[[:space:]]*'([^']+)'.*/\1/p" "$1" | head -1
 }
 check_same() { # $1 说明  $2 文件  $3 实际版本  $4 期望版本
@@ -60,11 +60,17 @@ while read -r proj ver dir; do
     cashier)
       check_same "cashier-ui wails.yaml" "y-client/cashier/ui/wails.yaml" \
         "$(yaml_version "$ROOT/y-client/cashier/ui/wails.yaml")" "$ver" ;;
-    wxapp)
-      check_same "y-wxapp config.js" "y-wxapp/config.js" \
-        "$(js_version "$ROOT/y-wxapp/config.js")" "$ver"
-      [ -f "$ROOT/y-wxapp/app.json" ] || fail "y-wxapp 缺少 app.json"
-      [ -f "$ROOT/y-wxapp/project.config.json" ] || fail "y-wxapp 缺少 project.config.json" ;;
+    mobile)
+      check_same "y-mobile src/config.ts" "y-mobile/src/config.ts" \
+        "$(js_version "$ROOT/y-mobile/src/config.ts")" "$ver"
+      check_same "y-mobile package.json" "y-mobile/package.json" \
+        "$(json_version "$ROOT/y-mobile/package.json")" "$ver"
+      if [ -f "$ROOT/y-mobile/android/app/build.gradle" ]; then
+        check_same "y-mobile android versionName" "y-mobile/android/app/build.gradle" \
+          "$(sed -n -E 's/.*versionName[[:space:]]+"([^"]+)".*/\1/p' "$ROOT/y-mobile/android/app/build.gradle" | head -1)" "$ver"
+      fi
+      [ -f "$ROOT/y-mobile/src/app.config.ts" ] || fail "y-mobile 缺少 src/app.config.ts"
+      [ -f "$ROOT/y-mobile/project.config.json" ] || fail "y-mobile 缺少 project.config.json" ;;
   esac
 done < <(bash "$ROOT/scripts/version.sh" list)
 
@@ -73,4 +79,4 @@ if [ "$ERR" -ne 0 ]; then
   echo "版本校验失败：$ERR 项" >&2
   exit 1
 fi
-echo "版本校验通过：$COUNT 个工程（VERSION / rc/info.json / wails.yaml / package.json / config.js）"
+echo "版本校验通过：$COUNT 个工程（VERSION / rc/info.json / wails.yaml / package.json / config.ts）"

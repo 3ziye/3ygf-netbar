@@ -1,0 +1,93 @@
+page,
+#app {
+  --primary: #1a73e8;
+  --bg: #f5f6f8;
+  --card: #ffffff;
+  --text: #1f2329;
+  --sub: #8a8f99;
+  --line: #eef0f3;
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.container { padding: 32rpx; }
+
+.card {
+  background: var(--card);
+  border-radius: 20rpx;
+  padding: 32rpx;
+  margin-bottom: 24rpx;
+  box-shadow: 0 4rpx 24rpx rgba(0,0,0,0.04);
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  border-radius: 12rpx;
+  font-size: 30rpx;
+  padding: 20rpx 0;
+  text-align: center;
+  line-height: 1.4;
+}
+.btn-primary::after { border: none; }
+.btn-primary.disabled { opacity: 0.5; }
+
+.btn-ghost {
+  background: #fff;
+  color: var(--primary);
+  border: 1rpx solid var(--primary);
+  border-radius: 12rpx;
+  font-size: 28rpx;
+  padding: 16rpx 0;
+  text-align: center;
+}
+
+.title { font-size: 36rpx; font-weight: 600; }
+.sub { font-size: 26rpx; color: var(--sub); }
+.muted { font-size: 24rpx; color: var(--sub); }
+.row { display: flex; align-items: center; justify-content: space-between; }
+.divider { height: 1rpx; background: var(--line); margin: 20rpx 0; }
+
+.input {
+  background: #f7f8fa;
+  border-radius: 12rpx;
+  padding: 22rpx 24rpx;
+  font-size: 28rpx;
+  margin-bottom: 20rpx;
+}
+
+.mt-10 { margin-top: 10rpx; }
+.mt-12 { margin-top: 12rpx; }
+.mt-14 { margin-top: 14rpx; }
+.mt-16 { margin-top: 16rpx; }
+.mt-20 { margin-top: 20rpx; }
+.mt-24 { margin-top: 24rpx; }
+.mt-30 { margin-top: 30rpx; }
+.mt-36 { margin-top: 36rpx; }
+.mt-40 { margin-top: 40rpx; }
+.mb-20 { margin-bottom: 20rpx; }
+.mb-24 { margin-bottom: 24rpx; }
+.fs-30 { font-size: 30rpx; }
+.lh-17 { line-height: 1.7; }
+.lh-18 { line-height: 1.8; }
+.pre { white-space: pre-line; }
+.text-danger { color: #e64340; }
+
+/* Capacitor 原生扫码：隐藏 H5 页面内容，只保留取消按钮与原生相机层。 */
+body.barcode-scanner-active #app { visibility: hidden; }
+body.barcode-scanner-active .barcode-cancel {
+  position: fixed;
+  left: 50%;
+  bottom: 48px;
+  transform: translateX(-50%);
+  z-index: 10001;
+  padding: 12px 32px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(26, 115, 232, 0.92);
+  color: #fff;
+  font-size: 16px;
+}

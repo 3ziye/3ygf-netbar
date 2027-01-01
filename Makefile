@@ -27,7 +27,7 @@ help:
 	@echo "  make build-tools   - 编译 idcspider、icongen、winres"
 	@echo "  make test          - 对全部模块执行 go test"
 	@echo "  make check-config  - 校验配置单一事实源（spec、各端 JSON/Go 默认值、docs/PORTS.md 与示例端口）"
-	@echo "  make check-version - 校验各工程 VERSION 与 rc/info.json、wails.yaml、package.json、wxapp config.js 一致"
+	@echo "  make check-version - 校验各工程 VERSION 与 rc/info.json、wails.yaml、package.json、mobile src/config.ts 一致"
 	@echo "  make package       - 打包全部分发层到 dist/（scripts/package.sh，可选 TARGET_OS/GOARCH）"
 	@echo "  make e2e           - 执行端到端测试（scripts/e2e.sh）"
 	@echo "  make tidy          - 对全部模块执行 go mod tidy"

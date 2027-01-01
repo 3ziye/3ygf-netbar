@@ -7,3 +7,4 @@ export const {
 } = globalThis.NetbarCommon;
 
 export { API_VERSION, createApiClient } from './api-client.mjs';
+export * from './mobile.mjs';

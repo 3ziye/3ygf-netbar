@@ -267,7 +267,9 @@ func (m *Manager) qrPayload(r *http.Request, storeID, scene, ticket string) stri
 	q.Set("scene", scene)
 	q.Set("ticket", ticket)
 	q.Set("store", storeID)
-	return base + "/qrlogin?" + q.Encode()
+	// /m/scan 是移动端 H5（y-IDC 托管 /m/ 或 portal-ui 的同名兜底页）的扫码确认页；
+	// portal-ui 同时保留 /qrlogin 旧路径，两者读取同一组 query 参数。
+	return base + "/m/scan?" + q.Encode()
 }
 
 // handleQRPng renders the ticket's payload as a PNG so any端 can display a QR

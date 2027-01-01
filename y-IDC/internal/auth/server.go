@@ -286,25 +286,55 @@ func (s *Server) handleQRRedeem(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, 200, reply.Data)
 }
 
-// handleStoreAction: whitelisted member/order operations relayed via channel.
+// mobileActions is the IDC-side relay whitelist. Role/confirm/idempotency are
+// enforced by portal-ui on every call (see PORTAL-AUTH.md §3.5); the IDC only
+// forwards the envelope and never exposes store URLs.
+var mobileActions = map[string]bool{
+	"member.balance": true, "member.recharge": true, "session.status": true,
+	"session.renew": true, "order.create": true, "order.pay": true,
+	// 读内容（manager/cashier）
+	"store.overview": true, "machines.list": true, "sessions.list": true,
+	"events.list": true, "updates.status": true, "patches.status": true,
+	"commands.list": true, "command.status": true,
+	// 控制动作（manager/cashier，confirm=true）
+	"command.lock": true, "command.unlock": true, "command.logoff": true,
+	"command.reboot": true, "command.shutdown": true, "command.broadcast": true,
+	"command.reset_session": true,
+}
+
+// handleStoreAction relays a whitelisted mobile action to the target portal via
+// the signed channel. Body may be either {params:{...}} or flat fields; both
+// request_id (idempotency key) and confirm (double confirmation) are forwarded.
 func (s *Server) handleStoreAction(w http.ResponseWriter, r *http.Request) {
 	userID := userFrom(r)
 	serverID := r.PathValue("server")
 	action := r.PathValue("action")
-	allowed := map[string]bool{
-		"member.balance": true, "member.recharge": true, "session.status": true,
-		"session.renew": true, "order.create": true, "order.pay": true,
-	}
-	if !allowed[action] {
+	if !mobileActions[action] {
 		httpx.WriteJSON(w, 400, map[string]any{"error": "不支持的操作"})
 		return
 	}
-	var params map[string]any
-	_ = json.NewDecoder(r.Body).Decode(&params)
+	var body map[string]any
+	_ = json.NewDecoder(r.Body).Decode(&body)
+	if body == nil {
+		body = map[string]any{}
+	}
+	params, _ := body["params"].(map[string]any)
+	if params == nil {
+		params = body
+	}
+	requestID, _ := body["request_id"].(string)
+	if requestID == "" {
+		requestID, _ = params["request_id"].(string)
+	}
+	confirm, _ := body["confirm"].(bool)
+	if !confirm {
+		confirm, _ = params["confirm"].(bool)
+	}
 	secret, _ := s.storeSecret(serverID)
 	reply, got := s.hub.send(serverID, "mobile.call", map[string]any{
 		"action": action, "user_id": userID, "params": params,
-	}, secret, 10*time.Second)
+		"request_id": requestID, "confirm": confirm,
+	}, secret, 15*time.Second)
 	if !got {
 		httpx.WriteJSON(w, 504, map[string]any{"error": reply.Error})
 		return

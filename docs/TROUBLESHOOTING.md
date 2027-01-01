@@ -19,7 +19,7 @@
 | 启动报「授权校验失败」并阻断 | portal-ui 启用 IDC 上报时 `CheckLicense()` 未通过 | 在 IDC 为门店 `server-id` 签发有效 `valid_until` 授权；确认 `y-IDC.json` 的 `server-secrets` 与 `portal-ui.json` 的 `server-id`/`server-secret` 一致 |
 | 客户端接口返回 403 / 401 | 机器令牌或 HMAC 签名校验失败 | 确认 `c-guardian.json` 的 `machine-secret` 与门户中心一致；`X-NetBar-Token` 从 `%APPDATA%/netbar/c-guardian.token`（Linux/macOS 为 `~/.config/netbar/c-guardian.token`）读取，令牌文件丢失时重启 c-guardian 重新登录 |
 | 收银端启动报默认口令禁止 | 生产环境禁止 `admin123` | 修改 `operators.json` / 环境变量 `NETBAR_OPERATOR_PASS`，本地演示可临时设 `NETBAR_ALLOW_DEFAULT_PASS=1` |
-| 扫码确认提示「游客不能扫码上机」 | 手机号未建 `auth_grants` | 按 `y-wxapp/README.md` 调用 `POST /api/auth/grants` 绑定顾客/店长角色；扫码通道经 IDC 中继，确认 portal-ui 已登录 IDC |
+| 扫码确认提示「游客不能扫码上机」 | 手机号未建 `auth_grants` | 按 `y-mobile/README.md` 调用 `POST /api/auth/grants` 绑定顾客/店长角色；扫码通道经 IDC 中继，确认 portal-ui 已登录 IDC |
 
 ## 3. 数据、备份与数据库
 

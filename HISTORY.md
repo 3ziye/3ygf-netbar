@@ -10,7 +10,7 @@
 - **无盘**：disklessd（`:22005`）母盘只读共享 + 机位差分回写 + 秒级还原 + 挂载前机位授权 + 内置 iSCSI/ProxyDHCP/TFTP/HTTP 引导；`c-diskless` 引导代理（本地读缓存、写合并回写、断线自动重挂）；母盘制作覆盖 Windows 10/11（离线构建 + OOBE 无人值守自动登录）与 Ubuntu 24.04（云镜像 / Desktop ISO autoinstall 自动登录）；QEMU 界面版多机并发与 HMP 抓屏工具；镜像还原点方案已立项（`docs/DISKLESS-RESTORE-POINT.md`）。
 - **内容与工具**：idcspider 双源爬虫（4399/17yoo，5654 条资源全本地化素材）+ icongen 图标工具（21 主题按端分配）+ tools/testdata 模拟工具 + tools/uisnap 界面截图。
 - **验证**：`bash scripts/e2e.sh` 全链路检查（含无盘挂载/写读/还原与契约/性能基线）；`tests/<端>/e2e.sh` 与 `tests/run-all.sh` 覆盖各端；`tests/disklessd/vm-test.sh` QEMU 真实母盘回归；各模块单元测试与 CI 门禁。
-- **发布与部署**：四大目录 `y-IDC / y-client / y-server / y-wxapp` + 跨端公共库 `common/`；分端 NSIS 安装包与三平台 Release 附件、SHA-256 清单；默认端口按端分段；IDC GHCR 多架构镜像与 Docker Compose；Windows 原生服务/Ansible 编排。
+- **发布与部署**：四大目录 `y-IDC / y-client / y-server / y-mobile` + 跨端公共库 `common/`；分端 NSIS 安装包与三平台 Release 附件、SHA-256 清单；默认端口按端分段；IDC GHCR 多架构镜像与 Docker Compose；Windows 原生服务/Ansible 编排。
 
 ## 0.6.0（2026-12-30）
 
@@ -19,7 +19,7 @@
 - **安全与生产可用性**：机器级 HMAC 签名保护 portal-ui bootstrap/资源下载，IDC 资源与排行接口鉴权及操作审计，收银端操作员分级与默认口令启动阻断，portal-ui 授权门禁与离线 manifest 回退、本地文件路径穿越防护。
 - **可观测性与运维**：结构化 JSON 日志与轮转、请求 ID、W3C `traceparent`、统一 `/metrics` 与 8 端 `/health` 契约、Prometheus 抓取与告警规则；Linux 服务端 Docker Compose、Windows 原生命令服务宿主 `winsvc`、Ansible 批量编排与 RUNBOOK。
 - **架构与质量门禁**：配置单一事实源与 JSON Schema、`common/go/repo` 统一仓储与事务边界、SSE 实时推送与持久化任务队列、SQLite WAL 定时快照备份与 MySQL 切换演练、OpenAPI 3.0.3 契约与 Go/JS SDK、全模块覆盖率/lint/Trivy/API 契约/性能基线门禁。
-- **客户端与发布**：会员账号/扫码登录界面、游戏启动失败错误码展示与有限重试（含 Windows 扫雷拉起修复）、三端 NSIS 安装包自动运行与开机自启、服务端多端选择安装器、桌面端 Ed25519 签名自动更新通道、`y-wxapp` 版本纳入发布与 CI 校验、IDC 整包资源 hash 校验工具。
+- **客户端与发布**：会员账号/扫码登录界面、游戏启动失败错误码展示与有限重试（含 Windows 扫雷拉起修复）、三端 NSIS 安装包自动运行与开机自启、服务端多端选择安装器、桌面端 Ed25519 签名自动更新通道、`y-mobile` 版本纳入发布与 CI 校验、IDC 整包资源 hash 校验工具。
 - **文档与验证**：快速上手、故障排查、ADR、端口迁移、公开 Roadmap、部署拓扑与单机轻量模式文档，README 增加能力徽章；全量模块单测、configcheck、版本/OpenAPI/安装包校验与全链路 e2e 通过，GitHub Release 发布三平台 20 个附件。
 
 ## 0.5.0（2026-12-29）

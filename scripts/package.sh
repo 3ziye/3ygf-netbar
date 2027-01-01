@@ -24,7 +24,7 @@
 #   dist/y-server/plugind/             plugind(.exe) + plugind.json
 #   dist/y-server/resource-layer3d/    resource-layer3d(.exe) + resource-layer3d.json
 #   dist/y-server/disklessd/           disklessd(.exe) + disklessd.json
-#   dist/y-wxapp/                      微信小程序源码（导入微信开发者工具）
+#   dist/y-mobile/                      Taro 4 多端源码（微信小程序 / H5，先 npm install && npm run build:weapp && npm run build:h5；H5 产物用 bash scripts/build-mobile-h5.sh 同步到 y-IDC/web/dist/m 内嵌托管；Android 用 y-mobile/android 工程打 APK，见 y-mobile/README.md）
 #   只带程序本身的文件，不携带系统运行环境：Linux 界面为原生可执行文件 + deb（不捆绑 GTK/WebKitGTK
 #   运行库，目标机需自行安装系统运行库），组件更新包 zip 同样只含程序文件与配置。
 #   Windows 下 Go exe 由 tools/winres 按各工程自己的 rc/ 资源目录（rc/info.json：版本、版权、
@@ -111,7 +111,7 @@ CLIENT_VERSION="$(ver_of y-client/nbclient/c-guardian)"
 PATCH_VERSION="$(ver_of y-client/nbclient/c-patcher)"
 C_DISKLESS_VERSION="$(ver_of y-client/nbclient/c-diskless)"
 CASHIER_VERSION="$(ver_of y-client/cashier)"
-WXAPP_VERSION="$(ver_of y-wxapp)"
+MOBILE_VERSION="$(ver_of y-mobile)"
 
 echo "==> 配置一致性校验（spec / JSON / Go 默认值 / docs/PORTS.md）"
 (cd "$ROOT" && GOOS= GOARCH= CGO_ENABLED=0 $GO run ./common/go/cmd/configcheck) || exit 1
@@ -202,8 +202,13 @@ for name in y-IDC/y-IDC \
   cp_file "$name.json" "$name.json"
 done
 
-echo "==> 移动端扩展：微信小程序源码（y-wxapp/）"
-cp -r "$ROOT/y-wxapp" "$DIST/y-wxapp"
+echo "==> 移动端工程：Taro 4 多端源码（y-mobile/，不含 node_modules 与 dist）"
+mkdir -p "$DIST/y-mobile"
+for p in VERSION README.md package.json package-lock.json babel.config.js tsconfig.json config src types project.config.json sitemap.json; do
+  if [ -e "$ROOT/y-mobile/$p" ]; then
+    cp -r "$ROOT/y-mobile/$p" "$DIST/y-mobile/"
+  fi
+done
 
 # ---------- 桌面界面：程序文件（进各端同目录）+ 分端安装包（dist/installers/） ----------
 # Windows: 便携 exe + NSIS；Linux: 原生可执行文件 + deb；macOS: dmg + zip（解压得 .app）。
@@ -504,7 +509,7 @@ for spec in \
       "$DIST/$srcdir-$version-$TARGET_OS-$ARCH.zip"
   fi
 done
-zip_dir "$DIST/y-wxapp" "$DIST/y-wxapp-$WXAPP_VERSION.zip"
+zip_dir "$DIST/y-mobile" "$DIST/y-mobile-$MOBILE_VERSION.zip"
 
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   for spec in \
@@ -526,7 +531,7 @@ fi
 "$PYTHON" - "$DIST" <<'PY'
 import hashlib, os, sys
 root = sys.argv[1]
-prefixes = ("y-IDC-", "y-client-", "y-server-", "y-wxapp-", "c-ui-", "cashier-ui-", "portal-ui-", "netbar-server-")
+prefixes = ("y-IDC-", "y-client-", "y-server-", "y-mobile-", "c-ui-", "cashier-ui-", "portal-ui-", "netbar-server-")
 names = sorted(
     name for name in os.listdir(root)
     if name.startswith(prefixes) and os.path.isfile(os.path.join(root, name))
@@ -579,10 +584,10 @@ Go 程序编译时内嵌 \`VERSION\`（\`/health\` 的 \`version\` 与界面「�
 | \`y-server/plugind/\` | 补丁与营销 | \`plugind$BIN_EXT\` + \`plugind.json\` | $PLUGIN_VERSION |
 | \`y-server/resource-layer3d/\` | 游戏同步服务器 | \`resource-layer3d$BIN_EXT\` + \`resource-layer3d.json\` | $LAYER3_VERSION |
 | \`y-server/disklessd/\` | 无盘服务器 | \`disklessd$BIN_EXT\` + \`disklessd.json\` | $DISKLESS_VERSION |
-| \`y-wxapp/\` | 移动端扩展 | 微信小程序源码（导入微信开发者工具） | $WXAPP_VERSION |
+| \`y-mobile/\` | 移动端工程 | Taro 4 多端源码（微信小程序 / H5，先 \`npm install && npm run build:weapp && npm run build:h5\`） | $MOBILE_VERSION |
 | \`installers/\` | 分端安装包 | $INSTALLER_DESC | $CLIENT_VERSION / $SERVER_VERSION / $CASHIER_VERSION |
 | \`packages/\` | 更新包 zip | \`y-IDC-<版本>.zip\`、\`y-client-<版本>.zip\`、\`y-server-<版本>.zip\`（只含程序文件与配置） | 各组件版本 |
-| 根目录发布文件 | 规范化 Release 附件 | 组件包 \`{y-IDC,y-client,y-server}-<版本>-$TARGET_OS-$ARCH.<扩展名>\`、\`y-wxapp-<版本>.zip\`、分端安装包 \`{c-ui,cashier-ui,portal-ui}-<版本>-$TARGET_OS-$ARCH.*\` | 各端版本 |
+| 根目录发布文件 | 规范化 Release 附件 | 组件包 \`{y-IDC,y-client,y-server}-<版本>-$TARGET_OS-$ARCH.<扩展名>\`、\`y-mobile-<版本>.zip\`、分端安装包 \`{c-ui,cashier-ui,portal-ui}-<版本>-$TARGET_OS-$ARCH.*\` | 各端版本 |
 | \`SHA256SUMS.txt\` | 校验和清单 | 根目录规范化发布文件的 SHA-256（不含本清单） | — |
 
 ## 快速启动
@@ -620,7 +625,7 @@ $UI_NOTE
 ## 更新包（packages/）
 
 上传到 IDC 后台「特殊资源 → 更新包」：\`target\` 选 \`idc\` / \`client\` / \`server\` 之一，版本号与文件名一致，文件选对应 zip；
-「同步到服务端」后 portal-ui 自动安装并回报已安装版本（见 \`docs/SPECIAL-RESOURCES.md\`）。y-wxapp 走微信平台发布，不作为 IDC 更新目标。
+「同步到服务端」后 portal-ui 自动安装并回报已安装版本（见 \`docs/SPECIAL-RESOURCES.md\`）。移动端 \`y-mobile\` 当前走微信平台发布（H5 产物可内嵌 y-IDC 托管），不作为 IDC 更新目标。
 EOF
 
 echo "==> 自检"
@@ -662,17 +667,17 @@ for f in "y-IDC/y-IDC$BIN_EXT" y-IDC/y-IDC.json \
          y-client/nbclient/c-ui/c-ui.json \
          "y-client/cashier/cashier$BIN_EXT" y-client/cashier/cashier.json \
          y-client/cashier/ui/cashier-ui.json \
-         y-wxapp/app.json y-wxapp/project.config.json \
+         y-mobile/package.json y-mobile/src/app.config.ts y-mobile/project.config.json \
          "packages/y-IDC-$IDC_VERSION.zip" "packages/y-client-$CLIENT_VERSION.zip" \
          "packages/y-server-$SERVER_VERSION.zip" README.md; do
   [ -s "$DIST/$f" ] || { echo "缺少产物: dist/$f"; exit 1; }
 done
 release_files=()
-for pat in "y-IDC-*" "y-client-*" "y-server-*" "y-wxapp-*" "c-ui-*" "cashier-ui-*" "portal-ui-*" "netbar-server-*"; do
+for pat in "y-IDC-*" "y-client-*" "y-server-*" "y-mobile-*" "c-ui-*" "cashier-ui-*" "portal-ui-*" "netbar-server-*"; do
   for f in "$DIST"/$pat; do [ -f "$f" ] && release_files+=("$f"); done
 done
 [ ${#release_files[@]} -gt 0 ] || { echo "缺少规范化发布文件: dist/{y-IDC-*,y-client-*,y-server-*,c-ui-*,cashier-ui-*,portal-ui-*}" >&2; exit 1; }
-expected_release_count=4   # idc / client / server 组件包 + wxapp 源码包
+expected_release_count=4   # idc / client / server 组件包 + y-mobile 源码包
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   expected_release_count=7 # 另加 3 个界面程序分端安装包
   if [ "$TARGET_OS" = "windows" ]; then expected_release_count=8; fi # 另加服务端多端选择安装器
@@ -717,8 +722,8 @@ for spec in \
   [ -s "$archive" ] || { echo "缺少规范化组件包: $archive" >&2; exit 1; }
   check_release_archive_has "$archive" "$binary"
 done
-[ -s "$DIST/y-wxapp-$WXAPP_VERSION.zip" ] || { echo "缺少 wxapp 源码包: dist/y-wxapp-$WXAPP_VERSION.zip"; exit 1; }
-check_zip_has "$DIST/y-wxapp-$WXAPP_VERSION.zip" app.json
+[ -s "$DIST/y-mobile-$MOBILE_VERSION.zip" ] || { echo "缺少 y-mobile 源码包: dist/y-mobile-$MOBILE_VERSION.zip"; exit 1; }
+check_zip_has "$DIST/y-mobile-$MOBILE_VERSION.zip" package.json
 if [ "${SKIP_INSTALLERS:-0}" != "1" ]; then
   case "$TARGET_OS" in
     windows)

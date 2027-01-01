@@ -66,10 +66,11 @@ func cacheGamePool(st *store.Store, p *portal.Portal) {
 // portalDispatch routes inbound IDC channel messages: "sync" re-pulls the manifest
 // immediately (IDC 后台「同步到客户端」), everything else goes to the auth manager.
 type portalDispatch struct {
-	p   *portal.Portal
-	st  *store.Store
-	am  *auth.Manager
-	rep *idcreport.Reporter
+	p      *portal.Portal
+	st     *store.Store
+	am     *auth.Manager
+	rep    *idcreport.Reporter
+	mobile *mobileService
 }
 
 // reportUpdates sends the installed special-resource versions to IDC (best-effort).
@@ -91,6 +92,12 @@ func (d portalDispatch) Dispatch(msgType string, payload map[string]any) (any, e
 		cacheGamePool(d.st, d.p)
 		reportUpdates(d.p, d.rep)
 		return map[string]any{"downloaded": n, "resources": d.p.Status()["resource_count"]}, nil
+	}
+	if msgType == "mobile.call" {
+		if d.mobile == nil {
+			return d.am.Dispatch(msgType, payload) // 兜底：基础授权门禁回显
+		}
+		return d.mobile.Handle(payload)
 	}
 	return d.am.Dispatch(msgType, payload)
 }
@@ -237,7 +244,8 @@ func Start(ver string) error {
 
 	// IDC server login + periodic client status reporting (degraded mode: failures do not affect the main flow).
 	reporter := idcreport.New(cfg.IDC, cfg.ServerID, cfg.ServerName, ver, cfg.ServerSecret, cfg.Clientmgr)
-	reporter.SetDispatcher(portalDispatch{p: p, st: st, am: am, rep: reporter}) // IDC channel -> 同步 / 鉴权（qr.lookup/approve, mobile.call）
+	mobileCalls := newMobileService(st, am, p, fw, reporter, configSnapshot)
+	reporter.SetDispatcher(portalDispatch{p: p, st: st, am: am, rep: reporter, mobile: mobileCalls}) // IDC channel -> 同步 / 鉴权（qr.lookup/approve, mobile.call）
 	if reporter.Enabled() {
 		go reporter.Run(time.Duration(cfg.ReportInterval))
 		go reporter.RunChannel() // signed outbound channel for mobile/QR relay
@@ -617,6 +625,11 @@ func Start(ver string) error {
 	})
 	// Phone-side QR confirmation page: the URL embedded in every QR payload.
 	mux.HandleFunc("GET /qrlogin", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(webui.QRLoginPage()))
+	})
+	// 移动端 H5 扫码兜底页：/m/scan 与 /qrlogin 同一确认逻辑（/m/ 是 y-IDC 托管的 H5 路径）。
+	mux.HandleFunc("GET /m/scan", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write([]byte(webui.QRLoginPage()))
 	})

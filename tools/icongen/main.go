@@ -112,6 +112,9 @@ func main() {
 		if err := syncAppsByTheme(g); err != nil {
 			log.Fatalf("按端同步图标失败: %v", err)
 		}
+		if err := syncAndroidLauncher(g); err != nil {
+			log.Fatalf("同步 Android 启动图标失败: %v", err)
+		}
 		return
 	}
 
@@ -172,8 +175,12 @@ func main() {
 			"y-client/cashier/cmd/cashierd/web/icons",
 			"y-IDC/web/public/icons",
 			"y-IDC/web/dist/icons",
+			"y-mobile/src/icons",
 		}); err != nil {
 			log.Fatalf("同步图标失败: %v", err)
+		}
+		if err := syncAndroidLauncher(g); err != nil {
+			log.Fatalf("同步 Android 启动图标失败: %v", err)
 		}
 	}
 }
@@ -291,6 +298,76 @@ func syncToDirs(written []string, srcDir string, rels []string) error {
 		fmt.Printf(" %s（%d 个文件）\n", rel, n)
 	}
 	return nil
+}
+
+// androidDensities 定义 Android 启动图标密度（遵循 developer.android.com 官方图标规范）：
+// legacy 启动图标 48dp 基准、自适应图标前景 108dp 基准（maskable 图形收进 66dp 安全区）。
+var androidDensities = []struct {
+	dir    string
+	legacy int
+	fg     int
+}{
+	{"mipmap-mdpi", 48, 108},
+	{"mipmap-hdpi", 72, 162},
+	{"mipmap-xhdpi", 96, 216},
+	{"mipmap-xxhdpi", 144, 324},
+	{"mipmap-xxxhdpi", 192, 432},
+}
+
+// syncAndroidLauncher 用同一图形源（与小程序头像同源同款）覆盖 Capacitor 生成的默认
+// Android 启动图标：各密度 ic_launcher / ic_launcher_round / 自适应前景 + 品牌底色。
+func syncAndroidLauncher(g *glyph) error {
+	root, err := findRepoRoot()
+	if err != nil {
+		return err
+	}
+	res := filepath.Join(root, filepath.FromSlash("y-mobile/android/app/src/main/res"))
+	bg := pal.stops[0]
+	hex := fmt.Sprintf("#%02X%02X%02X", int(bg[0]*255+0.5), int(bg[1]*255+0.5), int(bg[2]*255+0.5))
+	for _, d := range androidDensities {
+		dir := filepath.Join(res, d.dir)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		write := func(name string, img image.Image) error {
+			return writePNG(filepath.Join(dir, name), img)
+		}
+		if err := write("ic_launcher.png", renderIcon(g, d.legacy, modeFull)); err != nil {
+			return err
+		}
+		if err := write("ic_launcher_round.png", circleCrop(renderIcon(g, d.legacy, modeFull))); err != nil {
+			return err
+		}
+		if err := write("ic_launcher_foreground.png", renderIcon(g, d.fg, modeMaskable)); err != nil {
+			return err
+		}
+	}
+	if err := os.MkdirAll(filepath.Join(res, "values"), 0o755); err != nil {
+		return err
+	}
+	values := "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n    <color name=\"ic_launcher_background\">" + hex + "</color>\n</resources>\n"
+	if err := os.WriteFile(filepath.Join(res, "values", "ic_launcher_background.xml"), []byte(values), 0o644); err != nil {
+		return err
+	}
+	fmt.Printf(" Android 启动图标已写入 y-mobile/android/app/src/main/res（底色 %s，与小程序头像同源）\n", hex)
+	return nil
+}
+
+// circleCrop 把满版方图裁成圆形（ic_launcher_round，Android 官方圆形启动图标）。
+func circleCrop(src image.Image) image.Image {
+	w, h := src.Bounds().Dx(), src.Bounds().Dy()
+	dst := image.NewNRGBA(image.Rect(0, 0, w, h))
+	cx, cy := float64(w)/2, float64(h)/2
+	r := float64(w) / 2
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			dx, dy := float64(x)+0.5-cx, float64(y)+0.5-cy
+			if dx*dx+dy*dy <= r*r {
+				dst.Set(x, y, color.NRGBAModel.Convert(src.At(x, y)))
+			}
+		}
+	}
+	return dst
 }
 
 // appTheme 定义每个端使用的图标主题；IDC 的 public 与 dist 是同一端的两份副本。

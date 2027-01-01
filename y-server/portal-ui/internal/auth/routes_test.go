@@ -26,7 +26,7 @@ func TestRegisterNoRouteConflict(t *testing.T) {
 }
 
 // TestQRPngRendersPayload verifies the PNG endpoint returns an actual image
-// and that the payload points at a scannable /qrlogin URL (not the old
+// and that the payload points at a scannable /m/scan URL (not the old
 // https://idc.local placeholder), using the request Host as the base.
 func TestQRPngRendersPayload(t *testing.T) {
 	m, st := newTestManager(t)
@@ -55,7 +55,7 @@ func TestQRPngRendersPayload(t *testing.T) {
 
 	// The payload derived from the request Host must be scannable.
 	payload := m.qrPayload(req, "store-001", "staff_login", ticket)
-	if !strings.HasPrefix(payload, "http://192.168.1.10:22000/qrlogin?") {
+	if !strings.HasPrefix(payload, "http://192.168.1.10:22000/m/scan?") {
 		t.Fatalf("payload: %s", payload)
 	}
 	if !strings.Contains(payload, "ticket="+ticket) {
@@ -70,7 +70,7 @@ func TestQRPngWithConfiguredBase(t *testing.T) {
 	req := httptest.NewRequest("GET", "/x", nil)
 	req.Host = "127.0.0.1:22000"
 	payload := m.qrPayload(req, "store-001", "seat_login", "nbp_q_test")
-	if !strings.HasPrefix(payload, "https://idc.example.com/qrlogin?") {
+	if !strings.HasPrefix(payload, "https://idc.example.com/m/scan?") {
 		t.Fatalf("payload: %s", payload)
 	}
 }

@@ -9,7 +9,7 @@ set -u
 NB_NAME="run-all"
 
 TESTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ENDPOINTS="y-IDC portal-ui auth cashierd clientmgrd plugind resource-layer3d disklessd c-diskless c-patcher c-guardian c-ui cashier cashier-ui"
+ENDPOINTS="y-IDC portal-ui auth mobile cashierd clientmgrd plugind resource-layer3d disklessd c-diskless c-patcher c-guardian c-ui cashier cashier-ui"
 
 TOTAL_PASS=0
 TOTAL_FAIL=0

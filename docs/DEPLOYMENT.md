@@ -15,7 +15,7 @@ flowchart LR
     DSK["无盘服务器（可选，可同门店服务器）<br/>附件：同 y-server-* 归档内 disklessd/<br/>disklessd :22005 · iSCSI :3260 · PXE/TFTP 67,69"]
     CASHIER["收银机<br/>附件：y-client-* 归档内 cashier/<br/>+ cashier-ui-*-setup.exe/.deb/.dmg（可选）<br/>cashier :24000 + cashier-ui"]
     CLIENT["顾客机<br/>附件：y-client-* 归档内 nbclient/<br/>+ c-ui-*-setup.exe/.deb/.dmg（可选）<br/>c-guardian :23000 · c-patcher :23001 · c-ui<br/>无盘另加 c-diskless :23002"]
-    WX["微信小程序<br/>附件：y-wxapp-*.zip 源码"]
+    WX["微信小程序<br/>附件：y-mobile-*.zip 源码"]
 
     IDC -->|"资源/更新包下发（HTTP）"| SRV
     SRV -->|"授权校验 / 机器与更新上报（HTTP）"| IDC
@@ -33,7 +33,7 @@ flowchart LR
 2. **门店服务端**：解压 `y-server` → 改 `portal-ui.json` 与各业务模块 JSON（IDC 地址、`server-id`/`server-secret`）→ 先启动业务模块，再启动 `portal-ui` → 用 `:22000/health`、`/api/license`、`/status` 验证；需要无盘时再准备 `disklessd` 母盘与引导文件。
 3. **收银机**：从 `y-client` 归档取 `cashier/`，改 `cashier.json` 指向门店 `cashierd` → 启动 `cashier` → 安装/运行收银台界面 `cashier-ui`（或直接用浏览器打开 `:24000`）。
 4. **顾客机**：从 `y-client` 归档取 `nbclient/`（`c-guardian`、`c-patcher`、`c-ui`，无盘店加 `c-diskless`）→ **逐台**改 `machine-id`、门店 `portal` 地址 → 启动并验证；无盘机先 `c-diskless` 再守护/界面。
-5. **微信小程序（可选）**：导入 `y-wxapp` 源码到微信开发者工具并发布。
+5. **微信小程序 / H5 / Android（可选）**：解压 `y-mobile` 源码执行 `npm install && npm run build:weapp`，用微信开发者工具导入目录（`miniprogramRoot` 指向 `dist/weapp/`）并发布；H5 执行 `npm run build:h5` 后用 `bash scripts/build-mobile-h5.sh` 同步到 y-IDC 托管 `/m/`（公网扫码兜底入口 `/m/scan`）；Android APK 用 `y-mobile/android/` 工程构建（`npx cap sync android && cd android && ./gradlew assembleDebug`，见 `docs/PACKAGING.md` §3）。
 6. **升级**：用 `y-IDC` / `y-client` / `y-server` 更新包经 IDC「特殊资源 → 更新包」下发，见 §7。
 
 ## 2. 角色 → 下载哪些附件 → 装到哪台机器 → 改什么
@@ -47,7 +47,7 @@ flowchart LR
 | **店长 / 服务端看板（可选，装在办公电脑）** | `portal-ui-<v>-<os>-<arch>-setup.exe` / `portal-ui-<v>-linux-amd64.deb` / `portal-ui-<v>-darwin-arm64.dmg` | 桌面看板 `portal-ui`（只是看板界面，**不替代** `y-server` 服务端归档） | `portal-ui.json`：`portal-ui`/`addr` 指向门店门户中心地址（默认本机 `127.0.0.1:22000`，远程看板改成 `http://<门店服务器IP>:22000`） |
 | **收银员（收银机，前台 Windows 为主）** | 业务服务：`y-client-<v>-windows-amd64.zip`（或 Linux 对应包）里的 `cashier/`；界面：`cashier-ui-<v>-<os>-<arch>-setup.exe`（推荐安装版）或同归档里的 `cashier/ui/cashier-ui(.exe|.zip)` 便携版 | `cashier`（监听 `:24000`，内嵌收银台网页）；`cashier-ui` 桌面窗口（可选） | `cashier.json`：`addr`（`:24000`）、`cashierd`（`http://<门店服务器IP>:22001`）；`cashier-ui.json`：`base`（`http://127.0.0.1:24000`，若 `cashier` 在别处则填其地址） |
 | **顾客机（网吧终端，每台）** | `y-client-<v>-<os>-<arch>` 组件归档中的 `nbclient/`；界面可选 `c-ui-<v>-<os>-<arch>-setup.exe` 安装版或归档内 `nbclient/c-ui/c-ui` 便携版 | `c-guardian`（必装，`:23000`）、`c-patcher`（补丁，建议装）、`c-ui`（游戏菜单界面）、`c-diskless`（仅无盘顾客机，`:23002`） | 每台 `c-guardian.json`：`machine-id`（唯一机位）、`portal`（`http://<门店服务器IP>:22000`）、`token-file`、`games-root`/`apps-root`；`c-ui.json`：`base`（`http://127.0.0.1:23000`）、`portal`、`token-file`（与 guardian 一致）；`c-patcher.json`：`portal`、`peer-addr`（可选 `peers`）；无盘 `c-diskless.json`：`machine-id`、`diskless`（`http://<无盘服务器IP>:22005`） |
-| **移动端 / 小程序维护** | `y-wxapp-<v>.zip`（平台无关源码包） | 微信开发者工具导入源码，配置 AppID 与服务端地址后上传发布 | 小程序工程配置与后端地址（非 PC 程序，不需解压到服务器运行） |
+| **移动端 / 小程序维护** | `y-mobile-<v>.zip`（平台无关源码包） | 微信开发者工具导入源码，配置 AppID 与服务端地址后上传发布 | 小程序工程配置与后端地址（非 PC 程序，不需解压到服务器运行） |
 | **发布 / 升级运维** | `SHA256SUMS.txt` 校验；升级使用仓库打包生成的 `dist/packages/y-{IDC,client,server}-<v>.zip`（或 Deploy workflow 自动上传到 IDC） | IDC「特殊资源 → 更新包」→ 同步；`portal-ui` 落盘 `<updates>/<target>/<version>/` | 无需改配置；运维停服替换程序并保留各端 JSON 与 `data/` |
 
 补充说明：
@@ -252,7 +252,7 @@ cd nbclient/c-ui && ./c-ui.exe    # 便携版；未注册服务时手动启动
 
 ### 3.5 微信小程序（可选）
 
-`y-wxapp-<v>.zip` 是微信小程序源码包，用微信开发者工具导入，按需填写 AppID、后端服务地址，上传体验版/正式版发布。它不是 PC 程序，不需要解压到门店服务器运行；扫码登录链路配置见 [QR-LOGIN.md](./QR-LOGIN.md)。
+`y-mobile-<v>.zip` 是移动端工程源码包（Taro 4 多端：微信小程序 + H5 + Capacitor Android 壳），解压后 `npm install && npm run build:weapp`，用微信开发者工具导入目录，按需填写 AppID、后端服务地址，上传体验版/正式版发布；H5 用 `npm run build:h5` 后 `bash scripts/build-mobile-h5.sh` 由 y-IDC 内嵌托管 `/m/`；Android APK 构建见 `docs/PACKAGING.md` §3。它不是 PC 程序，不需要解压到门店服务器运行；扫码登录链路配置见 [QR-LOGIN.md](./QR-LOGIN.md)。
 
 ## 4. Release 附件合理性评估与使用边界（0.6.0）
 
@@ -262,10 +262,10 @@ cd nbclient/c-ui && ./c-ui.exe    # 便携版；未注册服务时手动启动
 |---|---|---|
 | 9 个组件归档 | `y-IDC` / `y-client` / `y-server` × Windows `.zip`、Linux `.tar.gz`、macOS `.zip` | IDC 运维、门店运维、收银机与顾客机部署（绿色版，含程序 + 默认 JSON） |
 | 9 个分端安装包 | `c-ui` / `cashier-ui` / `portal-ui` × `-setup.exe`、`.deb`、`.dmg` | 桌面界面首次安装（顾客机界面、收银台窗口、服务端看板窗口） |
-| 1 个 `y-wxapp` | 微信小程序源码 | 小程序维护 |
+| 1 个 `y-mobile` | 移动端源码（Taro 4，可构建微信小程序 / H5 / Android APK） | 移动端维护 |
 | 1 个 `SHA256SUMS.txt` | 全部附件的 SHA-256 清单 | 所有下载者校验完整性 |
 
-评估结论：**结构基本合理**，覆盖三种发布系统 × 四类组件/界面，命名与版本统一，安装包与“更新包”分离，`y-wxapp` 只发布一份避免重复，组件归档同时是 Deploy workflow 的上传源；对网吧实际场景（Windows x64 为主、Linux x64 服务器）足够使用。需要注意的边界与已知缺口：
+评估结论：**结构基本合理**，覆盖三种发布系统 × 四类组件/界面，命名与版本统一，安装包与“更新包”分离，`y-mobile` 只发布一份避免重复，组件归档同时是 Deploy workflow 的上传源；对网吧实际场景（Windows x64 为主、Linux x64 服务器）足够使用。需要注意的边界与已知缺口：
 
 1. **平台范围有限**：macOS 只发布 Apple Silicon（`darwin-arm64`），Intel Mac 需源码自行构建；Windows 只发布 x64（无 arm64/x86 安装包）；Linux 只发布 x64（无 arm64）。这符合网吧主流 x64 硬件，但文档与 Release 页面应明确，不宣称全架构可用。
 2. **服务端没有独立安装器**：`portal-ui` 后端、`cashierd`、`clientmgrd`、`plugind`、`resource-layer3d`、`disklessd` 目前以组件归档绿色目录部署（`TODO.md` 中的服务端安装器）。`portal-ui-*.exe/.deb/.dmg` 仅是桌面看板窗口，不包含门户中心后端，不能拿它代替 `y-server` 归档。

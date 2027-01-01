@@ -8,7 +8,7 @@
 #   bash scripts/version.sh set <工程> <版本>    # 修改单个工程，如 set portal-ui 1.2.0
 #   bash scripts/version.sh set all <版本>       # 修改全部工程
 # 工程名与目录同名：y-IDC portal-ui cashierd clientmgrd plugind resource-layer3d
-#                   disklessd c-guardian c-patcher c-diskless cashier wxapp
+#                   disklessd c-guardian c-patcher c-diskless cashier mobile
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,13 +26,13 @@ projects() {
     c-patcher)         echo "y-client/nbclient/c-patcher" ;;
     c-diskless)        echo "y-client/nbclient/c-diskless" ;;
     cashier)           echo "y-client/cashier" ;;
-    wxapp)             echo "y-wxapp" ;;
+    mobile)             echo "y-mobile" ;;
     *) return 1 ;;
   esac
 }
-ALL="y-IDC portal-ui cashierd clientmgrd plugind resource-layer3d disklessd c-guardian c-patcher c-diskless cashier wxapp"
+ALL="y-IDC portal-ui cashierd clientmgrd plugind resource-layer3d disklessd c-guardian c-patcher c-diskless cashier mobile"
 
-# 界面元数据跟随各自模块版本（wails.yaml / package.json / wxapp config.js / 界面工程的 rc/info.json）。
+# 界面元数据跟随各自模块版本（wails.yaml / package.json / mobile src/config.ts / 界面工程的 rc/info.json）。
 sync_rc_version() { # $1 rc/info.json 相对仓库根  $2 版本
   local f="$ROOT/$1"
   [ -f "$f" ] || return 1
@@ -67,7 +67,7 @@ sync_ui_version() { # $1 工程名  $2 版本
     portal-ui)  dir="y-server/portal-ui"; file="wails.yaml" ;;
     c-guardian) dir="y-client/nbclient/c-ui"; file="wails.yaml" ;;
     cashier)    dir="y-client/cashier/ui"; file="wails.yaml" ;;
-    wxapp)      dir="y-wxapp"; file="config.js" ;;
+    mobile)      dir="y-mobile/src"; file="config.ts" ;;
     *) return 0 ;;
   esac
   local f="$ROOT/$dir/$file"
@@ -75,15 +75,36 @@ sync_ui_version() { # $1 工程名  $2 版本
   if [ "$(uname -s)" = "Darwin" ]; then
     case "$file" in
       wails.yaml) sed -i '' -E "s/^(  version:[[:space:]]*).*/\1$2/" "$f" ;;
-      config.js)  sed -i '' -E "s/^(  version:[[:space:]]*')[^']*'/\1$2'/" "$f" ;;
+      config.ts)  sed -i '' -E "s/^(  version:[[:space:]]*')[^']*'/\1$2'/" "$f" ;;
       *)          sed -i '' -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f" ;;
     esac
   else
     case "$file" in
       wails.yaml) sed -i -E "s/^(  version:[[:space:]]*).*/\1$2/" "$f" ;;
-      config.js)  sed -i -E "s/^(  version:[[:space:]]*')[^']*'/\1$2'/" "$f" ;;
+      config.ts)  sed -i -E "s/^(  version:[[:space:]]*')[^']*'/\1$2'/" "$f" ;;
       *)          sed -i -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$f" ;;
     esac
+  fi
+  if [ "$1" = "mobile" ]; then
+    local pkg="$ROOT/y-mobile/package.json"
+    if [ -f "$pkg" ]; then
+      if [ "$(uname -s)" = "Darwin" ]; then
+        sed -i '' -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$pkg"
+      else
+        sed -i -E "s/(\"version\":[[:space:]]*\")[^\"]*\"/\1$2\"/" "$pkg"
+      fi
+    fi
+    # Capacitor Android 工程：versionName 跟随语义版本，versionCode 取 major*10000+minor*100+patch。
+    local gradle="$ROOT/y-mobile/android/app/build.gradle"
+    if [ -f "$gradle" ]; then
+      local major minor patch code
+      major="$(printf '%s' "$2" | cut -d. -f1)"
+      minor="$(printf '%s' "$2" | cut -d. -f2)"
+      patch="$(printf '%s' "$2" | cut -d. -f3)"
+      code=$(( ${major:-0} * 10000 + ${minor:-0} * 100 + ${patch:-0} ))
+      sed -i -E "s/(versionCode[[:space:]]+)[0-9]+/\1$code/" "$gradle"
+      sed -i -E "s/(versionName[[:space:]]+\")[^\"]*\"/\1$2\"/" "$gradle"
+    fi
   fi
   case "$1" in
     c-guardian) sync_rc_version "y-client/nbclient/c-ui/rc/info.json" "$2" || true ;;

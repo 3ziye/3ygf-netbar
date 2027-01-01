@@ -2,7 +2,7 @@
 
 IDC、顾客侧（客户端 + 收银端）、门店侧（服务端 + 看板 + 游戏同步 + 无盘）与移动端扩展的发布产物由一条命令打包到仓库根目录 `dist/`（`dist/` 已被 `.gitignore` 忽略，不入库）。当前各工程版本统一为 **0.6.0**，修改版本用 `bash scripts/version.sh set <工程> <版本>` 或 `bash scripts/set-version.sh <版本>`，`make check-version`（CI 同步执行）校验版本与各端元数据一致。
 
-顶层保留 4 个大目录（与源码架构目录一一对应）：`y-IDC/`、`y-client/`（内含 `nbclient/`、`cashier/`）、`y-server/`（内含 `portal-ui/`、`cashierd/`、`clientmgrd/`、`plugind/`、`resource-layer3d/`、`disklessd/`）、`y-wxapp/`。每个目录的输出程序与 JSON 配置均与目录同名。每个端子目录都是可直接拷贝部署的程序 + 同目录 JSON 配置，不包含 GTK/WebKitGTK 等 Linux 系统运行环境文件（运行时由目标系统提供）。Windows 下 Go exe 与界面 exe 都带版本资源，右键 → 属性 → 详细信息可见版本号；另有 `dist/installers/` 下的分端安装包（Windows NSIS / Linux deb / macOS dmg，按界面程序名 `c-ui` / `cashier-ui` / `portal-ui` 命名）与 `dist/packages/` 下按组件大目录整包的更新包 zip（更新目标 `target` = idc / client / server）。
+顶层保留 4 个大目录（与源码架构目录一一对应）：`y-IDC/`、`y-client/`（内含 `nbclient/`、`cashier/`）、`y-server/`（内含 `portal-ui/`、`cashierd/`、`clientmgrd/`、`plugind/`、`resource-layer3d/`、`disklessd/`）、`y-mobile/`。每个目录的输出程序与 JSON 配置均与目录同名。每个端子目录都是可直接拷贝部署的程序 + 同目录 JSON 配置，不包含 GTK/WebKitGTK 等 Linux 系统运行环境文件（运行时由目标系统提供）。Windows 下 Go exe 与界面 exe 都带版本资源，右键 → 属性 → 详细信息可见版本号；另有 `dist/installers/` 下的分端安装包（Windows NSIS / Linux deb / macOS dmg，按界面程序名 `c-ui` / `cashier-ui` / `portal-ui` 命名）与 `dist/packages/` 下按组件大目录整包的更新包 zip（更新目标 `target` = idc / client / server）。
 
 GitHub Release 最终附件的命名、格式、内容清单、校验和与 IDC 部署约定见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)；按部署角色选包、改配置与安装顺序见 [DEPLOYMENT.md](./DEPLOYMENT.md)。
 
@@ -37,7 +37,7 @@ bash scripts/package.sh
 - **Python 3**（生成 zip 更新包与自检）。
 - **PowerShell**（仅 Windows：生成开发用签名证书、调用 Windows SDK SignTool 签名并校验产物、自检 exe 版本资源）。
 
-脚本流程：清空并重建输出目录 → 构建 IDC 管理后台 `web/dist` → 编译 11 个 Go 程序（Windows 下 `tools/winres` 读取各工程 `rc/info.json` 注入 VERSIONINFO 版本资源；`-trimpath -ldflags "-s -w"`；`y-IDC` 内嵌 `web/dist`，`cashier` 内嵌收银台网页）→ 拷贝各程序 JSON 配置到程序同目录 → 拷贝 `y-wxapp` 小程序源码 → 使用 Wails CLI 在目标系统本机构建三个桌面界面原生程序及分端安装包（打包前把各界面 `rc/info.json` 的版本/版权/说明同步到 `wails.yaml`；Linux 只打包程序文件和 deb，不包含系统运行库）→ 按组件大目录生成 3 个内部更新包 zip（idc / client / server）→ 在 `dist/` 根目录生成规范化组件归档（idc / client / server / wxapp）、分端安装包和 `SHA256SUMS.txt` → 写 `dist/README.md` → 自检产物、归档内容、校验和及 Windows 下 Go 程序的版本资源。Release workflow 仅上传根目录的规范化文件，具体命名见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。任一编译/打包/拷贝失败即中止（`set -euo pipefail`）。
+脚本流程：清空并重建输出目录 → 构建 IDC 管理后台 `web/dist` → 编译 11 个 Go 程序（Windows 下 `tools/winres` 读取各工程 `rc/info.json` 注入 VERSIONINFO 版本资源；`-trimpath -ldflags "-s -w"`；`y-IDC` 内嵌 `web/dist`，`cashier` 内嵌收银台网页）→ 拷贝各程序 JSON 配置到程序同目录 → 拷贝 `y-mobile` 移动端源码（Taro 4 多端工程，不含 `node_modules` 与 `dist`） → 使用 Wails CLI 在目标系统本机构建三个桌面界面原生程序及分端安装包（打包前把各界面 `rc/info.json` 的版本/版权/说明同步到 `wails.yaml`；Linux 只打包程序文件和 deb，不包含系统运行库）→ 按组件大目录生成 3 个内部更新包 zip（idc / client / server）→ 在 `dist/` 根目录生成规范化组件归档（idc / client / server / mobile）、分端安装包和 `SHA256SUMS.txt` → 写 `dist/README.md` → 自检产物、归档内容、校验和及 Windows 下 Go 程序的版本资源。Release workflow 仅上传根目录的规范化文件，具体命名见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)。任一编译/打包/拷贝失败即中止（`set -euo pipefail`）。
 
 ## 2. 产物结构
 
@@ -78,7 +78,7 @@ dist/
 │   │   └── resource-layer3d.exe  resource-layer3d.json # 游戏同步服务器 0.6.0
 │   └── disklessd/
 │       └── disklessd.exe  disklessd.json               # 无盘服务器 0.6.0
-├── y-wxapp/                                 # 移动端扩展：微信小程序源码（导入微信开发者工具）
+├── y-mobile/                                 # 移动端工程：Taro 4 多端源码（weapp/h5；解压后 npm install && npm run build:weapp && npm run build:h5）
 ├── installers/                              # 分端桌面安装包
 │   ├── c-ui/c-ui-<版本>-windows-amd64-setup.exe  # Windows NSIS（已代码签名）
 │   ├── cashier-ui/cashier-ui-<版本>-windows-amd64-setup.exe
@@ -162,7 +162,35 @@ cd dist/y-client/cashier/ui && ./cashier-ui.exe &
 | `y-server-<v>.zip` | `server` | `portal-ui/`、`cashierd/`、`clientmgrd/`、`plugind/`、`resource-layer3d/`、`disklessd/`（各自同名程序与配置） | `y-server/portal-ui/VERSION` |
 
 - zip 内路径与 dist 组件目录一致，整目录打包（含程序文件与配置，不含系统运行库及桌面构建工具依赖）；更新包随打包目标系统而定（Windows zip 内含 `.exe`，Linux 内含原生 ELF 可执行文件）。
-- 更新目标只有 `idc` / `server` / `client` 三个组件（`y-IDC` 的 `packageTargets` 校验）；`wxapp` 走微信平台发布，不作为 IDC 更新目标。
+- 更新目标只有 `idc` / `server` / `client` 三个组件（`y-IDC` 的 `packageTargets` 校验）；移动端 `y-mobile` 走微信平台（小程序）与自有渠道（H5 / APK）发布，不作为 IDC 更新目标。
+
+## 3. 移动端产物发布（weapp / H5 / Android APK）
+
+`y-mobile` 发布包内是 Taro 4 多端源码，产物在各渠道自行构建：
+
+| 渠道 | 命令 | 产物与发布方式 |
+| --- | --- | --- |
+| 微信小程序 | `cd y-mobile && npm install && npm run build:weapp` | `dist/weapp/`，用微信开发者工具导入 `y-mobile/`（`miniprogramRoot` 指向 `dist/weapp/`）上传发布 |
+| H5（公网扫码兜底） | `npm run build:h5` + `bash scripts/build-mobile-h5.sh` | 同步到 `y-IDC/web/dist/m/` 由 y-IDC 内嵌托管 `/m/`（`qr_payload` 统一指向 `<公网地址>/m/scan`），重新编译部署 y-IDC 即生效 |
+| Android APK | 见下 | `y-mobile/android/` 工程构建 APK，自行分发或上架应用商店 |
+
+Android APK 构建（Capacitor 9 壳，`webDir` 指向 `dist/h5`，appId `com.sanye.netbar.mobile`）：
+
+```bash
+cd y-mobile
+npm install && npm run build:h5   # WebView 资源来自 H5 构建
+npx cap sync android              # 同步 H5 产物与插件到 android/ 工程
+# 方式一：Android Studio 打开 y-mobile/android，选 Build > Build Bundle(s)/APK(s) > Build APK(s)
+# 方式二：命令行（需 JDK 17+ 与 Android SDK；SDK 可由 Android Studio 首次运行向导安装）
+cd android && ./gradlew assembleDebug     # 调试包 app/build/outputs/apk/debug/app-debug.apk
+cd android && ./gradlew assembleRelease   # 发布包（需配置签名 keystore，见下）
+```
+
+本机无 SDK 时用 Android Studio 向导安装，或命令行 `sdkmanager` 安装 `platform-tools`、`platforms;android-37.0`、`build-tools;37.0.0` 并在 `android/local.properties` 写 `sdk.dir`（完整步骤与国内 gradle 镜像下载技巧见 `y-mobile/README.md`「Capacitor Android 壳」）。
+
+启动图标与小程序头像/H5 favicon 同源（`tools/icongen -sync` 统一生成，品牌「三叶青」绿系三叶图形，Android 部分遵循官方自适应图标规范：48dp 启动图 / 108dp 前景安全区 / 品牌底色，见 `y-mobile/README.md`「应用图标」）。
+
+发布签名（已内置，遵循 Android 官方签名流程）：`bash scripts/android-keystore.sh` 按项目信息生成 `certs/android-release.jks`，`android/keystore.properties`（不入库）配置密码后 `./gradlew assembleRelease` 即输出已签名 APK（`apksigner verify` 校验）；`keystore.properties` 缺失时回退 debug 签名。版本号在 `android/app/build.gradle`（与 `y-mobile/VERSION` 一并由 `scripts/version.sh set mobile <版本>` 维护）。WebView 资源更新后重新 `npx cap sync android` 再构建即可，无需改动原生代码。
 - 上传：IDC 后台「特殊资源 → 更新包」填资源 ID（如 `client`）、名称、目标端（`idc` / `server` / `client`）、版本号（与文件名一致）并选对应 zip；同一资源 ID 再传更高版本即为升级（资源编号沿用）。curl 示例：
 
 ```bash

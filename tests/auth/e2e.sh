@@ -33,6 +33,7 @@ echo "==> [0] 基础健康与出码页面"
 check_http GET "$URL/health" 200
 check_http GET "$URL/qrshow" 200
 check_http GET "$URL/qrlogin?scene=staff_login&ticket=x&store=local" 200
+check_http GET "$URL/m/scan?scene=staff_login&ticket=x&store=local" 200
 check_http GET "$URL/api/auth/me" 200
 
 echo
@@ -82,8 +83,8 @@ run_qr_scene() {
 
   # Payload must be a scannable URL (not the old idc.local placeholder).
   local payload; payload="$(printf '%s' "$created" | jget "d.get('qr_payload','')")"
-  if [[ "$payload" == *"/qrlogin?"* && "$payload" != *"idc.local"* ]]; then
-    nb_pass "$label payload 指向 /qrlogin"
+  if [[ "$payload" == *"/m/scan?"* && "$payload" != *"idc.local"* ]]; then
+    nb_pass "$label payload 指向 /m/scan"
   else
     nb_fail "$label payload ($payload)"
   fi

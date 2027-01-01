@@ -14,7 +14,7 @@
 
 | 依赖 | 说明 |
 |---|---|
-| 母盘 | `y-server/disklessd/data/images/win10-x64.img`（UEFI/GPT，已完成 OOBE 自动登录；可用 `--image` 指定其他已做好的 Windows 母盘） |
+| 母盘 | `y-server/disklessd/data/images/win10-x64.img`（UEFI/GPT，已完成 OOBE 自动登录；可用 `--image` 指定其他已做好的 UEFI 母盘，如 `ubuntu-24-04-desktop`，见 [`DISKLESS-UBUNTU-DESKTOP.md`](./DISKLESS-UBUNTU-DESKTOP.md) §5.1） |
 | QEMU | `qemu-system-x86_64` 与 `qemu-img`（PATH 中或 Windows 默认安装目录 `C:\Program Files\qemu`；可用环境变量 `QEMU` 指定） |
 | OVMF | `OVMF_CODE_4M.fd` + 配套 `OVMF_VARS_4M.fd`（脚本自动探测 `%LOCALAPPDATA%\netbar\ovmf\` 与系统 ovmf 路径，也可用 `OVMF_CODE` / `OVMF_VARS` 指定） |
 | 图形界面 | 默认 `-display gtk`，需要宿主机桌面环境；无界面机器可用 `--display vnc` 等替代（同时改连 VNC） |
@@ -30,10 +30,15 @@ bash scripts/run-win10-qemu.sh
 # 自定义：2 台、每台 4GB 内存
 bash scripts/run-win10-qemu.sh --count 2 --memory 4096
 
+# 其他母盘示例：3 台 Ubuntu 桌面（4GB 内存，脚本与输出前缀仍为 win10-N）
+bash scripts/run-win10-qemu.sh --image ubuntu-24-04-desktop --count 3 --memory 4096 --smp 2
+
 # 查看状态 / 停止全部并清理临时 overlay
 bash scripts/run-win10-qemu.sh --status
 bash scripts/run-win10-qemu.sh --stop
 ```
+
+后台运行：脚本用 `nohup ... &` + `disown` 启动每台 QEMU，普通终端下进程常驻；在 IDE/Agent/CI 等按任务回收进程组的环境中需保持承载任务存活（如前台 `exec sleep`），否则任务结束时 QEMU 子进程会一起退出。
 
 首次运行典型输出：
 

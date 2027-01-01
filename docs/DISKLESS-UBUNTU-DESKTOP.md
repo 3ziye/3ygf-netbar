@@ -171,6 +171,23 @@ cp "$LOCALAPPDATA/netbar/ovmf/OVMF_VARS_4M.fd" verify/vars.fd
 
 > 首次登录会弹出「Welcome to Ubuntu 24.04.5 LTS!」向导（`gnome-initial-setup`，由 `/usr/lib/systemd/user/gnome-initial-setup-first-login.service` 触发，条件为 `ConditionPathExists=!%E/gnome-initial-setup-done`；`/etc/xdg/autostart/gnome-initial-setup-first-login.desktop` 也带 `AutostartCondition=unless-exists gnome-initial-setup-done`）。成品母盘通过在用户配置目录预置空的 `~/.config/gnome-initial-setup-done`（属主 `netbar:netbar`）跳过该向导；对应的 `late-commands` 已写入 §3 的 `user-data`。若已装好的镜像需要补做：在客户机里以 `netbar` 登录后执行 `touch ~/.config/gnome-initial-setup-done` 并关机回写即可（本次即用 qcow2 overlay + 串口 TCP 登录终端执行 `touch ~/.config/gnome-initial-setup-done` → 关机 → `qemu-img commit` 增量提交母盘；实测全新 overlay 启动无向导直达桌面）。
 
+### 5.1 多实例并发启动（3 台 Ubuntu 桌面）
+
+复用多实例脚本 `scripts/run-win10-qemu.sh`（按 `--image` 读取 `y-server/disklessd/data/images/<name>.img`，每台独立 qcow2 overlay、OVMF VARS 副本与 monitor 端口）：
+
+```bash
+# 一次启动 3 台 Ubuntu 桌面 QEMU 界面版实例（每台 4GB 内存 / 2 vCPU，monitor 27421-27423）
+bash scripts/run-win10-qemu.sh --image ubuntu-24-04-desktop --count 3 --memory 4096 --smp 2
+
+# 查看状态 / 停止并清理临时 overlay 与工作目录
+bash scripts/run-win10-qemu.sh --status
+bash scripts/run-win10-qemu.sh --stop
+```
+
+实测（WHPX + `-display gtk`）：3 台并发约 65 秒内自动登录 `netbar` 直达桌面；窗口标题与输出前缀仍沿用脚本固定的 `win10-1..3`，不影响 Ubuntu 母盘。参数含义、抓屏与排错见 [`DISKLESS-WIN10-QEMU.md`](./DISKLESS-WIN10-QEMU.md)。
+
+后台运行注意：脚本启动每台 QEMU 时使用 `nohup ... &` 并 `disown`，在普通本机终端/脚本中进程会常驻至关闭窗口或 `--stop`；但在 IDE、Agent 或 CI 等**按任务回收进程组**的环境中，需要让承载命令的任务保持存活（例如前台 `exec sleep` 或把脚本作为前台进程运行），否则任务结束时 QEMU 子进程会随之退出（`--status` 显示「已退出」）。工作目录与状态文件位于 `/tmp/nb-win10-qemu.*` 与 `/tmp/nb-win10-qemu.last`，可用 `--stop` 清理或保留现场。
+
 ## 6. 成品母盘信息
 
 | 项 | 值 |

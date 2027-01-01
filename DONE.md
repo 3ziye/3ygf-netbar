@@ -2,6 +2,13 @@
 
 本文件记录已经完成并落地的事项，与 [TODO.md](TODO.md) 配套使用：**TODO.md 中的条目完成后，从待办移除并追加到本清单对应版本分组**（勾选 `- [x]`、写明版本/日期与简要交付物）；历史完成事项已按版本归档，便于按版本追溯交付内容与回归范围。更细的提交记录见 `git log`，版本说明见 [CHANGELOG](CHANGELOG) 与 [HISTORY.md](HISTORY.md)。
 
+## v0.7.0（2026-12-31）
+
+- [x] **Win10 无盘母盘 OOBE 自动化（开机直进桌面）**：新增实战文档 `docs/DISKLESS-WIN10-OOBE.md`（QEMU 界面版 + 安装 ISO 的 WinPE 离线注入 `Windows\Panther\unattend.xml` → 首次启动自动完成 specialize/oobeSystem → 自动登录直达桌面 → qcow2 overlay `qemu-img commit` 增量回写母盘；含完整 `unattend.xml`、`p.cmd`、QEMU 命令、时间线与踩坑排查），并在 `docs/DISKLESS-IMAGE.md` §4.1 增加入口。实际完成并替换母盘 `y-server/disklessd/data/images/win10-x64.img`（64 GiB raw / 占用 11.1 GiB；本地管理员 `netbar` / 密码 `netbar`、计算机名 `NETBAR-PC`、时区 China Standard Time、en-US、隐藏 OOBE/EULA/隐私页、删除 `AutoLogonCount` 实现永久自动登录），两次全新 overlay 启动验证均无 OOBE、直达桌面。
+- [x] **多实例 QEMU 界面版启动脚本与说明文档**：新增 `scripts/run-win10-qemu.sh`，默认同时启动 3 台 `win10-x64` 界面版 QEMU（每台独立 qcow2 overlay + OVMF VARS 副本、2 GB 内存 / 2 vCPU、自动检测 WHPX、`-display gtk`、monitor 端口 `27421..`，支持 `--image/--count/--memory/--smp/--accel/--display/--monitor-base/--work-dir` 与 `--status`、`--stop`）；新增 `docs/DISKLESS-WIN10-QEMU.md`（用途、前置条件、参数、运行时文件结构、抓屏调试与排错），并在 `docs/DISKLESS-WIN10-OOBE.md` §7 与 `docs/DISKLESS-VM-TEST.md` §4.2 增加交叉链接。验证：脚本启动 3 台并发约 75 秒全部自动登录到 Win10 桌面，`--status` 显示 3/3 运行中、`--stop` 可停止并清理临时 overlay。
+- [x] **QEMU HMP 辅助工具与历史测试临时文件清理**：新增 `scripts/qemu-hmp.py`（仅 Python 标准库，支持 raw HMP 命令、shot 抓屏转 PNG、key/type 键输入、spam 连发按键、click 相对鼠标点击），`docs/DISKLESS-WIN10-OOBE.md` §9 与 `docs/DISKLESS-WIN10-QEMU.md` §6 改用该工具说明；清理 `%TEMP%` 下历史测试临时目录与旧日志（`nb-win11-gui`（约 87 GB）、`nb-oobe`、`nb-vmtest.*`、`nb-win10-diag`、`netbar`、`netbar-uisnap-*`、`netbar-topo*`、`netbar-pr*-resolve`、`netbar-dist-check`、`nb-nsis-test`、`nb-update` 等 17 个目录及 25 个旧日志/文本），C 盘可用空间由 35 GB 增至 123 GB（保留正在运行的 `nb-win10-qemu.*` 工作目录）。
+- [x] **Ubuntu Desktop 24.04 无盘母盘（autoinstall 自动安装）**：下载并校验官方 `ubuntu-24.04.5.1-desktop-amd64.iso`（6,250,332,160 字节，`SHA256 4da4a0c9…85a7`，留存 `data/images/originals/` 与 `SHA256SUMS.ubuntu-desktop-24.04.5.1`），通过 QEMU 界面版引导 ISO 内核 + Casper/Subiquity `autoinstall`（NoCloud seed 由宿主 HTTP 服务提供，`storage.layout: direct`、`updates: security`、`shutdown: poweroff`，late-commands 写入 GDM 自动登录 `netbar` 与串口 GRUB 配置），无人值守安装到 32 GiB 虚拟盘后自动关机，导出 raw 母盘 `y-server/disklessd/data/images/ubuntu-24-04-desktop.img`（32 GiB 稀疏 / 占用约 7.9 GiB；用户 `netbar` / 密码 `netbar`，主机名 `netbar-pc`，en_US，Asia/Shanghai，UEFI `--removable` 引导）；新增实战文档 `docs/DISKLESS-UBUNTU-DESKTOP.md`（ISO 下载校验、`user-data` 全文、QEMU 命令、约 30 分钟安装时间线、导出与 overlay 验证、成品信息），并在 `docs/DISKLESS-IMAGE.md` 与 `README.md` 增加入口。验证：全新 overlay + OVMF(UEFI) + WHPX + virtio-blk 界面版启动约 65 秒自动登录直达 Ubuntu 桌面（截屏确认）；已预置 `~/.config/gnome-initial-setup-done`（overlay + 串口 TCP 登录执行 `touch` 后关机 `qemu-img commit` 回写母盘）去除首次登录的「Welcome to Ubuntu」向导，全新 overlay 再次启动确认无欢迎弹窗。
+
 ## v0.6.0（2026-12-30）
 
 - [x] **发布 v0.6.0**：全部工程版本统一为 `0.6.0`（`scripts/version.sh set all 0.6.0`），同步 `CHANGELOG` / `HISTORY.md` / `ROADMAP.md` 与文档版本示例、OpenAPI 示例、Docker 默认镜像标签；新增 Release 页面说明 `docs/release-notes/v0.6.0.md`（亮点、附件清单、角色选包与打包/升级说明），`release.yml` 创建或更新 Release 时自动写入对应版本说明；推送 `v0.6.0` 标签由发布工作流构建三平台 20 个附件与 `SHA256SUMS.txt`。
@@ -34,7 +41,7 @@
 - [x] **macOS 发布打包与 CI 修复**：`.github/workflows/release.yml` 改用 `macos-15-intel` 交叉编译 `darwin/arm64`，`scripts/package.sh` 放开 macOS 同系统跨架构；用锁定依赖重建 `y-IDC/web/dist`，`.gitattributes` 固定 HTML/CSS 为 LF，修复内嵌前端校验。
 - [x] **无盘默认配置本地化**：`y-server/disklessd/disklessd.json` 的 `data`/`boot-dir` 改为相对路径、`boot-http` 留空自动推导，去掉开发机绝对路径。
 - [x] **发布 v0.5.0**：全部工程版本统一 `0.5.0`，`CHANGELOG` / `HISTORY.md` 与文档版本示例同步；GitHub Release 发布三平台 20 个附件（19 规范附件 + `SHA256SUMS.txt`）；修复 `tests/cashier/e2e.sh` 动态分页断言。
-- [x] **IDC Docker 部署与 GitHub Packages 镜像**：新增 `docker/Dockerfile.idc`、`docker/docker-compose.yml`、`docker/README.md`、`.dockerignore` 与 `.github/workflows/docker.yml`；IDC 支持 `NETBAR_IDC_ADDR` / `NETBAR_DATA_DIR` / `NETBAR_DB_PATH` 环境变量；`/data` 卷持久化存储、宿主机端口映射可配；GHCR 发布 `ghcr.io/3ziye/3ygf-netbar/idc:0.5.0` 与 `:latest`（`linux/amd64`、`linux/arm64`）。
+- [x] **IDC Docker 部署与 GitHub Packages 镜像**：新增 `docker/Dockerfile.idc`、`docker/docker-compose.yml`、`docker/README.md`、`.dockerignore` 与 `.github/workflows/docker.yml`；IDC 支持 `NETBAR_IDC_ADDR` / `NETBAR_DATA_DIR` / `NETBAR_DB_PATH` 环境变量；`/data` 卷持久化存储、宿主机端口映射可配；GHCR 发布 `ghcr.io/3ziye/3yy/idc:0.5.0` 与 `:latest`（`linux/amd64`、`linux/arm64`）。
 - [x] **README 定位与入口优化**：标题定为「三叶芽 · 软件分发与管控体系」，新增一句愿景定位说明与「项目优点」9 条，定位从网咖扩展到连锁场馆、企业机房与个人多设备。
 - [x] **TODO 清单重整**：按合理性与紧迫性将历史待办归并至 `TODO.md` 的 v0.6.0 / v0.7.0 / 暂不立项，已完成项移入本清单，消除多章节重复维护。
 

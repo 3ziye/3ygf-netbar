@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        感谢指出文档问题！文档位于 [docs/](https://github.com/3ziye/3ygf-netbar/tree/main/docs) 与根目录 README。
+        感谢指出文档问题！文档位于 [docs/](https://github.com/3ziye/3yy/tree/main/docs) 与根目录 README。
         如果是代码行为与文档不符，请优先按 Bug 反馈，并在此处说明。
   - type: input
     id: location

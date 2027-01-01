@@ -257,7 +257,7 @@ qemu-system-x86_64 -machine pc -accel kvm -m 2048 -display gtk \
   -device virtio-blk-pci,drive=vmdisk,bootindex=0 -boot order=c
 ```
 
-说明：`initiator-name` 的最后一段（`VM-PC-01`）就是 `disklessd` 解析出的机位 ID；两次不同 IQN 会创建两个独立会话。真实母盘需包含与磁盘控制器 / iSCSI 相关的引导能力：BIOS 用 MBR 引导代码（grub BIOS 等），UEFI 用 EFI 系统分区；如需在操作系统内核接管后继续访问磁盘，还需内核/initramfs 带 iSCSI 发起端（详见 `DISKLESS-CONFIG.md` 与 `DISKLESS-IMAGE.md` §2 的条件说明；Ubuntu 云镜像的 BIOS/UEFI 本地启动测试用于验证母盘可引导与会话链路，不等同于真实 iPXE iSCSI 系统启动）。Windows 官方 QEMU 无 `driver=iscsi` 时，请先起 `nbdproxy` 并用 `driver=nbd` 的 blockdev（见 §4.1 末尾）。**Windows 母盘手工启动**需把 `-m 2048` 改为 `-m 4096`、加 `-cpu max`，并把 `virtio-blk-pci` 换成 AHCI SATA 控制器（`-device ich9-ahci,id=sata -device ide-hd,drive=vmdisk,bus=sata.0,bootindex=0`），否则会出现固件能引导但内核阶段退出的现象。
+说明：`initiator-name` 的最后一段（`VM-PC-01`）就是 `disklessd` 解析出的机位 ID；两次不同 IQN 会创建两个独立会话。真实母盘需包含与磁盘控制器 / iSCSI 相关的引导能力：BIOS 用 MBR 引导代码（grub BIOS 等），UEFI 用 EFI 系统分区；如需在操作系统内核接管后继续访问磁盘，还需内核/initramfs 带 iSCSI 发起端（详见 `DISKLESS-CONFIG.md` 与 `DISKLESS-IMAGE.md` §2 的条件说明；Ubuntu 云镜像的 BIOS/UEFI 本地启动测试用于验证母盘可引导与会话链路，不等同于真实 iPXE iSCSI 系统启动）。Windows 官方 QEMU 无 `driver=iscsi` 时，请先起 `nbdproxy` 并用 `driver=nbd` 的 blockdev（见 §4.1 末尾）。**Windows 母盘手工启动**需把 `-m 2048` 改为 `-m 4096`、加 `-cpu max`，并把 `virtio-blk-pci` 换成 AHCI SATA 控制器（`-device ich9-ahci,id=sata -device ide-hd,drive=vmdisk,bus=sata.0,bootindex=0`），否则会出现固件能引导但内核阶段退出的现象。要在本机界面版同时启动多台已完成的 Windows 母盘（默认 3 台，直接进桌面）做演示/并发查看，使用 `scripts/run-win10-qemu.sh`，说明见 [`DISKLESS-WIN10-QEMU.md`](./DISKLESS-WIN10-QEMU.md)；母盘 OOBE 自动化见 [`DISKLESS-WIN10-OOBE.md`](./DISKLESS-WIN10-OOBE.md)。
 
 ### 4.3 Windows WHPX 硬件加速与速度对比
 

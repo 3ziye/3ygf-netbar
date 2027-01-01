@@ -12,7 +12,7 @@
 ## 1. 一键启动（约 2 分钟）
 
 ```bash
-git clone https://github.com/3ziye/3ygf-netbar.git
+git clone https://github.com/3ziye/3yy.git
 cd netbar
 bash scripts/start.sh --no-ui      # Windows Git Bash / Linux / macOS；--no-ui 不打开 Wails 桌面界面
 ```

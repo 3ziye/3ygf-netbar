@@ -11,7 +11,7 @@
 - 先阅读 [README.md](README.md) 了解项目结构与运行方式。
 - 待办事项集中在 [TODO.md](TODO.md)，标注为待实现或未完成的事项是很好的切入点；首次参与建议从带 `good first issue` 标签的 Issue 开始（见下文）。
 - 公开版本节奏见 [ROADMAP.md](ROADMAP.md)，已落地事项见 [DONE.md](DONE.md)。
-- 想讨论还不太成熟的想法，请使用 [GitHub Discussions（创意 / 问答）](https://github.com/3ziye/3ygf-netbar/discussions)。
+- 想讨论还不太成熟的想法，请使用 [GitHub Discussions（创意 / 问答）](https://github.com/3ziye/3yy/discussions)。
 - 提交 Bug 或功能需求前请先搜索已有 Issues；安全漏洞请勿公开提交，按 [SECURITY.md](SECURITY.md) 私下报告。
 
 ## 开发环境与常用命令
@@ -29,7 +29,7 @@ node --test common/js/format.test.mjs # 前端公共库单元测试
 bash scripts/e2e.sh    # 全链路端到端自检（约 2 分钟）
 bash tests/run-all.sh  # 分端单元与接口测试（13 个端）
 bash scripts/version.sh     # 查看各工程版本
-bash scripts/set-version.sh 0.6.0 # 批量设置除 tools/ 外全部程序版本（不带参数查看用法）
+bash scripts/set-version.sh <x.y.z> # 批量设置除 tools/ 外全部程序版本（不带参数查看用法）
 ```
 
 修改版本号请使用 `bash scripts/set-version.sh <x.y.z>`（批量）或 `bash scripts/version.sh set <工程|all> <x.y.z>`，它会同步各模块 `VERSION`、各工程 `rc/info.json` 版本与各界面元数据，不要手改单个文件。各 Go 程序的版权、公司、说明等 Windows 资源信息在各自工程的 `rc/info.json` 中独立维护。

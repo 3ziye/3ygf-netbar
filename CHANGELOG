@@ -365,3 +365,15 @@
 
 - 初始统一版本：IDC 管理后台、门店服务端、游戏同步、无盘、顾客机与收银台全链路；
   收银台 P0/P1 控制台与端到端测试、portal 主题切换（浅色/护眼/深色）与连接拓扑重做。
+
+---
+
+## 附：工程约定与清单维护（自 TODO.md 归档）
+
+> 这些约定是项目演进过程中的架构取舍与协作规则，原先放在 TODO.md 头部；2027-01-01 精简 TODO.md 时归档于此，供追溯设计思想。已完成能力总览见 [HISTORY.md](HISTORY.md)。
+
+- **2026-12-21 简化约定**：删除商城（shopd）、运维（opsd）、审计（auditd）、游戏库（gamed）四个服务；会员钱包与实名核验并入 cashierd（计费服务，后续对接公安身份体系）；游戏更新统一走 resource-layer3d 三层分发；补丁服务（y-client/nbclient/c-patcher）保留代码，设计见 `docs/PATCH-SERVICE.md`。
+- **2026-12-21 多机部署约定**：根目录 `IDC` 改名 `y-IDC`；`y-server/resource-layer3d`（游戏同步服务器）与 `y-server/disklessd`（无盘服务器，母盘共享/差分回写/秒级还原）为独立工程，分别部署到独立机器；收银台同样单独一台收银机；门户中心侧端点地址全部支持 `NETBAR_<模块>_URL` 环境变量覆盖。
+- **2026-12-23 发布架构约定**：发布产物只保留四大目录 `y-IDC/ y-client/ y-server/ y-wxapp/`（移动端扩展后续继续追加）；跨端公用代码收进顶层 `common/`（按语言分目录）；安装包按端细分（c-ui / cashier-ui / portal-ui）；IDC 更新包 target 收敛为 `idc / server / client` 三种。规范见 `docs/RELEASE_PACKAGING.md`。
+- **2026-12-29 部署形态约定**：Windows 端不做容器化（顾客机/收银机依赖 Wails GUI、Windows 服务与无盘驱动，门店服务器启用 Hyper-V/WSL2 会与 PXE/iSCSI 冲突），采用「Linux Docker Compose + Windows 原生服务/NSIS 安装包 + Ansible 批量编排」；Helm 暂不立项。
+- **2026-12-29 清单重整约定**：待办按合理性与紧迫性归并至对应版本或「暂不立项」；不再多章节重复维护，条目完成后移入 DONE.md，版本明细写入 CHANGELOG，能力与里程碑写入 HISTORY.md，历史版本见 `git log`。

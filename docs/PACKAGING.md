@@ -6,7 +6,7 @@ IDC、顾客侧（客户端 + 收银端）、门店侧（服务端 + 看板 + �
 
 GitHub Release 最终附件的命名、格式、内容清单、校验和与 IDC 部署约定见 [RELEASE_PACKAGING.md](./RELEASE_PACKAGING.md)；按部署角色选包、改配置与安装顺序见 [DEPLOYMENT.md](./DEPLOYMENT.md)。
 
-除 `dist/` 绿色归档外，IDC 还提供容器镜像：`docker/Dockerfile.idc` 与 `docker/docker-compose.yml` 用于本地构建和一键启动，`.github/workflows/docker.yml` 在推送 `main`、`v*` 标签或手动触发时构建 `linux/amd64`、`linux/arm64` 多架构镜像并发布到 GitHub Packages（GHCR，`ghcr.io/3ziye/3ygf-netbar/idc`）。镜像内嵌与锁定依赖一致构建的前端，运行时通过 `/data` 卷持久化存储、`NETBAR_IDC_ADDR` 与端口映射控制监听端口；详细用法见 [docker/README.md](../docker/README.md)。
+除 `dist/` 绿色归档外，IDC 还提供容器镜像：`docker/Dockerfile.idc` 与 `docker/docker-compose.yml` 用于本地构建和一键启动，`.github/workflows/docker.yml` 在推送 `main`、`v*` 标签或手动触发时构建 `linux/amd64`、`linux/arm64` 多架构镜像并发布到 GitHub Packages（GHCR，`ghcr.io/3ziye/3yy/idc`）。镜像内嵌与锁定依赖一致构建的前端，运行时通过 `/data` 卷持久化存储、`NETBAR_IDC_ADDR` 与端口映射控制监听端口；详细用法见 [docker/README.md](../docker/README.md)。
 
 ## 1. 一键打包
 

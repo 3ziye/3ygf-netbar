@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        提出功能前，建议先在 [Discussions 创意讨论](https://github.com/3ziye/3ygf-netbar/discussions) 里和大家聊聊；
-        正式需求请尽量描述清楚场景与验收标准。全项目待办见 [TODO.md](https://github.com/3ziye/3ygf-netbar/blob/main/TODO.md)。
+        提出功能前，建议先在 [Discussions 创意讨论](https://github.com/3ziye/3yy/discussions) 里和大家聊聊；
+        正式需求请尽量描述清楚场景与验收标准。全项目待办见 [TODO.md](https://github.com/3ziye/3yy/blob/main/TODO.md)。
   - type: dropdown
     id: component
     attributes:

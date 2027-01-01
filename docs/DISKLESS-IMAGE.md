@@ -68,6 +68,7 @@ UBUNTU_IMAGE_BASE_URL=https://mirrors.tuna.tsinghua.edu.cn/ubuntu-cloud-images/n
 | 母盘 | 原始下载文件（`originals/`） | 原始文件大小 / SHA-256 | raw 大小 | 分区结构 | 虚拟机测试（QEMU，详见 `DISKLESS-VM-TEST.md` §3.2） |
 |---|---|---|---|---|---|
 | `ubuntu-24-04.img` | `noble-server-cloudimg-amd64.img`（qcow2，来源 Noble current，本次用清华镜像下载） | 607,831,552 字节 / `8b30889c4dd7210ebb9a875fb57ea0a678064afcbeea2c73fc921352dacf8757`（以官方 `originals/SHA256SUMS` 为准） | 3,758,096,384 字节（3.50 GiB） | GPT 混合：BIOS boot 分区 + EFI System 分区 + `/boot` + ext4 根分区；BIOS/UEFI 均可引导 | `--firmware bios` PASS 6/6（~19s）；`--firmware uefi` PASS 6/6（~18s） |
+| `ubuntu-24-04-desktop.img` | `originals/ubuntu-24.04.5.1-desktop-amd64.iso`（官方 Ubuntu Desktop 24.04.5.1 LTS，清华镜像下载，未运行 `fetch-base-image.sh`） | 6,250,332,160 字节 / `4da4a0c9035da8e68a59a838674f403f0a54472c78a83b4fb7f78d03588f85a7`（另存 `originals/SHA256SUMS.ubuntu-desktop-24.04.5.1`） | 34,359,738,368 字节（32 GiB，稀疏占用约 7.9 GiB） | GPT（UEFI）：EFI 系统分区 + ext4 根分区；`grub-install --removable`；由 QEMU autoinstall 安装，见 `DISKLESS-UBUNTU-DESKTOP.md` | QEMU UEFI + WHPX + virtio-blk + `-display gtk` 约 65s 自动登录 `netbar` 直达桌面（截屏确认） |
 | `openwrt-x86-64.img` | `openwrt-24.10.0-x86-64-generic-ext4-combined.img.gz` | 13,614,829 字节 / `a873d9f2e6e667d03dd06f75ed1f1b580beb7ce4337d5a44b60911a266965fb5` | 126,353,408 字节（120.5 MiB） | MBR 引导盘（GRUB，BIOS） | `--firmware bios` PASS 6/6（~11s） |
 | `openwrt-x86-64-efi.img` | `openwrt-24.10.0-x86-64-generic-ext4-combined-efi.img.gz` | 13,809,666 字节 / `b0f3ba38bd9d6274fcf7868c02704eaa2c2caee62629b22828f6543dc27d6092` | 126,123,520 字节（120.3 MiB） | GPT + EFI 系统分区（GRUB，UEFI） | `--firmware uefi` PASS 6/6（~13s，OVMF pflash） |
 | `win11-x64.img` | `26300.9457.260913-1737.26h2_ge_release_svc_refresh_CLIENTENTERPRISEEVAL_OEMRET_x64FRE_en-us.iso`（Windows 11 Enterprise Evaluation 26H2 x64，微软评估中心） | 8,225,329,152 字节 / `bc3f24086ebadc94489066b5ad78089e2cf5c3491e90e790bb81a2b199c10e38` | 68,719,476,736 字节（64 GiB） | GPT（UEFI）：EFI 260MB FAT32 + MSR 16MB + NTFS Windows | `--firmware uefi --disk-bus sata --memory 4096 --boot-seconds 40` PASS 6/6（~67s；Windows 无串口，按存活且无引导错误判定） |
@@ -144,7 +145,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-windows-image.
 
 注意事项：
 
-- 本脚本不会注入第三方驱动；首次启动仍需完成 OOBE（账户、区域、隐私等），按需用 `-Unattend` 预配置。
+- 本脚本不会注入第三方驱动；首次启动仍需完成 OOBE（账户、区域、隐私等），按需用 `-Unattend` 预配置。若镜像已经构建完成且不想重新构建，可参考 [`DISKLESS-WIN10-OOBE.md`](./DISKLESS-WIN10-OOBE.md) 用 QEMU + WinPE 离线注入 `unattend.xml`，让母盘首次启动自动完成 OOBE 并直达桌面。
 - `bcdboot` 与旧版镜像：Windows 10 22H2 等镜像内只有 `Windows\Boot\EFI\`、没有 `Windows\Boot\EFI_EX\bootmgfw_EX.efi`；宿主 UEFI 安全启动 db 含 2023 PCA 时，在线 `bcdboot` 会强制改用 `EFI_EX` 并以 `Error = 0xc1`（`尝试复制启动文件失败。`，退出码 193）失败。脚本检测到镜像缺少 `EFI_EX` 时自动追加 `/offline`（跳过宿主固件探测，改用镜像内 `EFI\` 引导文件）；在线方式失败也会回退用 `/offline` 重试。手工执行时同样加 `/offline`，或使用 `/bootex` 指定启动文件目录。
 - 若目标机没有 TPM/Secure Boot，Windows 11 评估版可能提示硬件不满足要求（见 §2 第 3 条）。
 - 当前环境若不是管理员或缺少 `-Iso` / `qemu-img`，脚本会在预检阶段明确指出缺项，不会修改系统。
@@ -219,6 +220,7 @@ curl --noproxy '*' http://127.0.0.1:22005/api/images
   - 其他发行版：官网提供的 raw（OpenWrt `*-combined.img.gz` 等）可直接解压导入；qcow2 用 `qemu-img convert -f qcow2 -O raw`（或本仓库 `scripts/qcow2-to-raw.py`）；`.xz` 用 `xz -d`，`.gz` 用 `gzip -d`。
 - 自己装：与 §4.2 相同，在虚拟机里装 Linux 到虚拟磁盘，关机后 `qemu-img convert` 导出 raw。若要 iPXE iSCSI 直接启动，需把 iSCSI/iBFT 支持做进 initramfs（各发行版不同）；否则建议本地系统启动后用 `c-diskless` 本机 iSCSI 虚拟盘挂数据盘（`DISKLESS-CONFIG.md` §6.3）。
 - Ubuntu 云镜像二次定制提示：首次启动由 cloud-init 初始化（默认无密码、需 NoCloud seed/SSH key）；可在离线挂载/启动后创建用户、关闭 cloud-init、配置自动登录与桌面，再重新导出 raw 作为生产母盘。
+- Ubuntu Desktop（图形桌面）母盘：不依赖云镜像，直接用官方 Desktop ISO + QEMU autoinstall 无人值守安装到虚拟盘后导出 raw，完整步骤见 [`DISKLESS-UBUNTU-DESKTOP.md`](./DISKLESS-UBUNTU-DESKTOP.md)（成品 `ubuntu-24-04-desktop.img`，自动登录 `netbar`）。
 
 ## 6. 校验与排查
 

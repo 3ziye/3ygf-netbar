@@ -69,7 +69,7 @@ flowchart LR
 
 ### 3.1 IDC 中心机房
 
-> **容器化部署（可选）**：IDC 也可直接使用 GitHub Packages 发布的镜像 `ghcr.io/3ziye/3ygf-netbar/idc:0.6.0`，通过 `docker/docker-compose.yml` 执行 `docker compose up -d` 启动；数据卷挂在 `/data`，宿主机端口默认映射 `21000`，环境变量与备份升级见 **[docker/README.md](../docker/README.md)**。以下为绿色归档部署方式。
+> **容器化部署（可选）**：IDC 也可直接使用 GitHub Packages 发布的镜像 `ghcr.io/3ziye/3yy/idc:0.6.0`，通过 `docker/docker-compose.yml` 执行 `docker compose up -d` 启动；数据卷挂在 `/data`，宿主机端口默认映射 `21000`，环境变量与备份升级见 **[docker/README.md](../docker/README.md)**。以下为绿色归档部署方式。
 
 ```bash
 # 例：Linux x64（Windows 解压 zip 到 D:\netbar\y-IDC，运行 y-IDC.exe）

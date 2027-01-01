@@ -4,12 +4,7 @@
 
 ## 支持的版本
 
-本项目目前处于 **0.2.0** 阶段，仅对 `v0.2.0` 及 `main` 分支上的最新版本提供安全修复，旧版本不再单独维护。
-
-| 版本 | 是否支持安全修复 |
-| --- | --- |
-| 0.2.x（v0.2.0 / main） | ✅ |
-| 其他 / 更早 | ❌ |
+安全修复仅面向默认分支 `main` 上的最新代码以及最新发布版本；历史版本不再单独维护，建议始终使用最新版本（版本变更见 [CHANGELOG](CHANGELOG)）。
 
 ## 报告漏洞
 
@@ -17,7 +12,7 @@
 
 请通过以下任一私下渠道报告：
 
-1. GitHub 私有漏洞报告：仓库 **Security → Advisories → Report a vulnerability**（<https://github.com/3ziye/3ygf-netbar/security/advisories/new>）；
+1. GitHub 私有漏洞报告：仓库 **Security → Advisories → Report a vulnerability**（<https://github.com/3ziye/3yy/security/advisories/new>）；
 2. 邮件：**security@3ziye.com**（可同时抄送 team@3ziye.com）。
 
 报告时请尽量包含：

@@ -2,6 +2,16 @@
 
 三叶芽（三叶工坊软件套件）的关键里程碑（更细的历史提交记录见 `git log`，提交信息均为中文）。
 
+## 能力总览（截至 2027-01-01）
+
+- **服务端**：IDC 资源/授权/运维报表 + portal-ui 门户中心（菜单/计费/指令/事件/汇总）+ cashierd（费率/结算/续费/预警/会员钱包/实名记录）+ clientmgrd（客户机/指令）+ resource-layer3d（三层游戏更新下载，IDC→门店缓存→客户机）+ disklessd（无盘服务）。
+- **客户端**：c-guardian 守护服务（会话/指令/事件队列/看门狗/Windows 服务）+ 顾客机界面（游戏菜单/详情/搜索/皮肤/扫码登录/挂机锁/呼叫网管/计费信息）+ c-patcher 补丁服务 + c-diskless 无盘引导代理。
+- **收银端**：cashier（实名核验/开卡/充值/会员查询/上下机/换机 + 呼叫接收/机位计费查询/远程锁机）+ 收银台窗口（amber 图标、托盘常驻）。
+- **无盘**：disklessd（`:22005`）母盘只读共享 + 机位差分回写 + 秒级还原 + 挂载前机位授权 + 内置 iSCSI/ProxyDHCP/TFTP/HTTP 引导；`c-diskless` 引导代理（本地读缓存、写合并回写、断线自动重挂）；母盘制作覆盖 Windows 10/11（离线构建 + OOBE 无人值守自动登录）与 Ubuntu 24.04（云镜像 / Desktop ISO autoinstall 自动登录）；QEMU 界面版多机并发与 HMP 抓屏工具；镜像还原点方案已立项（`docs/DISKLESS-RESTORE-POINT.md`）。
+- **内容与工具**：idcspider 双源爬虫（4399/17yoo，5654 条资源全本地化素材）+ icongen 图标工具（21 主题按端分配）+ tools/testdata 模拟工具 + tools/uisnap 界面截图。
+- **验证**：`bash scripts/e2e.sh` 全链路检查（含无盘挂载/写读/还原与契约/性能基线）；`tests/<端>/e2e.sh` 与 `tests/run-all.sh` 覆盖各端；`tests/disklessd/vm-test.sh` QEMU 真实母盘回归；各模块单元测试与 CI 门禁。
+- **发布与部署**：四大目录 `y-IDC / y-client / y-server / y-wxapp` + 跨端公共库 `common/`；分端 NSIS 安装包与三平台 Release 附件、SHA-256 清单；默认端口按端分段；IDC GHCR 多架构镜像与 Docker Compose；Windows 原生服务/Ansible 编排。
+
 ## 0.6.0（2026-12-30）
 
 全部工程版本统一为 **0.6.0**，工程治理、可观测性与客户端体验全面发展；端口沿用 0.5.0 分段规划。

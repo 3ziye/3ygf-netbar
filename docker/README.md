@@ -6,7 +6,7 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 镜像仓库 | `ghcr.io/3ziye/3ygf-netbar/idc` |
+| 镜像仓库 | `ghcr.io/3ziye/3yy/idc` |
 | 版本标签 | `0.6.0`、`latest`（main 分支最新） |
 | 支持架构 | `linux/amd64`、`linux/arm64` |
 | 构建文件 | `docker/Dockerfile.idc`（构建上下文为仓库根目录） |

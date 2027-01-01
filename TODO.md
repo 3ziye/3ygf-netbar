@@ -1,54 +1,21 @@
 # TODO — 统一待办清单
 
-> 规则：全项目的未完成待办只维护在本文件。只保留近期可落地的接口与功能项；远期设想在启动前先立项，立项后纳入对应版本章节（v0.6.0 已将 WebSocket/SSE 实时推送纳入范围）。**条目完成后，从本文件移除并追加到 [DONE.md](DONE.md) 对应版本分组**，历史完成事项已归档于该文件。
->
-> 2026-12-21 简化约定：删除商城（shopd）、运维（opsd）、审计（auditd）、游戏库（gamed）四个服务；会员钱包与实名核验并入 cashierd（计费服务，后续对接公安身份体系）；游戏更新统一走 resource-layer3d 三层分发；补丁服务（y-client/nbclient/c-patcher）保留代码、设计见 `docs/PATCH-SERVICE.md`。
->
-> 2026-12-21 多机部署约定：根目录 `IDC` 改名 `y-IDC`；`y-server/resource-layer3d`（游戏同步服务器）与 `y-server/disklessd`（无盘服务器，母盘共享/差分回写/秒级还原）为独立工程，将分别部署到独立机器；收银台同样单独一台收银机。门户中心侧端点地址全部支持 `NETBAR_<模块>_URL` 环境变量覆盖。
->
-> 2026-12-23 v0.3.0 发布架构约定：发布产物只保留四大目录 `y-IDC/ y-client/ y-server/ y-wxapp/`（移动端扩展后续继续追加）；跨端公用代码收进顶层 `common/`（按语言分目录）；安装包按端细分（c-ui / cashier-ui / portal-ui）；IDC 更新包 target 收敛为 `idc / server / client` 三种。规范见 `docs/RELEASE_PACKAGING.md`。
->
-> 2026-12-29 清单重整约定：原「v0.3.0 规划 / 待办 / 已知问题」中的条目按合理性与紧迫性重新归并至 v0.6.0、v0.7.0 或「暂不立项」，已完成项移入「总体进度（已完成）」，不再多章节重复维护；历史版本见 `git log`。
-
-## 总体进度（已完成）
-
-- **服务端**：IDC 资源/授权/运维报表 + portal-ui 门户中心（菜单/计费/指令/事件/汇总）+ cashierd（费率/结算/续费/预警/会员钱包/实名记录）+ clientmgrd（客户机/指令）+ resource-layer3d（三层游戏更新下载，IDC→门店缓存→客户机）。
-- **客户端**：c-guardian 守护服务（会话/指令/事件队列/看门狗/Windows 服务）+ 顾客机界面（游戏菜单/详情/搜索/皮肤/扫码登录/挂机锁/呼叫网管/计费信息）+ c-patcher 补丁服务。
-- **收银端**：cashier（实名核验/开卡/充值/会员查询/上下机/换机 + 呼叫接收/机位计费查询/远程锁机）+ 收银台窗口（amber 图标、托盘常驻，功能见 docs/CASHIER-CONSOLE.md）。
-- **无盘**：y-server/disklessd（:22005）— 母盘只读共享 + 每机差分回写 + 秒级还原 + 挂载前经 portal-ui 机位授权；块协议 API 见模块 README，现状盘点与分阶段规划见 `docs/DISKLESS.md`。
-- **无盘完整链路（v0.4–v0.5 已落地）**：`c-diskless` 引导代理（母盘挂载、读缓存、写合并差分回写、会话失效自动重挂、秒级还原）；`disklessd` 内置 iSCSI target + ProxyDHCP + TFTP + HTTP 引导脚本；QEMU 虚拟机测试 `tests/disklessd/vm-test.sh`（探针/真实母盘，`internal/vmtest`、`TestISCSIProbeBootSector`、`docs/DISKLESS-VM-TEST.md`）。
-- **内容**：idcspider 双源爬虫（4399/17yoo，5654 条资源全本地化素材）+ icongen 图标工具（21 主题按端分配）。
-- **验证**：`bash scripts/e2e.sh` 全链路检查（含 diskless 挂载/写读/还原）；`tests/<端>/e2e.sh` 覆盖全部端点；各模块单元测试通过；`tools/testdata` 模拟产生各端测试数据。
-- **发布架构（v0.3.0 已落地）**：打包组件归并为 `y-IDC / y-client / y-server / y-wxapp` 四大目录；跨端公共代码迁移到 `common/go/`；安装包按端细分命名（`{c-ui,cashier-ui,portal-ui}-...`）；`tools/testdata` 测试数据模拟工具；IDC 更新包 target 收敛为 idc/server/client。
-- **发布与容器化（v0.5.0 已落地）**：按端分段默认端口与 `docs/PORTS.md`；按角色部署指南 `docs/DEPLOYMENT.md`；三平台 Release 19+1 附件；IDC GHCR 镜像（`ghcr.io/3ziye/3ygf-netbar/idc`）与 `docker/docker-compose.yml`。
-
-## v0.6.0 规划（下一个版本目标）
-
-> 2026-12-29 立项：合并目录结构/工程差距分析与原待办中紧迫性为 P0/P1 的条目，作为 v0.6.0 的完成事项。
->
-> 2026-12-29 追加：可观测性与运维、测试与质量门禁、API 与架构演进三组均确认纳入 v0.6.0 实施范围。Windows 端不做容器化（顾客机/收银机依赖 Wails GUI、Windows 服务与无盘驱动，门店服务器启用 Hyper-V/WSL2 会与 PXE/iSCSI 冲突），改为「Linux Docker Compose + Windows 原生服务/NSIS 安装包 + Ansible 批量编排」，Helm 暂不立项。
-
-### 打包与客户端体验（P1）
-
-- [x] 登录界面（会员账号/扫码登录 UI，扫码票据通道已通）
-- [x] 游戏启动失败错误码展示 + 有限重试
-- [x] 桌面安装包自动启动验证（图标/版本信息已完成，分端命名 c-ui / cashier-ui / portal-ui）
-- [x] 修复 IDC 演示游戏资源 3/12 整包 hash 校验失败（重建 `y-IDC/data/files` 与 manifest，使其一致）
+> 规则：全项目的未完成待办只维护在本文件；只保留近期可落地的条目，远期设想先立项后纳入对应版本章节。**条目完成后从本文件移除并追加到 [DONE.md](DONE.md) 对应版本分组**；版本变更与工程约定归档于 [CHANGELOG](CHANGELOG)，能力总览与里程碑归档于 [HISTORY.md](HISTORY.md)。
 
 ## v0.7.0 规划（业务闭环与内容运营）
 
 > 依赖真实外部资质/设备或属于体验增强，合理性成立但紧迫性低于 v0.6.0 的工程与安全补齐，作为下一阶段目标。
 
-- [ ] 公安身份体系对接（计费服务承载：cashierd 实名记录表/接口已就绪，补真实设备读卡与上报 API）
-- [ ] 微信/支付宝真实支付回调（本地 cash/balance 通道已闭环，补签名/金额校验/退款）
-- [ ] 会员等级折扣规则（等级已参与计费，折扣系数待加）
-- [ ] 会员密码体系（顾客密码当前存门户中心 auth_passwords，与 cashierd 会员表打通）
 - [ ] 顾客自助下机/结账
 - [ ] 收藏与最近玩过列表入口（点击统计已有，缺列表展示）
 - [ ] NSIS 组件选择页细化：分端安装包（c-ui / cashier-ui / portal-ui）支持勾选附属项（开机自启、防火墙规则、开始菜单）
 - [ ] 游戏封面离线缓存（当前外站 URL 失败显示占位字）
+- [ ] 镜像还原点（母盘版本快照/回滚）：portal-ui 无盘页操作「进入维护机位 → 新增当前镜像还原点（分块链式，仅存变更块）→ 设为当前/应用到分组机位并批量重启 → 回滚」；disklessd 扩展 `restorepoints`/维护会话/`image@rp` 挂载与链式读取，portal-ui 增加 manager 鉴权代理与审计事件，c-ui（QEMU Win10 内）增加维护横幅/提交/放弃/重启倒计时并由 c-guardian 新指令驱动，c-diskless 维护模式保差分/缓存失效；补丁（IDC→c-patcher）应用到维护机位后提交为还原点再下发多机。完整方案与里程碑见 [`docs/DISKLESS-RESTORE-POINT.md`](docs/DISKLESS-RESTORE-POINT.md)。
 
 ## 暂不立项（保留结论）
 
+- 公安身份体系对接（cashierd 实名记录表/接口已就绪，补真实设备读卡与上报 API）：依赖真实读卡设备与外部上报资质，暂不排期；需要时按现有实名记录表结构接入。
+- 微信/支付宝真实支付回调（本地 cash/balance 通道已闭环，补签名/金额校验/退款）：依赖真实商户资质与回调环境，暂不排期。
+- 会员等级折扣规则（等级已参与计费，折扣系数待加）与会员密码体系（顾客密码当前存门户中心 auth_passwords，与 cashierd 会员表打通）：与会员权益、跨机漫游一并按会员体系整体重新立项。
 - 媒体资源播放链路（分类入口/播放页/热度统计）与广告位与活动位（IDC 配置素材 + 客户端轮播展示）：与当前「软件分发与管控体系」定位相关性较弱，暂不排期；如需运营化能力再单独立项。
-- 客户端「最近玩过」跨机器同步：当前仅存本机 `ui-config`，属设计取舍；如需账号级漫游，随会员密码体系一并重新立项。
+- 客户端「最近玩过」跨机器同步：当前仅存本机 `ui-config`，属设计取舍；如需账号级漫游，随会员体系一并重新立项。

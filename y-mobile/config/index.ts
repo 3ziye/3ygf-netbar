@@ -63,6 +63,7 @@ export default defineConfig<'webpack5'>(async (merge) => {
         basename: '/m',
         customRoutes: {
           '/pages/index/index': '/',
+          '/pages/login-select/login-select': '/login-select',
           '/pages/login/login': '/login',
           '/pages/scan/scan': '/scan',
           '/pages/member/member': '/member',

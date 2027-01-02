@@ -5,7 +5,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 // 上线：把 server.url 留空并改为 https 域名（或直接打包静态 H5，见 README）。
 const config: CapacitorConfig = {
   appId: 'com.sanye.netbar.mobile',
-  appName: '网吧服务',
+  appName: '三芽叶',
   webDir: 'dist/h5',
   android: {
     // 允许开发期 HTTP 调试（正式发布建议 HTTPS）。

@@ -304,6 +304,10 @@ func (m *Manager) handleQRPoll(w http.ResponseWriter, r *http.Request) {
 	// mobile_entry used by the client idle lock to sign in the seat session).
 	if c.State == "approved" && c.UserID != "" {
 		res["user_id"] = c.UserID
+		// 已绑定会员的顾客附带会员账号，客户端扫码登录/上机按会员账号建会话。
+		if g, _ := m.st.Grant(c.UserID, c.StoreID); g != nil && g.Account != "" {
+			res["account"] = g.Account
+		}
 	}
 	if c.State == "approved" && c.ResultToken != "" {
 		res["token"] = c.ResultToken

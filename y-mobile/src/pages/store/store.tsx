@@ -16,6 +16,7 @@ export default function StorePage() {
   const [storeId, setStoreId] = useState('')
   const [overview, setOverview] = useState('')
   const [machines, setMachines] = useState<MachineItem[]>([])
+  const [sessions, setSessions] = useState<any[]>([])
   const [machineId, setMachineId] = useState('')
   const [broadcast, setBroadcast] = useState('')
   const [events, setEvents] = useState<any[]>([])
@@ -31,7 +32,7 @@ export default function StorePage() {
   const store = storeId
   const needLogin = () => {
     if (!getSession().token) {
-      Taro.navigateTo({ url: '/pages/login/login' })
+      Taro.navigateTo({ url: '/pages/login-select/login-select' })
       return true
     }
     if (!store) {
@@ -73,6 +74,16 @@ export default function StorePage() {
       if (res.ok === false) { setError(res.error || '查询失败'); return }
       setError('')
       setMachines(res.machines || [])
+    } catch (err: any) { setError(err?.message || '查询失败') }
+  }
+
+  const loadSessions = async () => {
+    if (needLogin()) return
+    try {
+      const res = await callStoreAction(store, 'sessions.list')
+      if (res.ok === false) { setError(res.error || '查询失败'); return }
+      setError('')
+      setSessions(res.sessions || [])
     } catch (err: any) { setError(err?.message || '查询失败') }
   }
 
@@ -156,6 +167,20 @@ export default function StorePage() {
         {error && <View className="muted mt-16 text-danger">{error}</View>}
         <View className="btn-ghost mt-20" onClick={loadOverview}>门店总览</View>
         {overview && <Text className="muted mt-16 lh-18 pre">{overview}</Text>}
+        <View className="divider" />
+        <Text className="muted lh-18 pre">{'界面说明：本页仅供店长/收银员使用。先刷新在线会话或机位列表，点选机位后再下发控制指令（均有二次确认与幂等 request_id）；重启/关机延迟 60 秒执行。'}</Text>
+      </View>
+
+      <View className="card">
+        <View className="section-head"><View className="section-bar" /><View className="title fs-30">在线会话</View></View>
+        <View className="btn-ghost" onClick={loadSessions}>刷新在线会话</View>
+        {sessions.map((s, idx) => (
+          <View key={s.session_id || s.id || idx} className="row mt-16" onClick={() => setMachineId(s.machine_id || '')}>
+            <Text>{s.machine_id || '—'}</Text>
+            <Text className="sub">{s.account || s.member || '游客'} · {s.started_at || s.start_time || ''}</Text>
+          </View>
+        ))}
+        {sessions.length === 0 && <Text className="muted mt-16">暂无在线会话</Text>}
       </View>
 
       <View className="card">

@@ -70,10 +70,11 @@ export default function ScanPage() {
     if (s.token && !lookedUp.current) lookup()
   })
 
-  // 经 IDC 中继确认（qr.approve）
+  // 经 IDC 中继确认（qr.approve）：mobile_entry（客户端扫码登录/解锁）同样需要确认，
+  // 确认后客户端轮询才能拿到 approved 状态；随后 mobile_entry 进入本店会员页。
   const onApprove = async () => {
     if (!getSession().token) {
-      Taro.navigateTo({ url: '/pages/login/login' })
+      Taro.navigateTo({ url: '/pages/login-select/login-select' })
       return
     }
     Taro.showLoading({ title: '确认中' })
@@ -89,15 +90,23 @@ export default function ScanPage() {
         return
       }
       setStatusText('已确认')
-      Taro.showToast({ title: '已确认，请回到屏幕', icon: 'success', duration: 2500 })
-      setTimeout(() => Taro.navigateBack().catch(() => {}), 2500)
+      const isEntry = p.scene === 'mobile_entry'
+      Taro.showToast({
+        title: isEntry ? '已确认，正在进入本店' : '已确认，请回到屏幕',
+        icon: 'success',
+        duration: 2000,
+      })
+      setTimeout(() => {
+        if (isEntry) Taro.switchTab({ url: '/pages/member/member' }).catch(() => {})
+        else Taro.navigateBack().catch(() => {})
+      }, 1500)
     } catch (err: any) {
       Taro.hideLoading()
       Taro.showToast({ icon: 'none', title: (err && err.message) || '确认失败' })
     }
   }
 
-  const onEntry = () => Taro.switchTab({ url: '/pages/member/member' })
+  const onGoLogin = () => Taro.navigateTo({ url: '/pages/login-select/login-select' })
 
   return (
     <View className="container">
@@ -108,14 +117,24 @@ export default function ScanPage() {
         <View className="row mt-16"><Text className="sub">界面/座位</Text><Text>{endRef || '—'}</Text></View>
         <View className="row mt-16"><Text className="sub">状态</Text><Text>{statusText}</Text></View>
 
-        {!logged && <View className="muted mt-24 text-danger">请先登录后再确认</View>}
+        {!logged && (
+          <View>
+            <View className="muted mt-24 text-danger">请先登录后再确认</View>
+            <View className="btn-primary mt-20" onClick={onGoLogin}>去登录 / 选择方式</View>
+          </View>
+        )}
         {logged && (
-          scene === 'mobile_entry'
-            ? <View className="btn-primary mt-36" onClick={onEntry}>进入本店</View>
-            : <View className="btn-primary mt-36" onClick={onApprove}>确认{scene === 'seat_login' ? '上机' : '登录'}</View>
+          <View className="btn-primary mt-36" onClick={onApprove}>
+            确认{scene === 'seat_login' ? '上机' : scene === 'mobile_entry' ? '并进入本店' : '登录'}
+          </View>
         )}
 
         {error && <View className="muted mt-20 text-danger">{error}</View>}
+      </View>
+
+      <View className="card tip-card">
+        <View className="section-head"><View className="section-bar" /><View className="title fs-30">界面说明</View></View>
+        <Text className="muted lh-18 pre">{'1. 本页显示扫码得到的门店、座位与票据状态。\n2. 未登录时先选手机号验证码登录，返回本页后再点确认。\n3. 确认后回到客户端屏幕等待开台或登录完成。'}</Text>
       </View>
     </View>
   )

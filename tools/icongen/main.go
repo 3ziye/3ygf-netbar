@@ -56,7 +56,7 @@ func main() {
 	leafColor := flag.String("leaf-color", "", "覆盖叶片颜色：#RRGGBB 或 #TOP,#BOTTOM")
 	leafScale := flag.Float64("leaf-scale", 0, "覆盖叶片大小比例，如 0.8 小叶 / 1.2 大叶")
 	syncDirs := flag.Bool("sync", false, "生成后同步到各应用图标目录")
-	syncApps := flag.Bool("sync-apps", false, "按端分配主题同步：ruby 客户端 / royal 服务端 / slate IDC / amber 收银端")
+	syncApps := flag.Bool("sync-apps", false, "按端分配主题同步：ruby 客户端 / royal 服务端 / slate IDC / amber 收银端 / sprout 移动端")
 	previewOnly := flag.Bool("preview-only", false, "只生成预览图 preview.png（用于对比配色）")
 	previewAll := flag.Bool("preview-all", false, "生成全部主题的分组多图预览到 <out>/<theme>/ 与 icon-themes.html")
 	banner := flag.Bool("banner", false, "生成三叶芽横向横幅 banner.png（官网风格 1200×400，GitHub README 展示）")
@@ -379,15 +379,19 @@ type appTheme struct {
 	extras map[string]string
 }
 
+// mobileTheme 是移动端的专属主题（与主副本/横幅的 green 区分）。
+const mobileTheme = "sprout"
+
 var appThemes = []appTheme{
 	{label: "客户端", theme: "ruby", dirs: []string{"y-client/nbclient/c-ui/icons"}},
 	{label: "服务端", theme: "royal", dirs: []string{"y-server/portal-ui/icons"}},
 	{label: "IDC", theme: "slate", dirs: []string{"y-IDC/web/public/icons", "y-IDC/web/dist/icons"}},
-	{label: "收银端", theme: "amber", dirs: []string{"y-client/cashier/cmd/cashierd/web/icons"},
+	{label: "收银端", theme: "amber", dirs: []string{"y-client/cashier/cmd/cashier/web/icons"},
 		extras: map[string]string{
 			"favicon.ico":     "y-client/cashier/ui/icon.ico",
 			"icon-source.png": "y-client/cashier/ui/icon.png",
 		}},
+	{label: "移动端", theme: mobileTheme, dirs: []string{"y-mobile/src/icons"}},
 }
 
 // syncAppsByTheme 一次生成四套主题，分别同步到各端；tools/icongen/icons/ 为 green 默认主副本。
@@ -460,6 +464,10 @@ func syncAppsByTheme(g *glyph) error {
 			fmt.Printf(" %s ← %s %s\n", dest, src, at.label)
 		}
 		_ = os.RemoveAll(tmp)
+	}
+	// Android 启动图标使用移动端主题（循环结束时 pal 停在收银端，需切回移动端配色）。
+	if p, ok := findPalette(mobileTheme); ok {
+		pal = p
 	}
 	return nil
 }
@@ -1310,8 +1318,8 @@ func buildBanner(g *glyph) (image.Image, error) {
 		l2 := vx*vx + vy*vy
 		minx, maxx := math.Min(a.x, bpt.x), math.Max(a.x, bpt.x)
 		miny, maxy := math.Min(a.y, bpt.y), math.Max(a.y, bpt.y)
-		for y := int(miny) - 1; y <= int(maxy) + 1; y++ {
-			for x := int(minx) - 1; x <= int(maxx) + 1; x++ {
+		for y := int(miny) - 1; y <= int(maxy)+1; y++ {
+			for x := int(minx) - 1; x <= int(maxx)+1; x++ {
 				if x < 0 || y < 0 || x >= w || y >= h {
 					continue
 				}
@@ -1332,8 +1340,8 @@ func buildBanner(g *glyph) (image.Image, error) {
 			col = [3]float64{mint[0] / 255, mint[1] / 255, mint[2] / 255}
 			k = 0.62
 		}
-		for y := int(npt.y) - 5; y <= int(npt.y) + 5; y++ {
-			for x := int(npt.x) - 5; x <= int(npt.x) + 5; x++ {
+		for y := int(npt.y) - 5; y <= int(npt.y)+5; y++ {
+			for x := int(npt.x) - 5; x <= int(npt.x)+5; x++ {
 				if x < 0 || y < 0 || x >= w || y >= h {
 					continue
 				}
@@ -1510,10 +1518,10 @@ func buildPreview(g *glyph) *image.NRGBA {
 type previewScene int
 
 const (
-	sceneLight previewScene = iota // 浅色背景 + 多尺寸
-	sceneDark                      // 深色背景 + 多尺寸
-	sceneTaskbar                   // 深/浅任务栏小尺寸
-	sceneFull                      // 满版 / maskable / 小程序
+	sceneLight   previewScene = iota // 浅色背景 + 多尺寸
+	sceneDark                        // 深色背景 + 多尺寸
+	sceneTaskbar                     // 深/浅任务栏小尺寸
+	sceneFull                        // 满版 / maskable / 小程序
 )
 
 func sceneSize(s previewScene) (int, int) {
@@ -1728,6 +1736,16 @@ func sceneFile(s previewScene) string {
 }
 
 func buildThemesHTML(imageBase string) string {
+	// 各端使用状态由 appThemes 动态生成：green 主副本 + 各端主题（客户端/服务端/IDC/收银端/移动端）。
+	usedParts := []string{"<code>green 主副本</code>"}
+	usage := map[string]string{"green": "主副本"}
+	usedCount := 1
+	for _, at := range appThemes {
+		usage[at.theme] = at.label
+		usedParts = append(usedParts, fmt.Sprintf("<code>%s %s</code>", at.theme, at.label))
+		usedCount++
+	}
+	usedInline := strings.Join(usedParts, "、")
 	var b strings.Builder
 	b.WriteString(`<!doctype html>
 <html lang="zh-CN">
@@ -1793,22 +1811,20 @@ func buildThemesHTML(imageBase string) string {
     <h1>三叶芽 品牌图标 · 主题分组预览</h1>
     <p>每个主题拆成四张独立场景图：浅色背景、深色背景、任务栏、满版/小程序，点击图片可看大图。每组顶部还有该组所有主题的独立图标条，每张主题卡片下是可直接取用的单张图标文件（32/64/128/256/512/maskable）。主题按「自然绿系 / 科技风 / 温馨暖色 / 叶片换色 / 叶片尺寸 / 纯色底板」分组，方便逐组对比与取用。</p>
     <div class="hint">
-      各端当前使用：<code>ruby 客户端</code>、<code>royal 服务端</code>、<code>slate IDC</code>、<code>amber 收银端</code>；<code>tools/icongen/icons/</code> 为 green 主副本。按端重新生成：<code>cd tools/icongen &amp;&amp; go run . -sync-apps</code>；单独切换某主题：<code>go run . -theme &lt;主题名&gt; -sync</code>；<br />
+      各端当前使用：{{USED_APPS}}；<code>tools/icongen/icons/</code> 为 green 主副本（官网横幅与项目本身）。按端重新生成：<code>cd tools/icongen &amp;&amp; go run . -sync-apps</code>；单独切换某主题：<code>go run . -theme &lt;主题名&gt; -sync</code>；<br />
       只改叶片颜色：<code>-leaf-color #FFD76A</code>（可写两个颜色 <code>#TOP,#BOTTOM</code>）；只改叶片大小：<code>-leaf-scale 0.8</code>（小叶）或 <code>1.2</code>（大叶）。<br />
       用 <code>cd tools/icongen &amp;&amp; go run . -list-themes</code> 查看全部主题；<code>make icons-preview</code> 重新生成本页与全部场景图（固定输出到 <code>tools/icongen/icon-themes/</code>）。
     </div>
   </header>
 `)
-	// 各端使用状态：green 主副本 / ruby 客户端 / royal 服务端 / slate IDC / amber 收银端，其余主题均未使用。
-	usage := map[string]string{"green": "主副本", "ruby": "客户端", "royal": "服务端", "slate": "IDC", "amber": "收银端"}
 	unused := []string{}
 	for _, p := range palettes {
 		if _, ok := usage[p.name]; !ok {
 			unused = append(unused, p.name+"（"+p.label+"）")
 		}
 	}
-	fmt.Fprintf(&b, `  <div class="hint">配色使用状态：已使用 <b>%d</b> 个 —— <code>green 主副本</code>、<code>ruby 客户端</code>、<code>royal 服务端</code>、<code>slate IDC</code>、<code>amber 收银端</code>；未使用 <b>%d</b> 个（%s）。下方每张主题卡片均标注「使用中 / 未使用」。</div>
-`, 5, len(unused), strings.Join(unused, "、"))
+	fmt.Fprintf(&b, `  <div class="hint">配色使用状态：已使用 <b>%d</b> 个 —— %s；未使用 <b>%d</b> 个（%s）。下方每张主题卡片均标注「使用中 / 未使用」。</div>
+`, usedCount, usedInline, len(unused), strings.Join(unused, "、"))
 	fmt.Fprintf(&b, `  <section class="group" id="banner">
     <div class="group-head"><span class="num">◆</span><h2>品牌横幅</h2><span>官网风格 · 主副本为 tools/icongen/icons/banner.png，README 展示 docs/images/banner.png</span></div>
     <div class="banner-box"><img src="%s/banner.png" alt="三叶芽品牌横幅" /></div>
@@ -1886,7 +1902,7 @@ go build -o icongen.exe .
 <span class="cm"># 以指定主题生成图标到 -out 目录，并同步到各应用图标目录</span>
 <span class="c">icongen.exe</span> -theme ruby -sync [-out icons] [-src tools/icongen/favicon.png]
 
-<span class="cm"># 按端分配主题一键同步：ruby 客户端 / royal 服务端 / slate IDC / amber 收银端（green 写入主副本 tools/icongen/icons/）</span>
+<span class="cm"># 按端分配主题一键同步：ruby 客户端 / royal 服务端 / slate IDC / amber 收银端 / sprout 移动端（green 写入主副本 tools/icongen/icons/）</span>
 <span class="c">icongen.exe</span> -sync-apps
 
 <span class="cm"># 生成 README 横幅（1200×400）并同步 docs/images/banner.png</span>
@@ -1907,7 +1923,7 @@ go build -o icongen.exe .
 </body>
 </html>
 `)
-	return b.String()
+	return strings.ReplaceAll(b.String(), "{{USED_APPS}}", usedInline)
 }
 
 func groupLabel(name string) string {

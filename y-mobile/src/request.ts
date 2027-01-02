@@ -1,6 +1,17 @@
 import Taro from '@tarojs/taro'
 import CONFIG from './config'
 import { getSession, logout } from './store'
+import { isH5, isNative } from './platform'
+
+// H5 由 IDC 同源托管（/m/）时走相对路径，避免写死 127.0.0.1 导致局域网/其他主机访问失败；
+// 原生壳（Capacitor 本地资产）与 H5 开发服务器仍使用 CONFIG.idcBase。
+function apiBase(): string {
+  if (isH5 && !isNative && typeof window !== 'undefined' && window.location) {
+    const path = window.location.pathname || ''
+    if (path === '/m' || path.indexOf('/m/') === 0) return ''
+  }
+  return CONFIG.idcBase.trim().replace(/\/$/, '')
+}
 
 export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
@@ -18,7 +29,7 @@ export function request<T = any>(path: string, opts: RequestOptions = {}): Promi
   if (auth && token) {
     header.Authorization = 'Bearer ' + token
   }
-  const base = CONFIG.idcBase.trim().replace(/\/$/, '')
+  const base = apiBase()
   return new Promise<T>((resolve, reject) => {
     Taro.request({
       url: base + path,
@@ -31,7 +42,7 @@ export function request<T = any>(path: string, opts: RequestOptions = {}): Promi
           logout()
           Taro.showToast({ icon: 'none', title: '请重新登录' })
           setTimeout(() => {
-            Taro.navigateTo({ url: '/pages/login/login' }).catch(() => {})
+            Taro.navigateTo({ url: '/pages/login-select/login-select' }).catch(() => {})
           }, 600)
           reject(new Error('401'))
           return
@@ -84,12 +95,26 @@ export function oneTapLogin(token: string) {
   })
 }
 
+export function mobileMe() {
+  return request<any>('/api/mobile/me')
+}
+
+export function mobileLogout() {
+  return request<any>('/api/mobile/logout', { method: 'POST' })
+}
+
 // 经 IDC 中继调用门店动作（mobile.call 白名单：读/控制/会员等，见 common/js/mobile.mjs）。
 // request_id 用于幂等（portal-ui 侧 5 分钟缓存）；confirm=true 用于控制动作二次确认。
-export function callStoreAction<T = any>(server: string, action: string, params: Record<string, any> = {}) {
+export function callStoreAction<T = any>(server: string, action: string, params: Record<string, any> = {}): Promise<T> {
   const requestId = 'mb-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)
-  return request<T>('/api/mobile/store/' + encodeURIComponent(server) + '/' + encodeURIComponent(action), {
+  return request<any>('/api/mobile/store/' + encodeURIComponent(server) + '/' + encodeURIComponent(action), {
     method: 'POST',
     data: { params, request_id: requestId, confirm: !!params.confirm },
+  }).then((reply) => {
+    // IDC 返回 ChannelReply{ok, data, error}：统一拆包，调用方直接拿到 portal 回包。
+    if (reply && reply.ok === false && reply.data === undefined) {
+      throw new Error(reply.error || '中继失败')
+    }
+    return (reply && reply.data !== undefined ? reply.data : reply) as T
   })
 }

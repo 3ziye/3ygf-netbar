@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">网吧服务</string>
-    <string name="title_activity_main">网吧服务</string>
+    <string name="app_name">三芽叶</string>
+    <string name="title_activity_main">三芽叶</string>
     <string name="package_name">com.sanye.netbar.mobile</string>
     <string name="custom_url_scheme">com.sanye.netbar.mobile</string>
 </resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 开发联调：允许 Capacitor WebView 访问本机/局域网 HTTP IDC（生产部署改为 HTTPS）。 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

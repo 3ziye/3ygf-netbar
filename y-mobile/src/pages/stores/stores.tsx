@@ -65,6 +65,11 @@ export default function StoresPage() {
           </View>
         </View>
       ))}
+
+      <View className="card tip-card">
+        <View className="section-head"><View className="section-bar" /><View className="title fs-30">界面说明</View></View>
+        <Text className="muted lh-18 pre">{'· 列表来自 IDC 已绑定门店，点击门店即可设为当前门店并进入机位控制台。\n· 仅在线门店可查询实时数据；若列表为空请联系店长在 IDC 绑定门店。'}</Text>
+      </View>
     </View>
   )
 }

@@ -1,1 +1,1 @@
-export default { navigationBarTitleText: '网吧服务' }
+export default { navigationBarTitleText: '三芽叶' }

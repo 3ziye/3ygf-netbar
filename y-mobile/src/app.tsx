@@ -25,6 +25,10 @@ function App({ children }: PropsWithChildren) {
         App.addListener('appUrlOpen', ({ url }: { url: string }) => {
           openScanPayload(url)
         })
+        // 冷启动深链：listener 注册前收到的首个 URL 需要主动读取一次。
+        App.getLaunchUrl().then((res) => {
+          if (res?.url) openScanPayload(res.url)
+        }).catch(() => {})
       }).catch(() => {})
     }
   })

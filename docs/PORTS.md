@@ -21,6 +21,7 @@
 | `3260` | `c-diskless` | `c-diskless.json` → `iscsi-addr`（`127.0.0.1:3260`） | iSCSI/TCP | 顾客机本机 iSCSI target（`iqn.2024-01.netbar:c-diskless`），把虚拟盘暴露给系统发起端 |
 | `23001` | `c-patcher` | `y-client/nbclient/c-patcher/c-patcher.json` → `peer-addr`（`:23001`） | HTTP | 补丁通道与同子网 P2P 补丁分块共享（`/health` 等） |
 | `23003` | `minesweeper` | `games/minesweeper/minesweeper.json` → `addr`（`127.0.0.1:23003`） | HTTP | 扫雷桌面游戏无界面调试入口（Wails 桌面版不使用该地址） |
+| `23004` | `match3` | `games/match3/match3.json` → `addr`（`127.0.0.1:23004`） | HTTP | 消消乐桌面游戏无界面调试入口（Wails 桌面版不使用该地址） |
 | `24000` | `cashier` | `y-client/cashier/cashier.json` → `addr`（`:24000`） | HTTP | 收银端页面（内嵌 HTML/JS）与业务代理 API：核验/开卡/充值/上机/结算/订单/班次/呼叫/押金 |
 | `3306` | MySQL（可选） | 各程序 `*.json` → `dsn`（或 IDC `NETBAR_MYSQL_DSN`） | MySQL/TCP | 默认使用 SQLite（`db` 文件），仅生产集中部署时切换 MySQL |
 | `5173` | `y-IDC/web` 开发服务器 | `vite.config.js`（默认端口） | HTTP | 仅开发：`npm run dev`，`/api` 代理到 `http://127.0.0.1:21000`；生产由 `y-IDC` 内嵌提供 |

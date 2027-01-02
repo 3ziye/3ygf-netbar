@@ -2,7 +2,7 @@ import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 
 export default function GuestPage() {
-  const onLogin = () => Taro.navigateTo({ url: '/pages/login/login' })
+  const onLogin = () => Taro.navigateTo({ url: '/pages/login-select/login-select' })
   return (
     <View className="container">
       <View className="brand-banner">

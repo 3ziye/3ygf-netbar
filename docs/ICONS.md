@@ -1,6 +1,6 @@
 # 品牌图标生成工具（icongen）
 
-`tools/icongen` 是仓库唯一的图标生成入口，也是唯一需要进入的目录：图形源 `tools/icongen/favicon.png`（内含 256px PNG 的 ICO）随工具一起存放，直接在该目录运行 `go run .` 即可生成。默认按端使用不同主题同步：客户端 ruby、服务端 royal、IDC slate、收银端 amber；`tools/icongen/icons/` 为 green 默认主副本（图形源与生成产物统一存放在 icongen 内）。
+`tools/icongen` 是仓库唯一的图标生成入口，也是唯一需要进入的目录：图形源 `tools/icongen/favicon.png`（内含 256px PNG 的 ICO）随工具一起存放，直接在该目录运行 `go run .` 即可生成。默认按端使用不同主题同步：客户端 ruby、服务端 royal、IDC slate、收银端 amber、移动端 sprout；`tools/icongen/icons/` 为 green 默认主副本（官网横幅与项目本身使用 green）。
 
 ## 图标设计要点
 
@@ -15,7 +15,7 @@
 ```bash
 cd tools/icongen
 
-# 按端主题一次性生成并同步（ruby 客户端 / royal 服务端 / slate IDC / amber 收银端）
+# 按端主题一次性生成并同步（ruby 客户端 / royal 服务端 / slate IDC / amber 收银端 / sprout 移动端）
 go run . -sync-apps
 # 或在仓库根：make icons
 
@@ -59,7 +59,7 @@ go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 | `-leaf-color` | 空 | 覆盖叶片颜色：`#RRGGBB` 或 `#TOP,#BOTTOM`（顶色,底色） |
 | `-leaf-scale` | `0` | 覆盖叶片占比：`0.8` 小叶 / `1.2` 大叶，不传则用主题默认值 |
 | `-sync` | `false` | 把当前单个主题同步到所有端（会覆盖按端分配） |
-| `-sync-apps` | `false` | 按端主题一次性生成并同步：ruby / royal / slate / amber |
+| `-sync-apps` | `false` | 按端主题一次性生成并同步：ruby / royal / slate / amber / sprout |
 | `-preview-only` | `false` | 只输出浅色/深色/任务栏/多尺寸对照图 `preview.png` |
 | `-preview-all` | `false` | 生成全部主题的分组场景图（每主题 4 张）与 `icon-themes.html`（固定在 `tools/icongen/` 下） |
 | `-list-themes` | `false` | 分组列出全部主题并退出 |
@@ -81,13 +81,14 @@ go run . -theme tech -leaf-color '#F2FAFF,#71F5E4' -leaf-scale 1.2 -sync
 
 | 端 | 主题 | 目标目录 |
 | --- | --- | --- |
-| 主副本 | `green` 三叶青 | `tools/icongen/icons/`（仓库内） |
+| 主副本 | `green` 三叶青 | `tools/icongen/icons/`（仓库内，官网横幅与项目本身） |
 | 客户端 | `ruby` 宝石红 | `y-client/nbclient/c-ui/icons/` |
 | 服务端 | `royal` 皇家紫 | `y-server/portal-ui/icons/` |
 | IDC | `slate` 石墨蓝灰 | `y-IDC/web/public/icons/`、`y-IDC/web/dist/icons/` |
-| 收银端 | `amber` 琥珀棕 | `y-client/cashier/cmd/cashier/web/icons/` |
+| 收银端 | `amber` 琥珀棕 | `y-client/cashier/cmd/cashier/web/icons/`（同步 `y-client/cashier/ui/icon.ico`、`icon.png`） |
+| 移动端 | `sprout` 嫩叶绿 | `y-mobile/src/icons/`、`y-mobile/android/app/src/main/res/mipmap-*`（Android 启动图标底色 `#2E8B57`） |
 
-`-sync` 把 `-theme` 指定的单一主题写到上述所有端目录。
+`-sync` 把 `-theme` 指定的单一主题写到上述所有端目录（会覆盖按端分配，谨慎使用）。移动端图标更新后运行 `bash scripts/build-mobile-h5.sh` 同步到 `y-IDC/web/dist/m/` 与 Android 内嵌资源，再重建 APK 更新桌面启动图标。
 
 ## icongen.exe 命令行
 
@@ -110,7 +111,7 @@ icongen.exe -preview-only -out preview.png       # 单主题对比预览图
 
 ## 主题与预览
 
-预览页 [tools/icongen/icon-themes.html](../tools/icongen/icon-themes.html) 按组展示，页面包含：官网风格品牌横幅、各端应用展现（客户端 / 服务端 / IDC / 收银端当前实际图标）、每个主题的「使用中 / 未使用」状态标注与已用/未用配色汇总、`icongen.exe` 命令使用说明。每组顶部有该组所有主题的独立图标条，每组下有多张主题卡片，每张卡片下是这一主题的 4 张场景图（浅色背景、深色背景、任务栏、满版/小程序）以及 6 张可直接取用的单张图标（`icon-32/64/128/256/512.png`、`maskable-512.png`），便于直接拿某一颜色的图标去用。场景图在 `tools/icongen/icon-themes/<主题>/{light,dark,taskbar,full}.png`，独立图标同目录（docs 不存放预览产物）。
+预览页 [tools/icongen/icon-themes.html](../tools/icongen/icon-themes.html) 按组展示，页面包含：官网风格品牌横幅、各端应用展现（客户端 / 服务端 / IDC / 收银端 / 移动端当前实际图标）、每个主题的「使用中 / 未使用」状态标注与已用/未用配色汇总、`icongen.exe` 命令使用说明。每组顶部有该组所有主题的独立图标条，每组下有多张主题卡片，每张卡片下是这一主题的 4 张场景图（浅色背景、深色背景、任务栏、满版/小程序）以及 6 张可直接取用的单张图标（`icon-32/64/128/256/512.png`、`maskable-512.png`），便于直接拿某一颜色的图标去用。场景图在 `tools/icongen/icon-themes/<主题>/{light,dark,taskbar,full}.png`，独立图标同目录（docs 不存放预览产物）。
 
 | 分组 | `-theme` | 名称 | 底板渐变 / 叶片 | 气质 |
 | --- | --- | --- | --- | --- |

@@ -153,7 +153,7 @@ export default function LoginPage() {
   return (
     <View className="container">
       <View className="brand-banner">
-        <View className="hero-title">登录网吧服务</View>
+        <View className="hero-title">登录三芽叶</View>
         <View className="hero-sub">授权手机号后即可扫码上机、查余额、充值、续费</View>
       </View>
 
@@ -212,7 +212,7 @@ export default function LoginPage() {
 
       <View className="card tip-card">
         <View className="section-head"><View className="section-bar" /><View className="title fs-30">说明</View></View>
-        <Text className="muted lh-18 pre">{'1. 手机号即你的账号，全店通用。\n2. 首次使用会自动绑定门店会员（若门店允许）。\n3. 未登录时你仍可扫码浏览门店公开信息。'}</Text>
+        <Text className="muted lh-18 pre">{'1. 手机号即你的账号，全店通用；本页为手机号登录，若要扫二维码请返回登录入口选「扫码登录」。\n2. 获取验证码后输入 6 位数字即可登录；演示环境验证码会自动填入。\n3. 首次使用会自动绑定门店会员（若门店允许），登录后可在会员页查余额与在线续费。'}</Text>
       </View>
     </View>
   )

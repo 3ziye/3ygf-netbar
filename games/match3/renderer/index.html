@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+  <title>消消乐 · 三叶芽</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <div class="brand">
+        <span class="logo">🍃</span>
+        <div>
+          <h1 id="gameTitle">消消乐 · 三叶芽</h1>
+          <p class="sub">交换相邻元素 · 三个连线即可消除 · 10 关闯关</p>
+        </div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="stat-label">关卡</span><b id="levelNum">1/10</b></div>
+        <div class="stat"><span class="stat-label">剩余步数</span><b id="movesLeft">--</b></div>
+        <div class="stat"><span class="stat-label">分数</span><b id="score">0</b></div>
+      </div>
+    </header>
+
+    <section class="goal-panel">
+      <div class="goal-head">
+        <div class="level-title" id="levelName">第 1 关</div>
+        <div class="best" id="bestText"></div>
+      </div>
+      <div class="goals" id="goals"></div>
+      <p class="tip" id="tipText"></p>
+    </section>
+
+    <section class="stage">
+      <div class="board-wrap">
+        <div id="board" class="board" role="grid" aria-label="消消乐棋盘"></div>
+        <div id="comboToast" class="combo" hidden></div>
+        <div id="overlay" class="overlay" hidden>
+          <div class="overlay-card">
+            <div id="overlayIcon" class="overlay-icon">🎉</div>
+            <div id="overlayTitle" class="overlay-title">过关！</div>
+            <div id="overlayText" class="overlay-text"></div>
+            <div class="overlay-actions">
+              <button type="button" id="overlayPrimary" class="primary">下一关</button>
+              <button type="button" id="overlayRetry" class="ghost">重玩本关</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      <span id="statusText">点击选中一个元素，再点击相邻元素交换</span>
+      <span id="versionText" class="ver"></span>
+    </footer>
+
+    <section class="levels">
+      <div class="levels-head"><b>关卡选择</b><span>通关后自动解锁下一关</span></div>
+      <div id="levelGrid" class="level-grid"></div>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

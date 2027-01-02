@@ -1,6 +1,7 @@
 export default {
   pages: [
     'pages/index/index',
+    'pages/login-select/login-select',
     'pages/login/login',
     'pages/scan/scan',
     'pages/member/member',
@@ -11,7 +12,7 @@ export default {
   window: {
     navigationBarBackgroundColor: '#119b7a',
     navigationBarTextStyle: 'white',
-    navigationBarTitleText: '网吧服务',
+    navigationBarTitleText: '三芽叶',
     backgroundColor: '#f2f7f5',
     backgroundTextStyle: 'light',
   },

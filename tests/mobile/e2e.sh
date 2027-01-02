@@ -133,5 +133,28 @@ else
   nb_fail "command.status 失败 (body: ${STATUS:0:160})"
 fi
 
+echo
+echo "==> [7] 会员上机状态、在线会话与服务端注销"
+SESS="$(mcall server-01 session.status '{}' "$MTOK")"
+if [ "$(printf '%s' "$SESS" | jget "1 if (d.get('data') or {}).get('ok') else 0")" = "1" ]; then
+  nb_pass "session.status 中继返回上机状态"
+else
+  nb_fail "session.status 失败 (body: ${SESS:0:160})"
+fi
+SLIST="$(mcall server-01 sessions.list '{}' "$MTOK")"
+if [ "$(printf '%s' "$SLIST" | jget "1 if isinstance((d.get('data') or {}).get('sessions'), list) else 0")" = "1" ]; then
+  nb_pass "sessions.list 中继返回在线会话列表"
+else
+  nb_fail "sessions.list 失败 (body: ${SLIST:0:160})"
+fi
+LOGOUT="$(curl -s -m "$HTTP_TIMEOUT" --noproxy '*' -X POST -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOK2" -d '{}' "$IDC/api/mobile/logout")"
+LOGOUT_CODE="$(curl -s -m "$HTTP_TIMEOUT" --noproxy '*' -H "Authorization: Bearer $TOK2" -o /dev/null -w '%{http_code}' "$IDC/api/mobile/me")"
+if [ "$(printf '%s' "$LOGOUT" | jget "1 if d.get('ok') else 0")" = "1" ] && [ "$LOGOUT_CODE" = "401" ]; then
+  nb_pass "POST /api/mobile/logout 吊销令牌（/api/mobile/me 401）"
+else
+  nb_fail "mobile.logout 未吊销令牌 (me=$LOGOUT_CODE)"
+fi
+
 nb_summary
 exit $?

@@ -12,7 +12,7 @@ const CONFIG = {
   demo: true,
   // 登录方式：auto 微信小程序走微信登录、H5/App 走短信验证码；也可强制 'otp'。
   loginMode: 'auto' as 'auto' | 'wechat' | 'otp',
-  appName: '网吧服务',
+  appName: '三芽叶',
 }
 
 export default CONFIG

@@ -1054,6 +1054,16 @@ async function poll() {
   }
 }
 
+async function endActiveSession() {
+  const cur = await apiGet('/api/session');
+  if (!cur.ok || !cur.data) return;
+  if (cur.data.status === 'active' || cur.data.status === 'locked') {
+    // 结束上一会话（如首启默认 guest 会话），便于以新账号重新计费上机。
+    await apiPost('/api/session/logout', {});
+    await new Promise((r) => setTimeout(r, 300));
+  }
+}
+
 async function login() {
   // 客户机唯一标识取守护进程的机器名，避免 UI 硬编码机位号导致身份不一致。
   let machineID = '';
@@ -1061,6 +1071,12 @@ async function login() {
     const h = await apiGet('/health');
     if (h && h.ok && h.data && h.data.machine_id) machineID = String(h.data.machine_id);
   } catch (e) { logDebug('读取机器名失败，使用守护进程默认值'); }
+  const cur = await apiGet('/api/session');
+  if (cur.ok && cur.data && (cur.data.status === 'active' || cur.data.status === 'locked')) {
+    state.loggedIn = true;
+    state.session = cur.data;
+    return;
+  }
   const r = await apiPost('/api/session/login', { machine_id: machineID, account: 'guest' });
   if (r.ok) state.loggedIn = true;
   else logDebug('登录失败: ' + r.error);
@@ -1178,6 +1194,7 @@ function closeLogin() {
 async function loginAccount(account) {
   const acc = String(account || '').trim();
   if (!acc) { $('loginAccountErr').textContent = '请输入会员账号'; return; }
+  await endActiveSession();
   const r = await apiPost('/api/session/login', { account: acc });
   if (!r.ok || !r.data) { $('loginAccountErr').textContent = r.error || '登录失败'; return; }
   state.session = r.data;
@@ -1213,8 +1230,9 @@ async function startLoginQr() {
       done = true;
       const ticket = LOGIN.ticket;
       stopLoginQr();
+      await endActiveSession();
       const lr = await apiPost('/api/session/login', {
-        machine_id: LOGIN.machineID, account: p.data.user_id || 'guest', ticket: ticket,
+        machine_id: LOGIN.machineID, account: p.data.account || p.data.user_id || 'guest', ticket: ticket,
       });
       if (!lr.ok) { setLoginQrState('登录失败：' + lr.error, true); return; }
       state.session = lr.data;
@@ -1466,7 +1484,8 @@ async function startLockQr() {
       const ticket = LOCK.ticket;
       stopLockQr();
       if (mode === 'login') {
-        const uid = p.data.user_id || 'guest';
+        const uid = p.data.account || p.data.user_id || 'guest';
+        await endActiveSession();
         const lr = await apiPost('/api/session/login', { machine_id: LOCK.machineID, account: uid, ticket: ticket });
         if (!lr.ok) { setLockQrState('登录失败：' + lr.error, 'err'); return; }
         state.loggedIn = true;

@@ -1,6 +1,6 @@
 # 移动端工程（y-mobile，Taro 4 多端：微信小程序 / H5）
 
-门店手机端：Taro 4 + React 18 + TypeScript 单源码多端，构建 `weapp`（微信小程序）与 `h5`（由 y-IDC 内嵌托管 `/m/`），Capacitor 9 壳打包 Android（原生扫码 + `netbar://` 深链）。微信端支持微信登录（手机号即 user_id）、扫码确认上机/员工登录、查余额/充值/续费/点单；H5 端登录走短信验证码，扫码走浏览器摄像头（不支持时粘贴二维码内容）。
+三芽叶门店手机端：Taro 4 + React 18 + TypeScript 单源码多端，构建 `weapp`（微信小程序）与 `h5`（由 y-IDC 内嵌托管 `/m/`），Capacitor 9 壳打包 Android（原生扫码 + `netbar://` 深链）。登录入口先选「扫码登录」或「手机号验证码登录」，各页面均附界面说明。微信端支持微信登录（手机号即 user_id）、扫码确认上机/员工登录、查余额/充值/续费/点单；H5 端登录走短信验证码，扫码走浏览器摄像头（不支持时粘贴二维码内容）。
 
 架构与全套认证设计见 [`docs/PORTAL-AUTH.md`](../docs/PORTAL-AUTH.md)。移动端只做「收集身份 + 展示 + 发起动作」，不持有门店密钥，所有门店操作经 **IDC 中继** 回传到本店 portal，由 portal 按本店 `auth_grants` 二次校验。
 
@@ -101,15 +101,16 @@ $env:NETBAR_MOBILE_DEMO='false'
 
 | 路径 | 作用 |
 | --- | --- |
-| `src/pages/index/` | 首页：登录态、扫一扫入口、会员入口；H5 额外提供二维码内容粘贴解析 |
+| `src/pages/index/` | 首页：登录态、扫一扫入口、会员入口、我的状态与界面说明；H5 额外提供二维码内容粘贴解析 |
+| `src/pages/login-select/` | 登录入口：选择「扫码登录」（扫客户端二维码进入确认页）或「手机号验证码登录」，附界面说明 |
 | `src/pages/login/` | 微信端 `wx.login` → IDC `code2session` → 授权手机号（或 demo 输入）；H5 短信 OTP |
 | `src/pages/scan/` | 扫码后查票 `/api/mobile/qr/redeem`（info）→ 确认（approve）→ 客户端轮询拿到令牌 |
-| `src/pages/member/` | 余额/充值/续费/点单，走 `/api/mobile/store/{server}/{action}` 中继 |
+| `src/pages/member/` | 余额/等级、上机状态（`session.status`）、在线续费（`session.renew`）、账号退出，走 `mobile.call` 中继 |
 | `src/pages/guest/` | 游客引导：只看公开信息，引导登录 |
 | `src/pages/stores/` | 门店列表（`GET /api/servers`）：在线状态/机位数，选店进入门店页 |
-| `src/pages/store/` | 门店详情与机位控制：`store.overview`、`machines.list`、控制按钮组（锁定/解锁/下机/重置会话/重启/关机/广播，二次确认）、指令记录与结果查询、事件/更新/补丁状态 |
+| `src/pages/store/` | 门店详情与机位控制：`store.overview`、`sessions.list`、`machines.list`、控制按钮组（锁定/解锁/下机/重置会话/重启/关机/广播，二次确认）、指令记录与结果查询、事件/更新/补丁状态 |
 | `src/platform/index.ts` | 平台差异适配层：`isH5`/`isWeapp`/`isNative`、扫码 `scanCode()`（小程序 `Taro.scanCode` / H5 摄像头 `BarcodeDetector` / Capacitor 原生 mlkit 扫码） |
-| `src/request.ts` | `Taro.request` 封装：`Authorization: Bearer nbi_u_`、401 自动跳登录、微信/OTP 登录接口 |
+| `src/request.ts` | `Taro.request` 封装：`Authorization: Bearer nbi_u_`、401 自动跳登录、微信/OTP/一键登录、`mobileMe`/`mobileLogout`、`callStoreAction`（自动 `request_id` 幂等并拆 IDC `ChannelReply`） |
 | `src/store.ts` | 会话与门店 ID 的本地存储（`Taro.setStorageSync`/`getStorageSync`） |
 | `src/utils/qr.ts` | 二维码内容解析（类型化包装仓库根 `common/js/mobile.mjs`，兼容 `/m/scan`、`/qrlogin`、`netbar://auth?...` 与裸 query） |
 | `capacitor.config.ts` | Capacitor 配置：`webDir: dist/h5`、`appId: com.sanye.netbar.mobile`、`androidScheme: https` |
@@ -142,7 +143,7 @@ $env:NETBAR_MOBILE_DEMO='false'
 
 | 端 | 图标 | 来源 |
 | --- | --- | --- |
-| Android 启动图标 | `android/app/src/main/res/mipmap-*`（ic_launcher / 圆形 / 自适应前景 + 品牌底色 `#1FA55E`） | `cd tools/icongen && go run . -sync`（或 `-sync-apps`）自动生成，遵循 Android 官方自适应图标规范（48dp 启动图 + 108dp 前景安全区） |
+| Android 启动图标 | `android/app/src/main/res/mipmap-*`（ic_launcher / 圆形 / 自适应前景 + 品牌底色 `#2E8B57`） | `cd tools/icongen && go run . -sync-apps`（移动端使用 `sprout` 嫩叶绿主题）自动生成，遵循 Android 官方自适应图标规范（48dp 启动图 + 108dp 前景安全区） |
 | H5 页面图标 | `src/icons/`（favicon.ico / PNG / apple-touch-icon），构建时拷贝到 `dist/h5/` 根，`src/index.html` 引用 `/m/favicon.ico` | 同上 |
 | 微信小程序头像 | 后台上传 `tools/icongen/icons/miniprogram-icon-144x144.png` | 同上（小程序头像在微信公众平台配置，不入代码） |
 

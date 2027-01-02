@@ -10,6 +10,7 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    emptyOutDir: true,
+    // dist/m 是随仓库提交的 y-mobile H5 产物，不能被 IDC 前端构建清空（CI 校验 dist 一致性）
+    emptyOutDir: false,
   },
 })

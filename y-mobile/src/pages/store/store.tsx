@@ -151,15 +151,15 @@ export default function StorePage() {
   return (
     <View className="container">
       <View className="card">
-        <View className="title">门店 {store || '未选择'}</View>
-        <View className="muted mt-10">内容查看与控制需本店店长/收银员权限；控制操作需二次确认。</View>
+        <View className="section-head"><View className="section-bar" /><View className="title">门店 {store || '未选择'}</View></View>
+        <View className="muted">内容查看与控制需本店店长/收银员权限；控制操作需二次确认。</View>
         {error && <View className="muted mt-16 text-danger">{error}</View>}
         <View className="btn-ghost mt-20" onClick={loadOverview}>门店总览</View>
         {overview && <Text className="muted mt-16 lh-18 pre">{overview}</Text>}
       </View>
 
       <View className="card">
-        <View className="title fs-30">机位</View>
+        <View className="section-head"><View className="section-bar" /><View className="title fs-30">机位</View></View>
         <View className="btn-ghost mt-20" onClick={loadMachines}>刷新机位列表</View>
         {machines.map((m) => (
           <View key={m.machine_id} className="row mt-16" onClick={() => setMachineId(m.machine_id || '')}>
@@ -191,7 +191,7 @@ export default function StorePage() {
       </View>
 
       <View className="card">
-        <View className="title fs-30">事件 / 更新 / 补丁</View>
+        <View className="section-head"><View className="section-bar" /><View className="title fs-30">事件 / 更新 / 补丁</View></View>
         <View className="btn-ghost mt-20" onClick={loadEvents}>最近事件</View>
         {events.slice(0, 10).map((e) => (
           <View key={e.id} className="row mt-16">

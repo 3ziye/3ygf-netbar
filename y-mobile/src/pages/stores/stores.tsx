@@ -45,8 +45,8 @@ export default function StoresPage() {
   return (
     <View className="container">
       <View className="card">
-        <View className="title">选择门店</View>
-        <View className="sub mt-10">当前门店：{current || '未选择'}</View>
+        <View className="section-head"><View className="section-bar" /><View className="title">选择门店</View></View>
+        <View className="sub">当前门店：{current || '未选择'}</View>
         {loading && <View className="muted mt-16">加载中…</View>}
         {error && <View className="muted mt-16 text-danger">{error}</View>}
         {!loading && stores.length === 0 && !error && (

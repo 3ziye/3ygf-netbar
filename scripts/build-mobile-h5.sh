@@ -28,4 +28,15 @@ rm -rf "$DST"
 mkdir -p "$DST"
 cp -r "$SRC/." "$DST/"
 
+# Capacitor WebView 从根路径加载 index.html，而 H5 资源引用 /m/...；
+# 在 npx cap sync android 之后运行本脚本可补齐 /m/ 资源，避免白屏。
+ANDROID_PUB="$ROOT/y-mobile/android/app/src/main/assets/public"
+if [ -d "$ANDROID_PUB" ]; then
+  echo "==> 同步 $SRC -> $ANDROID_PUB/m"
+  rm -rf "$ANDROID_PUB/m"
+  mkdir -p "$ANDROID_PUB/m"
+  cp -r "$SRC/." "$ANDROID_PUB/m/"
+  cp "$SRC/index.html" "$ANDROID_PUB/index.html"
+fi
+
 echo "==> 完成：$DST（IDC 重启后 /m/ 即生效）"

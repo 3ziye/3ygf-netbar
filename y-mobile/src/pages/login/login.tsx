@@ -152,10 +152,12 @@ export default function LoginPage() {
 
   return (
     <View className="container">
-      <View className="card">
-        <View className="title">登录网吧服务</View>
-        <View className="sub mt-12">授权手机号后即可扫码上机、查余额、充值、续费</View>
+      <View className="brand-banner">
+        <View className="hero-title">登录网吧服务</View>
+        <View className="hero-sub">授权手机号后即可扫码上机、查余额、充值、续费</View>
+      </View>
 
+      <View className="card">
         {useOtp ? (
           <View className="mt-20">
             {onetap && (
@@ -208,9 +210,9 @@ export default function LoginPage() {
         {error && <View className="muted mt-20 text-danger">{error}</View>}
       </View>
 
-      <View className="card">
-        <View className="sub">说明</View>
-        <Text className="muted mt-12 lh-17 pre">{'1. 手机号即你的账号，全店通用。\n2. 首次使用会自动绑定门店会员（若门店允许）。\n3. 未登录时你仍可扫码浏览门店公开信息。'}</Text>
+      <View className="card tip-card">
+        <View className="section-head"><View className="section-bar" /><View className="title fs-30">说明</View></View>
+        <Text className="muted lh-18 pre">{'1. 手机号即你的账号，全店通用。\n2. 首次使用会自动绑定门店会员（若门店允许）。\n3. 未登录时你仍可扫码浏览门店公开信息。'}</Text>
       </View>
     </View>
   )

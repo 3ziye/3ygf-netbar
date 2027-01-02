@@ -102,7 +102,7 @@ export default function ScanPage() {
   return (
     <View className="container">
       <View className="card">
-        <View className="title">{sceneName}</View>
+        <View className="section-head"><View className="section-bar" /><View className="title">{sceneName}</View></View>
         <View className="divider" />
         <View className="row"><Text className="sub">门店</Text><Text>{store}</Text></View>
         <View className="row mt-16"><Text className="sub">界面/座位</Text><Text>{endRef || '—'}</Text></View>

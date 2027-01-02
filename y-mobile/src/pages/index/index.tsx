@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View, Text, Input } from '@tarojs/components'
+import { View, Text, Input, Image } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import CONFIG from '../../config'
 import { getSession, maskPhone, setStoreId } from '../../store'
@@ -56,11 +56,15 @@ export default function IndexPage() {
 
   return (
     <View className="container">
-      <View className="card">
-        <View className="title">{CONFIG.appName}</View>
-        {logged
-          ? <View className="sub mt-10">已登录：{masked}</View>
-          : <View className="sub mt-10">游客模式 · 未登录</View>}
+      <View className="hero">
+        <View className="hero-row">
+          <Image className="brand-mark" src="/m/favicon-96x96.png" mode="aspectFit" />
+          <View>
+            <View className="hero-title">{CONFIG.appName}</View>
+            <View className="hero-sub">扫码上机 · 会员服务 · 门店控制</View>
+          </View>
+        </View>
+        <View className="status-pill">{logged ? '已登录：' + masked : '游客模式 · 未登录'}</View>
 
         <View className="btn-primary mt-36" onClick={onScan}>扫一扫</View>
         {isH5 && (
@@ -80,9 +84,9 @@ export default function IndexPage() {
         {logged && <View className="btn-ghost mt-20" onClick={onStores}>门店 / 机位控制</View>}
       </View>
 
-      <View className="card">
-        <View className="title fs-30">使用说明</View>
-        <Text className="muted mt-14 lh-18 pre">{'扫客户端屏幕上的二维码：\n· 上机码 → 确认后开台\n· 员工码 → 店长/收银员登录\n· 手机端码 → 进入本店会员页\n未登录时只能看到公开信息。'}</Text>
+      <View className="card tip-card">
+        <View className="section-head"><View className="section-bar" /><View className="title fs-30">使用说明</View></View>
+        <Text className="muted lh-18 pre">{'扫客户端屏幕上的二维码：\n· 上机码 → 确认后开台\n· 员工码 → 店长/收银员登录\n· 手机端码 → 进入本店会员页\n未登录时只能看到公开信息。'}</Text>
       </View>
     </View>
   )

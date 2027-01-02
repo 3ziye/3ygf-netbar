@@ -58,7 +58,7 @@ rm -rf "$ROOT/y-server/portal-ui/data/e2e-updates" "$ROOT/y-server/portal-ui/dat
   "$ROOT/y-server/disklessd/data/e2e-diskless" \
   "$ROOT/y-server/disklessd/data/e2e-diskless-boot" \
   "$ROOT/y-IDC/data/e2e-idc-files" "$ROOT/y-client/nbclient/c-patcher/data/e2e-patcher" \
-  "$ROOT/y-server/resource-layer3d/data/e2e-layer3"
+  "$ROOT/y-server/resource-layer3d/data/e2e-layer3" "$ROOT/y-client/cashier/data/e2e-operators.json"
 
 check() {
   local label="$1" condition="$2"
@@ -100,7 +100,7 @@ write_cfg "$ROOT/y-client/nbclient/c-diskless/data/e2e-c-diskless.json" <<'JSON'
 {"addr":"127.0.0.1:23002","diskless":"http://127.0.0.1:22005","machine-id":"E2E-AGENT-01","image":"e2e-img","cache-mb":16,"flush-interval":"200ms","retry-count":2,"retry-interval":"200ms","request-timeout":"5s","auto-mount":false,"unmount-on-exit":true,"iscsi-addr":"127.0.0.1:27461","iscsi-iqn":"iqn.2024-01.netbar:c-diskless","iscsi-chap-user":"","iscsi-chap-secret":""}
 JSON
 write_cfg "$ROOT/y-client/cashier/data/e2e-cashier.json" <<JSON
-{"addr":":24000","cashierd":"http://127.0.0.1:22001"}
+{"addr":":24000","cashierd":"http://127.0.0.1:22001","operator-file":"data/e2e-operators.json"}
 JSON
 write_cfg "$ROOT/y-client/nbclient/c-patcher/data/e2e-c-patcher.json" <<'JSON'
 {"peer-addr":":23001","portal":"http://127.0.0.1:22000","peers":"","poll":"2s","data":"data/e2e-patcher","db":"data/e2e-c-patcher.db","dsn":"","node-id":""}
